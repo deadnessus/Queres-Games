@@ -3,7 +3,7 @@ name: telemetria-queres-games
 description: Telemetria anônima do queres.games: o que o site mede sozinho, como dar nomes aos botões e como avisar eventos do jogo com QG.evento e qg-eventos.json. Use quando pedirem "medir", "analytics", "saber se usam o botão", "funil", "eventos", "telemetria" ou "painel" num jogo do queres.games.
 ---
 
-<!-- versao-modelo: 2026-11-16.1 (vem do repositório deadnessus/queres-games, pasta modelo-jogos/) -->
+<!-- versao-modelo: 2026-11-29.1 (vem do repositório deadnessus/queres-games, pasta modelo-jogos/) -->
 
 # Telemetria do queres.games
 

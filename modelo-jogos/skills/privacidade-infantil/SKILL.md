@@ -3,7 +3,7 @@ name: privacidade-infantil
 description: Regras de privacidade e segurança para jogos infantis do queres.games (LGPD, crianças). Use SEMPRE que o jogo for coletar, guardar, enviar ou mostrar algo sobre jogadores: nome, conta, login, ranking, chat, multiplayer online, formulário, texto digitado, localização, foto, servidor ou rede.
 ---
 
-<!-- versao-modelo: 2026-11-16.1 (vem do repositório deadnessus/queres-games, pasta modelo-jogos/) -->
+<!-- versao-modelo: 2026-11-29.1 (vem do repositório deadnessus/queres-games, pasta modelo-jogos/) -->
 
 # Privacidade infantil no queres.games
 

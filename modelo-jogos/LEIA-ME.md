@@ -9,17 +9,19 @@ Esta pasta é a **versão oficial** das skills, do verificador e do jogo-modelo 
 | `skills/telemetria-queres-games/` | nomes de botões e `QG.evento` / `qg-eventos.json` |
 | `skills/privacidade-infantil/` | LGPD, conta de apelido, sem chat, tudo dentro do jogo |
 | `skills/melhorias-por-issues/` | como ler os números do painel e escrever issues |
+| `skills/aprovar-texturas/` | `fotos-texturas.mjs`: fotos e lista de **todas as texturas** que o jogo manda para a placa de vídeo (qualquer jogo WebGL), para o agente aprovador |
+| `agents/aprovador-texturas.md` | agente que aprova as texturas novas ou mudadas: no máximo 2 rodadas por mudança, termina sempre em APROVADO ou APROVADO COM RECOMENDAÇÕES (como o revisor 3D); vai para `.claude/agents/` |
 | `CLAUDE.md` | texto padrão do `CLAUDE.md` dos jogos (`{{SLUG}}` e `{{NOTA}}` são preenchidos) |
 | `jogo-modelo/` | jogo mínimo e funcional (toque nos círculos) para repositórios novos |
 | `VERSAO` | número do modelo; vai para `.claude/skills/VERSAO-MODELO` em cada repositório |
-| `distribuir.mjs` | copia tudo para a pasta de um repositório de jogo |
+| `distribuir.mjs` | copia tudo (skills, agentes, CLAUDE.md) para a pasta de um repositório de jogo |
 
 ## Como distribuir ou atualizar
 1. Mude os arquivos aqui e **aumente o `VERSAO`** (`AAAA-MM-DD.n`).
 2. Para cada repositório de jogo (clone em outra pasta, numa branch nova):
    `node modelo-jogos/distribuir.mjs <pasta-do-repo> <nome-do-jogo-no-site|-> [--novo] [--nota "texto"]`
    - `--novo`: repositório vazio, também copia o `jogo-modelo`.
-   - Não sobrescreve um `CLAUDE.md` que já existe: só acrescenta a seção de skills.
+   - Não sobrescreve um `CLAUDE.md` que já existe: só acrescenta a seção de skills e a de texturas, se faltarem.
 3. Commit, push e PR no repositório do jogo. Quem tem `.claude/skills/VERSAO-MODELO` menor que o daqui está desatualizado.
 
 ## Verificador
