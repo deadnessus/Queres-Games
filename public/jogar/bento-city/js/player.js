@@ -113,6 +113,6 @@ export class Player extends Actor {
       if (vn < 0) { this.vel.x -= vn * hit.nx; this.vel.z -= vn * hit.nz; }
     }
     // keep inside the world
-    if (this.pos.x < 2500) this.pos.x = clamp(this.pos.x, -890, 890); this.pos.z = clamp(this.pos.z, -890, 1400);
+    if (this.pos.x < 2500) { this.pos.x = clamp(this.pos.x, -1385, 2285); this.pos.z = clamp(this.pos.z, -1385, 1400); }
   }
 }

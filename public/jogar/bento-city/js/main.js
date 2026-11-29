@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { World, EDGE, WATER_Z, BEACH_Z, MX, MZ, isSpace, AX } from './world.js';
+import { World, EDGE, WATER_Z, BEACH_Z, MX, MZ, isSpace, AX, zoneOf, CITIES, QX, UX, cityAt } from './world.js';
 import { ITEMS, SLOT_NAMES, registerUniforms, uniformId } from './outfits.js';
 import { LEVELS, STAT_JOB, PERKS, levelOf, progressInfo } from './levels.js';
 import { ModeManager, MODES } from './modes.js';
@@ -7,7 +7,7 @@ import { Character, HATS, SKINS, makeHat } from './character.js';
 import { Player } from './player.js';
 import { Props, PTYPES, makePropMesh } from './props.js';
 import { Vehicle, VTYPES, CAR_COLORS, collideVehicles, TrafficAI } from './vehicles.js';
-import { Pedestrians } from './npc.js';
+import { Pedestrians, lookLunar } from './npc.js';
 import { JobManager, JOBS } from './jobs.js';
 import { Input } from './input.js';
 import { Sfx } from './audio.js';
@@ -20,6 +20,7 @@ const evento = (nome, dados) => { try { if (window.QG && window.QG.evento) windo
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const mobile = matchMedia('(pointer: coarse)').matches;
+const FOTOS = new URLSearchParams(location.search).get('fotos');
 registerUniforms(JOBS);
 
 // ---------------- Save data ----------------
@@ -27,6 +28,7 @@ const SAVE_KEY = 'bentocity_save_v1';
 const defaultSave = () => ({
   name: '', money: 150, look: { shirt: 0x1e88e5, pants: 0x37474f, skin: 0xffdbac, hat: 'none', hatColor: 0xe53935 },
   hats: ['none'], vehicles: [], stats: {}, jobXP: null, gifts: [], items: [], stars: 0, fav: null, favSpace: null, spaceUnlocked: false,
+  missions: [], underUnlocked: false,
 });
 let save = defaultSave();
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) save = { ...save, ...s, look: { ...save.look, ...s.look } }; } catch (e) { /* no storage */ }
@@ -49,12 +51,14 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.1, 1400);
 addEventListener('resize', () => { renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
 
-const world = new World(scene, 1337);
+const world = new World(scene, 1337, renderer);
 const input = new Input(canvas);
 const sfx = new Sfx();
 const net = new Net();
 const props = new Props(scene, world);
 const peds = new Pedestrians(scene, world, mobile ? 26 : 45);
+peds.povoar(CITIES.queres, mobile ? 16 : 30);
+peds.povoar(CITIES.under, mobile ? 14 : 26, lookLunar);
 const vehicles = [];
 const netVehicles = new Map();
 const remotes = new Map();
@@ -88,6 +92,21 @@ const G = {
   spawnVehicle: (...a) => spawnVehicle(...a), removeVehicle: (v) => removeVehicle(v),
   payStars: (n, reason) => { servicoConcluido(); save.stars += n; persist(); toast(`+${n} ⭐  ${reason || ''}`, 'money'); sfx.coin(); },
   onJobStart: () => { refreshJobGear(); setTimeout(() => callFavorite(true), 300); },
+  labelSprite: (t, c) => labelSprite(t, c),
+  // missão terminada: prêmio uma vez só
+  finishMission: (key) => {
+    const def = JOBS[key], primeira = !save.missions.includes(key);
+    if (primeira) save.missions.push(key);
+    jobs.quit(true);
+    confetti(); sfx.fanfare();
+    if (!primeira) { toast(`${def.icon} ${def.name}: você conseguiu de novo! (o prêmio é só da primeira vez)`); persist(); return; }
+    if (key === 'corrida') { if (!save.vehicles.includes('sport')) save.vehicles.push('sport'); save.fav = 'sport'; save.money += 600; toast('🏁 Você venceu a corrida! Ganhou o Esportivo e $600!', 'money'); }
+    if (key === 'gol') { if (!save.items.includes('medal')) save.items.push('medal'); save.money += 400; toast('⚽ Gol de placa! Ganhou $400 e a Medalha de Ouro!', 'money'); }
+    if (key === 'tesouro') { save.money += 1000; save.stars += 20; toast('🗝️ Tesouro encontrado! +$1000 e +20 ⭐', 'money'); }
+    if (key === 'secreta') { save.underUnlocked = true; save.stars += 50; mostrarElevadores(); toast('🕵️ Missão secreta concluída! +50 ⭐ Bem-vindo(a) a Lunópolis!', 'money'); setTimeout(() => startElevator('under'), 600); }
+    persist();
+    if (def) setTimeout(() => toast(`${def.icon} ${def.name}: missão cumprida!`), 1500);
+  },
   finishSpaceMission: () => {
     save.spaceUnlocked = true; persist(); jobs.quit(true);
     toast('Foguete abastecido! 🚀 Vá até o ponto da Missão Espacial para decolar.'); sfx.success();
@@ -135,9 +154,10 @@ function spawnJobVehicle(type, spawn) {
 
 // Parked cars (deterministic so every online player sees the same ones)
 {
-  const r = mulberry32(777), types = ['sedan', 'hatch', 'pickup', 'sedan', 'sport', 'hatch', 'police', 'scooter'];
+  const r = mulberry32(777), types = ['sedan', 'hatch', 'pickup', 'sedan', 'sport', 'hatch', 'police', 'scooter'], lunar = ['rover', 'rover', 'ufo'];
   world.parking.forEach((p, i) => {
-    const t = types[Math.floor(r() * types.length)];
+    const lista = p.city === 'under' ? lunar : types;
+    const t = lista[Math.floor(r() * lista.length)];
     spawnVehicle(t, p.x, p.z, p.ry, { netId: 'p' + i, color: CAR_COLORS[Math.floor(r() * CAR_COLORS.length)] });
   });
   const st = world.locations.stunt;
@@ -176,11 +196,12 @@ function updateSkyPlanes(dt) {
 // Traffic
 {
   const types = ['sedan', 'hatch', 'taxi', 'pickup', 'sedan', 'bus', 'hatch', 'van', 'police', 'sport'];
-  const n = mobile ? 14 : 24;
-  for (let i = 0; i < n; i++) {
-    const v = spawnVehicle(types[i % types.length], 0, 0, 0);
-    TrafficAI.spawn(v);
-    v.y = 0.05;
+  const lunar = ['rover', 'ufo', 'rover', 'bus'];
+  for (const [city, n, lista] of [[CITIES.bento, mobile ? 14 : 24, types], [CITIES.queres, mobile ? 10 : 18, types], [CITIES.under, mobile ? 8 : 14, lunar]]) {
+    for (let i = 0; i < n; i++) {
+      const v = spawnVehicle(lista[i % lista.length], 0, 0, 0);
+      TrafficAI.spawn(v, Math.random, city);
+    }
   }
 }
 // Owned vehicles get spawned on demand from the garage menu
@@ -196,6 +217,10 @@ function updateSkyPlanes(dt) {
     props.spawn(t, p.x, 1.5, p.z);
   }
   for (let i = 0; i < 10; i++) props.spawn('ball', -200 + i * 40, 1, BEACH_Z + 30);
+  for (let i = 0; i < 30; i++) {
+    const p = world.randomSidewalk(r, CITIES.queres);
+    props.spawn(['box', 'cone', 'melon', 'crate', 'ball'][Math.floor(r() * 5)], p.x, 1.5, p.z);
+  }
   const st = world.locations.stunt;
   for (let k = 0; k < 10; k++) props.spawn('cone', st.x - 10 + k * 2.2, 1, st.z + 6);
   for (let a = 0; a < 3; a++) for (let b = 0; b < 3 - a; b++) props.spawn('crate', st.x + 6 + b * 1.05 + a * 0.5, 0.7 + a * 1.02, st.z + 20);
@@ -229,14 +254,20 @@ const giftMeshes = [];
 // ---------------- Stations (job places, shop, dealer, home) ----------------
 const stations = [];
 function labelSprite(text, bg = '#ff7043') {
-  const tex = canvasTexture(512, 128, (g) => {
-    g.font = 'bold 54px Arial'; g.textAlign = 'center'; g.textBaseline = 'middle';
-    const w = Math.min(500, g.measureText(text).width + 50);
-    g.fillStyle = bg; g.beginPath(); g.roundRect(256 - w / 2, 14, w, 100, 40); g.fill();
-    g.fillStyle = '#fff'; g.fillText(text, 256, 66);
+  // nomes compridos ganham uma imagem mais larga; se ainda não couber, a letra diminui (nada fica cortado)
+  const medir = document.createElement('canvas').getContext('2d');
+  medir.font = 'bold 54px Arial';
+  const larga = medir.measureText(text).width + 60 > 512, cw = larga ? 1024 : 512;
+  const tex = canvasTexture(cw, 128, (g) => {
+    let size = 54; g.font = `bold ${size}px Arial`;
+    while (g.measureText(text).width + 60 > cw - 12 && size > 22) { size -= 2; g.font = `bold ${size}px Arial`; }
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    const w = Math.min(cw - 12, g.measureText(text).width + 60);
+    g.fillStyle = bg; g.beginPath(); g.roundRect(cw / 2 - w / 2, 14, w, 100, 40); g.fill();
+    g.fillStyle = '#fff'; g.fillText(text, cw / 2, 66);
   }, THREE);
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true }));
-  s.scale.set(5.6, 1.4, 1);
+  s.scale.set(5.6 * cw / 512, 1.4, 1);
   return s;
 }
 for (const [key, j] of Object.entries(JOBS)) if (!j.hidden) stations.push({ kind: 'job', job: key, loc: world.locations[j.place], label: `${j.icon} ${j.name}`, color: j.space ? '#3949ab' : '#ff7043' });
@@ -247,6 +278,10 @@ stations.push({ kind: 'rocket', loc: world.locations.rocket, label: '🚀 Missã
 const modeRocket = { x: world.fountain.x + 16, z: world.fountain.z - 18 };
 stations.push({ kind: 'rocket', modeOnly: true, loc: { zone: modeRocket }, label: '🚀 Ir para a Lua', color: '#0d47a1' });
 stations.push({ kind: 'return', loc: world.locations.moonReturn, label: '🌍 Voltar para a Terra', color: '#0d47a1' });
+stations.push({ kind: 'missions', loc: world.locations.cityhall, label: '🏛️ Missões de Queres City', color: '#e65100' });
+stations.push({ kind: 'secret', loc: world.locations.secretSignal, label: '❓ Sinal Misterioso', color: '#7b1fa2' });
+stations.push({ kind: 'elevator', to: 'under', elevator: true, loc: world.locations.elevatorMoon, label: '⬇️ Elevador para Lunópolis', color: '#00897b' });
+stations.push({ kind: 'elevator', to: 'moon', loc: world.locations.elevatorUnder, label: '⬆️ Elevador para a Lua', color: '#00897b' });
 stations.push({ kind: 'dealer', loc: world.locations.dealer, label: '🚗 Concessionária', color: '#263238' });
 stations.push({ kind: 'hangar', loc: world.locations.hangar, label: '✈️ Hangar (comprar aviões)', color: '#00695c' });
 stations.push({ kind: 'home', loc: world.locations.home, label: '🏠 Minha Casa', color: '#6d4c41' });
@@ -260,6 +295,11 @@ for (const s of stations) {
   s.sprite = lab; s.meshes = [ring, disk, lab];
   if (s.modeOnly) { s.hidden = true; for (const m of s.meshes) m.visible = false; }
 }
+// o elevador da Cratera Gigante só aparece depois da missão secreta
+function mostrarElevadores() {
+  for (const s of stations) if (s.elevator) { s.hidden = !save.underUnlocked; for (const m of s.meshes) m.visible = !s.hidden; }
+}
+mostrarElevadores();
 
 // ---------------- Water hose particles ----------------
 const MAXP = 300;
@@ -529,7 +569,7 @@ function callVehicle(k) {
   let x = player.pos.x + f.x * 5 - f.z * 3, z = player.pos.z + f.z * 5 + f.x * 3;
   if (!!VTYPES[k].space !== isSpace(player.pos.x)) { toast(VTYPES[k].space ? 'Esse veículo só funciona na Lua 🌙' : 'Esse veículo fica na Terra 🌍'); return; }
   if (k === 'jetski' && !world.isWater(x, z)) { x = 120 + (Math.random() - 0.5) * 20; z = WATER_Z + 12; toast('Seu Jet Ski está esperando na praia 🌊'); }
-  for (let i = 0; i < 10 && world.pointBlocked(x, 1, z); i++) { x += f.x * 3; z += f.z * 3; }
+  for (let i = 0; i < 10 && world.pointBlocked(x, player.pos.y + 1, z); i++) { x += f.x * 3; z += f.z * 3; }
   ownedVehicle = spawnVehicle(k, x, z, player.ry, { netId: newNetId(), owner: net.id || 'me', color: save.look.shirt });
   toast(`${VTYPES[k].name} chegou!`);
 }
@@ -557,17 +597,55 @@ function openJob(key) {
   });
 }
 let waypoint = null;
+const GRUPOS = [['bento', '🏙️ Bento City'], ['queres', '🌆 Queres City e o campo'], ['moon', '🌙 Lua'], ['under', '🕳️ Lunópolis (embaixo da Lua)']];
+const grupoDe = (j) => (j.under ? 'under' : j.space ? 'moon' : j.city ? 'queres' : 'bento');
+const zonaDe = (j) => (j.under ? 'under' : j.space ? 'moon' : 'earth');
 function openJobsList() {
-  const s = save.stats;
-  openPanel(`<h2>💼 Empregos</h2><p class="small muted">Vá até o local marcado para começar. Estatísticas: 🍕${s.pizzas || 0} 🚕${s.corridas || 0} 🗑️${s.lixo || 0} 📦${s.mudancas || 0} 🚒${s.incendios || 0} 💎${s.cristais || 0} 🛰️${s.entregasEspaciais || 0} 📡${s.antenas || 0} ✈️${s.voos || 0} 🚁${s.resgates || 0} 🚑${s.pacientes || 0} 🚓${s.prisoes || 0} 🎣${s.peixes || 0}${save.spaceUnlocked ? '' : '<br>🚀 Complete a Missão Espacial no Centro Espacial para desbloquear empregos na Lua!'}</p>
-    <div class="joblist">${Object.entries(JOBS).filter(([, j]) => !j.hidden).map(([k, j]) => {
-      const locked = j.space && !save.spaceUnlocked, other = !!j.space !== isSpace(player.pos.x);
-      const btn = locked ? '<button class="btn" disabled>🔒 Lua</button>' : `<button class="btn blue" data-go="${k}" ${other ? 'disabled' : ''}>${other ? (j.space ? '🌙 Na Lua' : '🌍 Na Terra') : 'Marcar'}</button>`;
-      return `<div class="item ${locked ? 'locked' : ''}" style="margin:8px 0"><div class="ico">${j.icon}</div><div style="flex:1;min-width:0"><div class="t">${j.name}</div>${careerHtml(k, true)}</div>${btn}</div>`;
-    }).join('')}</div>
+  const feitas = Object.values(save.jobXP || {}).reduce((a, b) => a + b, 0);
+  const aqui = zoneOf(player.pos.x);
+  const item = ([k, j]) => {
+    const locked = (j.space && !save.spaceUnlocked) || (j.under && !save.underUnlocked), other = zonaDe(j) !== aqui;
+    const onde = { earth: '🌍 Na Terra', moon: '🌙 Na Lua', under: '🕳️ Lunópolis' }[zonaDe(j)];
+    const btn = locked ? `<button class="btn" disabled>${j.under ? '🔒 Segredo' : '🔒 Lua'}</button>` : `<button class="btn blue" data-go="${k}" ${other ? 'disabled' : ''}>${other ? onde : 'Marcar'}</button>`;
+    return `<div class="item ${locked ? 'locked' : ''}" style="margin:8px 0"><div class="ico">${j.icon}</div><div style="flex:1;min-width:0"><div class="t">${j.name}</div>${careerHtml(k, true)}</div>${btn}</div>`;
+  };
+  const lista = GRUPOS.map(([g, titulo]) => {
+    const js = Object.entries(JOBS).filter(([, j]) => !j.hidden && grupoDe(j) === g);
+    const aviso = g === 'moon' && !save.spaceUnlocked ? '<p class="small muted">🚀 Complete a Missão Espacial no Centro Espacial para desbloquear.</p>'
+      : g === 'under' && !save.underUnlocked ? '<p class="small muted">🕵️ Dizem que existe uma cidade escondida embaixo da Lua... siga o ❓ Sinal Misterioso perto da base lunar.</p>' : '';
+    return `<h3 class="grupo">${titulo}</h3>${aviso}${js.map(item).join('')}`;
+  }).join('');
+  openPanel(`<h2>💼 Empregos</h2><p class="small muted">Vá até o local marcado para começar. Tarefas feitas: <b>${feitas}</b> · 🎁 ${save.gifts.length}/${world.gifts.length} presentes</p>
+    <div class="joblist">${lista}</div>
     ${jobs.current ? '<button class="btn" id="quitjob">Sair do emprego atual</button>' : ''}`, (el) => {
     el.querySelectorAll('[data-go]').forEach((b) => b.onclick = () => { const z = world.locations[JOBS[b.dataset.go].place].zone; waypoint = { x: z.x, z: z.z }; toast('Local marcado no mapa! Siga a seta.'); closePanel(); });
     el.querySelector('#quitjob')?.addEventListener('click', () => { jobs.quit(); closePanel(); });
+  });
+}
+// Missões de Queres City (na Prefeitura): uma vez só, com prêmio
+function openMissoes() {
+  const lista = ['corrida', 'gol', 'tesouro'].map((k) => {
+    const j = JOBS[k], feita = save.missions.includes(k), agora = jobs.current?.key === k;
+    return `<div class="item ${feita ? 'on' : ''}" style="margin:8px 0;flex-wrap:wrap"><div class="ico">${j.icon}</div><div style="flex:1;min-width:0"><div class="t">${j.name} ${feita ? '✅' : ''}</div><div class="small">${j.desc}</div><div class="small"><b>Prêmio:</b> ${j.premio}${feita ? ' (já ganho)' : ''}</div></div>
+      <button class="btn ${feita ? '' : 'primary'}" data-m="${k}" ${agora ? 'disabled' : ''}>${agora ? 'Em andamento' : feita ? 'Jogar de novo' : 'Começar'}</button></div>`;
+  }).join('');
+  openPanel(`<h2>🏛️ Missões de Queres City</h2><p class="small muted">Missões especiais da Prefeitura. Começar uma missão encerra o emprego atual.</p>${lista}`, (el) => {
+    el.querySelectorAll('[data-m]').forEach((b) => b.onclick = () => { jobs.start(b.dataset.m); closePanel(); });
+  });
+}
+// Sinal Misterioso (Lua): começa a missão secreta
+function openSecreta() {
+  if (save.underUnlocked) {
+    openPanel(`<h2>❓ Sinal Misterioso</h2><p>O sinal agora vem do <b>elevador da Cratera Gigante</b>. Lá embaixo fica <b>Lunópolis</b>!</p><div class="row"><button class="btn primary" id="marca">📍 Marcar a cratera</button></div>`, (el) => {
+      el.querySelector('#marca').onclick = () => { const e = world.locations.elevatorMoon; waypoint = { x: e.x, z: e.z }; closePanel(); toast('Cratera Gigante marcada! Siga a seta 🕳️'); };
+    });
+    return;
+  }
+  const agora = jobs.current?.key === 'secreta';
+  openPanel(`<h2>❓ Sinal Misterioso</h2><p>📡 <i>bip... bip... bip...</i></p><p>Esta rocha está recebendo um sinal estranho que vem <b>de baixo do chão da Lua</b>. Será que existe alguma coisa escondida lá embaixo?</p>
+    <p class="small muted">Missão secreta: ache os 3 cristais-chave no fundo das crateras e descubra o que a Cratera Gigante esconde.</p>
+    <div class="row"><button class="btn primary" id="go" ${agora ? 'disabled' : ''}>${agora ? 'Missão em andamento' : '🕵️ Investigar o sinal'}</button></div>`, (el) => {
+    el.querySelector('#go').onclick = () => { jobs.start('secreta'); closePanel(); };
   });
 }
 function openHome() {
@@ -581,7 +659,7 @@ function openHome() {
   });
 }
 function openPause() {
-  const others = [...remotes.values()].map((r) => esc(r.name)).join(', ');
+  const others = [...remotes.values()].map((r) => esc(r.name) + (modes.active ? '' : ` (${ondeEsta(r.pos.x, r.pos.z).texto})`)).join(', ');
   openPanel(`<h2>⏸️ Pausa</h2>
     ${net.connected ? `<p>🌐 Online · código <b style="letter-spacing:3px">${esc(net.room)}</b> · Jogadores: <b>${remotes.size + 1}</b>${others ? '<br><span class="small">' + others + '</span>' : ''}</p><button class="btn blue" id="invite">🔑 Convidar amigos</button>` : '<p>🏠 Modo offline</p>'}
     <p class="small"><b>Controles:</b><br>WASD/setas: mover · Shift: correr · Espaço: pular / freio de mão<br>Mouse: câmera (clique para travar) · Roda: zoom<br>
@@ -598,7 +676,9 @@ function respawn() {
   if (player.vehicle) exitVehicle();
   if (player.held) player.release(false, G);
   player.ragdoll = false; player.char.spin.rotation.set(0, 0, 0);
-  if (isSpace(player.pos.x)) { const m = world.locations.moonPad; player.pos.set(m.x, 1, m.z); } else player.pos.set(home.x, 1, home.z + 3.5);
+  const zona = zoneOf(player.pos.x);
+  if (zona === 'under') { const c = world.locations.elevatorUnder.chegada; player.pos.set(c.x, 1, c.z); }
+  else if (zona === 'moon') { const m = world.locations.moonPad; player.pos.set(m.x, 1, m.z); } else player.pos.set(home.x, 1, home.z + 3.5);
   player.vel.set(0, 0, 0);
 }
 
@@ -614,7 +694,7 @@ function careerHtml(key, compact) {
 // Job tools that change the character (delivery jetpacks)
 function refreshJobGear() {
   const job = jobs.current;
-  const jet = job && (job.key === 'pizza' || job.key === 'spacedelivery') && job.perk();
+  const jet = job && (job.key === 'pizza' || job.key === 'spacedelivery' || job.key === 'lunch') && job.perk();
   player.char.setLook({ ...save.look, back: jet ? 'jetpack' : (save.look.back ?? null), suit: save.look.suit ?? null, face: save.look.face ?? null, neck: save.look.neck ?? null });
   player.hasJetpack = jet || save.look.back === 'jetpack';
   player.maxFuel = jet ? 5 : 2.5;
@@ -715,27 +795,78 @@ function updateTravel(dt) {
   }
 }
 
-// Big map
-const mapBase = world.makeMapCanvas();
-const moonBase = world.makeMoonMapCanvas();
-const MAPS = { earth: { c: mapBase, ox: 650, oz: 400 }, moon: { c: moonBase, ox: -MX + 320, oz: -MZ + 320 } };
-const MOON_ICONS = { spaceshop: '🪐', mining: '💎', spacedelivery: '🛰️', repair: '📡', moonReturn: '🚀' };
-const curMap = () => isSpace(player.pos.x) ? MAPS.moon : MAPS.earth;
+// Elevador entre a Cratera Gigante e Lunópolis (a tela escurece, desce e clareia)
+let elevador = null;
+function startElevator(to) {
+  closePanel();
+  if (player.vehicle) exitVehicle();
+  if (player.held) player.release(false, G);
+  if (jobs.current && !JOBS[jobs.current.key].mission) jobs.quit(true);
+  if (ownedVehicle && vehicles.includes(ownedVehicle)) { removeVehicle(ownedVehicle); ownedVehicle = null; }
+  elevador = { to, t: 0, feito: false };
+  sfx.noise(2.2, 0.25, 180);
+}
+function updateElevator(dt) {
+  const E = elevador; E.t += dt;
+  if (!E.feito) {
+    $('#fade').style.opacity = clamp(E.t / 0.8, 0, 1);
+    if (E.t > 1.0) {
+      E.feito = true;
+      const d = E.to === 'under' ? world.locations.elevatorUnder.chegada : world.locations.elevatorMoon.zone;
+      player.pos.set(d.x, world.groundAt(d.x, d.z, 200) + 0.3, d.z); player.vel.set(0, 0, 0); camTarget.copy(player.pos);
+      camYaw = 0; player.ry = 0;
+      if (E.to === 'under') {
+        if (!save.stats.lunopolis) { save.stats.lunopolis = 1; persist(); setTimeout(() => toast('Aperte J: Lunópolis tem 6 empregos novos que pagam em ⭐'), 2500); }
+        toast('🕳️ Bem-vindo(a) a Lunópolis, a cidade escondida embaixo da Lua!');
+      } else toast('🌙 De volta à superfície da Lua!');
+    }
+  } else {
+    $('#fade').style.opacity = clamp(1 - (E.t - 1.4) / 0.8, 0, 1);
+    if (E.t > 2.3) { elevador = null; $('#fade').style.opacity = 0; }
+  }
+}
+
+// Big map (cada mapa tem a sua escala: 1 pixel = 1/s metro)
+const MAPS = world.makeMaps();
+const MAP_TITLES = { earth: 'Mapa: Bento City, Queres City e o campo', moon: 'Mapa da Lua', under: 'Mapa de Lunópolis' };
+const MAP_ICON_SETS = {
+  earth: { airport: '✈️', heliBase: '🚁', hospital: '🏥', police: '🚓', fishing: '🎣', rocket: '🚀', pizzeria: '🍕', taxi: '🚕', garbage: '🗑️', moving: '📦', fire: '🚒', shop: '👕', dealer: '🚗', home: '🏠', stunt: '🛹', park: '🌳', plaza: '⛲',
+    cityhall: '🏛️', bus: '🚌', post: '📬', icecream: '🍦', construction: '🏗️', flowers: '🌻', farm: '🚜', stadium: '⚽', market: '🛒', museum: '🏺', cinema: '🎬', farol: '🗼', qpark: '🎡' },
+  moon: { spaceshop: '🪐', mining: '💎', spacedelivery: '🛰️', repair: '📡', moonReturn: '🚀', secretSignal: '❓', elevatorMoon: '🕳️' },
+  under: { elevatorUnder: '🛗', mushfarm: '🍄', robotshop: '🤖', lab: '🧪', power: '⚡', ubus: '🚐', lunch: '🍔', gemmine: '💠', uplaza: '✨' },
+};
+const curMap = () => MAPS[zoneOf(player.pos.x)];
+const curIcons = () => MAP_ICON_SETS[zoneOf(player.pos.x)];
 const bigCanvas = $('#bigmap-canvas'), bigCtx = bigCanvas.getContext('2d');
-const MAP_ICONS = { airport: '✈️', heliBase: '🚁', hospital: '🏥', police: '🚓', fishing: '🎣', rocket: '🚀', pizzeria: '🍕', taxi: '🚕', garbage: '🗑️', moving: '📦', fire: '🚒', shop: '👕', dealer: '🚗', home: '🏠', stunt: '🛹', park: '🌳', plaza: '⛲' };
 function drawBigMap() {
-  const g = bigCtx, M = curMap(), W = M.c.width, H = M.c.height;
+  const g = bigCtx, M = curMap(), W = M.c.width, H = M.c.height, P = (x, z) => [(x + M.ox) * M.s, (z + M.oz) * M.s];
   bigCanvas.width = W; bigCanvas.height = H;
   g.drawImage(M.c, 0, 0);
-  g.font = '26px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  const icons = M === MAPS.moon ? MOON_ICONS : MAP_ICONS;
-  for (const [k, ic] of Object.entries(icons)) { const l = world.locations[k]; if (l) g.fillText(ic, l.x + M.ox, l.z + M.oz); }
+  const k = Math.max(1, W / 1000); // o mapa da Terra é grande: ícones e nomes maiores para ficarem legíveis
+  g.font = `${Math.round(26 * k)}px serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  for (const [k, ic] of Object.entries(curIcons())) { const l = world.locations[k]; if (l && (k !== 'elevatorMoon' || save.underUnlocked)) g.fillText(ic, ...P(l.x, l.z)); }
   const tgt = jobs.current?.target;
-  if (tgt) { g.fillStyle = '#ffeb3b'; g.beginPath(); g.arc(tgt.x + M.ox, tgt.z + M.oz, 9, 0, 7); g.fill(); g.strokeStyle = '#000'; g.lineWidth = 2; g.stroke(); }
-  if (waypoint) { g.fillText('📍', waypoint.x + M.ox, waypoint.z + M.oz - 10); }
-  for (const r of remotes.values()) { g.fillStyle = '#00e5ff'; g.beginPath(); g.arc(r.pos.x + M.ox, r.pos.z + M.oz, 7, 0, 7); g.fill(); g.fillStyle = '#fff'; g.font = 'bold 16px Arial'; g.fillText(r.name, r.pos.x + M.ox, r.pos.z + M.oz - 16); g.font = '26px serif'; }
-  drawArrow(g, player.pos.x + M.ox, player.pos.z + M.oz, Math.PI / 2 - player.ry, 14, '#ff1744');
-  $('#bigmap h2').textContent = M === MAPS.moon ? 'Mapa da Lua' : 'Mapa da Cidade';
+  if (tgt) { g.fillStyle = '#ffeb3b'; g.beginPath(); g.arc(...P(tgt.x, tgt.z), 9 * k, 0, 7); g.fill(); g.strokeStyle = '#000'; g.lineWidth = 2 * k; g.stroke(); }
+  if (waypoint) { const [wx, wz] = P(waypoint.x, waypoint.z); g.fillText('📍', wx, wz - 10 * k); }
+  for (const r of remotes.values()) {
+    if (zoneOf(r.pos.x) !== zoneOf(player.pos.x)) continue;
+    const [rx, rz] = P(r.pos.x, r.pos.z);
+    g.fillStyle = seguindo === r.id ? '#ffeb3b' : '#00e5ff'; g.beginPath(); g.arc(rx, rz, 8 * k, 0, 7); g.fill(); g.strokeStyle = '#fff'; g.lineWidth = 2 * k; g.stroke();
+    g.font = `bold ${Math.round(17 * k)}px Arial`; g.lineWidth = 4 * k; g.strokeStyle = 'rgba(0,0,0,0.7)'; g.strokeText(r.name, rx, rz - 20 * k); g.fillStyle = '#fff'; g.fillText(r.name, rx, rz - 20 * k);
+    g.font = `${Math.round(26 * k)}px serif`;
+  }
+  drawArrow(g, ...P(player.pos.x, player.pos.z), Math.PI / 2 - player.ry, 14 * k, '#ff1744');
+  $('#bigmap h2').textContent = MAP_TITLES[zoneOf(player.pos.x)];
+  if (!modes.active) {
+    const longe = [...remotes.values()].filter((r) => zoneOf(r.pos.x) !== zoneOf(player.pos.x));
+    if (longe.length) {
+      const linhas = longe.map((r) => `${NOME_ZONA[zoneOf(r.pos.x)].icone} ${r.name}: ${NOME_ZONA[zoneOf(r.pos.x)].onde}`);
+      g.font = `bold ${Math.round(18 * k)}px Arial`; g.textAlign = 'left'; g.textBaseline = 'top';
+      const w = Math.max(...linhas.map((l) => g.measureText(l).width)) + 20 * k, lh = 24 * k;
+      g.fillStyle = 'rgba(0,0,0,0.6)'; g.fillRect(8 * k, 8 * k, w, linhas.length * lh + 12 * k);
+      g.fillStyle = '#80deea'; linhas.forEach((l, i) => g.fillText(l, 18 * k, 14 * k + i * lh));
+    }
+  }
 }
 function drawArrow(g, x, y, ang, s, col) {
   g.save(); g.translate(x, y); g.rotate(ang);
@@ -748,29 +879,134 @@ bigCanvas.addEventListener('click', (e) => {
   const r = bigCanvas.getBoundingClientRect();
   const M = curMap(), W = M.c.width, H = M.c.height;
   const sc = Math.min(r.width / W, r.height / H), ox = (r.width - W * sc) / 2, oy = (r.height - H * sc) / 2;
-  const x = (e.clientX - r.left - ox) / sc - M.ox, z = (e.clientY - r.top - oy) / sc - M.oz;
+  const x = (e.clientX - r.left - ox) / sc / M.s - M.ox, z = (e.clientY - r.top - oy) / sc / M.s - M.oz;
   waypoint = { x, z }; drawBigMap(); toast('Destino marcado! 📍');
 });
 
 // Minimap
 const mini = $('#minimap'), miniCtx = mini.getContext('2d');
 function drawMinimap() {
-  const g = miniCtx, W = mini.width, s = 0.7, M = curMap();
+  const g = miniCtx, W = mini.width, M = curMap(), s = 0.7 / M.s, zona = zoneOf(player.pos.x);
   g.save();
-  g.fillStyle = M === MAPS.moon ? '#555' : '#5aa83f'; g.fillRect(0, 0, W, W);
+  g.fillStyle = zona === 'moon' ? '#555' : zona === 'under' ? '#1a1226' : '#5aa83f'; g.fillRect(0, 0, W, W);
   g.translate(W / 2, W / 2); g.rotate(camYaw - Math.PI); g.scale(s, s);
-  g.translate(-(player.pos.x + M.ox), -(player.pos.z + M.oz));
+  g.translate(-(player.pos.x + M.ox) * M.s, -(player.pos.z + M.oz) * M.s);
   g.drawImage(M.c, 0, 0);
-  g.font = '22px serif'; g.textAlign = 'center'; g.textBaseline = 'middle';
-  for (const [k, ic] of Object.entries(M === MAPS.moon ? MOON_ICONS : MAP_ICONS)) {
-    const l = world.locations[k]; if (!l) continue;
-    g.save(); g.translate(l.x + M.ox, l.z + M.oz); g.rotate(-(camYaw - Math.PI)); g.fillText(ic, 0, 0); g.restore();
+  g.font = `${22 / s}px serif`; g.textAlign = 'center'; g.textBaseline = 'middle';
+  const P = (x, z) => [(x + M.ox) * M.s, (z + M.oz) * M.s];
+  for (const [k, ic] of Object.entries(curIcons())) {
+    const l = world.locations[k]; if (!l || (k === 'elevatorMoon' && !save.underUnlocked)) continue;
+    g.save(); g.translate(...P(l.x, l.z)); g.rotate(-(camYaw - Math.PI)); g.fillText(ic, 0, 0); g.restore();
   }
   const tgt = jobs.current?.target || waypoint;
-  if (tgt) { g.fillStyle = '#ffeb3b'; g.strokeStyle = '#000'; g.lineWidth = 3; g.beginPath(); g.arc(tgt.x + M.ox, tgt.z + M.oz, 9, 0, 7); g.fill(); g.stroke(); }
-  for (const r of remotes.values()) { g.fillStyle = '#00e5ff'; g.beginPath(); g.arc(r.pos.x + M.ox, r.pos.z + M.oz, 7, 0, 7); g.fill(); }
+  if (tgt) { g.fillStyle = '#ffeb3b'; g.strokeStyle = '#000'; g.lineWidth = 3 / s; g.beginPath(); g.arc(...P(tgt.x, tgt.z), 9 / s, 0, 7); g.fill(); g.stroke(); }
+  if (modes.active) for (const r of remotes.values()) { g.fillStyle = '#00e5ff'; g.beginPath(); g.arc(...P(r.pos.x, r.pos.z), 7 / s, 0, 7); g.fill(); }
+  else {
+    const raio = (W / 2 - 11) / (s * M.s);
+    for (const r of remotes.values()) {
+      if (zoneOf(r.pos.x) !== zona) continue;
+      let dx = r.pos.x - player.pos.x, dz = r.pos.z - player.pos.z; const d = Math.hypot(dx, dz), fora = d > raio;
+      if (fora) { dx *= raio / d; dz *= raio / d; }
+      const [px, pz] = P(player.pos.x + dx, player.pos.z + dz);
+      g.fillStyle = seguindo === r.id ? '#ffeb3b' : '#00e5ff'; g.strokeStyle = '#fff'; g.lineWidth = 2 / s;
+      g.beginPath(); g.arc(px, pz, (fora ? 8 : 9) / s, 0, 7); g.fill(); g.stroke();
+      g.save(); g.translate(px, pz); g.rotate(-(camYaw - Math.PI)); g.fillStyle = '#00303a'; g.font = `bold ${12 / s}px Arial`; g.fillText((r.name || '?').slice(0, 1).toUpperCase(), 0, 1 / s); g.restore();
+    }
+  }
   g.restore();
   drawArrow(g, W / 2, W / 2, camYaw - player.ry - Math.PI / 2, 10, '#ff1744');
+}
+
+// ---------------- Onde estão os amigos (online) ----------------
+// Usa só a posição que o jogo já troca na partida (nada novo vai para o servidor).
+const FEIXE_GEO = new THREE.CylinderGeometry(0.35, 0.35, 90, 8, 1, true).translate(0, 47.5, 0);
+const FEIXE_MAT = new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.3, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, side: THREE.DoubleSide });
+const NOME_ZONA = {
+  earth: { icone: '🌍', onde: 'na Terra', para: 'para a Terra' },
+  moon: { icone: '🌙', onde: 'na Lua', para: 'para a Lua' },
+  under: { icone: '🕳️', onde: 'em Lunópolis', para: 'para Lunópolis' },
+};
+const PERTO_DE = {
+  pizzeria: 'da Pizzaria', taxi: 'da Central de Táxi', fire: 'dos Bombeiros', garbage: 'da Coleta de Lixo', moving: 'da Mudanças', shop: 'da Loja de Roupas', dealer: 'da Concessionária',
+  home: 'da Minha Casa', stunt: 'da Pista de Manobras', rocket: 'do Centro Espacial', hospital: 'do Hospital', police: 'da Polícia', park: 'do Parque', plaza: 'da Praça', fishing: 'do Píer',
+  airport: 'do Aeroporto', cityhall: 'da Prefeitura', qpark: 'da Roda-gigante', bus: 'do Terminal de Ônibus', post: 'dos Correios', icecream: 'da Sorveteria', construction: 'da Obra',
+  flowers: 'da Floricultura', stadium: 'do Estádio', market: 'do Mercado', cinema: 'do Cinema', museum: 'do Museu', farol: 'do Farol', farm: 'da Fazenda',
+  moonReturn: 'do Foguete', spaceshop: 'da Loja Espacial', mining: 'da Mineração Lunar', spacedelivery: 'do Correio Espacial', repair: 'do Controle de Antenas', secretSignal: 'do Sinal Misterioso',
+  elevatorMoon: 'da Cratera Gigante', elevatorUnder: 'do Elevador', uplaza: 'da Praça Holográfica', mushfarm: 'da Fazenda de Cogumelos', robotshop: 'da Oficina de Robôs', lab: 'do Laboratório',
+  power: 'da Central Elétrica', ubus: 'da Estação do Ônibus Lunar', lunch: 'da Lanchonete Espacial', gemmine: 'da Mina de Gemas',
+};
+// "em Queres City, perto do Estádio", "na Lua, perto da Loja Espacial", "na estrada"...
+function ondeEsta(x, z) {
+  const zona = zoneOf(x);
+  let icone = NOME_ZONA[zona].icone, area = NOME_ZONA[zona].onde;
+  if (zona === 'earth') {
+    const c = cityAt(x, z);
+    if (c) { icone = c.key === 'queres' ? '🌆' : '🏙️'; area = `em ${c.nome}`; }
+    else if (world.isWater(x, z)) { icone = '🌊'; area = 'no mar'; }
+    else if (z > BEACH_Z - 3) { icone = '🏖️'; area = 'na praia'; }
+    else if (x > 370 && x < 888 && Math.abs(z) < 20) { icone = '🛣️'; area = 'na estrada'; }
+    else if (x < -390 && x > -660 && Math.abs(z) < 260) { icone = '✈️'; area = 'no aeroporto'; }
+    else if (world.alturaChao(x, z) > 25) { icone = '⛰️'; area = 'nas montanhas'; }
+    else { icone = '🌳'; area = 'no campo'; }
+  }
+  let perto = '', bd = 90;
+  for (const [k, nome] of Object.entries(PERTO_DE)) {
+    const l = world.locations[k]; if (!l || zoneOf(l.x) !== zona) continue;
+    const d = Math.hypot(l.x - x, l.z - z); if (d < bd) { bd = d; perto = nome; }
+  }
+  return { icone, texto: area + (perto ? `, perto ${perto}` : '') };
+}
+// como chegar até a zona do amigo (Terra, Lua, Lunópolis)
+function caminhoAte(zonaAlvo) {
+  const aqui = zoneOf(player.pos.x), L = world.locations;
+  if (aqui === 'earth') {
+    const z = modes.active ? { x: modeRocket.x, z: modeRocket.z } : L.rocket.zone;
+    return { ...z, curto: 'pelo foguete', dica: save.spaceUnlocked ? 'Para chegar lá, pegue o foguete no Centro Espacial 🚀' : 'Para ir à Lua, faça a Missão Espacial no Centro Espacial 🚀' };
+  }
+  if (aqui === 'under') return { ...L.elevatorUnder.zone, curto: 'pelo elevador', dica: 'Para chegar lá, suba pelo elevador até a Lua ⬆️' };
+  if (zonaAlvo === 'earth') return { ...L.moonReturn.zone, curto: 'pelo foguete', dica: 'Para chegar lá, volte para a Terra pelo foguete 🌍' };
+  return save.underUnlocked ? { ...L.elevatorMoon.zone, curto: 'pelo elevador', dica: 'Para chegar lá, desça pelo elevador da Cratera Gigante 🕳️' }
+    : { ...L.secretSignal.zone, curto: 'pelo segredo', dica: 'Lunópolis é secreta: siga o ❓ Sinal Misterioso perto da base 🕵️' };
+}
+let seguindo = null;
+// alvo da seta enquanto você segue um amigo (o amigo, ou o caminho até a zona dele)
+function alvoAmigo() {
+  if (!seguindo) return null;
+  const r = remotes.get(seguindo);
+  if (!r || modes.active || !net.connected) { seguindo = null; return null; }
+  const zr = zoneOf(r.pos.x);
+  if (zr === zoneOf(player.pos.x)) {
+    if (Math.hypot(r.pos.x - player.pos.x, r.pos.z - player.pos.z) < 7) { toast(`Você encontrou ${r.name}! 👋`); sfx.success(); seguindo = null; return null; }
+    return { x: r.pos.x, z: r.pos.z, nome: r.name };
+  }
+  const c = caminhoAte(zr);
+  return { x: c.x, z: c.z, nome: `${r.name} (${c.curto})` };
+}
+function openAmigos() {
+  if (!net.connected) { openPanel('<h2>👥 Amigos online</h2><p>Você está jogando sozinho agora. Para jogar com amigos, volte ao menu principal e toque em <b>🌐 Jogar Online</b>.</p>'); return; }
+  if (!remotes.size) { openPanel(`<h2>👥 Amigos online</h2><p>Ainda não entrou ninguém na sua partida.</p><p>Passe o código <b style="letter-spacing:3px">${esc(net.room)}</b> para seus amigos!</p><div class="row"><button class="btn blue" id="invite2">🔑 Convidar amigos</button></div>`, (el) => { el.querySelector('#invite2').onclick = openInvite; }); return; }
+  if (modes.active) {
+    openPanel(`<h2>👥 Amigos online</h2><p class="small muted">Durante ${MODES[modes.active].icon} ${MODES[modes.active].name}, o lugar dos amigos fica escondido (senão a brincadeira perde a graça!).</p>
+      ${[...remotes.values()].map((r) => `<div class="item amigo"><div class="ico">🧑</div><div class="t">${esc(r.name)}</div></div>`).join('')}`);
+    return;
+  }
+  const aqui = ondeEsta(player.pos.x, player.pos.z), za = zoneOf(player.pos.x);
+  const lista = [...remotes.values()].map((r) => {
+    const o = ondeEsta(r.pos.x, r.pos.z), mesma = zoneOf(r.pos.x) === za, d = Math.hypot(r.pos.x - player.pos.x, r.pos.z - player.pos.z);
+    const dist = mesma ? ' · ' + (d > 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d) + ' m') : '';
+    const seg = seguindo === r.id;
+    return `<div class="item amigo" style="margin:8px 0"><div class="ico">${o.icone}</div><div style="flex:1;min-width:0"><div class="t">${esc(r.name)}${r.veh ? ' 🚗' : ''}</div><div class="small">${o.texto}${dist}</div></div>
+      <button class="btn ${seg ? '' : 'blue'}" data-seg="${esc(r.id)}">${seg ? 'Parar de seguir' : mesma ? '📍 Seguir' : '🧭 Caminho'}</button></div>`;
+  }).join('');
+  openPanel(`<h2>👥 Onde estão os amigos</h2><p class="small muted">Você está ${aqui.texto}. Toque em <b>Seguir</b> e a seta no alto da tela aponta para o amigo. No minimapa eles são as bolinhas azuis com a primeira letra do nome; de longe, procure o facho de luz azul em cima de cada um.</p><div class="joblist">${lista}</div>`, (el) => {
+    el.querySelectorAll('[data-seg]').forEach((b) => b.onclick = () => {
+      const r = remotes.get(b.dataset.seg); if (!r) return;
+      if (seguindo === r.id) { seguindo = null; toast('Você parou de seguir.'); closePanel(); return; }
+      seguindo = r.id; closePanel();
+      if (zoneOf(r.pos.x) === zoneOf(player.pos.x)) toast(`Seguindo ${r.name}: siga a seta 👥`);
+      else toast(`${r.name} está ${NOME_ZONA[zoneOf(r.pos.x)].onde}. ${caminhoAte(zoneOf(r.pos.x)).dica}`);
+    });
+  });
 }
 
 // ---------------- Sem chat online ----------------
@@ -785,11 +1021,13 @@ function addRemote(p) {
   const ch = new Character(p.look || {});
   ch.setName(p.name || '???', '#80deea');
   scene.add(ch.root);
-  remotes.set(p.id, { id: p.id, name: p.name || '???', char: ch, pos: new THREE.Vector3(p.x || 0, p.y || 0, p.z || 0), tgt: new THREE.Vector3(p.x || 0, p.y || 0, p.z || 0), ry: 0, tRy: 0, mode: 'walk', sp: 0, veh: null, held: '', heldMesh: null, rr: [0, 0, 0], vel: new THREE.Vector3(), ragdoll: false, last: performance.now() });
+  const feixe = new THREE.Mesh(FEIXE_GEO, FEIXE_MAT); feixe.visible = false; feixe.renderOrder = 5; ch.root.add(feixe);
+  remotes.set(p.id, { id: p.id, name: p.name || '???', char: ch, pos: new THREE.Vector3(p.x || 0, p.y || 0, p.z || 0), tgt: new THREE.Vector3(p.x || 0, p.y || 0, p.z || 0), ry: 0, tRy: 0, mode: 'walk', sp: 0, veh: null, held: '', heldMesh: null, rr: [0, 0, 0], vel: new THREE.Vector3(), ragdoll: false, last: performance.now(), feixe, zona: null });
 }
 function removeRemote(id) {
   const r = remotes.get(id); if (!r) return;
   scene.remove(r.char.root); remotes.delete(id);
+  if (seguindo === id) seguindo = null;
   for (const v of [...vehicles]) if (v.owner === id && v.tag !== 'parked') removeVehicle(v);
   for (const v of vehicles) if (v.remote && v.remote.by === id) { v.remote = null; v.driver = null; }
 }
@@ -844,6 +1082,12 @@ function updateRemotes(dt) {
       else r.char.spin.rotation.set(0, 0, 0);
       r.char.animate(dt, { mode: r.mode, speed: r.sp, grounded: r.mode !== 'air', accel: 0 });
     }
+    // farol e nome grande para achar o amigo de longe (desligados nos modos de brincadeira)
+    const longe = root.position.distanceTo(player.pos), zr = zoneOf(r.pos.x), mesma = zr === zoneOf(player.pos.x);
+    r.feixe.visible = !modes.active && mesma && longe > 35;
+    if (r.char.nameSprite) { const k = modes.active ? 1 : clamp(longe / 30, 1, 5); r.char.nameSprite.scale.set(2.4 * k, 0.6 * k, 1); r.char.nameSprite.position.y = 2.55 + (k - 1) * 0.35; }
+    if (r.zona && zr !== r.zona && !modes.active) toast(`${r.name} foi ${NOME_ZONA[zr].para} ${NOME_ZONA[zr].icone}`);
+    r.zona = zr;
     if (now - r.last > 15000) removeRemote(r.id);
   }
   for (const v of vehicles) if (v.remote && now - v.remote.t > 1500) { v.remote = null; v.driver = null; v.vel.set(0, 0, 0); }
@@ -884,6 +1128,9 @@ function useStation(s) {
   else if (s.kind === 'shop') openShop('$');
   else if (s.kind === 'spaceshop') openShop('⭐');
   else if (s.kind === 'rocket') openRocket();
+  else if (s.kind === 'missions') openMissoes();
+  else if (s.kind === 'secret') openSecreta();
+  else if (s.kind === 'elevator') openPanel(`<h2>${s.to === 'under' ? '⬇️ Elevador para Lunópolis' : '⬆️ Elevador para a Lua'}</h2><p>${s.to === 'under' ? 'Descer até Lunópolis, a cidade escondida embaixo do chão da Lua.' : 'Subir até a Cratera Gigante, na superfície da Lua.'}</p><div class="row"><button class="btn primary" id="go">${s.to === 'under' ? '⬇️ Descer' : '⬆️ Subir'}</button></div>`, (el) => { el.querySelector('#go').onclick = () => startElevator(s.to); });
   else if (s.kind === 'return') openPanel(`<h2>🌍 Voltar para a Terra</h2><p>O foguete está pronto para levar você de volta à Bento City.</p><div class="row"><button class="btn primary" id="go">🚀 Decolar</button></div>`, (el) => { el.querySelector('#go').onclick = () => startTravel('earth'); });
   else if (s.kind === 'dealer') openDealer();
   else if (s.kind === 'hangar') openHangar();
@@ -894,10 +1141,11 @@ function handlePlayer(dt) {
   let prompt = '';
   const v = player.vehicle;
   const job = jobs.current;
-  const sprayJob = job && job.key === 'fire' && job.canSpray && job.canSpray();
+  const sprayJob = job && job.canSpray && job.canSpray();
   player.spraying = false;
   if (input.pressed('KeyJ')) { if (modes.active) toast('Neste modo não tem empregos.'); else openJobsList(); }
   if (input.pressed('KeyM')) openMap();
+  if (input.pressed('KeyO')) openAmigos();
   if (input.pressed('KeyV')) { if (modes.active && !MODES[modes.active].cars) toast('Neste modo não tem carros.'); else if (!modes.active) callFavorite(false); }
   if (input.pressed('Escape') && !panelOpen) openPause();
   if (panelOpen) return;
@@ -970,7 +1218,7 @@ function emitWater(dt, fromTruck) {
   let o;
   if (fromTruck) o = player.vehicle.toWorld(0, player.vehicle.def.h + 0.8, player.vehicle.def.len * 0.3, _v1);
   else { player.ry = angLerp(player.ry, camYaw, Math.min(1, dt * 15)); o = player.holdPoint(_v1); }
-  const big = jobs.current?.key === 'fire' && jobs.current.perk();
+  const big = (jobs.current?.key === 'fire' || jobs.current?.key === 'gardener') && jobs.current.perk();
   water.material.size = big ? 0.8 : 0.35;
   for (let k = 0; k < (big ? 12 : 6); k++) {
     const p = wp[wpi]; wpi = (wpi + 1) % MAXP;
@@ -1053,14 +1301,16 @@ function updateHud(dt) {
     if (job.timer != null) { const s = Math.max(0, Math.ceil(job.timer)); tm.textContent = `⏱ ${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; tm.classList.toggle('late', s <= 10); }
     else tm.textContent = '';
   } else if (!modes.active) $('#jobpanel').classList.add('hidden');
-  const tgt = job?.target || modes.target || waypoint;
+  const amigo = alvoAmigo();
+  $('#online-pill').classList.toggle('seguindo', !!amigo);
+  const tgt = amigo || job?.target || modes.target || waypoint;
   if (tgt) {
     const dx = tgt.x - player.pos.x, dz = tgt.z - player.pos.z, d = Math.hypot(dx, dz);
-    if (!job?.target && waypoint && d < 8) { waypoint = null; toast('Você chegou! 📍'); }
+    if (!amigo && !job?.target && waypoint && d < 8) { waypoint = null; toast('Você chegou! 📍'); }
     $('#compass').classList.remove('hidden');
     const rel = wrapAngle(Math.atan2(dx, dz) - camYaw);
     $('#arrow').style.transform = `rotate(${-rel}rad)`;
-    $('#compass-dist').textContent = d > 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d) + ' m';
+    $('#compass-dist').textContent = (amigo ? `👥 ${amigo.nome} · ` : '') + (d > 1000 ? (d / 1000).toFixed(1).replace('.', ',') + ' km' : Math.round(d) + ' m');
   } else $('#compass').classList.add('hidden');
   const v = player.vehicle;
   $('#speedo').classList.toggle('hidden', !v);
@@ -1085,6 +1335,7 @@ function frame(now) {
     peds.update(dt, camera.position, null);
     updateRemotes(dt);
   } else if (started) {
+    if (elevador) updateElevator(dt);
     handlePlayer(dt);
     // vehicles
     const obstacles = [...vehicles];
@@ -1092,11 +1343,11 @@ function frame(now) {
     for (const r of remotes.values()) if (!r.veh) obstacles.push(r);
     for (const v of vehicles) {
       let ctl = null;
+      // carros longe (outra cidade, Lua, Lunópolis) ficam parados até a pessoa chegar perto: o jogo fica mais leve
+      const longe = v.driver !== 'local' && !v.remote && (Math.abs(v.pos.x - player.pos.x) > 650 || Math.abs(v.pos.z - player.pos.z) > 650);
+      if (longe) { v.mesh.visible = false; continue; }
       if (v.driver === 'local') ctl = panelOpen ? { throttle: 0, steer: 0, handbrake: true } : v.ctl;
-      else if (v.ai) {
-        // skip expensive AI for far away cars at a lower rate
-        ctl = v.ai.control(dt, obstacles);
-      }
+      else if (v.ai) ctl = v.ai.control(dt, obstacles);
       v.update(dt, ctl, world);
       v.mesh.visible = v.driver === 'local' || Math.abs(v.pos.x - camera.position.x) + Math.abs(v.pos.z - camera.position.z) < 380;
     }
@@ -1133,6 +1384,7 @@ function frame(now) {
     hudT += dt;
     if (hudT > 0.05) { updateHud(hudT); drawMinimap(); hudT = 0; }
     updateCamera(dt);
+    if (fotoCam) { camera.position.set(...fotoCam.pos); camera.lookAt(...fotoCam.olha); if (camera.fov !== 62) { camera.fov = 62; camera.updateProjectionMatrix(); } }
   } else {
     if (menuChar) {
       // menu: the saved character, shown beside the menu card
@@ -1261,7 +1513,7 @@ function startGame(m, nomeOnline) {
   player.hasJetpack = save.look.back === 'jetpack';
   // Online: whoever created the room chooses the mode; the others follow it when its state arrives
   if (gameMode !== 'cidade' && (m === 'offline' || criouSala)) { prepareModeWorld(gameMode); modes.start(gameMode); return; }
-  toast(`Bem-vindo(a) a Bento City, ${nome}! 🏙️`);
+  toast(`Bem-vindo(a) a Bento City, ${nome}! 🏙️ A estrada a leste leva até Queres City.`);
   setTimeout(() => toast('Aperte J para ver os empregos · M para o mapa'), 1500);
   if (!save.stats.tutorial) { setTimeout(() => toast('Dica: há 40 presentes 🎁 escondidos pela cidade!'), 4500); save.stats.tutorial = 1; }
 }
@@ -1355,6 +1607,7 @@ function openInvite() {
   });
 }
 $('#code-pill').onclick = (e) => { e.stopPropagation(); openInvite(); };
+$('#online-pill').onclick = (e) => { e.stopPropagation(); openAmigos(); };
 
 $('#btn-offline').onclick = () => startGame('offline');
 $('#btn-online').onclick = () => {
@@ -1373,6 +1626,50 @@ $('#code-input').addEventListener('input', (e) => { e.target.value = e.target.va
 $('#code-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#btn-join').click(); });
 // Block keyboard shortcuts from reaching the game while typing in the menu
 for (const el of document.querySelectorAll('#menu input')) el.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') $('#btn-offline').focus(); });
+
+// ---------------- Modo de fotos (?fotos=<cena>) ----------------
+// Usado pelo aprovador de texturas (.claude/agents/aprovador-texturas.md): começa o jogo sozinho, sem HUD,
+// com a câmera parada num lugar e numa hora sempre iguais.
+let fotoCam = null;
+const G2 = { MX, MZ, UX, QX };
+const CENAS_FOTOS = {
+  'bento-rua': { pos: [6, 2.2, 62], olha: [-2, 9, -70], hora: 12, d: 'Rua do centro de Bento City: prédios de vidro, concreto e tijolo, vitrines no térreo, calçada de placas, faixa de pedestre e asfalto.' },
+  'bento-alto': { pos: [230, 150, 270], olha: [0, 0, 0], hora: 11, d: 'Bento City do alto: telhados com caixas d’água, praça, parque, ruas e o campo em volta.' },
+  'bento-casas': { pos: [-296, 2.4, 92], olha: [-336, 3, 38], hora: 10, d: 'Bairro de casas: paredes com janelas e venezianas, telhados de telha, portas, cerca viva e grama.' },
+  'praca': { pos: [37, 7, 80], olha: [37, 1, 37], hora: 12, d: 'Praça de Bento City: piso de pedra portuguesa com ondas, chafariz, árvores.' },
+  'queres-rua': { pos: [G2.QX + 6, 2.2, 62], olha: [G2.QX - 2, 9, -70], hora: 15, d: 'Centro de Queres City: prédios novos, calçada de pedra portuguesa e ruas.' },
+  'queres-alto': { pos: [G2.QX + 230, 150, 270], olha: [G2.QX, 0, 0], hora: 15, d: 'Queres City do alto: estádio, roda-gigante, obra com guindaste, mercado e casas coloniais.' },
+  'prefeitura': { pos: [G2.QX + 37, 4, 66], olha: [G2.QX + 37, 13, 8], hora: 16, d: 'Prefeitura com torre do relógio (mostra a hora do jogo), chafariz de dois andares e pedra portuguesa.' },
+  'estadio': { pos: [G2.QX + 259, 22, 14], olha: [G2.QX + 259, 0, -37], hora: 14, d: 'Estádio Queres: gramado listrado com as linhas, gols, arquibancadas coloridas e torres de luz.' },
+  'estrada': { pos: [520, 3.2, 12], olha: [800, 2, -6], hora: 9, d: 'Estrada entre as cidades: asfalto com faixa amarela dupla, guard-rail, acostamento, postes, placas verdes, o Pão de Açúcar e florestas.' },
+  'fazenda': { pos: [600, 14, -34], olha: [645, 2, -130], hora: 9, d: 'Fazenda: terra arada, abóboras, celeiro vermelho, silo, fardos de feno e cerca de madeira.' },
+  'praia': { pos: [G2.QX + 150, 4, 404], olha: [G2.QX + 240, 9, 418], hora: 17, d: 'Praia de Queres City: areia com marolas, coqueiros, mar com ondas e o farol listrado.' },
+  'montanhas': { pos: [150, 60, -690], olha: [120, 120, -1080], hora: 10, d: 'Montanhas ao norte: grama embaixo, rocha nos barrancos, neve no alto, pinheiros nas encostas.' },
+  'noite': { pos: [6, 2.2, 62], olha: [-2, 9, -70], hora: 21, d: 'Centro de Bento City à noite: janelas e vitrines acesas, postes acesos.' },
+  'lua': { pos: [G2.MX + 34, 9, G2.MZ + 62], olha: [G2.MX, 2, G2.MZ], hora: 12, d: 'Base da Lua: chão de regolito com crateras pequenas, domos de painéis, pedras e montanhas ao fundo, a Terra no céu.' },
+  'cratera': { pos: [G2.MX - 300, 18, G2.MZ + 82], olha: [G2.MX - 300, -18, G2.MZ + 10], hora: 12, d: 'Cratera Gigante da Lua com a porta secreta no fundo (anel de luz azul).' },
+  'lunopolis': { pos: [G2.UX + 6, 2.2, 62], olha: [G2.UX - 2, 9, -70], hora: 12, d: 'Rua de Lunópolis: fachadas futuristas com janelas redondas e neon, piso de metal, faixas azuis que brilham.' },
+  'lunopolis-alto': { pos: [G2.UX + 210, 105, 250], olha: [G2.UX, 0, 0], hora: 12, d: 'Lunópolis do alto: a caverna com o sol artificial, cristais na parede, cogumelos gigantes e a cidade.' },
+  'obra': { pos: [G2.QX - 84, 11, 228], olha: [G2.QX - 114, 9, 176], hora: 10, d: 'Canteiro de obras de Queres City de perto: tapume com placas e faixa de aviso, guindaste amarelo de treliça, andares do prédio em obra, paletes de tijolos e terra batida.' },
+  'portal': { pos: [846, 4.5, 15], olha: [871, 7, 0], hora: 9, d: 'Portal de boas-vindas de Queres City de perto: colunas e viga de tijolo aparente, placa "BEM-VINDO A QUERES CITY", estrada e acostamento de terra.' },
+  'pier': { pos: [124.5, 2.6, 436], olha: [120, 0.2, 500], hora: 11, d: 'Píer de madeira (tábuas do deck) entrando no mar, com a areia e as ondas.' },
+  'caverna': { pos: [G2.UX + 455, 22, 60], olha: [G2.UX + 560, 34, -10], hora: 12, d: 'Parede da caverna de Lunópolis de perto: rocha com veios de cristal que brilham, pedras grandes no chão de rocha e cristais coloridos.' },
+  'aeroporto': { pos: [-468, 7, -92], olha: [-500, 6, -125], hora: 10, d: 'Hangar do aeroporto de perto: chapa ondulada de metal, pátio de concreto e a pista.' },
+};
+function iniciarFotos(nome) {
+  const c = CENAS_FOTOS[nome] || CENAS_FOTOS['bento-rua'];
+  startGame('offline');
+  for (const id of ['#hud', '#touch', '#toasts', '#menu']) { const el = $(id); if (el) el.style.display = 'none'; }
+  world.daySpeed = 0; world.time = c.hora;
+  const [x, , z] = c.olha;
+  player.pos.set(x, world.groundAt(x, z, 400), z); player.char.root.visible = false;
+  fotoCam = c;
+  let quadros = 0;
+  const conta = () => { if (++quadros > 4) window.__fotos.pronto = true; else requestAnimationFrame(conta); };
+  requestAnimationFrame(conta);
+}
+window.__fotos = { cenas: Object.keys(CENAS_FOTOS), descricoes: Object.fromEntries(Object.entries(CENAS_FOTOS).map(([k, c]) => [k, c.d])), pronto: false };
+if (FOTOS) iniciarFotos(FOTOS);
 
 requestAnimationFrame(frame);
 window.__game = { G, world, player, vehicles, props, peds, jobs, startGame, net, renderer, scene, camera, modes };

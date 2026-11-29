@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { canvasTexture, dist2, clamp } from './util.js';
 import { TrafficAI } from './vehicles.js';
-import { BEACH_Z } from './world.js';
+import { BEACH_Z, CITIES, zoneOf } from './world.js';
 import { PERKS } from './levels.js';
 
 // Aviso anônimo para a medição do queres.games (nunca dá erro; sem o site, não faz nada). Ver CLAUDE.md.
@@ -21,7 +21,26 @@ export const JOBS = {
   mining: { name: 'Minerador Lunar', place: 'mining', icon: '💎', space: true, desc: 'Pegue cristais no campo de cristais e jogue na refinaria. Paga em ⭐ Estrelas.' },
   spacedelivery: { name: 'Correio Espacial', place: 'spacedelivery', icon: '🛰️', space: true, desc: 'Entregue caixas de suprimentos nos domos dos moradores da Lua. Paga em ⭐.' },
   repair: { name: 'Técnico de Antenas', place: 'repair', icon: '📡', space: true, desc: 'Visite as antenas com defeito e conserte (fique perto alguns segundos). Paga em ⭐.' },
+  // Queres City e o campo (pagam em $)
+  bus: { name: 'Motorista de Ônibus', place: 'bus', icon: '🚌', city: 'queres', desc: 'Dirija o ônibus de Queres City: pare em cada ponto marcado até os passageiros subirem e depois volte ao terminal.' },
+  mail: { name: 'Carteiro', place: 'post', icon: '📬', city: 'queres', desc: 'Pegue as cartas nos Correios e entregue nas caixas de correio das casas de Queres City (chegue perto da caixinha).' },
+  icecream: { name: 'Sorveteiro', place: 'icecream', icon: '🍦', city: 'queres', desc: 'Dirija o caminhão de sorvete até as crianças que acenam e pare pertinho delas.' },
+  builder: { name: 'Construtor', place: 'construction', icon: '🏗️', city: 'queres', desc: 'Leve os tijolos do depósito até o prédio em obras. A cada 4 tijolos o prédio ganha um andar novo!' },
+  gardener: { name: 'Jardineiro', place: 'flowers', icon: '🌻', city: 'queres', desc: 'Regue os canteiros murchos de Queres City com a mangueira (segure o botão de ação 💧) até as flores abrirem.' },
+  farmer: { name: 'Fazendeiro', place: 'farm', icon: '🚜', city: 'campo', desc: 'Colha as abóboras da plantação, jogue na caçamba da picape e leve até o Mercado de Queres City.' },
+  // Lunópolis, a cidade embaixo da Lua (pagam em ⭐)
+  mushroom: { name: 'Fazendeiro de Cogumelos', place: 'mushfarm', icon: '🍄', space: true, under: true, desc: 'Colha os cogumelos que brilham, jogue na traseira do rover e leve até a Lanchonete Espacial. Paga em ⭐.' },
+  electrician: { name: 'Eletricista', place: 'power', icon: '💡', space: true, under: true, desc: 'Postes queimaram em Lunópolis! Vá até cada um e fique perto até consertar. Paga em ⭐.' },
+  robots: { name: 'Mecânico de Robôs', place: 'robotshop', icon: '🤖', space: true, under: true, desc: 'Pegue o robô quebrado (F), coloque na traseira do rover e leve até a Oficina de Robôs. Paga em ⭐.' },
+  gems: { name: 'Caçador de Gemas', place: 'gemmine', icon: '💠', space: true, under: true, desc: 'Pegue as gemas da Mina e leve até o Laboratório (ou jogue na traseira do rover). Paga em ⭐.' },
+  lunarbus: { name: 'Motorista do Ônibus Lunar', place: 'ubus', icon: '🚐', space: true, under: true, desc: 'Leve os moradores de Lunópolis: pare em cada ponto marcado e volte à estação. Paga em ⭐.' },
+  lunch: { name: 'Entregador de Lanche Espacial', place: 'lunch', icon: '🍔', space: true, under: true, desc: 'Leve o lanche até a casa-cápsula marcada antes de esfriar. Paga em ⭐.' },
   spacemission: { name: 'Missão Espacial', place: 'rocket', icon: '🚀', hidden: true, desc: 'Abasteça o foguete com 3 barris de combustível para viajar até a Lua.' },
+  // missões (uma vez só, com prêmio)
+  corrida: { name: 'Corrida da Estrada', place: 'cityhall', icon: '🏁', hidden: true, mission: true, desc: 'Pegue o esportivo, passe por todos os anéis até Bento City e volte para a Prefeitura de Queres City antes do tempo acabar.', premio: 'Esportivo de presente + $600' },
+  gol: { name: 'Gol de Placa', place: 'stadium', icon: '⚽', hidden: true, mission: true, desc: 'No Estádio Queres, faça 3 gols antes do tempo acabar: encoste correndo na bola ou pegue (F) e arremesse (G) no gol.', premio: '$400 + Medalha de Ouro' },
+  tesouro: { name: 'Caça ao Tesouro', place: 'cityhall', icon: '🗝️', hidden: true, mission: true, desc: 'Ache as 5 chaves douradas escondidas em Queres City (siga as pistas) e abra o baú do tesouro no farol.', premio: '$1000 + 20 ⭐' },
+  secreta: { name: 'Missão Secreta: o Sinal da Lua', place: 'secretSignal', icon: '🕵️', hidden: true, mission: true, space: true, desc: 'Um sinal estranho vem de baixo do chão da Lua. Ache os 3 cristais-chave no fundo das crateras e abra a porta da Cratera Gigante.', premio: 'Lunópolis + 50 ⭐' },
 };
 
 // ---------- Marker (beam + ring) ----------
@@ -517,7 +536,7 @@ class HeliRescueJob extends Job {
     let x, z, y;
     if (Math.random() < 0.4) { x = -300 + Math.random() * 600; z = BEACH_Z + 20 + Math.random() * 30; y = 0; }
     else {
-      const tall = W.buildings.filter((b) => b.h > 12 && b.h < 70 && b.x1 - b.x0 > 12);
+      const tall = W.buildings.filter((b) => b.zone === 'earth' && b.h > 12 && b.h < 70 && b.x1 - b.x0 > 12);
       const b = tall[Math.floor(Math.random() * tall.length)];
       x = (b.x0 + b.x1) / 2; z = (b.z0 + b.z1) / 2; y = b.h;
     }
@@ -676,7 +695,528 @@ class FisherJob extends Job {
   end() { super.end(); this.bob.removeFromParent(); if (this.fish?.alive) this.g.props.remove(this.fish); }
 }
 
-const CLASSES = { pilot: PilotJob, helirescue: HeliRescueJob, paramedic: ParamedicJob, police: PoliceJob, fisher: FisherJob, pizza: PizzaJob, taxi: TaxiJob, garbage: GarbageJob, moving: MovingJob, fire: FireJob, mining: MiningJob, spacedelivery: SpaceDeliveryJob, repair: RepairJob, spacemission: SpaceMissionJob };
+
+// ================================================================ Queres City, campo e Lunópolis
+// Pagamento: em $ na Terra, em ⭐ em Lunópolis
+function recompensa(job, dinheiro, estrelas, motivo) { if (job.def.space) job.g.payStars(estrelas, motivo); else job.g.pay(dinheiro, motivo); }
+const casasDa = (W, cidade) => W.cityHouses[cidade] || W.houses;
+
+// Ônibus (Queres City e Lunópolis): passa por 4 pontos parando em cada um e volta ao terminal
+class RouteJob extends Job {
+  paradas() { return this.def.under ? this.g.world.paradasSub : this.g.world.paradasQueres; }
+  start() { this.vehicle = this.g.spawnJobVehicle('bus', this.loc().spawn); if (this.perk()) this.vehicle.boost = 1.35; this.round(); }
+  round() {
+    const livres = [...this.paradas()]; let cur = this.loc().spawn; this.rota = [];
+    for (let k = 0; k < 4 && livres.length; k++) {
+      livres.sort((a, b) => dist2(a.x, a.z, cur.x, cur.z) - dist2(b.x, b.z, cur.x, cur.z));
+      const nx = livres.splice(Math.floor(Math.random() * Math.min(2, livres.length)), 1)[0]; this.rota.push(nx); cur = nx;
+    }
+    this.i = 0; this.espera = 0; this.state = 'rota'; this.timer = 170;
+    this.g.toast(`Nova linha: ${this.rota.length} pontos de ônibus 🚏`);
+  }
+  update(dt, t) {
+    super.update(dt, t);
+    const p = this.g.player, v = this.vehicle;
+    if (this.state === 'rota') {
+      this.timer -= dt;
+      const s = this.rota[this.i]; this.setTarget(s);
+      if (p.vehicle !== v) { this.objective = 'Entre no ônibus (E)'; return; }
+      if (dist2(v.pos.x, v.pos.z, s.x, s.z) < 9 && Math.abs(v.speed()) < 2.5) {
+        this.espera += dt; this.objective = `Passageiros subindo... ${Math.max(0, Math.ceil(2 - this.espera))}`;
+        if (this.espera > 2) {
+          this.i++; this.espera = 0; this.g.sfx.door();
+          if (this.i >= this.rota.length) { this.state = 'volta'; this.g.toast('Linha completa! Volte ao terminal.'); }
+        }
+      } else { this.espera = 0; this.objective = `Pare no ponto de ônibus marcado (${this.i + 1}/${this.rota.length})`; }
+    } else {
+      const z = this.loc().spawn; this.setTarget(z);
+      this.objective = this.def.under ? 'Volte com o ônibus para a estação' : 'Volte com o ônibus para o terminal';
+      if (p.vehicle === v && dist2(v.pos.x, v.pos.z, z.x, z.z) < 22) {
+        const bonus = Math.max(0, this.timer);
+        recompensa(this, Math.round(220 + bonus * 1.2), this.timer > 0 ? 12 : 7, this.timer > 0 ? 'Viagem no horário! 🚌' : 'Viagem concluída (atrasada)');
+        this.g.stats(this.def.under ? 'viagensLunares' : 'viagensOnibus'); this.round();
+      }
+    }
+  }
+}
+
+// Carteiro: 3 cartas por rodada, entregues nas caixinhas de correio das casas de Queres City
+class MailJob extends Job {
+  start() { this.vehicle = this.g.spawnJobVehicle('scooter', this.loc().spawn); if (this.perk()) this.vehicle.boost = 1.4; this.state = 'pegar'; }
+  update(dt, t) {
+    super.update(dt, t);
+    const p = this.g.player, z = this.loc().zone;
+    if (this.state === 'pegar') {
+      this.setTarget(z); this.timer = null;
+      this.objective = 'Pegue as cartas nos Correios';
+      if (this.near(p.pos, z, 6)) {
+        const H = casasDa(this.g.world, 'queres').filter((h) => h.caixa);
+        this.casas = []; for (let k = 0; k < 3; k++) { let h; for (let i = 0; i < 40; i++) { h = H[Math.floor(Math.random() * H.length)]; if (!this.casas.includes(h)) break; } this.casas.push(h); }
+        this.i = 0; this.timer = 120; this.state = 'entregar';
+        this.g.toast('3 cartas na bolsa! Entregue nas caixas de correio 📬'); this.g.sfx.grab();
+      }
+      return;
+    }
+    this.timer -= dt;
+    const h = this.casas[this.i], c = h.caixa;
+    this.setTarget(c);
+    this.objective = `Leve a carta até a caixa de correio marcada (${this.i}/3)`;
+    if (dist2(p.pos.x, p.pos.z, c.x, c.z) < 3.2) {
+      this.i++; this.g.sfx.coin(); this.g.toast(`Carta entregue! (${this.i}/3) ✉️`);
+      if (this.i >= 3) { this.g.pay(Math.round(150 + Math.max(0, this.timer) * 1.4), this.timer > 0 ? 'Cartas entregues no prazo! 📬' : 'Cartas entregues (atrasadas)'); this.g.stats('cartas'); this.state = 'pegar'; }
+    }
+  }
+}
+
+// Sorveteiro: crianças acenando pela cidade; pare o caminhão perto de cada uma
+class IceCreamJob extends Job {
+  start() { this.vehicle = this.g.spawnJobVehicle('icecream', this.loc().spawn); if (this.perk()) this.vehicle.boost = 1.4; this.kids = []; this.round(); }
+  round() {
+    this.limpar();
+    const p = this.g.player, W = this.g.world;
+    for (let k = 0; k < 4; k++) {
+      let pt; for (let i = 0; i < 80; i++) { pt = W.randomSidewalk(Math.random, CITIES.queres); const d = dist2(pt.x, pt.z, p.pos.x, p.pos.z); if (d > 40 && d < 260) break; }
+      const npc = this.g.peds.spawnStatic(pt.x, pt.z);
+      const placa = this.g.labelSprite ? this.g.labelSprite('🍦 Quero!', '#ec407a') : null;
+      if (placa) { placa.scale.set(3.2, 0.8, 1); this.g.scene.add(placa); }
+      this.kids.push({ npc, placa, feito: false });
+    }
+    this.timer = 150;
+    this.g.toast('Crianças querendo sorvete! 🍦');
+  }
+  limpar() { for (const k of this.kids || []) { if (k.npc) this.g.peds.remove(k.npc); k.placa?.removeFromParent(); } this.kids = []; }
+  update(dt, t) {
+    super.update(dt, t);
+    const p = this.g.player, v = this.vehicle;
+    this.timer -= dt;
+    const falta = this.kids.filter((k) => !k.feito);
+    for (const k of falta) { const a = k.npc.actor; if (k.placa) k.placa.position.set(a.pos.x, a.pos.y + 3, a.pos.z); }
+    if (!falta.length) { this.round(); return; }
+    let alvo = falta[0], bd = 1e9; for (const k of falta) { const d = dist2(k.npc.actor.pos.x, k.npc.actor.pos.z, v.pos.x, v.pos.z); if (d < bd) { bd = d; alvo = k; } }
+    const a = alvo.npc.actor; this.setTarget({ x: a.pos.x, z: a.pos.z });
+    this.objective = p.vehicle === v ? `Pare o caminhão perto da criança (${4 - falta.length}/4)` : 'Entre no caminhão de sorvete (E)';
+    if (p.vehicle === v && bd < 8 && Math.abs(v.speed()) < 3) {
+      alvo.feito = true; alvo.placa?.removeFromParent(); alvo.placa = null; this.g.sfx.coin();
+      const n = alvo.npc; n.wave = false; setTimeout(() => this.g.peds.remove(n), 2500); alvo.npc = null;
+      this.g.pay(this.timer > 0 ? 45 : 25, 'Sorvete entregue! 🍦'); this.g.stats('sorvetes');
+    }
+  }
+  end() { super.end(); this.limpar(); }
+}
+
+// Construtor: tijolos do depósito até a obra; 4 tijolos = 1 andar novo no prédio
+class BuildJob extends CarryJob {
+  start() { this.round(); }
+  round() {
+    const d = this.g.world.locations.deposito;
+    this.items = this.spawnAround('brick', d.x, d.z, 4, 2.5);
+    this.total = 4; this.done = 0;
+    this.g.toast('Tijolos chegaram no depósito! Leve até a obra 🧱');
+  }
+  update(dt, t) {
+    super.update(dt, t);
+    const p = this.g.player, alvo = this.g.world.locations.obraEntrega, obra = this.g.world.obra;
+    if (this.perk()) this.magnet(this.items, alvo, 12);
+    for (const it of this.items) if (it.alive && dist2(it.pos.x, it.pos.z, alvo.x, alvo.z) < 4.5) { this.g.props.remove(it); this.done++; this.g.sfx.grab(); }
+    const holding = this.items.includes(p.held);
+    const it = holding ? null : this.nearestItem(this.items, p.pos);
+    this.setTarget(holding || !it ? alvo : { x: it.pos.x, z: it.pos.z });
+    this.objective = holding ? `Leve os tijolos até a obra (${this.done}/4)` : `Pegue os tijolos (F) no depósito (${this.done}/4)`;
+    if (this.done >= this.total) {
+      if (obra.prontos < obra.andares.length) { obra.andares[obra.prontos].visible = true; obra.prontos++; }
+      this.g.celebrate?.();
+      if (obra.prontos >= obra.andares.length) {
+        this.g.pay(420, 'Prédio pronto! A cidade cresceu 🏢'); this.g.stats('andares');
+        for (let k = 2; k < obra.andares.length; k++) obra.andares[k].visible = false; obra.prontos = 2;
+        this.g.toast('Começou uma obra nova!');
+      } else { this.g.pay(140, `Andar ${obra.prontos} pronto! 🏗️`); this.g.stats('andares'); }
+      this.round();
+    }
+  }
+}
+
+// Jardineiro: 3 canteiros murchos por vez; a água da mangueira faz as flores abrirem
+class GardenJob extends Job {
+  start() { this.round(); }
+  round() {
+    const C = [...this.g.world.canteiros].sort(() => Math.random() - 0.5);
+    this.alvos = C.slice(0, 3);
+    for (const c of this.alvos) { c.agua = 0; this.pintar(c); }
+    this.g.toast('3 canteiros estão murchos! Pegue a mangueira 🌻');
+  }
+  pintar(c) {
+    const k = Math.min(1, c.agua / 100);
+    for (const f of c.flores) { f.scale.setScalar(0.45 + k * 0.75); f.children[1].material.color.copy(murcha).lerp(f.userData.cor, k); }
+  }
+  canSpray() { return true; }
+  waterHit(x, y, z) {
+    for (const c of this.alvos) {
+      if (c.agua >= 100) continue;
+      if (Math.abs(c.x - x) < 2.4 && Math.abs(c.z - z) < 2.4 && y < 2.2) { c.agua += this.perk() ? 2.4 : 0.8; this.pintar(c); return true; }
+    }
+    return false;
+  }
+  update(dt, t) {
+    super.update(dt, t);
+    const p = this.g.player;
+    for (const c of this.alvos) if (c.agua >= 100 && !c.pago) { c.pago = true; this.g.sfx.success(); this.g.pay(75, 'As flores abriram! 🌸'); this.g.stats('jardins'); }
+    const falta = this.alvos.filter((c) => c.agua < 100);
+    if (!falta.length) { for (const c of this.alvos) c.pago = false; this.round(); return; }
+    let alvo = falta[0], bd = 1e9; for (const c of falta) { const d = dist2(c.x, c.z, p.pos.x, p.pos.z); if (d < bd) { bd = d; alvo = c; } }
+    this.setTarget(alvo);
+    this.objective = bd < 9 ? `Segure o clique (ou 💧) apontando para o canteiro: ${Math.round(alvo.agua)}%` : `Vá até o canteiro murcho (${3 - falta.length}/3)`;
+  }
+  end() { super.end(); for (const c of this.g.world.canteiros) { c.agua = 100; c.pago = false; this.pintar(c); } }
+}
+const murcha = new THREE.Color(0x8d6e63);
+
+// Fazendeiro: abóboras da plantação na caçamba da picape, depois para o Mercado de Queres City
+class FarmJob extends CarryJob {
+  start() { this.vehicle = this.g.spawnJobVehicle('pickup', this.loc().spawn); this.round(); }
+  round() {
+    const f = this.g.world.locations.farmField;
+    this.items = this.spawnAround('pumpkin', f.x, f.z, 6, 30);
+    this.total = this.items.length; this.done = 0; this.state = 'colher';
+    this.g.toast('As abóboras estão no ponto! Colha todas 🎃');
+  }
+  update(dt, t) {
+    super.update(dt, t);
+    const p = this.g.player, v = this.vehicle;
+    if (this.state === 'colher') {
+      this.done += this.intoTruck(this.items, v);
+      this.showRear(v);
+      const holding = this.items.includes(p.held);
+      const it = holding ? null : this.nearestItem(this.items, p.pos);
+      this.setTarget(holding ? v.rearPoint() : it ? { x: it.pos.x, z: it.pos.z } : null);
+      this.objective = `Jogue as abóboras na caçamba da picape (${this.done}/${this.total})`;
+      if (this.done >= this.total) { this.state = 'vender'; this.g.toast('Caçamba cheia! Leve ao Mercado de Queres City 🛒'); }
+    } else {
+      if (this.truckMarker) this.truckMarker.visible = false;
+      const m = this.g.world.locations.market.drop; this.setTarget(m);
+      this.objective = 'Leve a picape até o Mercado de Queres City';
+      if (dist2(v.pos.x, v.pos.z, m.x, m.z) < 16) { this.g.pay(300, 'Colheita vendida no mercado! 🎃'); this.g.stats('colheitas'); this.round(); }
+    }
+  }
+}
+
+// Cogumelos de Lunópolis: colher, jogar no rover e levar à Lanchonete Espacial
+class MushroomJob extends CarryJob {
+  start() { this.vehicle = this.g.spawnJobVehicle('rover', this.loc().spawn); this.round(); }
+  round() {
+    const f = this.g.world.locations.mushfarm.campo;
+    this.items = this.spawnAround('mushroom', f.x, f.z, 6, 18);
+    this.total = this.items.length; this.done = 0; this.state = 'colher';
+    this.g.toast('Cogumelos maduros! 🍄');
+  }
+  update(dt, t) {
+    super.update(dt, t);
+    const p = this.g.player, v = this.vehicle;
+    if (this.state === 'colher') {
+      this.done += this.intoTruck(this.items, v);
+      this.showRear(v);
+      const holding = this.items.includes(p.held);
+      const it = holding ? null : this.nearestItem(this.items, p.pos);
+      this.setTarget(holding ? v.rearPoint() : it ? { x: it.pos.x, z: it.pos.z } : null);
+      this.objective = `Jogue os cogumelos na traseira do rover (${this.done}/${this.total})`;
+      if (this.done >= this.total) { this.state = 'levar'; this.g.toast('Leve os cogumelos para a Lanchonete Espacial 🍔'); }
+    } else {
+      if (this.truckMarker) this.truckMarker.visible = false;
+      const z = this.g.world.locations.lunch.spawn; this.setTarget(z);
+      this.objective = 'Leve o rover até a Lanchonete Espacial';
+      if (dist2(v.pos.x, v.pos.z, z.x, z.z) < 18) { this.g.payStars(10, 'Cogumelos entregues! 🍄'); this.g.stats('cogumelos'); this.round(); }
+    }
+  }
+}
+
+// Eletricista de Lunópolis: 3 postes queimados (soltando faíscas), fique perto para consertar
+class ElectricianJob extends Job {
+  start() { this.faiscas = []; this.round(); }
+  round() {
+    const P = this.g.world.postes.under, p = this.g.player;
+    const perto = P.filter((q) => { const d = dist2(q[0], q[1], p.pos.x, p.pos.z); return d > 30 && d < 300; });
+    const lista = (perto.length >= 3 ? perto : P).slice().sort(() => Math.random() - 0.5).slice(0, 3);
+    this.list = lista.map(([x, z]) => ({ x, z })); this.i = 0; this.prog = 0;
+    this.g.toast('3 postes queimaram em Lunópolis! 💡');
+  }
+  update(dt, t) {
+    super.update(dt, t);
+    const a = this.list[this.i], p = this.g.player;
+    this.setTarget(a);
+    if (!this.faisca) {
+      fireTextures();
+      this.faisca = new THREE.Sprite(new THREE.SpriteMaterial({ map: fireTex, color: 0x80d8ff, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true }));
+      this.g.scene.add(this.faisca);
+    }
+    this.faisca.position.set(a.x, 6.2, a.z); const sc = Math.floor(t * 10) % 3 === 0 ? 1.6 : 0.6; this.faisca.scale.set(sc, sc, 1);
+    const close = !p.vehicle && dist2(p.pos.x, p.pos.z, a.x, a.z) < 4.5;
+    if (close) this.prog += dt; else this.prog = Math.max(0, this.prog - dt);
+    const need = this.perk() ? 1 : 3;
+    this.objective = close ? `Consertando o poste... ${Math.min(100, Math.round(this.prog / need * 100))}%` : `Vá até o poste que solta faíscas, a pé (${this.i}/3)`;
+    if (this.prog >= need) {
+      this.g.sfx.success(); this.i++; this.prog = 0;
+      if (this.i >= 3) { this.g.payStars(9, 'Lunópolis iluminada de novo! 💡'); this.g.stats('lampadas'); this.round(); }
+    }
+  }
+  end() { super.end(); this.faisca?.removeFromParent(); }
+}
+
+// Mecânico de Robôs: robô quebrado na rua → traseira do rover → Oficina de Robôs
+class RobotJob extends ParamedicJob {
+  start() { this.vehicle = this.g.spawnJobVehicle('rover', this.loc().spawn); if (this.perk()) this.vehicle.boost = 1.4; this.next(); }
+  next() {
+    const p = this.g.player;
+    let pt; for (let i = 0; i < 100; i++) { pt = this.g.world.randomSidewalk(Math.random, CITIES.under); const d = dist2(pt.x, pt.z, p.pos.x, p.pos.z); if (d > 60 && d < 260) break; }
+    this.npc = this.g.peds.spawnStatic(pt.x, pt.z, { shirt: 0x90a4ae, pants: 0x607d8b, skin: 0xb0bec5, hat: 'none', suit: 'robot' }); this.npc.wave = false;
+    this.npc.actor.noGetUp = true; this.npc.actor.knock(0, 2, 0, 2);
+    this.state = 'find'; this.timer = 100;
+    this.g.toast('🤖 Um robô quebrou na rua!');
+  }
+  update(dt, t) {
+    Job.prototype.update.call(this, dt, t);
+    const p = this.g.player, v = this.vehicle, z = this.loc().spawn;
+    this.timer -= dt;
+    if (this.state === 'find') {
+      const a = this.npc.actor;
+      this.showRear(v);
+      const holding = p.held === a;
+      this.setTarget(holding ? v.rearPoint() : { x: a.pos.x, z: a.pos.z });
+      this.objective = holding ? 'Coloque o robô na traseira do rover' : 'Vá até o robô quebrado e pegue (F)';
+      const r = v.rearPoint();
+      if (dist2(a.pos.x, a.pos.z, r.x, r.z) < 3.4) {
+        if (p.held === a) p.held = null;
+        this.g.peds.remove(this.npc); this.npc = null; this.state = 'drive'; this.g.sfx.door();
+        if (this.truckMarker) this.truckMarker.visible = false;
+        this.g.toast('Robô no rover! Leve à Oficina 🔧');
+      }
+    } else {
+      this.setTarget(z);
+      this.objective = 'Leve o rover até a Oficina de Robôs';
+      if (dist2(v.pos.x, v.pos.z, z.x, z.z) < 18) { this.g.payStars(this.timer > 0 ? 10 : 6, this.timer > 0 ? 'Robô consertado! 🤖' : 'Robô consertado (demorou...)'); this.g.stats('robos'); this.next(); }
+    }
+  }
+}
+
+// Caçador de Gemas: da Mina até o Laboratório (ou jogue no rover)
+class GemJob extends CarryJob {
+  start() { this.vehicle = this.g.spawnJobVehicle('rover', this.loc().spawn); this.round(); }
+  round() {
+    const f = this.g.world.locations.gemmine.campo;
+    this.items = this.spawnAround('gem', f.x, f.z, 6, 18);
+    this.total = this.items.length; this.done = 0;
+    this.g.toast('Gemas novas na mina! 💠');
+  }
+  update(dt, t) {
+    super.update(dt, t);
+    const p = this.g.player, lab = this.g.world.locations.lab.zone;
+    if (this.perk()) this.magnet(this.items, lab, 15);
+    for (const it of this.items) if (it.alive && dist2(it.pos.x, it.pos.z, lab.x, lab.z) < 4.5) { this.g.props.remove(it); this.done++; this.g.sfx.coin(); }
+    this.done += this.intoTruck(this.items, this.vehicle);
+    this.showRear(this.vehicle);
+    const holding = this.items.includes(p.held);
+    const it = holding ? null : this.nearestItem(this.items, p.pos);
+    this.setTarget(holding || !it ? lab : { x: it.pos.x, z: it.pos.z });
+    this.objective = `Leve as gemas ao Laboratório ou jogue na traseira do rover (${this.done}/${this.total})`;
+    if (this.done >= this.total) { this.g.payStars(12, 'Gemas no laboratório! 💠'); this.g.stats('gemas'); this.round(); }
+  }
+}
+
+// Lanche espacial: igual à pizza, para as casas-cápsula de Lunópolis
+class LunchJob extends Job {
+  start() { this.vehicle = this.g.spawnJobVehicle('rover', this.loc().spawn); this.state = 'pegar'; this.lanche = null; }
+  update(dt, t) {
+    super.update(dt, t);
+    const p = this.g.player, z = this.loc().zone;
+    if (this.state === 'pegar') {
+      this.setTarget(z); this.timer = null;
+      this.objective = 'Pegue o lanche na Lanchonete Espacial';
+      if (this.near(p.pos, z, 5)) {
+        this.lanche = this.g.props.spawn('lunch', z.x, 1.5, z.z, 'job');
+        if (!p.held && !p.vehicle) p.grab(this.lanche);
+        const H = casasDa(this.g.world, 'under'); this.casa = H[Math.floor(Math.random() * H.length)];
+        this.timer = Math.round(clamp(dist2(z.x, z.z, this.casa.x, this.casa.z) / 6 + 25, 40, 110));
+        this.state = 'entregar'; this.g.toast('Lanche quentinho! Entregue na casa marcada 🍔');
+      }
+      return;
+    }
+    this.timer -= dt; this.setTarget(this.casa);
+    if (!this.lanche?.alive) { this.state = 'pegar'; return; }
+    this.objective = p.held === this.lanche ? 'Leve o lanche até a porta da casa marcada' : 'Pegue o lanche (F) e leve até a casa';
+    if (this.near(this.lanche.pos, this.casa, 3.8)) {
+      this.g.props.remove(this.lanche); this.lanche = null;
+      this.g.payStars(this.timer > 0 ? 6 : 3, this.timer > 0 ? 'Lanche entregue quentinho! 🍔' : 'Lanche entregue frio...');
+      this.g.stats('lanches'); this.state = 'pegar';
+    }
+  }
+  end() { super.end(); if (this.lanche?.alive) this.g.props.remove(this.lanche); }
+}
+
+// ================================================================ missões (uma vez só, com prêmio)
+const anelMat = () => new THREE.MeshBasicMaterial({ color: 0xffeb3b, transparent: true, opacity: 0.8, side: THREE.DoubleSide });
+// Corrida da Estrada: de Queres City até Bento City e de volta, passando pelos anéis
+class RaceMission extends Job {
+  start() {
+    const W = this.g.world, ch = W.locations.cityhall;
+    // o esportivo espera na rua ao norte da Prefeitura, virado para Bento City (oeste)
+    this.vehicle = this.g.spawnJobVehicle('sport', { x: ch.x, z: -3.5, ry: -Math.PI / 2 });
+    const pts = [[888, 0], [630, 0], [372, 0], [0, 0], [-222, 0], [0, 0], [372, 0], [630, 0], [888, 0], [ch.x, 0]];
+    this.aneis = pts.map(([x, z]) => {
+      const m = new THREE.Mesh(new THREE.TorusGeometry(6, 0.5, 8, 32), anelMat());
+      m.position.set(x, 4, z); m.rotation.y = Math.PI / 2; this.g.scene.add(m); return m;
+    });
+    this.i = 0; this.timer = 190;
+    this.g.toast('Corrida! Passe pelos anéis até Bento City e volte 🏁');
+  }
+  update(dt, t) {
+    super.update(dt, t);
+    const p = this.g.player, v = this.vehicle, a = this.aneis[this.i];
+    this.timer -= dt;
+    a.material.color.set(0x00e676);
+    this.setTarget({ x: a.position.x, z: a.position.z });
+    this.objective = p.vehicle === v ? `Passe pelo anel verde (${this.i}/${this.aneis.length})` : 'Entre no esportivo (E) e corra!';
+    if (p.vehicle === v && dist2(v.pos.x, v.pos.z, a.position.x, a.position.z) < 9) {
+      a.material.opacity = 0.15; a.material.color.set(0xffffff); this.i++; this.g.sfx.coin();
+      if (this.i >= this.aneis.length) { this.g.finishMission('corrida'); return; }
+    }
+    if (this.timer <= 0) { this.g.toast('O tempo acabou! Tente de novo na Prefeitura ⏱️'); this.g.sfx.fail(); this.g.jobs.quit(true); }
+  }
+  end() { super.end(); for (const a of this.aneis || []) a.removeFromParent(); if (this.vehicle && this.g.vehicles.includes(this.vehicle) && this.g.player.vehicle !== this.vehicle) this.g.removeVehicle(this.vehicle); }
+}
+
+// Gol de Placa: 3 gols no Estádio Queres
+class GoalMission extends Job {
+  start() {
+    const S = this.g.world.locations.stadium;
+    this.bolas = [-3, 0, 3].map((dz) => this.g.props.spawn('ball', S.x, 1.2, S.z + dz, 'job'));
+    this.gols = 0; this.timer = 120; this.S = S;
+    this.g.toast('Faça 3 gols! ⚽');
+  }
+  update(dt, t) {
+    super.update(dt, t);
+    const p = this.g.player, S = this.S;
+    this.timer -= dt;
+    for (const b of this.bolas) {
+      if (!b.alive) continue;
+      const dentro = S.goals.some((g) => (b.pos.x - g.x) * g.dir > 0 && (b.pos.x - g.x) * g.dir < 1.7 && Math.abs(b.pos.z - g.z) < 3.4 && b.pos.y < 2.6);
+      if (dentro) { this.gols++; this.g.props.remove(b); this.g.celebrate?.(); this.g.toast(`GOOOL! ⚽ (${this.gols}/3)`); }
+    }
+    const vivas = this.bolas.filter((b) => b.alive);
+    if (this.gols >= 3) { this.g.finishMission('gol'); return; }
+    if (!vivas.length) this.bolas.push(this.g.props.spawn('ball', S.x, 1.2, S.z, 'job'));
+    let alvo = vivas[0], bd = 1e9; for (const b of vivas) { const d = dist2(b.pos.x, b.pos.z, p.pos.x, p.pos.z); if (d < bd) { bd = d; alvo = b; } }
+    const segurando = vivas.includes(p.held);
+    this.setTarget(segurando || !alvo ? S.goals[p.pos.x > S.x ? 1 : 0] : { x: alvo.pos.x, z: alvo.pos.z });
+    this.objective = segurando ? `Arremesse (G) a bola no gol! (${this.gols}/3)` : `Corra até a bola e chute no gol (ou pegue com F) (${this.gols}/3)`;
+    if (this.timer <= 0) { this.g.toast('Fim de jogo! Tente de novo ⏱️'); this.g.sfx.fail(); this.g.jobs.quit(true); }
+  }
+  end() { super.end(); for (const b of this.bolas || []) if (b.alive) this.g.props.remove(b); }
+}
+
+// Caça ao Tesouro: 5 chaves douradas com pistas, e o baú no farol
+const PISTAS = [
+  ['museum', 0, 8, 'A 1ª chave está onde guardam coisas antigas: o Museu! 🏺'],
+  ['qpark', 10, 2, 'A 2ª chave está onde a roda gira lá no alto: a roda-gigante! 🎡'],
+  ['stadium', 8, 0, 'A 3ª chave está onde a torcida grita gol: o estádio! ⚽'],
+  ['market', 8, 20, 'A 4ª chave está onde vendem frutas e abóboras: o Mercado! 🛒'],
+  ['construction', -8, 18, 'A 5ª chave está onde o prédio cresce: a obra! 🏗️'],
+];
+class TreasureMission extends Job {
+  start() {
+    const L = this.g.world.locations;
+    this.chaves = PISTAS.map(([k, dx, dz, txt]) => {
+      const l = L[k]; const pos = { x: l.x + dx, z: l.z + dz };
+      const g = chaveDourada(); g.position.set(pos.x, 1.4, pos.z); g.visible = false; this.g.scene.add(g);
+      return { pos, txt, g };
+    });
+    this.i = 0; this.mostrar();
+  }
+  mostrar() {
+    if (this.i < this.chaves.length) { const c = this.chaves[this.i]; c.g.visible = true; this.g.toast(c.txt); }
+    else {
+      const f = this.g.world.locations.farol;
+      this.bau = bau(); this.bau.position.set(f.zone.x, 0.1, f.zone.z); this.g.scene.add(this.bau);
+      this.g.toast('Você tem as 5 chaves! O baú está no farol da praia 🗼');
+    }
+  }
+  update(dt, t) {
+    super.update(dt, t);
+    const p = this.g.player;
+    if (this.i < this.chaves.length) {
+      const c = this.chaves[this.i]; c.g.rotation.y = t * 2; c.g.position.y = 1.4 + Math.sin(t * 3) * 0.2;
+      this.setTarget(c.pos); this.objective = `Ache a chave dourada (${this.i}/5)`;
+      if (dist2(p.pos.x, p.pos.z, c.pos.x, c.pos.z) < 2.6 && Math.abs(p.pos.y - 1) < 3) { c.g.removeFromParent(); this.i++; this.g.sfx.success(); this.mostrar(); }
+      return;
+    }
+    const f = this.g.world.locations.farol.zone; this.setTarget(f);
+    this.objective = 'Leve as 5 chaves até o baú no farol da praia';
+    if (dist2(p.pos.x, p.pos.z, f.x, f.z) < 3) { this.bau.userData.tampa.rotation.x = -1.2; this.g.finishMission('tesouro'); }
+  }
+  end() { super.end(); for (const c of this.chaves || []) c.g.removeFromParent(); const b = this.bau; if (b) setTimeout(() => b.removeFromParent(), 4000); }
+}
+function chaveDourada() {
+  const ouro = new THREE.MeshStandardMaterial({ color: 0xffd54f, metalness: 0.9, roughness: 0.25, emissive: 0x8d6e00, emissiveIntensity: 0.5 });
+  const g = new THREE.Group();
+  const aro = new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.08, 8, 20), ouro); aro.position.y = 0.45; g.add(aro);
+  const haste = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.8, 0.1), ouro); haste.position.y = -0.1; g.add(haste);
+  const dente = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.1, 0.1), ouro); dente.position.set(0.12, -0.4, 0); g.add(dente);
+  return g;
+}
+function bau() {
+  const madeira = new THREE.MeshStandardMaterial({ color: 0x8d5a2b, roughness: 0.7 }), ouro = new THREE.MeshStandardMaterial({ color: 0xffd54f, metalness: 0.9, roughness: 0.3 });
+  const g = new THREE.Group();
+  const caixa = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.8, 0.9), madeira); caixa.position.y = 0.4; caixa.castShadow = true; g.add(caixa);
+  const piv = new THREE.Group(); piv.position.set(0, 0.8, -0.45); g.add(piv);
+  const tampa = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.3, 0.95), madeira); tampa.position.set(0, 0.15, 0.45); piv.add(tampa);
+  for (const x of [-0.5, 0.5]) { const f = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.85, 0.95), ouro); f.position.set(x, 0.42, 0); g.add(f); }
+  const moedas = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.6, 0.12, 16), ouro); moedas.position.y = 0.78; g.add(moedas);
+  g.userData.tampa = piv;
+  return g;
+}
+
+// Missão Secreta da Lua: 3 cristais-chave nas crateras e a porta da Cratera Gigante
+class SecretMission extends Job {
+  start() {
+    const W = this.g.world;
+    this.chaves = W.chavesLua.map((c) => {
+      const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.7), new THREE.MeshStandardMaterial({ color: 0x80ffff, emissive: 0x00e5ff, emissiveIntensity: 1.6, flatShading: true }));
+      m.scale.y = 1.7; m.position.set(c.x, c.y + 1.4, c.z); this.g.scene.add(m);
+      return { ...c, m, pega: false };
+    });
+    this.state = 'chaves';
+    this.g.toast('📡 O sinal mostra 3 cristais-chave no fundo das crateras!');
+  }
+  update(dt, t) {
+    super.update(dt, t);
+    const p = this.g.player, W = this.g.world;
+    if (this.state === 'chaves') {
+      const falta = this.chaves.filter((c) => !c.pega);
+      for (const c of falta) { c.m.rotation.y = t * 2; c.m.position.y = c.y + 1.4 + Math.sin(t * 3) * 0.25; }
+      let alvo = falta[0], bd = 1e9; for (const c of falta) { const d = dist2(c.x, c.z, p.pos.x, p.pos.z); if (d < bd) { bd = d; alvo = c; } }
+      this.setTarget({ x: alvo.x, z: alvo.z, y: alvo.y });
+      this.objective = `Desça nas crateras e pegue os cristais-chave (${3 - falta.length}/3)`;
+      if (bd < 2.8 && Math.abs(p.pos.y - alvo.y) < 3) {
+        alvo.pega = true; alvo.m.removeFromParent(); this.g.sfx.success();
+        if (falta.length === 1) { this.state = 'porta'; this.g.toast('Os 3 cristais brilham juntos! Vá até o fundo da Cratera Gigante 🕳️'); }
+        else this.g.toast(`Cristal-chave encontrado! (${4 - falta.length}/3) 💎`);
+      }
+      return;
+    }
+    const d = W.locations.elevatorMoon; this.setTarget(d);
+    const perto = dist2(p.pos.x, p.pos.z, d.x, d.z) < 9;
+    this.objective = perto ? 'Aperte E para encaixar os cristais na porta secreta' : 'Desça até o fundo da Cratera Gigante';
+    if (this.state === 'porta' && perto && !p.vehicle && this.g.input.pressed('KeyE')) {
+      this.state = 'abrindo'; W.portaSecreta.alvo = 1; this.g.sfx.fanfare?.();
+      this.g.toast('A porta secreta está abrindo... 😮');
+      setTimeout(() => this.g.finishMission('secreta'), 2500);
+    }
+  }
+  end() { super.end(); for (const c of this.chaves || []) c.m.removeFromParent(); }
+}
+
+const CLASSES = {
+  bus: RouteJob, lunarbus: RouteJob, mail: MailJob, icecream: IceCreamJob, builder: BuildJob, gardener: GardenJob, farmer: FarmJob,
+  mushroom: MushroomJob, electrician: ElectricianJob, robots: RobotJob, gems: GemJob, lunch: LunchJob,
+  corrida: RaceMission, gol: GoalMission, tesouro: TreasureMission, secreta: SecretMission,
+  pilot: PilotJob, helirescue: HeliRescueJob, paramedic: ParamedicJob, police: PoliceJob, fisher: FisherJob, pizza: PizzaJob, taxi: TaxiJob, garbage: GarbageJob, moving: MovingJob, fire: FireJob, mining: MiningJob, spacedelivery: SpaceDeliveryJob, repair: RepairJob, spacemission: SpaceMissionJob };
 
 export class JobManager {
   constructor(g) { this.g = g; this.current = null; }

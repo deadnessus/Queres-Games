@@ -158,3 +158,11 @@ label input { display: block; width: 100%; margin-top: 4px; padding: 10px 12px; 
 .conta-logada { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #eef6ff; border-radius: 12px; padding: 8px 12px; text-align: left; font-size: 15px; }
 .conta-logada b { color: #ff7043; }
 .conta-logada button { background: none; border: 0; color: #1976d2; font-weight: 700; text-decoration: underline; cursor: pointer; font-size: 14px; padding: 6px 0; }
+/* lista de empregos separada por lugar */
+.joblist h3.grupo { margin: 16px 0 4px; font-size: 16px; border-bottom: 1px solid rgba(255,255,255,.15); padding-bottom: 4px; }
+
+/* amigos online: botão no alto, lista e nome do amigo na seta */
+#online-pill { border: 0; color: #80deea; cursor: pointer; font-family: inherit; }
+#online-pill.seguindo { color: #ffeb3b; }
+.amigo .ico { font-size: 28px; }
+#compass-dist { white-space: nowrap; }
