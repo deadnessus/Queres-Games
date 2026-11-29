@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { Character, Actor, SKINS, HATS } from './character.js';
 import { bc, N } from './world.js';
+import { ITEMS } from './outfits.js';
 import { angLerp } from './util.js';
 
 const SHIRTS = [0xe53935, 0x1e88e5, 0x43a047, 0xfdd835, 0xfb8c00, 0x8e24aa, 0xffffff, 0x00acc1, 0xf06292, 0x795548, 0x9ccc65];
@@ -45,6 +46,19 @@ export class Pedestrians {
     for (let k = 0; k < count; k++) {
       const n = new Npc(scene, randomLook());
       n.cx = bc(Math.floor(Math.random() * N)); n.cz = bc(Math.floor(Math.random() * N));
+      n.s = Math.random() * PER; n.dir = Math.random() < 0.5 ? 1 : -1; n.walkSpeed = 1.3 + Math.random() * 0.8;
+      n.idle = 0;
+      const [x, z] = pathPos(n.cx, n.cz, n.s);
+      n.actor.pos.set(x, 0.15, z);
+      this.list.push(n);
+    }
+  }
+
+  // Mais pedestres andando em volta dos quarteirões de uma cidade (Queres City, Lunópolis)
+  povoar(city, count, lookFn = randomLook) {
+    for (let k = 0; k < count; k++) {
+      const n = new Npc(this.scene, lookFn());
+      n.cx = city.ox + bc(Math.floor(Math.random() * N)); n.cz = city.oz + bc(Math.floor(Math.random() * N));
       n.s = Math.random() * PER; n.dir = Math.random() < 0.5 ? 1 : -1; n.walkSpeed = 1.3 + Math.random() * 0.8;
       n.idle = 0;
       const [x, z] = pathPos(n.cx, n.cz, n.s);
@@ -111,4 +125,12 @@ export class Pedestrians {
       }
     }
   }
+}
+
+// Moradores de Lunópolis: muitos com trajes espaciais, de robô ou de alien
+const TRAJES = ['alien', 'robot', 'astronaut', 'miner', 'cosmic', 'captain'];
+export function lookLunar(r = Math.random) {
+  const l = randomLook(r);
+  if (r() < 0.7) { const t = TRAJES[Math.floor(r() * TRAJES.length)]; if (ITEMS[t]) l.suit = t; l.hat = 'none'; }
+  return l;
 }

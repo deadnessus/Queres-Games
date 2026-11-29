@@ -1,9 +1,9 @@
 {
-  "commit": "ee49c96",
-  "data_do_commit": "2026-11-18T00:41:54+00:00",
-  "branch": "claude/sandwich-box-open-world-game-b0ymc2",
+  "commit": "7f9fbae",
+  "data_do_commit": "2026-11-29T15:56:14+00:00",
+  "branch": "claude/bento-city-textures-expansion-ytytzx",
   "origem": "deadnessus/Bento-2",
-  "gravado_em": "2026-11-18T00:42:09.605Z",
+  "gravado_em": "2026-11-29T15:56:22.891Z",
   "eventos": [
     "jogo_iniciado",
     "emprego_iniciado",

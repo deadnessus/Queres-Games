@@ -18,6 +18,11 @@ export const PTYPES = {
   crystal: { name: 'Cristal lunar', r: 0.4, bounce: 0.3, fric: 4 },
   supply: { name: 'Caixa de suprimentos', r: 0.45, bounce: 0.25, fric: 4 },
   fuel: { name: 'Barril de combustível', r: 0.5, bounce: 0.25, fric: 3, roll: true },
+  brick: { name: 'Tijolos', r: 0.45, bounce: 0.1, fric: 6 },
+  pumpkin: { name: 'Abóbora', r: 0.45, bounce: 0.3, fric: 3, roll: true },
+  mushroom: { name: 'Cogumelo', r: 0.4, bounce: 0.35, fric: 4 },
+  gem: { name: 'Gema', r: 0.38, bounce: 0.3, fric: 4 },
+  lunch: { name: 'Lanche espacial', r: 0.35, bounce: 0.2, fric: 5 },
 };
 
 export function makePropMesh(type) {
@@ -55,6 +60,18 @@ export function makePropMesh(type) {
     case 'fuel': m = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 1, 14), M('fuel', 0xff6d00, { metalness: 0.3 })); {
       const s = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.15, 14), M('fuel2', 0x212121)); m.add(s); } break;
     case 'melon': m = new THREE.Mesh(new THREE.SphereGeometry(0.38, 14, 10), M('melon', 0x2e7d32)); m.scale.set(1.2, 1, 1); break;
+    case 'brick': {
+      // palete com tijolos
+      m = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.18, 0.9), M('palete', 0xa1887f));
+      for (let k = 0; k < 6; k++) { const t = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.22, 0.26), M('tijolo', 0xc0583c)); t.position.set(k % 2 ? 0.21 : -0.21, 0.2 + Math.floor(k / 2) * 0.23 - 0.1, (k % 3) * 0.02 - 0.02); m.add(t); }
+    } break;
+    case 'pumpkin': { m = new THREE.Mesh(new THREE.SphereGeometry(0.45, 14, 10), M('abobora', 0xf57c00, { roughness: 0.55 })); m.scale.set(1.15, 0.85, 1.15);
+      const c = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 0.22, 6), M('talo', 0x558b2f)); c.position.y = 0.45; m.add(c); } break;
+    case 'mushroom': { m = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.18, 0.5, 8), M('pe-cog', 0xf3e5f5));
+      const ch = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2), M('chapeu-cog', 0xce93d8, { emissive: 0x9c27b0, emissiveIntensity: 0.9 })); ch.position.y = 0.2; m.add(ch); } break;
+    case 'gem': m = new THREE.Mesh(new THREE.OctahedronGeometry(0.4), M('gema', 0x40c4ff, { emissive: 0x00b0ff, emissiveIntensity: 1.0, flatShading: true, metalness: 0.2 })); m.scale.y = 1.3; break;
+    case 'lunch': { m = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.32, 0.5), M('lanche', 0xeceff1, { metalness: 0.3 }));
+      const tampa = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.08, 0.52), M('lanche2', 0xad1457)); tampa.position.y = 0.18; m.add(tampa); } break;
   }
   m.castShadow = true;
   m.traverse((o) => { o.castShadow = true; });

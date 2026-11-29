@@ -11,6 +11,10 @@ export const STAT_JOB = {
   pizzas: 'pizza', corridas: 'taxi', lixo: 'garbage', mudancas: 'moving', incendios: 'fire',
   voos: 'pilot', resgates: 'helirescue', pacientes: 'paramedic', prisoes: 'police', peixes: 'fisher',
   cristais: 'mining', entregasEspaciais: 'spacedelivery', antenas: 'repair',
+  // Queres City e o campo
+  viagensOnibus: 'bus', cartas: 'mail', sorvetes: 'icecream', andares: 'builder', jardins: 'gardener', colheitas: 'farmer',
+  // Lunópolis
+  cogumelos: 'mushroom', lampadas: 'electrician', robos: 'robots', gemas: 'gems', viagensLunares: 'lunarbus', lanches: 'lunch',
 };
 
 // what one completed task is called, [singular, plural]
@@ -19,6 +23,9 @@ export const UNITS = {
   fire: ['incêndio', 'incêndios'], pilot: ['voo', 'voos'], helirescue: ['resgate', 'resgates'], paramedic: ['paciente', 'pacientes'],
   police: ['prisão', 'prisões'], fisher: ['peixe', 'peixes'], mining: ['carga', 'cargas'], spacedelivery: ['entrega', 'entregas'],
   repair: ['conserto', 'consertos'],
+  bus: ['viagem', 'viagens'], mail: ['rodada de cartas', 'rodadas de cartas'], icecream: ['sorvete', 'sorvetes'], builder: ['andar', 'andares'],
+  gardener: ['canteiro', 'canteiros'], farmer: ['colheita', 'colheitas'], mushroom: ['carga', 'cargas'], electrician: ['conserto', 'consertos'],
+  robots: ['robô', 'robôs'], gems: ['carga', 'cargas'], lunarbus: ['viagem', 'viagens'], lunch: ['entrega', 'entregas'],
 };
 
 // the better tool each career unlocks, and at which level
@@ -36,6 +43,18 @@ export const PERKS = {
   mining: { lvl: 2, name: 'Ímã de cristais', desc: 'Cristais perto do rover ou da refinaria são puxados sozinhos.' },
   spacedelivery: { lvl: 2, name: 'Jetpack espacial', desc: 'Durante o turno você entrega voando: segure Espaço no ar.' },
   repair: { lvl: 2, name: 'Chave turbo', desc: 'Conserta antenas em 1 segundo.' },
+  bus: { lvl: 2, name: 'Ônibus turbo', desc: 'O ônibus fica 35% mais rápido.' },
+  mail: { lvl: 2, name: 'Motoca turbo', desc: 'A motoca do carteiro fica 40% mais rápida.' },
+  icecream: { lvl: 2, name: 'Caminhão turbo', desc: 'O caminhão de sorvete fica 40% mais rápido.' },
+  builder: { lvl: 2, name: 'Ímã de tijolos', desc: 'Tijolos perto da obra são puxados sozinhos.' },
+  gardener: { lvl: 2, name: 'Mangueira forte', desc: 'Jato de água maior: rega 3x mais rápido.' },
+  farmer: { lvl: 2, name: 'Ímã de abóboras', desc: 'Abóboras perto da caçamba entram sozinhas.' },
+  mushroom: { lvl: 2, name: 'Ímã de cogumelos', desc: 'Cogumelos perto do rover entram sozinhos.' },
+  electrician: { lvl: 2, name: 'Alicate turbo', desc: 'Conserta os postes em 1 segundo.' },
+  robots: { lvl: 2, name: 'Rover turbo', desc: 'O rover da oficina fica 40% mais rápido.' },
+  gems: { lvl: 2, name: 'Ímã de gemas', desc: 'Gemas perto do rover ou do laboratório são puxadas sozinhas.' },
+  lunarbus: { lvl: 2, name: 'Ônibus turbo', desc: 'O ônibus lunar fica 35% mais rápido.' },
+  lunch: { lvl: 2, name: 'Jetpack de entrega', desc: 'Durante o turno você entrega voando: segure Espaço no ar.' },
 };
 
 export function levelOf(xp) {

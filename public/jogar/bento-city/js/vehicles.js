@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { clamp, wrapAngle, angLerp, canvasTexture } from './util.js';
-import { roadLine, N, EDGE } from './world.js';
+import { roadLine, N, EDGE, roadNode, highwayNode, CITIES } from './world.js';
 
 export const VTYPES = {
   sedan: { name: 'Sedã', len: 4.4, wid: 2.0, h: 1.55, max: 32, acc: 13, price: 600, style: 'car' },
@@ -26,6 +26,7 @@ export const VTYPES = {
   heli: { name: 'Helicóptero', len: 9, wid: 3, h: 3.2, max: 42, acc: 14, price: 9000, style: 'heli', color: 0x1e88e5, air: true },
   rescueheli: { name: 'Helicóptero de Resgate', len: 9, wid: 3, h: 3.2, max: 42, acc: 14, style: 'heli', color: 0xff6f00, air: true },
   jetski: { name: 'Jet Ski', len: 2.8, wid: 1.1, h: 1.0, max: 30, acc: 14, price: 1500, style: 'boat', color: 0xff4081 },
+  icecream: { name: 'Caminhão de Sorvete', len: 6.0, wid: 2.4, h: 2.9, max: 26, acc: 10, style: 'truck', color: 0xffffff, cargo: 0xf48fb1 },
 };
 export const CAR_COLORS = [0xe53935, 0x1e88e5, 0x43a047, 0xfdd835, 0xfb8c00, 0x8e24aa, 0x212121, 0xeceff1, 0x00acc1, 0x6d4c41, 0xf06292];
 
@@ -586,13 +587,14 @@ export class TrafficAI {
     this.v = v; this.k = k; this.m = m; this.dir = dir; // currently heading toward node (k, m)
     this.nextDir = this.chooseDir(); this.blocked = 0; this.cruise = 10 + Math.random() * 5;
   }
-  static spawn(vehicle, rnd = Math.random) {
+  static spawn(vehicle, rnd = Math.random, city = CITIES.bento) {
     const dir = Math.floor(rnd() * 4);
-    const k = 1 + Math.floor(rnd() * (N - 1)), m = 1 + Math.floor(rnd() * (N - 1));
+    const k = city.k0 + 1 + Math.floor(rnd() * (N - 1)), m = city.m0 + 1 + Math.floor(rnd() * (N - 1));
     const [dx, dz] = DIRS[dir];
     const nx = roadLine(k), nz = roadLine(m);
     const rx = -dz, rz = dx; // right of travel
     vehicle.pos.x = nx - dx * 37 + rx * 3.5; vehicle.pos.z = nz - dz * 37 + rz * 3.5;
+    vehicle.y = 0.05;
     vehicle.ry = Math.atan2(dx, dz);
     vehicle.ai = new TrafficAI(vehicle, k, m, dir);
     vehicle.driver = 'ai';
@@ -604,7 +606,9 @@ export class TrafficAI {
       const [dx, dz] = DIRS[d], [cx, cz] = DIRS[this.dir];
       if (dx === -cx && dz === -cz) continue;
       const nk = this.k + dx, nm = this.m + dz;
-      if (nk < 0 || nk > N || nm < 0 || nm > N) continue;
+      if (!roadNode(nk, nm)) continue;
+      // na estrada só dá para seguir em frente (sem virar no meio do campo)
+      if (highwayNode(this.k, this.m) && d !== this.dir) continue;
       opts.push(d, d === this.dir ? d : -1); // weight straight a bit more
     }
     const valid = opts.filter((o) => o >= 0);
