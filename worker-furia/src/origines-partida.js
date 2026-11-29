@@ -3,8 +3,9 @@
 // /online/origines/partida/. Salas próprias (Durable Object SalaPartidaOrigines, ligação SALAS_PARTIDA, migração v5).
 //
 // Como o jogo funciona (repositório deadnessus/idade-da-pedra, docs/11-plano-multiplayer.md e src/net/):
-//  - sala de espera: quem criou escolhe o modo (1 contra 1, 2 contra 2, todos contra todos com 3 ou 4) e a dificuldade
-//    do computador, troca as pessoas de vaga e começa (com pelo menos 2 pessoas). As vagas vazias viram computador;
+//  - sala de espera: quem criou escolhe o modo (1 contra 1, 2 contra 2, todos contra todos com 3 ou 4), a dificuldade
+//    do computador e as regras (normais ou beta), troca as pessoas de vaga e começa (com pelo menos 2 pessoas). As vagas
+//    vazias viram computador;
 //  - todos os aparelhos rodam a mesma partida, a partir da semente sorteada aqui. Pela internet só viajam as ORDENS, em
 //    números: o anfitrião (quem dá o ritmo) manda os turnos para todos; cada um manda as ordens da própria tribo para o
 //    anfitrião, e este servidor CARIMBA a vaga de quem mandou (ninguém dá ordem para a tribo dos outros);
@@ -25,7 +26,7 @@
 //   GET  /sala/<CODIGO>?modo=criar|entrar&v=<n>   (WebSocket)                (precisa de login; v = versão do jogo)
 //
 // Mensagens (só números, fora o jogo salvo):
-//   sala de espera, de quem criou: cfg [modo, dificuldade], troca [vaga, vaga], comeca; de todos: sai
+//   sala de espera, de quem criou: cfg [modo, dificuldade] ou [modo, dificuldade, regras (0 normal, 1 beta)], troca [vaga, vaga], comeca; de todos: sai
 //   partida, do anfitrião: t (turno), s (jogo salvo), p [pausa], cede; dos outros: c (ordem), r (pede o jogo de novo);
 //   de todos: sinal [tipo, x, z], sai
 //   daqui para os aparelhos: ok, sala, comeca, t, s, p, c {v: vaga}, r {v}, sinal [vaga, tipo, x, z], caiu {v},
@@ -171,12 +172,12 @@ export class SalaPartidaOrigines {
   /** a sala de espera para cada um (com a vaga dele) */
   mostrarSala(sala) {
     const nomes = this.nomes(sala), criador = this.vaga(sala, sala.criador);
-    for (const { w, a } of this.ativos()) this.enviar(w, { t: 'sala', codigo: sala.codigo, modo: sala.modo, dif: sala.dif, vagas: nomes, criador, eu: this.vaga(sala, a.conta) });
+    for (const { w, a } of this.ativos()) this.enviar(w, { t: 'sala', codigo: sala.codigo, modo: sala.modo, dif: sala.dif, regras: sala.regras || 0, vagas: nomes, criador, eu: this.vaga(sala, a.conta) });
   }
   /** a partida para quem está (ou volta) nela: semente, modo, vagas, o anfitrião e quem já saiu */
   comeca(sala, w, conta, volta) {
     const fora = sala.saiu.map((c) => this.vaga(sala, c));
-    this.enviar(w, { t: 'comeca', semente: sala.semente, modo: sala.modo, dif: sala.dif, vagas: this.nomes(sala), eu: this.vaga(sala, conta), anf: this.vaga(sala, sala.anfitriao), fora, volta: !!volta });
+    this.enviar(w, { t: 'comeca', semente: sala.semente, modo: sala.modo, dif: sala.dif, regras: sala.regras || 0, vagas: this.nomes(sala), eu: this.vaga(sala, conta), anf: this.vaga(sala, sala.anfitriao), fora, volta: !!volta });
   }
 
   async fetch(req) {
@@ -219,7 +220,7 @@ export class SalaPartidaOrigines {
     }
     if (modo === 'criar') {
       if (sala) return recusar('Esse código já está em uso. Tente de novo.');
-      sala = { codigo, versao, criador: conta, anfitriao: conta, modo: 1, dif: 1, vagas: [conta, null, null, null], nomes: { [conta]: apelido }, ordem: [conta], estado: 'espera', semente: 0, saiu: [], caiu: {}, em: Date.now() };
+      sala = { codigo, versao, criador: conta, anfitriao: conta, modo: 1, dif: 1, regras: 0, vagas: [conta, null, null, null], nomes: { [conta]: apelido }, ordem: [conta], estado: 'espera', semente: 0, saiu: [], caiu: {}, em: Date.now() };
       await this.guardar(sala);
       servidor.serializeAttachment({ conta, nome: apelido });
       this.enviar(servidor, { t: 'ok', codigo, eu: 0 });
@@ -263,11 +264,12 @@ export class SalaPartidaOrigines {
     if (sala.estado === 'espera') {
       if (a.conta !== sala.criador) return;   // só quem criou mexe na sala de espera
       const n = MODOS[sala.modo].vagas;
-      if (m.t === 'cfg' && inteiros(m.d, 2) && MODOS[m.d[0]] && m.d[1] >= 0 && m.d[1] <= 2) {
+      // regras (D34 do jogo): 0 normais, 1 beta; o jogo de antes manda só [modo, dificuldade]
+      if (m.t === 'cfg' && (inteiros(m.d, 2) || (inteiros(m.d, 3) && (m.d[2] === 0 || m.d[2] === 1))) && MODOS[m.d[0]] && m.d[1] >= 0 && m.d[1] <= 2) {
         const gente = sala.vagas.filter((c) => c !== null);
         if (gente.length > MODOS[m.d[0]].vagas) return;   // não cabe quem já está
         if (MODOS[m.d[0]].vagas < n || sala.vagas.slice(MODOS[m.d[0]].vagas).some((c) => c !== null)) sala.vagas = [...gente, null, null, null, null].slice(0, 4);   // menos vagas: junta todo mundo no começo
-        sala.modo = m.d[0]; sala.dif = m.d[1];
+        sala.modo = m.d[0]; sala.dif = m.d[1]; if (m.d.length === 3) sala.regras = m.d[2];
         await this.guardar(sala); this.mostrarSala(sala); return;
       }
       if (m.t === 'troca' && inteiros(m.d, 2) && m.d.every((i) => i >= 0 && i < n) && m.d[0] !== m.d[1]) {
