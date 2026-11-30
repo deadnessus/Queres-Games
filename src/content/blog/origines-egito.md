@@ -1,7 +1,7 @@
 ---
 titulo: "Origines: chegou o Egito"
 resumo: "Agora dá para escolher a civilização: Roma ou Egito, com a Grande Pirâmide, carros de guerra e um mapa novo, o Vale do Nilo, com a cheia do rio. E, antes de cada partida, curiosidades de história."
-data: 2026-11-30T13:00:00-03:00
+data: 2026-11-30T14:03:00-03:00
 jogo: origines
 ---
 O **Origines** ganhou uma segunda civilização: o **Egito**. Agora, no jogo novo, você escolhe se a sua tribo vai seguir Roma ou o Egito, e também em que mapa jogar.
