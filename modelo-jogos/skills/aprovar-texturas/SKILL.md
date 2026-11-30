@@ -3,7 +3,7 @@ name: aprovar-texturas
 description: Use antes de qualquer textura nova ou mudada entrar no jogo (arquivo de imagem, textura desenhada em canvas pelo código, mapas dos materiais). Gera as fotos e a lista das texturas e chama o agente aprovador-texturas, no máximo 2 rodadas por mudança.
 ---
 
-<!-- versao-modelo: 2026-11-29.1 (vem do repositório deadnessus/queres-games, pasta modelo-jogos/) -->
+<!-- versao-modelo: 2026-11-30.1 (vem do repositório deadnessus/queres-games, pasta modelo-jogos/) -->
 
 # Aprovar texturas
 

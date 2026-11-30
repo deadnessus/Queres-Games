@@ -3,7 +3,7 @@ name: preparar-jogo-para-queres-games
 description: Prepara e confere um jogo para rodar bem no queres.games (site de jogos infantis do Jojô e do Bento). Use antes de pedir para publicar, ao começar um jogo novo, ao ouvir "subir/publicar no queres.games", "conferir o jogo", "boas práticas" ou "o jogo está pronto?". Roda um verificador automático e traz o checklist.
 ---
 
-<!-- versao-modelo: 2026-11-29.1 (vem do repositório deadnessus/queres-games, pasta modelo-jogos/) -->
+<!-- versao-modelo: 2026-11-30.1 (vem do repositório deadnessus/queres-games, pasta modelo-jogos/) -->
 
 # Preparar o jogo para o queres.games
 
