@@ -3,35 +3,42 @@
 export class Net {
   constructor() {
     this.ws = null; this.id = null; this.connected = false; this.handlers = {};
-    this.room = ''; this.host = ''; this.lastSend = 0;
+    this.room = ''; this.host = ''; this.live = 0; this.lastSend = 0;
   }
   on(t, f) { this.handlers[t] = f; }
   emit(t, m) { this.handlers[t]?.(m); }
-  // url: wss://.../online/bento-city/sala/ABCD?modo=criar|entrar   opts: { mode: 'create' | 'join', room }
+  // url: wss://.../online/bento-city/sala/ABCD?modo=criar|entrar  ou  wss://.../online/bento-city/live
+  // opts: { mode: 'create' | 'join' | 'live', room }
+  // Recusa do servidor: o erro traz .cheio (mundo Live cheio: tente de novo) e .fechado (Live fechado por hoje).
   connect(url, opts, name, look) {
     return new Promise((resolve, reject) => {
-      let done = false;
-      const falhar = (msg) => {
+      let done = false, aberta = false, ws;
+      const falhar = (msg, extra) => {
         if (done) return; done = true; clearTimeout(to);
-        try { this.ws.close(); } catch (e) { /* já fechada */ }
-        reject(new Error(msg));
+        try { ws.close(); } catch (e) { /* já fechada */ }
+        reject(Object.assign(new Error(msg), extra || {}));
       };
-      try { this.ws = new WebSocket(url); } catch (e) { reject(e); return; }
+      try { ws = this.ws = new WebSocket(url); } catch (e) { reject(e); return; }
       const to = setTimeout(() => falhar('Tempo esgotado. Confira a internet e tente de novo.'), 8000);
-      this.ws.onopen = () => this.send({ t: 'join', mode: opts.mode, room: opts.room || '', name, look });
-      this.ws.onmessage = (ev) => {
+      ws.onopen = () => ws.send(JSON.stringify({ t: 'join', mode: opts.mode, room: opts.room || '', name, look }));
+      ws.onmessage = (ev) => {
+        if (ws !== this.ws) return; // conexão antiga
         let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
         if (m.t === 'welcome') {
-          this.id = m.id; this.connected = true; this.room = m.room; this.host = m.host;
+          this.id = m.id; this.connected = true; aberta = true; this.room = m.room; this.host = m.host; this.live = m.live || 0;
           if (!done) { done = true; clearTimeout(to); resolve(m); }
         } else if (m.t === 'error') {
-          falhar(m.msg);
+          falhar(m.msg, { cheio: !!m.cheio, fechado: !!m.fechado });
           return;
         }
         this.emit(m.t, m);
       };
-      this.ws.onerror = () => falhar('Não consegui conectar. Confira a internet e se você está na sua conta.');
-      this.ws.onclose = () => { if (!done) { falhar('A conexão foi encerrada. Tente de novo.'); return; } this.connected = false; this.emit('close', {}); };
+      ws.onerror = () => falhar('Não consegui conectar. Confira a internet e se você está na sua conta.');
+      ws.onclose = (ev) => {
+        if (!done) { falhar('A conexão foi encerrada. Tente de novo.'); return; }
+        if (!aberta || ws !== this.ws) return; // recusada antes de entrar, ou conexão antiga
+        this.connected = false; this.emit('close', { code: ev.code });
+      };
     });
   }
   send(m) {

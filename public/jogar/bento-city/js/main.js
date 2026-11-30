@@ -652,8 +652,8 @@ function openHome() {
   openPanel(`<h2>🏠 Minha Casa</h2><p>Descanse, salve o jogo e veja seu progresso.</p>
     <p>💰 Dinheiro: <b>$${save.money}</b><br>🎁 Presentes encontrados: <b>${save.gifts.length}/${world.gifts.length}</b><br>🚗 Veículos: <b>${save.vehicles.length}</b> · 👕 Roupas: <b>${save.hats.length - 1 + save.items.length}</b> · ⭐ Estrelas: <b>${save.stars}</b></p>
     <div class="row"><button class="btn blue" id="garage">🚗 Garagem</button></div>
-    <div class="row"><button class="btn primary" id="sleep">😴 Dormir até de manhã</button><button class="btn" id="savebtn">💾 Salvar</button></div>`, (el) => {
-    el.querySelector('#sleep').onclick = () => { world.time = 7; persist(); toast('Bom dia! ☀️ Jogo salvo.'); closePanel(); };
+    ${mode === 'live' ? '<p class="small muted">🌐 No Live o dia e a noite são iguais para todo mundo.</p>' : ''}<div class="row">${mode === 'live' ? '' : '<button class="btn primary" id="sleep">😴 Dormir até de manhã</button>'}<button class="btn" id="savebtn">💾 Salvar</button></div>`, (el) => {
+    if (el.querySelector('#sleep')) el.querySelector('#sleep').onclick = () => { world.time = 7; persist(); toast('Bom dia! ☀️ Jogo salvo.'); closePanel(); };
     el.querySelector('#savebtn').onclick = () => { persist(); toast('Jogo salvo! 💾'); closePanel(); };
     el.querySelector('#garage').onclick = () => openGarage();
   });
@@ -661,7 +661,7 @@ function openHome() {
 function openPause() {
   const others = [...remotes.values()].map((r) => esc(r.name) + (modes.active ? '' : ` (${ondeEsta(r.pos.x, r.pos.z).texto})`)).join(', ');
   openPanel(`<h2>⏸️ Pausa</h2>
-    ${net.connected ? `<p>🌐 Online · código <b style="letter-spacing:3px">${esc(net.room)}</b> · Jogadores: <b>${remotes.size + 1}</b>${others ? '<br><span class="small">' + others + '</span>' : ''}</p><button class="btn blue" id="invite">🔑 Convidar amigos</button>` : '<p>🏠 Modo offline</p>'}
+    ${net.connected && mode === 'live' ? `<p>🌐 ${esc(net.room)} · Pessoas aqui: <b>${remotes.size + 1}</b>${onlineTotal != null ? ` · 🟢 Online agora: <b>${onlineTotal}</b>` : ''}${others ? '<br><span class="small">' + others + '</span>' : ''}</p><button class="btn blue" id="invite">📣 Chamar amigos</button>` : net.connected ? `<p>🌐 Online · código <b style="letter-spacing:3px">${esc(net.room)}</b> · Jogadores: <b>${remotes.size + 1}</b>${others ? '<br><span class="small">' + others + '</span>' : ''}</p><button class="btn blue" id="invite">🔑 Convidar amigos</button>` : '<p>🏠 Modo offline</p>'}
     <p class="small"><b>Controles:</b><br>WASD/setas: mover · Shift: correr · Espaço: pular / freio de mão<br>Mouse: câmera (clique para travar) · Roda: zoom<br>
     E: entrar/sair de veículos e interagir · F ou clique: pegar/soltar · G ou botão direito: arremessar<br>Q: cair (ragdoll) · H: buzina · R: voltar para casa<br>J: empregos · M: mapa · V: chamar veículo favorito · Espaço no ar: jetpack</p>
     <div class="row"><button class="btn primary" id="resume">Continuar</button><button class="btn" id="garage2">Garagem</button><button class="btn" id="tohome">Voltar p/ casa</button><button class="btn" id="tomenu">Menu principal</button></div>`, (el) => {
@@ -983,7 +983,8 @@ function alvoAmigo() {
   return { x: c.x, z: c.z, nome: `${r.name} (${c.curto})` };
 }
 function openAmigos() {
-  if (!net.connected) { openPanel('<h2>👥 Amigos online</h2><p>Você está jogando sozinho agora. Para jogar com amigos, volte ao menu principal e toque em <b>🌐 Jogar Online</b>.</p>'); return; }
+  if (!net.connected) { openPanel('<h2>👥 Amigos online</h2><p>Você está jogando sozinho agora. Para jogar com outras pessoas, volte ao menu principal e toque em <b>🌐 Live</b> ou <b>🔑 Com amigos</b>.</p>'); return; }
+  if (mode === 'live' && !remotes.size) { openPanel(`<h2>👥 Quem está no ${esc(net.room)}</h2><p>Por enquanto só você está aqui. Quem entrar no Live vai aparecer nesta lista.</p>`); return; }
   if (!remotes.size) { openPanel(`<h2>👥 Amigos online</h2><p>Ainda não entrou ninguém na sua partida.</p><p>Passe o código <b style="letter-spacing:3px">${esc(net.room)}</b> para seus amigos!</p><div class="row"><button class="btn blue" id="invite2">🔑 Convidar amigos</button></div>`, (el) => { el.querySelector('#invite2').onclick = openInvite; }); return; }
   if (modes.active) {
     openPanel(`<h2>👥 Amigos online</h2><p class="small muted">Durante ${MODES[modes.active].icon} ${MODES[modes.active].name}, o lugar dos amigos fica escondido (senão a brincadeira perde a graça!).</p>
@@ -998,7 +999,7 @@ function openAmigos() {
     return `<div class="item amigo" style="margin:8px 0"><div class="ico">${o.icone}</div><div style="flex:1;min-width:0"><div class="t">${esc(r.name)}${r.veh ? ' 🚗' : ''}</div><div class="small">${o.texto}${dist}</div></div>
       <button class="btn ${seg ? '' : 'blue'}" data-seg="${esc(r.id)}">${seg ? 'Parar de seguir' : mesma ? '📍 Seguir' : '🧭 Caminho'}</button></div>`;
   }).join('');
-  openPanel(`<h2>👥 Onde estão os amigos</h2><p class="small muted">Você está ${aqui.texto}. Toque em <b>Seguir</b> e a seta no alto da tela aponta para o amigo. No minimapa eles são as bolinhas azuis com a primeira letra do nome; de longe, procure o facho de luz azul em cima de cada um.</p><div class="joblist">${lista}</div>`, (el) => {
+  openPanel(`<h2>👥 ${mode === 'live' ? 'Quem está no ' + esc(net.room) : 'Onde estão os amigos'}</h2><p class="small muted">Você está ${aqui.texto}. Toque em <b>Seguir</b> e a seta no alto da tela aponta para o amigo. No minimapa eles são as bolinhas azuis com a primeira letra do nome; de longe, procure o facho de luz azul em cima de cada um.</p><div class="joblist">${lista}</div>`, (el) => {
     el.querySelectorAll('[data-seg]').forEach((b) => b.onclick = () => {
       const r = remotes.get(b.dataset.seg); if (!r) return;
       if (seguindo === r.id) { seguindo = null; toast('Você parou de seguir.'); closePanel(); return; }
@@ -1031,8 +1032,15 @@ function removeRemote(id) {
   for (const v of [...vehicles]) if (v.owner === id && v.tag !== 'parked') removeVehicle(v);
   for (const v of vehicles) if (v.remote && v.remote.by === id) { v.remote = null; v.driver = null; }
 }
-net.on('welcome', (m) => { for (const p of m.players) addRemote(p); toast(m.players.length ? `Você entrou na partida ${m.room}. Jogadores: ${m.players.length + 1}` : `Partida ${m.room} criada! Passe o código para seus amigos.`); });
-net.on('join', (m) => { addRemote(m); toast(`${m.name} entrou na cidade 👋`); sfx.chat(); });
+net.on('welcome', (m) => {
+  for (const p of m.players) addRemote(p);
+  if (typeof m.online === 'number') mostrarOnline(m.online);
+  if (m.live) toast(m.players.length ? `Você entrou no ${m.room}! 🌐 Pessoas aqui: ${m.players.length + 1}` : `Você entrou no ${m.room}! 🌐 Quem chegar vai aparecer aqui.`);
+  else toast(m.players.length ? `Você entrou na partida ${m.room}. Jogadores: ${m.players.length + 1}` : `Partida ${m.room} criada! Passe o código para seus amigos.`);
+});
+net.on('join', (m) => { addRemote(m); toast(`${m.name} entrou ${mode === 'live' ? 'no Live' : 'na cidade'} 👋`); if (mode !== 'live' || remotes.size < 6) sfx.chat(); });
+net.on('on', (m) => mostrarOnline(m.n)); // quantas pessoas estão online agora (Live e salas com código)
+net.on('fim', (m) => { mode = 'offline'; toast(m.msg); setTimeout(() => toast('Continuando Solo 🏠'), 1500); }); // o Live fechou por hoje
 net.on('leave', (m) => { const r = remotes.get(m.id); if (r) toast(`${r.name} saiu.`); modes.onLeave(m.id); removeRemote(m.id); });
 net.on('m', (m) => modes.onState(m));   // state of a mode, sent by whoever created the room
 net.on('ma', (m) => modes.onAction(m)); // a friend's action in a mode (only the creator uses it)
@@ -1046,8 +1054,9 @@ net.on('s', (m) => {
     if (m.h && PTYPES[m.h]) { r.heldMesh = makePropMesh(m.h); r.heldMesh.position.set(0, 1.25, 0.9); r.char.root.add(r.heldMesh); }
   }
   if (r.pos.distanceTo(r.tgt) > 40) r.pos.copy(r.tgt);
+  if (m.vv) aplicarVeiculo({ n: m.vv[0], ty: m.vv[1], c: m.vv[2] ?? undefined, x: m.vv[3], y: m.vv[4], z: m.vv[5], ry: m.vv[6], p: m.vv[7], r: m.vv[8], s: m.vv[9], id: m.id });
 });
-net.on('v', (m) => {
+function aplicarVeiculo(m) {
   let v = netVehicles.get(m.n);
   if (!v) {
     if (!VTYPES[m.ty]) return;
@@ -1057,10 +1066,41 @@ net.on('v', (m) => {
   if (v.ai) v.ai = null;
   v.remote = { x: m.x, y: m.y, z: m.z, ry: m.ry, pitch: m.p, roll: m.r, steer: m.s, by: m.id, t: performance.now() };
   v.driver = m.id;
-});
+}
+net.on('v', aplicarVeiculo);
 net.on('vdel', (m) => { const v = netVehicles.get(m.n); if (v && v.driver !== 'local') removeVehicle(v); });
 net.on('honk', (m) => { const r = remotes.get(m.id); if (r && r.pos.distanceTo(player.pos) < 60) sfx.horn(); });
-net.on('close', () => { if (started && mode === 'online') { toast('Conexão perdida com o servidor. Continuando offline.'); $('#online-pill').classList.add('hidden'); $('#code-pill').classList.add('hidden'); for (const id of [...remotes.keys()]) removeRemote(id); } });
+net.on('close', (ev) => {
+  if (!started) return;
+  for (const id of [...remotes.keys()]) removeRemote(id);
+  for (const el of ['#online-pill', '#code-pill', '#online-total']) $(el).classList.add('hidden');
+  if (mode === 'live') perdeuLive(ev.code);
+  else if (mode === 'online') toast('Conexão perdida com o servidor. Continuando offline.');
+});
+// Live: se a conexão cair (internet, celular trocou de aplicativo), o jogo tenta voltar sozinho; senão, continua Solo.
+let voltando = false;
+function perdeuLive(code) {
+  if (code === 4001) { mode = 'offline'; toast('Você abriu o Live em outra aba ou aparelho. Aqui o jogo continua Solo 🏠'); return; }
+  toast('A conexão com o Live caiu. Tentando voltar... 🌐');
+  voltarAoLive();
+}
+async function voltarAoLive() {
+  if (voltando) return;
+  voltando = true;
+  const esperas = [1500, 3000, 6000, 12000, 20000, 30000];
+  for (let n = 0; n < esperas.length && mode === 'live' && !net.connected; n++) {
+    await new Promise((r) => setTimeout(r, esperas[n]));
+    while (document.hidden && mode === 'live') await new Promise((r) => setTimeout(r, 1000)); // espera a aba voltar
+    if (mode !== 'live' || net.connected) break;
+    try {
+      iniciarLive(await conectarLive(apelidoAtual));
+    } catch (e) {
+      if (e.fechado) { mode = 'offline'; toast(e.message); break; }
+    }
+  }
+  voltando = false;
+  if (mode === 'live' && !net.connected) { mode = 'offline'; toast('Sem conexão com o Live. Continuando Solo 🏠'); }
+}
 
 function updateRemotes(dt) {
   const now = performance.now();
@@ -1086,22 +1126,33 @@ function updateRemotes(dt) {
     const longe = root.position.distanceTo(player.pos), zr = zoneOf(r.pos.x), mesma = zr === zoneOf(player.pos.x);
     r.feixe.visible = !modes.active && mesma && longe > 35;
     if (r.char.nameSprite) { const k = modes.active ? 1 : clamp(longe / 30, 1, 5); r.char.nameSprite.scale.set(2.4 * k, 0.6 * k, 1); r.char.nameSprite.position.y = 2.55 + (k - 1) * 0.35; }
-    if (r.zona && zr !== r.zona && !modes.active) toast(`${r.name} foi ${NOME_ZONA[zr].para} ${NOME_ZONA[zr].icone}`);
+    if (r.zona && zr !== r.zona && !modes.active && (mode !== 'live' || seguindo === r.id)) toast(`${r.name} foi ${NOME_ZONA[zr].para} ${NOME_ZONA[zr].icone}`);
     r.zona = zr;
     if (now - r.last > 15000) removeRemote(r.id);
   }
   for (const v of vehicles) if (v.remote && now - v.remote.t > 1500) { v.remote = null; v.driver = null; v.vel.set(0, 0, 0); }
 }
 
-let sendT = 0;
+let sendT = 0, ultimoS = null, ultimoEnvio = 0;
 function netSend(dt) {
   if (!net.connected) return;
-  sendT += dt; if (sendT < 1 / 12) return; sendT = 0;
+  sendT += dt; if (sendT < (mode === 'live' ? 1 / 10 : 1 / 12)) return; sendT = 0;
   const v = player.vehicle;
   const m = player.ragdoll ? 'ragdoll' : v ? (v.def.style === 'bike' || v.def.style === 'boat' ? 'ride' : 'drive') : player.swimming ? 'swim' : !player.grounded ? 'air' : player.held ? 'hold' : player.spraying ? 'spray' : 'walk';
   const r = player.char.spin.rotation;
   const f2 = (n) => Math.round(n * 100) / 100;
-  net.send({ t: 's', x: f2(player.pos.x), y: f2(player.pos.y), z: f2(player.pos.z), ry: f2(player.ry), m, sp: f2(Math.hypot(player.vel.x, player.vel.z)), v: v ? v.netId : null, h: player.held && player.held.type ? player.held.type : '', rr: player.ragdoll ? [f2(r.x), f2(r.y), f2(r.z)] : undefined });
+  const st = { t: 's', x: f2(player.pos.x), y: f2(player.pos.y), z: f2(player.pos.z), ry: f2(player.ry), m, sp: f2(Math.hypot(player.vel.x, player.vel.z)), v: v ? v.netId : null, h: player.held && player.held.type ? player.held.type : '', rr: player.ragdoll ? [f2(r.x), f2(r.y), f2(r.z)] : undefined };
+  if (mode === 'live') {
+    // Live: o veículo vai junto da posição (uma mensagem só) e, parado, manda bem menos (gasta menos da cota do servidor)
+    if (v) st.vv = [v.netId, v.type, v.color, f2(v.pos.x), f2(v.y), f2(v.pos.z), f2(v.ry), f2(v.pitch), f2(v.roll), f2(v.steer)];
+    const agora = performance.now(), u = ultimoS;
+    const parado = u && Math.abs(st.x - u.x) < 0.03 && Math.abs(st.z - u.z) < 0.03 && Math.abs(st.y - u.y) < 0.05 && Math.abs(st.ry - u.ry) < 0.02 && st.m === u.m && st.v === u.v && st.h === u.h;
+    if (parado && agora - ultimoEnvio < (v ? 500 : 1000)) return;
+    ultimoS = st; ultimoEnvio = agora;
+    net.send(st);
+    return;
+  }
+  net.send(st);
   if (v) net.send({ t: 'v', n: v.netId, ty: v.type, c: v.color, x: f2(v.pos.x), y: f2(v.y), z: f2(v.pos.z), ry: f2(v.ry), p: f2(v.pitch), r: f2(v.roll), s: f2(v.steer) });
 }
 
@@ -1407,6 +1458,7 @@ function frame(now) {
     updateSkyPlanes(dt);
     peds.update(dt, camera.position, null);
   }
+  if (mode === 'live') world.time = horaLive(); // no Live o dia e a noite são iguais para todo mundo
   world.update(dt, started ? (travel && !travel.done ? travel.rocket.position : player.pos) : world.locations.spawn);
   input.endFrame();
   renderer.render(scene, camera);
@@ -1419,7 +1471,7 @@ const modes = new ModeManager({
   exitVehicle: () => exitVehicle(), returnPoint: modeRocket,
   darken: (o) => { $('#fade').style.opacity = o; },
   net, isHost: () => criouSala,
-  myName: () => (mode === 'online' && apelidoAtual) || save.name || 'Você',
+  myName: () => ((mode === 'online' || mode === 'live') && apelidoAtual) || save.name || 'Você',
   remotes: () => [...remotes.values()],
   remoteChar: (id) => remotes.get(id)?.char || null,
   remoteName: (id) => remotes.get(id)?.name || null,
@@ -1513,6 +1565,7 @@ function startGame(m, nomeOnline) {
   player.hasJetpack = save.look.back === 'jetpack';
   // Online: whoever created the room chooses the mode; the others follow it when its state arrives
   if (gameMode !== 'cidade' && (m === 'offline' || criouSala)) { prepareModeWorld(gameMode); modes.start(gameMode); return; }
+  if (m === 'live' && gameMode !== 'cidade') setTimeout(() => toast('No Live é sempre cidade livre. As brincadeiras ficam no Solo e no Com amigos.'), 6000);
   toast(`Bem-vindo(a) a Bento City, ${nome}! 🏙️ A estrada a leste leva até Queres City.`);
   setTimeout(() => toast('Aperte J para ver os empregos · M para o mapa'), 1500);
   if (!save.stats.tutorial) { setTimeout(() => toast('Dica: há 40 presentes 🎁 escondidos pela cidade!'), 4500); save.stats.tutorial = 1; }
@@ -1542,11 +1595,12 @@ async function atualizarConta() {
     apelidoAtual = eu.apelido;
     area.innerHTML = `<div class="conta-logada"><span>Você está como <b>${esc(eu.apelido)}</b></span><button type="button" id="btn-conta">minha conta</button></div>`;
     $('#btn-conta').onclick = async () => { await window.QGConta.perfil(); atualizarConta(); };
-    acoes.classList.remove('hidden');
+    if (painelPara === 'live') { if (querLive) { querLive = false; $('#online-panel').classList.add('hidden'); setTimeout(entrarLive, 0); } }
+    else acoes.classList.remove('hidden');
     return eu.apelido;
   }
   apelidoAtual = null;
-  area.innerHTML = '<p class="small"><b>Para jogar online, entre na sua conta do queres.games.</b><br><span class="muted">Seu nome na cidade vai ser o apelido da conta.</span></p><div class="conta-box"></div>';
+  area.innerHTML = '<p class="small"><b>Para jogar ' + (painelPara === 'live' ? 'no Live' : 'online') + ', entre na sua conta do queres.games.</b><br><span class="muted">Seu nome na cidade vai ser o apelido da conta.</span></p><div class="conta-box"></div>';
   window.QGConta.montar(area.querySelector('.conta-box'), {
     aba: 'criar',
     rotuloFechar: 'Voltar',
@@ -1587,21 +1641,91 @@ async function connectOnline(opts) {
     status('❌ ' + e.message);
   }
 }
+
+// ---------------- Live: mundo sempre aberto (queres.games) ----------------
+// Qualquer pessoa com conta entra, sem código, num mundo com até 24 pessoas (o servidor enche o Live 1 antes de abrir o 2).
+// É a cidade normal, com os mesmos carros e pessoas. O dia é o mesmo para todos (relógio do servidor).
+let painelPara = 'amigos'; // o painel da conta foi aberto para o Live ou para o Com amigos
+let querLive = false; // tocou em Live e foi entrar na conta: depois do login, entra sozinho
+let liveOffset = 0; // relógio do servidor - relógio do aparelho
+let onlineTotal = null;
+const DIA_LIVE_S = 14 * 60; // um dia do jogo dura 14 minutos
+function horaLive() { const t = (Date.now() + liveOffset) / 1000; return ((t % DIA_LIVE_S) / DIA_LIVE_S) * 24; }
+function mostrarOnline(n) {
+  onlineTotal = n;
+  const el = $('#online-total');
+  el.querySelector('b').textContent = n;
+  el.title = `${n} ${n === 1 ? 'pessoa jogando' : 'pessoas jogando'} online agora`;
+  el.classList.toggle('hidden', !net.connected);
+}
+async function conectarLive(apelido) {
+  for (let k = 0; ; k++) {
+    try { return await net.connect(`${onlineBase()}/live`, { mode: 'live' }, apelido, save.look); }
+    catch (e) { if (!e.cheio || k >= 3) throw e; await new Promise((r) => setTimeout(r, 400)); } // mundo cheio: o servidor escolhe outro
+  }
+}
+function iniciarLive(m) {
+  liveOffset = (m.agora || Date.now()) - Date.now();
+  $('#online-pill').classList.remove('hidden');
+  $('#code-pill').classList.add('hidden');
+  if (onlineTotal != null) $('#online-total').classList.remove('hidden');
+}
+async function entrarLive() {
+  const status = (t) => { $('#live-status').textContent = t; };
+  if (!window.QGConta) { status('O Live só funciona no site queres.games. Por aqui, jogue Solo 🏠'); return; }
+  painelPara = 'live';
+  if (!apelidoAtual) {
+    $('#online-panel').classList.remove('hidden');
+    const ap = await atualizarConta();
+    if (!ap) { querLive = true; status('Entre na sua conta para jogar no Live 👇'); return; }
+    $('#online-panel').classList.add('hidden');
+  }
+  querLive = false;
+  status('Entrando no Live... 🌐');
+  try {
+    const m = await conectarLive(apelidoAtual);
+    criouSala = false;
+    iniciarLive(m);
+    status('');
+    startGame('live', apelidoAtual);
+  } catch (e) {
+    status('❌ ' + e.message);
+  }
+}
+// Na tela inicial: quantas pessoas estão online agora
+async function totalNoMenu() {
+  const el = $('#live-total');
+  if (started || !(window.QGConta || /[?&]online=/.test(location.search))) return;
+  let j = null;
+  try { const r = await fetch(httpDe(onlineBase()) + '/total', { cache: 'no-store' }); if (r.ok) j = await r.json(); } catch (e) { j = null; }
+  if (!j || typeof j.online !== 'number') { el.classList.add('hidden'); return; } // servidor fora do ar: some
+  el.textContent = j.online === 0 ? 'Ninguém online agora. Entre e seja o primeiro! 🌐' : `🟢 ${j.online} ${j.online === 1 ? 'pessoa' : 'pessoas'} online agora`;
+  el.classList.remove('hidden');
+}
+totalNoMenu();
+setInterval(() => { if (!started && !document.hidden) totalNoMenu(); }, 60000);
 function openInvite() {
   const link = location.origin + location.pathname;
+  if (mode === 'live') {
+    openPanel(`<h2>📣 Chame seus amigos para o Live</h2>
+      <ol class="small"><li>Eles abrem <span class="addr">${esc(link)}</span> no navegador.</li><li>Entram na conta deles do queres.games.</li><li>Tocam em <b>🌐 Live</b>.</li></ol>
+      <p class="small muted">Cada mundo do Live tem até 24 pessoas. Se o seu encher, seu amigo pode cair em outro. Para jogarem juntos com certeza, usem <b>🔑 Com amigos</b> (com código).</p>
+      <div class="row"><button class="btn" id="closeinv">Jogar</button></div>`, (el) => { el.querySelector('#closeinv').onclick = closePanel; });
+    return;
+  }
   openPanel(`<h2>🔑 Convide seus amigos</h2>
     <p>Código da partida:</p><div class="bigcode">${esc(net.room)}</div>
     <p><b>Como seu amigo entra:</b></p>
     <ol class="small">
       <li>Abre <span class="addr">${esc(link)}</span> no navegador.</li>
       <li>Entra na conta dele do queres.games.</li>
-      <li>Clica em <b>🌐 Jogar Online</b>, digita o código <b>${esc(net.room)}</b> e toca em <b>Entrar</b>.</li>
+      <li>Clica em <b>🔑 Com amigos</b>, digita o código <b>${esc(net.room)}</b> e toca em <b>Entrar</b>.</li>
     </ol>
     <p class="small muted">Não existe chat: vocês se veem na cidade, com os apelidos das contas.</p>
     <div class="row"><button class="btn primary" id="copycode">📋 Copiar convite</button><button class="btn" id="closeinv">Jogar</button></div>`, (el) => {
     el.querySelector('#closeinv').onclick = closePanel;
     el.querySelector('#copycode').onclick = async () => {
-      const txt = `Vem jogar Bento City comigo! Abra ${link}, entre na sua conta, toque em Jogar Online e use o código ${net.room}`;
+      const txt = `Vem jogar Bento City comigo! Abra ${link}, entre na sua conta, toque em Com amigos e use o código ${net.room}`;
       try { await navigator.clipboard.writeText(txt); toast('Convite copiado! 📋'); } catch (e) { toast('Código: ' + net.room); }
     };
   });
@@ -1610,8 +1734,11 @@ $('#code-pill').onclick = (e) => { e.stopPropagation(); openInvite(); };
 $('#online-pill').onclick = (e) => { e.stopPropagation(); openAmigos(); };
 
 $('#btn-offline').onclick = () => startGame('offline');
+$('#btn-live').onclick = () => entrarLive();
 $('#btn-online').onclick = () => {
+  painelPara = 'amigos'; querLive = false; $('#live-status').textContent = '';
   const painel = $('#online-panel');
+  if (!painel.classList.contains('hidden') && $('#online-acoes').classList.contains('hidden') && apelidoAtual) { atualizarConta(); return; }
   painel.classList.toggle('hidden');
   $('#net-status').textContent = '';
   if (!painel.classList.contains('hidden')) atualizarConta();
@@ -1625,7 +1752,7 @@ $('#btn-join').onclick = () => {
 $('#code-input').addEventListener('input', (e) => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''); });
 $('#code-input').addEventListener('keydown', (e) => { if (e.key === 'Enter') $('#btn-join').click(); });
 // Block keyboard shortcuts from reaching the game while typing in the menu
-for (const el of document.querySelectorAll('#menu input')) el.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') $('#btn-offline').focus(); });
+for (const el of document.querySelectorAll('#menu input')) el.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') $('#btn-live').focus(); });
 
 // ---------------- Modo de fotos (?fotos=<cena>) ----------------
 // Usado pelo aprovador de texturas (.claude/agents/aprovador-texturas.md): começa o jogo sozinho, sem HUD,
