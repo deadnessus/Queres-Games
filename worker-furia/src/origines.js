@@ -136,7 +136,7 @@ function soNumeros(x, nivel) {
   }
   return false;
 }
-const jogoValido = (d) => !!d && typeof d === 'object' && !Array.isArray(d) && (d.v === 1 || d.v === 2) && !!d.meta && typeof d.meta === 'object' && soNumeros(d, 0);   // v2: guarda a versão do mapa
+const jogoValido = (d) => !!d && typeof d === 'object' && !Array.isArray(d) && (d.v === 1 || d.v === 2 || d.v === 3) && !!d.meta && typeof d.meta === 'object' && soNumeros(d, 0);   // v2: guarda a versão do mapa; v3: desde a Grécia (D50 do jogo)
 
 export class SalaOrigines {
   constructor(ctx, env) {

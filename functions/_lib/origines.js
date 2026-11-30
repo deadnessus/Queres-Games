@@ -10,7 +10,7 @@
 // Tabela própria `or_saves`, ligada a contas.id (uma linha por conta).
 
 export const MAX_BYTES = 600_000;   // até 29/11/2026, 300 KB: as partidas de 3 horas do Império (M4) chegam perto disso
-export const VERSOES = [1, 2];   // 2: desde 21/11/2026 o save guarda a versão do mapa (`mapa`); o 1 continua valendo
+export const VERSOES = [1, 2, 3];   // 2: desde 21/11/2026 o save guarda a versão do mapa (`mapa`); 3: desde a Grécia (D50 do jogo, a carcaça mudou de número); o 1 e o 2 continuam valendo
 const PALAVRA = /^[a-z]{1,16}$/;
 const CHAVE = /^[A-Za-z0-9_]{1,24}$/;
 
