@@ -166,3 +166,15 @@ label input { display: block; width: 100%; margin-top: 4px; padding: 10px 12px; 
 #online-pill.seguindo { color: #ffeb3b; }
 .amigo .ico { font-size: 28px; }
 #compass-dist { white-space: nowrap; }
+
+/* Live */
+#btn-live { font-size: 20px; padding: 14px; }
+#btn-live .sub { display: block; font-size: 12px; font-weight: 700; opacity: .85; }
+#live-total { margin: 8px 0 0; text-align: center; color: #2e7d32; font-weight: 700; }
+#live-status { margin: 6px 0 0; text-align: center; }
+#live-status:empty { display: none; }
+/* contador discreto de quem está online, embaixo do minimapa */
+#online-total { position: fixed; top: 204px; right: 12px; width: 188px; text-align: center; font-size: 13px; font-weight: 700; color: rgba(255,255,255,.85); text-shadow: 0 1px 3px rgba(0,0,0,.7); pointer-events: none; z-index: 5; }
+@media (max-width: 760px), (pointer: coarse), (max-height: 500px) {
+  #online-total { top: 128px; right: 8px; width: 116px; font-size: 11px; }
+}
