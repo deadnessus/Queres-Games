@@ -16,7 +16,7 @@
 //  - só entra quem está LOGADO na conta do site (cookie qg_sessao); o nome mostrado é o APELIDO da conta;
 //  - NÃO existe chat: do aparelho para cá só passam NÚMEROS (turnos, ordens, pausa, sinais e os botões da sala de
 //    espera) e o jogo salvo, com a mesma conferência do save na nuvem (só números, verdadeiro/falso e palavras curtas
-//    de letras minúsculas; no máximo 300 KB). Qualquer outra coisa faz a mensagem ser descartada;
+//    de letras minúsculas; no máximo 600 KB). Qualquer outra coisa faz a mensagem ser descartada;
 //  - sinais prontos (Ajuda aqui, Atacar aqui, Cuidado: só o número do sinal e o lugar) vão SÓ para os aliados;
 //  - guarda só o necessário para a sala existir: nada de IP, nome real ou histórico. A sala some quando todos saem.
 //
@@ -36,8 +36,8 @@ const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sem 0/O/1/I
 const CODIGO_RE = /^[A-HJ-NP-Z2-9]{4}$/;
 const BASE = '/online/origines/partida';
 const MAX_BYTES = 32 * 1024;            // turnos, ordens, pausa, sinais
-const MAX_BYTES_JOGO = 320 * 1024;      // o jogo salvo (o save do Origines tem no máximo 300 KB)
-const MAX_SAVE = 300_000;
+const MAX_BYTES_JOGO = 640 * 1024;      // o jogo salvo (o save do Origines tem no máximo 600 KB; até 29/11/2026, 300 KB)
+const MAX_SAVE = 600_000;
 const MAX_NUMEROS_TURNO = 8000;
 const MAX_NUMEROS_ORDEM = 600;
 const MAX_NIVEL = 4;
