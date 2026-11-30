@@ -4,8 +4,9 @@
 //
 // Como o jogo funciona (repositório deadnessus/idade-da-pedra, docs/11-plano-multiplayer.md e src/net/):
 //  - sala de espera: quem criou escolhe o modo (1 contra 1, 2 contra 2, todos contra todos com 3 ou 4), a dificuldade
-//    do computador e as regras (normais ou beta), troca as pessoas de vaga e começa (com pelo menos 2 pessoas). As vagas
-//    vazias viram computador;
+//    do computador, as regras (normais ou beta) e o mapa (Lácio ou Vale do Nilo), troca as pessoas de vaga e começa (com
+//    pelo menos 2 pessoas). As vagas vazias viram computador. Cada pessoa escolhe a civilização da própria vaga (Roma ou
+//    Egito); a das vagas do computador, quem criou;
 //  - todos os aparelhos rodam a mesma partida, a partir da semente sorteada aqui. Pela internet só viajam as ORDENS, em
 //    números: o anfitrião (quem dá o ritmo) manda os turnos para todos; cada um manda as ordens da própria tribo para o
 //    anfitrião, e este servidor CARIMBA a vaga de quem mandou (ninguém dá ordem para a tribo dos outros);
@@ -26,7 +27,9 @@
 //   GET  /sala/<CODIGO>?modo=criar|entrar&v=<n>   (WebSocket)                (precisa de login; v = versão do jogo)
 //
 // Mensagens (só números, fora o jogo salvo):
-//   sala de espera, de quem criou: cfg [modo, dificuldade] ou [modo, dificuldade, regras (0 normal, 1 beta)], troca [vaga, vaga], comeca; de todos: sai
+//   sala de espera, de quem criou: cfg [modo, dificuldade], [modo, dificuldade, regras (0 normal, 1 beta)] ou
+//   [modo, dificuldade, regras, mapa (0 Lácio, 1 Vale do Nilo)], troca [vaga, vaga], civ [civ, vaga do computador], comeca;
+//   de todos: civ [civ (0 Roma, 1 Egito)] (a própria vaga), sai
 //   partida, do anfitrião: t (turno), s (jogo salvo), p [pausa], cede; dos outros: c (ordem), r (pede o jogo de novo);
 //   de todos: sinal [tipo, x, z], sai
 //   daqui para os aparelhos: ok, sala, comeca, t, s, p, c {v: vaga}, r {v}, sinal [vaga, tipo, x, z], caiu {v},
@@ -169,15 +172,17 @@ export class SalaPartidaOrigines {
   }
   vaga(sala, conta) { return sala.vagas.indexOf(conta); }
   nomes(sala) { return sala.vagas.slice(0, MODOS[sala.modo].vagas).map((c) => (c === null ? '' : sala.nomes[c] || '?')); }
+  /** a civilização de cada vaga (0 Roma, 1 Egito; a sala de antes desta mudança não tem: todos de Roma) */
+  civs(sala) { return (sala.civs || [0, 0, 0, 0]).slice(0, MODOS[sala.modo].vagas); }
   /** a sala de espera para cada um (com a vaga dele) */
   mostrarSala(sala) {
-    const nomes = this.nomes(sala), criador = this.vaga(sala, sala.criador);
-    for (const { w, a } of this.ativos()) this.enviar(w, { t: 'sala', codigo: sala.codigo, modo: sala.modo, dif: sala.dif, regras: sala.regras || 0, vagas: nomes, criador, eu: this.vaga(sala, a.conta) });
+    const nomes = this.nomes(sala), criador = this.vaga(sala, sala.criador), civs = this.civs(sala);
+    for (const { w, a } of this.ativos()) this.enviar(w, { t: 'sala', codigo: sala.codigo, modo: sala.modo, dif: sala.dif, regras: sala.regras || 0, mapa: sala.mapa || 0, civs, vagas: nomes, criador, eu: this.vaga(sala, a.conta) });
   }
-  /** a partida para quem está (ou volta) nela: semente, modo, vagas, o anfitrião e quem já saiu */
+  /** a partida para quem está (ou volta) nela: semente, modo, vagas, o mapa, as civilizações, o anfitrião e quem já saiu */
   comeca(sala, w, conta, volta) {
     const fora = sala.saiu.map((c) => this.vaga(sala, c));
-    this.enviar(w, { t: 'comeca', semente: sala.semente, modo: sala.modo, dif: sala.dif, regras: sala.regras || 0, vagas: this.nomes(sala), eu: this.vaga(sala, conta), anf: this.vaga(sala, sala.anfitriao), fora, volta: !!volta });
+    this.enviar(w, { t: 'comeca', semente: sala.semente, modo: sala.modo, dif: sala.dif, regras: sala.regras || 0, mapa: sala.mapa || 0, civs: this.civs(sala), vagas: this.nomes(sala), eu: this.vaga(sala, conta), anf: this.vaga(sala, sala.anfitriao), fora, volta: !!volta });
   }
 
   async fetch(req) {
@@ -220,7 +225,7 @@ export class SalaPartidaOrigines {
     }
     if (modo === 'criar') {
       if (sala) return recusar('Esse código já está em uso. Tente de novo.');
-      sala = { codigo, versao, criador: conta, anfitriao: conta, modo: 1, dif: 1, regras: 0, vagas: [conta, null, null, null], nomes: { [conta]: apelido }, ordem: [conta], estado: 'espera', semente: 0, saiu: [], caiu: {}, em: Date.now() };
+      sala = { codigo, versao, criador: conta, anfitriao: conta, modo: 1, dif: 1, regras: 0, mapa: 0, civs: [0, 0, 0, 0], vagas: [conta, null, null, null], nomes: { [conta]: apelido }, ordem: [conta], estado: 'espera', semente: 0, saiu: [], caiu: {}, em: Date.now() };
       await this.guardar(sala);
       servidor.serializeAttachment({ conta, nome: apelido });
       this.enviar(servidor, { t: 'ok', codigo, eu: 0 });
@@ -262,18 +267,31 @@ export class SalaPartidaOrigines {
 
     if (m.t === 'sai') { await this.saiu(sala, a.conta, ws); return; }
     if (sala.estado === 'espera') {
-      if (a.conta !== sala.criador) return;   // só quem criou mexe na sala de espera
       const n = MODOS[sala.modo].vagas;
-      // regras (D34 do jogo): 0 normais, 1 beta; o jogo de antes manda só [modo, dificuldade]
-      if (m.t === 'cfg' && (inteiros(m.d, 2) || (inteiros(m.d, 3) && (m.d[2] === 0 || m.d[2] === 1))) && MODOS[m.d[0]] && m.d[1] >= 0 && m.d[1] <= 2) {
-        const gente = sala.vagas.filter((c) => c !== null);
-        if (gente.length > MODOS[m.d[0]].vagas) return;   // não cabe quem já está
-        if (MODOS[m.d[0]].vagas < n || sala.vagas.slice(MODOS[m.d[0]].vagas).some((c) => c !== null)) sala.vagas = [...gente, null, null, null, null].slice(0, 4);   // menos vagas: junta todo mundo no começo
-        sala.modo = m.d[0]; sala.dif = m.d[1]; if (m.d.length === 3) sala.regras = m.d[2];
+      if (!sala.civs) sala.civs = [0, 0, 0, 0];   // sala criada antes desta mudança
+      // a civilização (D46 do jogo: 0 Roma, 1 Egito): cada pessoa escolhe a da própria vaga; quem criou, também as do computador
+      if (m.t === 'civ' && (inteiros(m.d, 1) || inteiros(m.d, 2)) && (m.d[0] === 0 || m.d[0] === 1)) {
+        const v = m.d.length === 2 ? m.d[1] : eu;
+        if (v < 0 || v >= n || (v !== eu && (a.conta !== sala.criador || sala.vagas[v] !== null))) return;
+        sala.civs[v] = m.d[0];
         await this.guardar(sala); this.mostrarSala(sala); return;
       }
-      if (m.t === 'troca' && inteiros(m.d, 2) && m.d.every((i) => i >= 0 && i < n) && m.d[0] !== m.d[1]) {
-        const [i, j] = m.d; [sala.vagas[i], sala.vagas[j]] = [sala.vagas[j], sala.vagas[i]];
+      if (a.conta !== sala.criador) return;   // o resto da sala de espera, só quem criou
+      // regras (D34 do jogo): 0 normais, 1 beta; mapa (D47 do jogo): 0 Lácio, 1 Vale do Nilo; o jogo de antes manda só
+      // [modo, dificuldade] ou [modo, dificuldade, regras]
+      const zeroUm = (x) => x === 0 || x === 1;
+      if (m.t === 'cfg' && (inteiros(m.d, 2) || (inteiros(m.d, 3) && zeroUm(m.d[2])) || (inteiros(m.d, 4) && zeroUm(m.d[2]) && zeroUm(m.d[3]))) && MODOS[m.d[0]] && m.d[1] >= 0 && m.d[1] <= 2) {
+        const gente = sala.vagas.filter((c) => c !== null);
+        if (gente.length > MODOS[m.d[0]].vagas) return;   // não cabe quem já está
+        if (MODOS[m.d[0]].vagas < n || sala.vagas.slice(MODOS[m.d[0]].vagas).some((c) => c !== null)) {   // menos vagas: junta todo mundo no começo (cada um com a sua civilização)
+          const civsGente = sala.vagas.map((c, i) => [c, sala.civs[i]]).filter(([c]) => c !== null).map(([, x]) => x);
+          sala.vagas = [...gente, null, null, null, null].slice(0, 4); sala.civs = [...civsGente, 0, 0, 0, 0].slice(0, 4);
+        }
+        sala.modo = m.d[0]; sala.dif = m.d[1]; if (m.d.length >= 3) sala.regras = m.d[2]; if (m.d.length === 4) sala.mapa = m.d[3];
+        await this.guardar(sala); this.mostrarSala(sala); return;
+      }
+      if (m.t === 'troca' && inteiros(m.d, 2) && m.d.every((i) => i >= 0 && i < n) && m.d[0] !== m.d[1]) {   // cada um vai com a sua civilização
+        const [i, j] = m.d; [sala.vagas[i], sala.vagas[j]] = [sala.vagas[j], sala.vagas[i]]; [sala.civs[i], sala.civs[j]] = [sala.civs[j], sala.civs[i]];
         await this.guardar(sala); this.mostrarSala(sala); return;
       }
       if (m.t === 'comeca') {
