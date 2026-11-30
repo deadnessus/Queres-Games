@@ -60,3 +60,7 @@ Dá! Se o jogo já estava aberto, recarregue a página (sem cache, ou numa aba a
 ## O que vem a seguir
 
 A próxima era é o **Império**, com a formação tartaruga da legião, o **Coliseu** e a vitória por maravilha. Ela está no plano do jogo.
+
+## Atualização de 29 de novembro
+
+O Império chegou! Veja [Origines: chegou o Império](/blog/origines-imperio/).

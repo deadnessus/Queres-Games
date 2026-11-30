@@ -12,7 +12,7 @@
 // Regras deste servidor (site infantil):
 //  - só entra quem está LOGADO na conta do site (cookie qg_sessao); o nome mostrado é o APELIDO da conta;
 //  - NÃO existe chat: turnos, ordens e pausa só podem ter NÚMEROS; o jogo salvo passa pela mesma conferência do save
-//    na nuvem (só números, verdadeiro/falso e palavras curtas de letras minúsculas; no máximo 300 KB). Qualquer outra
+//    na nuvem (só números, verdadeiro/falso e palavras curtas de letras minúsculas; no máximo 600 KB). Qualquer outra
 //    coisa faz a mensagem ser descartada;
 //  - só o anfitrião manda turnos, jogo salvo e pausa; só o amigo manda ordens; um amigo por vez;
 //  - guarda só o necessário para a sala existir (quem é o anfitrião, enquanto ele joga): nada de IP, nome real,
@@ -27,8 +27,8 @@ const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sem 0/O/1/I
 const CODIGO_RE = /^[A-HJ-NP-Z2-9]{4}$/;
 const BASE = '/online/origines';
 const MAX_BYTES = 32 * 1024;            // turnos, ordens e pausa
-const MAX_BYTES_JOGO = 320 * 1024;      // o jogo salvo (o save do Origines tem no máximo 300 KB)
-const MAX_SAVE = 300_000;
+const MAX_BYTES_JOGO = 640 * 1024;      // o jogo salvo (o save do Origines tem no máximo 600 KB; até 29/11/2026, 300 KB)
+const MAX_SAVE = 600_000;
 const MAX_NUMEROS_TURNO = 8000;
 const MAX_NUMEROS_ORDEM = 600;
 const MAX_NIVEL = 4;
