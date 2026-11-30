@@ -1502,6 +1502,12 @@ button.vaga[aria-pressed=true] {
   .cal .name {
     display: none;
   }
+  .mar-chip {
+    padding: 5px 9px;
+  }
+  .mar-chip .name {
+    display: none;
+  }
   .sel {
     width: min(230px, 34vw);
     padding: 7px 9px;
@@ -1784,6 +1790,31 @@ button.big:has(svg) {
   width: 18px;
   height: 18px;
   flex: none;
+}
+.mar-chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 11px;
+  font-size: 13px;
+  font-weight: 600;
+  color: #ffd9cf;
+  white-space: nowrap;
+  border-color: #ef7b63a6;
+}
+.mar-chip.meu {
+  color: var(--gold);
+  border-color: #e9c46aa6;
+}
+.mar-chip svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+}
+.mar-chip b {
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  font-weight: 800;
 }
 .amigo-faixa {
   align-self: center;
