@@ -39,13 +39,26 @@ export const FAZENDA = { x0: 515, x1: 770, z0: -245, z1: -70 };
 const SPECIAL_BENTO = {
   '4,4': 'park', '5,5': 'plaza', '3,6': 'pizzeria', '6,3': 'taxi', '2,3': 'fire',
   '8,8': 'garbage', '7,6': 'moving', '5,6': 'shop', '6,6': 'dealer', '1,5': 'home', '8,2': 'stunt', '1,1': 'rocket', '7,3': 'hospital', '3,3': 'police',
+  '4,6': 'arcade2', '6,4': 'cinema2', '2,5': 'clube2', '5,3': 'shopping2', '4,2': 'aquatico2',
+  '5,4': 'shopping3', '3,4': 'arcade3', '6,5': 'cinema3', '4,7': 'shopping4', '7,5': 'clube3', '2,6': 'shopping5',
+  '2,2': 'shopping9', '2,4': 'arcade5', '3,7': 'cinema5', '4,5': 'shopping10', '5,7': 'clube5', '6,2': 'aquatico4',
+  '6,7': 'shopping11', '7,2': 'arcade6', '7,4': 'cinema6', '7,7': 'shopping12',
 };
 const SPECIAL_QUERES = {
   '5,5': 'qplaza', '4,5': 'qpark', '0,4': 'bus', '6,3': 'post', '7,7': 'icecream', '3,7': 'construction', '6,6': 'flowers',
   '8,4': 'stadium', '3,3': 'market', '2,5': 'cinema', '5,2': 'museum',
+  '6,5': 'arcade', '4,3': 'shopping', '7,4': 'clube', '4,7': 'aquatico',
+  '5,4': 'shopping6', '3,5': 'arcade4', '5,6': 'shopping7', '6,4': 'cinema4', '2,4': 'clube4', '4,6': 'shopping8', '6,2': 'aquatico3',
+  '2,2': 'shopping13', '2,6': 'arcade7', '3,2': 'cinema7', '3,6': 'shopping14', '4,2': 'clube6', '5,7': 'aquatico5',
+  '6,7': 'shopping15', '7,2': 'arcade8', '7,5': 'cinema8', '7,6': 'shopping16',
 };
 // quarteirões especiais que têm um lote inteiro (grama, praça, quadra) por cima da calçada
-const LOTES = new Set(['park', 'plaza', 'stunt', 'rocket', 'qplaza', 'qpark', 'stadium', 'construction', 'flowers', 'market', 'museum', 'uplaza', 'elevator', 'upark', 'mushfarm', 'gemmine']);
+const LOTES = new Set(['park', 'plaza', 'stunt', 'rocket', 'qplaza', 'qpark', 'stadium', 'construction', 'flowers', 'market', 'museum', 'uplaza', 'elevator', 'upark', 'mushfarm', 'gemmine', 'aquatico', 'aquatico2', 'aquatico3', 'aquatico4', 'aquatico5']);
+const LUGARES = ['arcade', 'shopping', 'clube', 'aquatico', 'cinema'];
+const NOMES_SHOPPING = { shopping: 'SHOPPING QUERES', shopping2: 'SHOPPING BENTO', shopping3: 'SHOPPING DA PRAÇA', shopping4: 'SHOPPING CENTRAL', shopping5: 'SHOPPING DO PARQUE',
+  shopping6: 'SHOPPING DA PREFEITURA', shopping7: 'SHOPPING ESTRELA', shopping8: 'SHOPPING DO SOL',
+  shopping9: 'SHOPPING ARCO-ÍRIS', shopping10: 'SHOPPING DA FONTE', shopping11: 'SHOPPING DO LAGO', shopping12: 'SHOPPING NORTE',
+  shopping13: 'SHOPPING DO MAR', shopping14: 'SHOPPING DO ESTÁDIO', shopping15: 'SHOPPING DA LUA', shopping16: 'SHOPPING DA PRAIA' };
 const SIGNS = {
   pizzeria: ['PIZZARIA', '#c62828', '#fff'], taxi: ['TÁXI', '#fbc02d', '#222'], fire: ['BOMBEIROS', '#b71c1c', '#fff'],
   garbage: ['COLETA DE LIXO', '#2e7d32', '#fff'], moving: ['MUDANÇAS', '#1565c0', '#fff'], shop: ['LOJA DE ROUPAS', '#8e24aa', '#fff'],
@@ -175,6 +188,9 @@ export class World {
     this.houses = [];                     // casas de Bento City (pizza, mudanças)
     this.cityHouses = { bento: this.houses, queres: [], under: [] };
     this.locations = {};
+    this.lugares = {}; // lugares para entrar e pagar (fliperama, shopping, cinema, clube, clube aquático)
+    this.pools = [];   // piscinas (água com nível próprio)
+    this.portas = [];  // portas dos prédios: tocar nelas entra
     this.parking = [];
     this.gifts = [];
     this.time = 9; // horas
@@ -331,7 +347,7 @@ export class World {
     geo.translate(x, y0 + h / 2, z);
     const parts = splitBox(geo);
     this.batch(mat, parts.walls); this.batch(roof, parts.roof);
-    const c = this.addCollider(x - w / 2, x + w / 2, z - d / 2, z + d / 2, y0 + h, 0);
+    const c = this.addCollider(x - w / 2, x + w / 2, z - d / 2, z + d / 2, y0 + h, opts.y0 ? y0 : 0); // andar de cima: a colisão começa no y0 (o térreo embaixo pode ser oco)
     if (!opts.noFire) this.buildings.push(c);
     return c;
   }
@@ -608,18 +624,78 @@ export class World {
     const T = THREE, S = this.S;
     const [label, bg, fg] = SIGNS[type];
     const mat = this.matFachada(tipo, cor);
-    this.addTower(40, h, 26, x, z - 10, mat, { noFire: true, semTopo: type === 'hospital' });
-    const sign = this.makeSign(label, bg, fg); sign.position.set(x, 5.6, z + 3.25); S.add(sign);
+    const topo = this.predioComEntrada(x, z - 10, 40, 26, h, mat, cor, { semTopo: type === 'hospital', semMoveis: type === 'home' });
+    const sign = this.makeSign(label, bg, fg); sign.position.set(x, 5.6, z + 3.32); S.add(sign);
     const aw = new T.Mesh(new T.BoxGeometry(14, 0.3, 3), new T.MeshStandardMaterial({ color: new T.Color(bg) }));
     aw.position.set(x, 4.2, z + 4.6); aw.castShadow = true; S.add(aw);
-    this.bbox(3, 3.4, 0.2, x, 0.15, z + 3.1, this.doorMat, false, 0, [1.5, 3.4]);
-    return mat;
+    return topo;
+  }
+
+  // Minha Casa por dentro: cama, sofá, TV, mesa com cadeiras, tapete, cozinha e luminária (só cores lisas)
+  moveisDaCasa(x, zc) {
+    const T = THREE, S = this.S;
+    const cor = (c, e = 0.25) => this.corLisa(c, e);
+    const m = (w, h, d, cx, y, cz, c, col = true) => this.bbox(w, h, d, cx, y, cz, cor(c), col);
+    // quarto (fundo à esquerda)
+    m(3.4, 0.6, 5, x - 15, 0.15, zc - 9, 0x8d6e63); m(3.2, 0.25, 4.6, x - 15, 0.75, zc - 9, 0x42a5f5, false);
+    m(2.6, 0.3, 0.9, x - 15, 1.0, zc - 10.8, 0xffffff, false); m(3.4, 1.6, 0.3, x - 15, 0.15, zc - 11.6, 0x6d4c41);
+    m(1, 0.9, 1, x - 12.3, 0.15, zc - 11, 0xa1887f);
+    const abajur = new T.Mesh(new T.ConeGeometry(0.35, 0.5, 12, 1, true), cor(0xfff59d, 0.8)); abajur.position.set(x - 12.3, 1.5, zc - 11); S.add(abajur);
+    // sala: tapete, sofá e TV
+    m(7, 0.03, 5, x + 9, 0.16, zc - 3, 0xef5350, false);
+    m(6, 0.8, 1.6, x + 9, 0.15, zc + 1, 0x5c6bc0); m(6, 1.0, 0.4, x + 9, 0.95, zc + 1.6, 0x5c6bc0, false);
+    for (const s of [-1, 1]) m(0.5, 1.2, 1.6, x + 9 + s * 3.2, 0.15, zc + 1, 0x3949ab);
+    m(4, 0.7, 1, x + 9, 0.15, zc - 8.5, 0x4e342e);
+    const tv = new T.Mesh(new T.BoxGeometry(3.6, 2, 0.15), cor(0x111111, 0)); tv.position.set(x + 9, 2, zc - 8.6); S.add(tv);
+    const tela = new T.Mesh(new T.PlaneGeometry(3.3, 1.75), new T.MeshBasicMaterial({ color: 0x4fc3f7 })); tela.position.set(x + 9, 2, zc - 8.52); S.add(tela);
+    // mesa com 4 cadeiras
+    m(3, 0.1, 2, x - 2, 1.0, zc - 1, 0xa1887f, false); for (const [a, b] of [[-1.3, -0.8], [1.3, -0.8], [-1.3, 0.8], [1.3, 0.8]]) m(0.12, 0.85, 0.12, x - 2 + a, 0.15, zc - 1 + b, 0x6d4c41, false);
+    this.addCollider(x - 3.5, x - 0.5, zc - 2, zc, 1.1);
+    for (const [a, b] of [[-0.8, -1.7], [0.8, -1.7], [-0.8, 1.7], [0.8, 1.7]]) { m(0.8, 0.55, 0.8, x - 2 + a, 0.15, zc - 1 + b, 0xffb74d); m(0.8, 0.8, 0.12, x - 2 + a, 0.7, zc - 1 + b + Math.sign(b) * 0.35, 0xffb74d, false); }
+    // cozinha (fundo à direita): balcão, fogão e geladeira
+    m(6, 1.1, 1.2, x + 12, 0.15, zc - 11.6, 0xeceff1); m(1.4, 0.05, 1, x + 13.5, 1.26, zc - 11.6, 0x212121, false);
+    m(1.4, 2.6, 1.3, x + 16.5, 0.15, zc - 11.5, 0xffffff);
+    // vasos de planta
+    for (const [a, b] of [[-17.5, 0], [17.5, -4]]) { m(0.9, 0.8, 0.9, x + a, 0.15, zc + b, 0x8d6e63); const f = new T.Mesh(new T.SphereGeometry(0.7, 10, 8), cor(0x43a047)); f.position.set(x + a, 1.6, zc + b); S.add(f); }
+  }
+
+  // Prédio com a porta aberta: o térreo é oco (dá para entrar andando) e os andares de cima ficam por cima.
+  // Por dentro: chão, balcão, prateleiras e vasos, tudo de cor lisa. Devolve a altura do telhado.
+  predioComEntrada(x, zc, w, d, h, mat, cor = 0xffffff, opts = {}) {
+    const T = THREE, TER = 4.4;
+    const clara = new T.Color(cor).lerp(new T.Color(0xffffff), 0.55).getHex();
+    const pintura = this.corLisa(clara, 0.35); // por dentro a sombra do prédio deixaria tudo escuro
+    const baixo = h - TER < 6; // prédio baixo: o salão ocupa a altura toda
+    this.salao(x, zc, w, d, baixo ? h : TER, mat, pintura, 4, false);
+    const z0 = zc - d / 2, x0 = x - w / 2, x1 = x + w / 2;
+    this.bbox(w - 1, 0.04, d - 1, x, 0.15, zc, opts.chao || this.pisoMat || (this.pisoMat = new T.MeshStandardMaterial({ color: 0xd7ccc8, roughness: 0.9, emissive: 0xd7ccc8, emissiveIntensity: 0.25 })), false);
+    const madeira = this.moveisMat || (this.moveisMat = new T.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.8, emissive: 0x8d6e63, emissiveIntensity: 0.3 }));
+    const tampo = this.corLisa(new T.Color(cor).multiplyScalar(0.8).getHex(), 0.3);
+    if (!opts.semMoveis) {
+      this.bbox(12, 1.1, 1.4, x, 0.15, z0 + 4.5, madeira);
+      this.bbox(12.3, 0.12, 1.6, x, 1.25, z0 + 4.5, tampo, false);
+      for (const sx of [x0 + 1.1, x1 - 1.1]) {
+        this.bbox(1.2, 2.6, 9, sx, 0.15, zc - 2, madeira);
+        for (const yy of [0.9, 1.7, 2.5]) this.bbox(1.3, 0.08, 9, sx, yy, zc - 2, tampo, false);
+      }
+      for (const sx of [x0 + 2, x1 - 2]) this.bbox(1, 0.8, 1, sx, 0.15, zc + d / 2 - 2, tampo);
+    }
+    if (baixo) return 0.15 + h;
+    const hh = Math.max(8, Math.round((h - TER) / 4) * 4);
+    this.addTower(w, hh, d, x, zc, mat, { y0: 0.15 + TER, noFire: true, semTopo: opts.semTopo });
+    return 0.15 + TER + hh;
   }
 
   buildSpecial(type, i, j, x, z, trees) {
     const T = THREE, r = this.rng, S = this.S;
     const loc = { x, z, zone: { x, z: z + 25 }, spawn: { x: x + 10, z: z + 37 + 3.5, ry: Math.PI / 2 } };
     this.locations[type] = loc;
+    // lugares para entrar e pagar (os mesmos de Queres City, com nome terminado em 2)
+    if (LUGARES.includes(type.replace(/\d+$/, ''))) {
+      const chao = (mat) => { const um = mat.userData.uvm?.[0] || 8; const g = new T.Mesh(boxUV(new T.BoxGeometry(52, 0.32, 52), 52, 0.32, 52, um), mat); g.position.set(x, 0, z); g.receiveShadow = true; S.add(g); };
+      this.buildLugar(type.replace(/\d+$/, ''), x, z, chao, trees, type);
+      return;
+    }
     if (type === 'park') {
       const g = new T.Mesh(boxUV(new T.BoxGeometry(52, 0.32, 52), 52, 0.32, 52, 8), this.grassMat); g.position.set(x, 0, z); g.receiveShadow = true; S.add(g);
       const pond = new T.Mesh(new T.CylinderGeometry(9, 9, 0.34, 32), this.waterMat); pond.position.set(x + 6, 0.02, z - 6); S.add(pond);
@@ -682,8 +758,9 @@ export class World {
     }
     // trabalhos, loja, concessionária e casa: prédio no fundo, área de começar na frente
     const pal = { pizzeria: 0xffe0b2, taxi: 0xfff176, fire: 0xef9a9a, garbage: 0xa5d6a7, moving: 0x90caf9, shop: 0xe1bee7, dealer: 0xeceff1, home: 0xffccbc, hospital: 0xfafafa, police: 0x90caf9 };
-    const h = type === 'home' ? 8 : type === 'hospital' ? 16 : 12;
-    this.predioDeTrabalho(type, x, z, h, pal[type], type === 'hospital' || type === 'dealer' ? 'concreto' : 'reboco');
+    const h0 = type === 'home' ? 8 : type === 'hospital' ? 16 : 12;
+    const h = this.predioDeTrabalho(type, x, z, h0, pal[type], type === 'hospital' || type === 'dealer' ? 'concreto' : 'reboco') - 0.15;
+    if (type === 'home') this.moveisDaCasa(x, z - 10);
     if (type === 'dealer') {
       for (let k = 0; k < 3; k++) { const p = new T.Mesh(new T.CylinderGeometry(3, 3, 0.3, 24), this.whiteMat); p.position.set(x - 14 + k * 14, 0.3, z + 12); S.add(p); }
     }
@@ -698,12 +775,239 @@ export class World {
     for (const sx of [-17, 17]) trees.push([x + sx, 0.16, z + 18, 0.9, 'redonda']);
   }
 
+  // ------------------------------------------------ Lugares para entrar e pagar (Queres City)
+  // Prédio oco com porta: paredes com fachada por fora e pintura lisa por dentro, teto e uma catraca na porta
+  // (a catraca é uma colisão que o jogo abre quando a pessoa paga). Devolve os limites de dentro.
+  salao(x, zc, w, d, h, fachada, pintura, portaW = 5, comCatraca = true) {
+    const T = THREE, S = this.S, y0 = 0.15, t = 0.5;
+    const z0 = zc - d / 2, z1 = zc + d / 2, x0 = x - w / 2, x1 = x + w / 2;
+    const uvF = [8, 8];
+    const parede = (pw, ph, pd, cx, py, cz) => this.bbox(pw, ph, pd, cx, py, cz, fachada, true, 0, uvF);
+    parede(w, h, t, x, y0, z0);                     // fundo
+    parede(t, h, d, x0, y0, zc); parede(t, h, d, x1, y0, zc); // lados
+    const lado = (w - portaW) / 2;
+    parede(lado, h, t, x0 + lado / 2, y0, z1); parede(lado, h, t, x1 - lado / 2, y0, z1); // frente, com a porta no meio
+    parede(portaW, h - 3.6, t, x, y0 + 3.6, z1);   // em cima da porta
+    // pintura de dentro (sem colisão)
+    const pin = (pw, ph, pd, cx, cz) => this.bbox(pw, ph, pd, cx, y0, cz, pintura);
+    pin(w - 2 * t, h, 0.04, x, z0 + t / 2 + 0.03); pin(0.04, h, d - t, x0 + t / 2 + 0.03, zc); pin(0.04, h, d - t, x1 - t / 2 - 0.03, zc);
+    pin(lado - t / 2, h, 0.04, x0 + lado / 2, z1 - t / 2 - 0.03); pin(lado - t / 2, h, 0.04, x1 - lado / 2, z1 - t / 2 - 0.03);
+    // teto: não faz sombra (assim dentro fica claro), mas segura a câmera
+    const teto = new T.Mesh(new T.BoxGeometry(w + 0.6, 0.35, d + 0.6), this.roofMat);
+    teto.position.set(x, y0 + h + 0.175, zc); teto.receiveShadow = true; S.add(teto);
+    const forro = new T.Mesh(new T.PlaneGeometry(w - 0.2, d - 0.2), pintura); forro.rotation.x = Math.PI / 2; forro.position.set(x, y0 + h - 0.01, zc); S.add(forro);
+    this.addCollider(x0, x1, z0, z1, y0 + h + 0.35, y0 + h);
+    let catraca = null;
+    if (comCatraca) {
+      const c = this.addCollider(x - portaW / 2, x + portaW / 2, z1 - 0.35, z1 + 0.35, y0 + 3.5, 0);
+      const barra = new T.MeshStandardMaterial({ color: 0xe53935, emissive: 0xe53935, emissiveIntensity: 0.6 });
+      const g = new T.Group();
+      for (let k = 0; k < 3; k++) { const b = new T.Mesh(new T.BoxGeometry(portaW - 0.3, 0.12, 0.12), barra); b.position.set(0, 0.6 + k * 0.4, 0); g.add(b); }
+      for (const sx of [-1, 1]) { const p = new T.Mesh(new T.BoxGeometry(0.25, 1.4, 0.4), this.metalMat); p.position.set(sx * (portaW / 2 - 0.12), 0.7, 0); g.add(p); }
+      g.position.set(x, y0, z1); S.add(g);
+      catraca = { c, hAberta: -99, hFechada: c.h, grupo: g, barra, aberta: false };
+    }
+    const porta = { x, z: z1, fundo: z0 + t, lugar: null };
+    this.portas.push(porta);
+    return { x0: x0 + t, x1: x1 - t, z0: z0 + t, z1: z1 - t, porta, catraca };
+  }
+  // A catraca do lugar abre (pagou) ou fecha. Só neste aparelho: cada um paga a sua entrada.
+  catraca(lugar, aberta) {
+    const k = this.lugares[lugar] && this.lugares[lugar].catraca;
+    if (!k || k.aberta === aberta) return;
+    k.aberta = aberta; k.c.h = aberta ? k.hAberta : k.hFechada;
+    k.grupo.children.forEach((b, i) => { if (i < 3) b.visible = !aberta; });
+    k.barra.color.set(aberta ? 0x43a047 : 0xe53935); k.barra.emissive.set(aberta ? 0x43a047 : 0xe53935);
+  }
+  // Piscina com nível de água próprio (o mar continua sendo o isWater)
+  poolAt(x, z) {
+    for (const p of this.pools) if (x > p.x0 && x < p.x1 && z > p.z0 && z < p.z1) return p;
+    return null;
+  }
+
+  buildLugar(type, x, z, chao, trees, id = type) {
+    const cena = this.S, grupo = new THREE.Group();
+    this.S = grupo;
+    try { return this.montarLugar(type, x, z, chao, trees, id); }
+    finally { this.S = cena; cena.add(grupo); if (this.lugares[id]) this.lugares[id].grupo = grupo; }
+  }
+
+  // Material de cor lisa, um só por cor: as peças da mesma cor viram um desenho só (o celular agradece)
+  corLisa(c, e = 0) {
+    const k = c + ':' + e; this._cores = this._cores || {};
+    return this._cores[k] || (this._cores[k] = new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, emissive: e ? c : 0, emissiveIntensity: e }));
+  }
+
+  montarLugar(type, x, z, chao, trees, id) {
+    const T = THREE, S = this.S, r = this.rng;
+    const pinta = (c) => this.corLisa(c);
+    const caixa = (w, h, d, cx, y, cz, mat, col = true) => this.bbox(w, h, d, cx, y, cz, mat, col);
+    const L = { type, id, zones: {} };
+    this.lugares[id] = L;
+
+    if (type === 'arcade') {
+      // Fliperama com parquinho: 5 videogames, balcão de prêmios, escorregador, cama elástica e piscina de bolinhas
+      const s = this.salao(x, z - 5, 44, 30, 7, this.matFachada('reboco', 0x5e35b1), pinta(0x311b92), 5);
+      Object.assign(L, s); if (s.catraca) s.porta.lugar = id;
+      caixa(43, 0.04, 29, x, 0.15, z - 5, pinta(0x1a1040), false);
+      this.placa('FLIPERAMA', '#6a1b9a', '#ffeb3b', x, 7.2, z + 10.3, 0, 12, 2.6);
+      L.zones.entrada = { x, z: z + 13 };
+      // 5 máquinas encostadas no fundo
+      const cores = [0xe53935, 0x1e88e5, 0x43a047, 0xfb8c00, 0xab47bc];
+      L.maquinas = [];
+      for (let i = 0; i < 5; i++) {
+        const cx = x - 19 + i * 4.2, cz = z - 18.6;
+        caixa(1.6, 2.5, 1.1, cx, 0.15, cz, pinta(cores[i]));
+        caixa(1.7, 0.35, 1.2, cx, 2.65, cz, pinta(0x212121), false);
+        caixa(1.2, 0.12, 0.5, cx, 1.15, cz + 0.75, pinta(0x212121), false);
+        const tela = new T.Mesh(new T.PlaneGeometry(1.2, 0.95), new T.MeshBasicMaterial({ color: 0x000000 }));
+        tela.position.set(cx, 1.95, cz + 0.56); S.add(tela);
+        L.maquinas.push({ x: cx, z: cz, tela, zona: { x: cx, z: cz + 2.4 } });
+      }
+      // balcão de prêmios na parede da esquerda, perto da porta
+      caixa(1.3, 1.1, 7, x - 20.2, 0.15, z + 3, pinta(0xffb300));
+      caixa(0.2, 2.2, 7, x - 21.0, 1.25, z + 3, pinta(0xff7043), false);
+      L.zones.premios = { x: x - 17.6, z: z + 3 };
+      // escorregador: escada, plataforma e rampa
+      caixa(3, 2.22, 3, x + 18, 0.15, z - 15, pinta(0x29b6f6));
+      [0.45, 0.9, 1.35, 1.8].forEach((hh, k) => caixa(3, hh, 0.9, x + 18, 0.15, z - 9.4 - k * 0.9, pinta(0xffee58)));
+      const rampa = new T.Mesh(makeWedge(8, 2.2, 1.8), pinta(0xff4081)); rampa.position.set(x + 12.5, 0.15, z - 15); rampa.castShadow = true; S.add(rampa);
+      this.grid.add({ x0: x + 8.5, x1: x + 16.5, z0: z - 15.9, z1: z - 14.1, h: 2.35, y0: 0, ramp: true, axis: 'x', dir: 1, hMax: 2.2 });
+      L.rampa = { x0: x + 8.5, x1: x + 16.5, z0: z - 15.9, z1: z - 14.1 };
+      // cama elástica
+      const cama = new T.Mesh(new T.CylinderGeometry(2.1, 2.1, 0.5, 28), pinta(0x1565c0)); cama.position.set(x + 15, 0.4, z - 3); S.add(cama);
+      const lona = new T.Mesh(new T.CircleGeometry(1.8, 28), pinta(0x212121)); lona.rotation.x = -Math.PI / 2; lona.position.set(x + 15, 0.66, z - 3); S.add(lona);
+      this.addCollider(x + 13.4, x + 16.6, z - 4.6, z - 1.4, 0.65);
+      L.cama = { x: x + 15, z: z - 3, r: 1.8, y: 0.65 };
+      // piscina de bolinhas (as bolinhas o jogo coloca)
+      const borda = pinta(0x26a69a);
+      caixa(7, 0.95, 0.4, x + 5, 0.15, z - 0.2, borda); caixa(7, 0.95, 0.4, x + 5, 0.15, z + 6.2, borda);
+      caixa(0.4, 0.95, 6, x + 1.7, 0.15, z + 3, borda); caixa(0.4, 0.95, 6, x + 8.3, 0.15, z + 3, borda);
+      L.bolinhas = { x0: x + 2.2, x1: x + 7.8, z0: z + 0.3, z1: z + 5.7 };
+      return true;
+    }
+
+    if (type === 'shopping') {
+      // Shopping com três lojas (moda, chapelaria, acessórios) e manequins
+      const s = this.salao(x, z - 6, 48, 36, 7.5, this.matFachada('vidro', 0xb3e5fc), pinta(0xfafafa), 7, false);
+      Object.assign(L, s); if (s.catraca) s.porta.lugar = id;
+      this.bbox(47, 0.04, 35, x, 0.15, z - 6, this.plazaMat, false, 0, [8, 8]);
+      this.placa(NOMES_SHOPPING[id] || 'SHOPPING', '#00838f', '#ffffff', x, 7.5, z + 12.3, 0, 14, 2.6);
+      L.zones.entrada = { x, z: z + 15 };
+      L.lojas = [];
+      const lojas = [['moda', 'MODA RADICAL', '#e91e63', x - 15], ['chapelaria', 'CHAPELARIA', '#6d4c41', x], ['acessorios', 'ACESSÓRIOS', '#7b1fa2', x + 15]];
+      for (const [id, nome, cor, sx] of lojas) {
+        caixa(9, 0.04, 6, sx, 0.16, z - 20.5, pinta(new T.Color(cor).getHex()), false);
+        caixa(7, 1.1, 1.2, sx, 0.15, z - 17.6, pinta(0xffffff));
+        caixa(7.2, 0.15, 1.4, sx, 1.25, z - 17.6, pinta(new T.Color(cor).getHex()), false);
+        this.placa(nome, cor, '#ffffff', sx, 4.6, z - 23.2, 0, 8, 1.6);
+        L.lojas.push({ id, nome, x: sx, z: z - 17.6, zona: { x: sx, z: z - 15 }, manequins: [{ x: sx - 3, z: z - 21 }, { x: sx + 3, z: z - 21 }] });
+      }
+      // praça de alimentação: bancos e vasos
+      for (const sx of [-12, 12]) { caixa(4, 0.5, 1, x + sx, 0.15, z + 2, this.woodMat); trees.push([x + sx, 0.16, z - 4, 0.6, 'redonda']); }
+      return true;
+    }
+
+    if (type === 'clube') {
+      // Clube da dança: pista com luz, globo espelhado e cabine do DJ
+      const s = this.salao(x, z - 6, 40, 30, 7, this.matFachada('reboco', 0xec407a), pinta(0x1a0e2e), 5);
+      Object.assign(L, s); if (s.catraca) s.porta.lugar = id;
+      caixa(39, 0.04, 29, x, 0.15, z - 6, pinta(0x120a20), false);
+      this.placa('CLUBE DA DANÇA', '#ad1457', '#fff59d', x, 7.2, z + 9.3, 0, 12, 2.4);
+      L.zones.entrada = { x, z: z + 12 };
+      const pista = new T.InstancedMesh(new T.BoxGeometry(1.9, 0.06, 1.9), new T.MeshBasicMaterial({ color: 0xffffff }), 36);
+      const m = new T.Matrix4(), cor = new T.Color();
+      for (let i = 0; i < 36; i++) { m.makeTranslation(x - 5 + (i % 6) * 2, 0.19, z - 13 + Math.floor(i / 6) * 2); pista.setMatrixAt(i, m); pista.setColorAt(i, cor.setHSL(i / 36, 0.8, 0.5)); }
+      S.add(pista); L.pista = pista; L.zones.pista = { x, z: z - 8 };
+      const globo = new T.Mesh(new T.IcosahedronGeometry(0.8, 1), new T.MeshStandardMaterial({ color: 0xeeeeee, metalness: 1, roughness: 0.15, flatShading: true }));
+      globo.position.set(x, 6.2, z - 8); S.add(globo); L.globo = globo;
+      L.feixes = [];
+      for (let k = 0; k < 4; k++) {
+        const f = new T.Mesh(new T.ConeGeometry(1.6, 6, 16, 1, true), new T.MeshBasicMaterial({ color: [0xff4081, 0x00e5ff, 0xffea00, 0x76ff03][k], transparent: true, opacity: 0.18, depthWrite: false, side: T.DoubleSide }));
+        f.position.set(x + (k < 2 ? -9 : 9), 3.4, z + (k % 2 ? -2 : -16)); S.add(f); L.feixes.push(f);
+      }
+      caixa(6, 1.2, 1.6, x, 0.15, z - 18.5, pinta(0x263238));
+      for (const sx of [-1, 1]) caixa(1.6, 2.6, 1.4, x + sx * 6.5, 0.15, z - 19, pinta(0x111111));
+      return true;
+    }
+
+    if (type === 'aquatico') {
+      // Clube Aquático: piscina elevada (com escadinha), trampolim, espreguiçadeiras e guarda-sóis
+      chao(this.plazaMat);
+      const cerca = pinta(0xeceff1);
+      caixa(52, 1.6, 0.3, x, 0.15, z - 26, cerca); caixa(0.3, 1.6, 52, x - 26, 0.15, z, cerca); caixa(0.3, 1.6, 52, x + 26, 0.15, z, cerca);
+      caixa(24, 1.6, 0.3, x - 14, 0.15, z + 26, cerca); caixa(24, 1.6, 0.3, x + 14, 0.15, z + 26, cerca);
+      const c = this.addCollider(x - 2, x + 2, z + 25.65, z + 26.35, 1.75, 0);
+      const barra = new T.MeshStandardMaterial({ color: 0xe53935, emissive: 0xe53935, emissiveIntensity: 0.6 });
+      const g = new T.Group(); for (let k = 0; k < 3; k++) { const b = new T.Mesh(new T.BoxGeometry(3.7, 0.12, 0.12), barra); b.position.set(0, 0.5 + k * 0.4, 0); g.add(b); }
+      g.position.set(x, 0.15, z + 26); S.add(g);
+      L.catraca = { c, hAberta: -99, hFechada: c.h, grupo: g, barra, aberta: false };
+      this.portas.push({ x, z: z + 26, fundo: z - 24, lugar: id });
+      this.placa('CLUBE AQUÁTICO', '#0277bd', '#ffffff', x, 3.4, z + 26.3, 0, 10, 2);
+      for (const sx of [-1.95, 1.95]) caixa(0.3, 3, 0.3, x + sx, 0.15, z + 26, this.poleMat, false);
+      L.zones.entrada = { x, z: z + 29 };
+      // piscina: dentro de x-12..x+12, z-14..z; paredes até 1,55 m; água em 1,35 m
+      const azul = pinta(0x4fc3f7), borda = this.capMat;
+      caixa(25.2, 1.4, 0.6, x, 0.15, z - 14.3, borda); caixa(25.2, 1.4, 0.6, x, 0.15, z + 0.3, borda);
+      caixa(0.6, 1.4, 14, x - 12.3, 0.15, z - 7, borda); caixa(0.6, 1.4, 14, x + 12.3, 0.15, z - 7, borda);
+      caixa(24, 0.25, 14, x, 0.15, z - 7, azul);
+      const agua = new T.Mesh(new T.PlaneGeometry(24, 14), this.waterMat); agua.rotation.x = -Math.PI / 2; agua.position.set(x, 1.35, z - 7); S.add(agua);
+      this.pools.push({ x0: x - 12, x1: x + 12, z0: z - 14, z1: z, level: 1.35 });
+      // escadinha de fora (frente) e de dentro, para entrar e sair
+      [1.3, 0.9, 0.45].forEach((hh, k) => caixa(3, hh, 0.8, x, 0.15, z + 1.0 + k * 0.8, borda));
+      [1.4, 1.1, 0.75].forEach((hh, k) => caixa(3, hh, 0.8, x, 0.15, z - 0.4 - k * 0.8, azul));
+      // trampolim no fundo, com escada por trás
+      [0.45, 0.9, 1.35, 1.8].forEach((hh, k) => caixa(1.6, hh, 0.8, x, 0.15, z - 17.6 + k * 0.8, borda));
+      caixa(1.1, 0.15, 3.4, x, 1.85, z - 13.1, pinta(0xffffff), true);
+      L.trampolim = { x, z: z - 11.6 };
+      // espreguiçadeiras e guarda-sóis dos lados
+      for (const sz of [-10, -4, 2]) for (const sx of [-1, 1]) {
+        const ex = x + sx * 19, ez = z + sz;
+        caixa(1.2, 0.35, 2.4, ex, 0.15, ez, pinta(0xffffff));
+        const pau = new T.Mesh(new T.CylinderGeometry(0.06, 0.06, 2.6, 8), this.poleMat); pau.position.set(ex + sx * 1.4, 1.45, ez); S.add(pau);
+        const sol = new T.Mesh(new T.ConeGeometry(1.6, 0.6, 10), pinta([0xff7043, 0x29b6f6, 0xffee58][(sz + 10) / 6])); sol.position.set(ex + sx * 1.4, 2.9, ez); sol.castShadow = true; S.add(sol);
+      }
+      for (const sx of [-20, 20]) trees.push([x + sx, 0.16, z + 18, 0.8, 'redonda']);
+      return true;
+    }
+
+    if (type === 'cinema') {
+      // Cinema por dentro: telão, poltronas e catraca (a fachada com o letreiro continua igual)
+      const parede = this.matFachada('concreto', 0x9575cd);
+      const s = this.salao(x, z - 10, 40, 26, 14, parede, pinta(0x1a1a2e), 5);
+      Object.assign(L, s); if (s.catraca) s.porta.lugar = id;
+      caixa(39, 0.04, 25, x, 0.15, z - 10, pinta(0x3e2723), false);
+      const [label, bg, fg] = SIGNS.cinema;
+      const letreiro = this.makeSign(label, bg, fg, 16, 3.4); letreiro.position.set(x, 9.5, z + 3.3); S.add(letreiro);
+      const lamp = new T.MeshStandardMaterial({ color: 0xfff59d, emissive: 0xffd54f, emissiveIntensity: 0.6 });
+      for (let k = 0; k < 18; k++) { const b = new T.Mesh(new T.SphereGeometry(0.14, 6, 4), lamp); b.position.set(x - 8.2 + k * 0.96, 11.3, z + 3.4); S.add(b); const b2 = b.clone(); b2.position.y = 7.7; S.add(b2); }
+      L.zones.entrada = { x, z: z + 6 };
+      // telão no fundo
+      caixa(19, 11, 0.2, x, 1.2, z - 22.6, pinta(0x111111), false);
+      const tela = new T.Mesh(new T.PlaneGeometry(17.6, 9.9), new T.MeshBasicMaterial({ color: 0x000000 }));
+      tela.position.set(x, 6.4, z - 22.45); S.add(tela); L.tela = tela;
+      // poltronas em fileiras (corredor no meio)
+      const vermelho = pinta(0xc62828);
+      for (let k = 0; k < 4; k++) for (const sx of [-1, 1]) {
+        const cz = z - 15 + k * 3, cx = x + sx * 8;
+        caixa(12, 0.6, 1.0, cx, 0.15, cz, vermelho);
+        caixa(12, 0.8, 0.2, cx, 0.75, cz + 0.45, vermelho, false);
+      }
+      L.zones.sentar = { x: x + 15, z: z - 1 }; // no canto, perto da porta: a etiqueta não tapa o telão
+      L.assento = { x: x - 2.5, y: 0.75, z: z - 6 };
+      for (const sx of [-17, 17]) trees.push([x + sx, 0.16, z + 18, 0.9, 'redonda']);
+      return true;
+    }
+    return false;
+  }
+
   // ------------------------------------------------ Queres City: lugares especiais
   buildSpecialQueres(type, i, j, x, z, trees) {
     const T = THREE, r = this.rng, S = this.S;
     const loc = { x, z, zone: { x, z: z + 25 }, spawn: { x: x + 10, z: z + 37 + 3.5, ry: Math.PI / 2 }, city: 'queres' };
     this.locations[type] = loc;
     const chao = (mat) => { const um = mat.userData.uvm?.[0] || 8; const g = new T.Mesh(boxUV(new T.BoxGeometry(52, 0.32, 52), 52, 0.32, 52, um), mat); g.position.set(x, 0, z); g.receiveShadow = true; S.add(g); };
+    if (LUGARES.includes(type.replace(/\d+$/, '')) && this.buildLugar(type.replace(/\d+$/, ''), x, z, chao, trees, type)) return;
     if (type === 'qplaza') {
       // Praça Central com chafariz de dois andares e a Prefeitura com torre do relógio (lá ficam as missões)
       chao(this.plazaMat);
@@ -830,10 +1134,12 @@ export class World {
       // mercado municipal: galpão com telhado em arco e bancas de frutas
       chao(this.sidewalkTijolo);
       const parede = this.matFachada('tijolo', 0xffffff, 1);
-      this.addTower(40, 8, 26, x, z - 8, parede, { noFire: true, semTopo: true, semLojas: true });
+      this.salao(x, z - 8, 40, 26, 8, parede, new T.MeshStandardMaterial({ color: 0xfff3e0, roughness: 0.85, emissive: 0xfff3e0, emissiveIntensity: 0.3 }), 5, false);
+      this.bbox(39, 0.04, 25, x, 0.15, z - 8, this.sidewalkTijolo, false);
+      for (let k = 0; k < 3; k++) { const bx = x - 12 + k * 12; this.bbox(6, 0.9, 2.4, bx, 0.15, z - 12, this.woodMat, true); const cx = new T.Mesh(new T.BoxGeometry(5.6, 0.3, 2), new T.MeshStandardMaterial({ color: [0xff7043, 0x8bc34a, 0xffeb3b][k] })); cx.position.set(bx, 1.2, z - 12); S.add(cx); }
       const telhaArco = TX.telhas('cinza').clone(); telhaArco.needsUpdate = true; telhaArco.repeat.set(13 * Math.PI / 2, 40 / 2);
       const arco = new T.Mesh(new T.CylinderGeometry(13, 13, 40, 24, 1, false, 0, Math.PI), new T.MeshStandardMaterial({ map: telhaArco, roughness: 0.85, side: T.DoubleSide })); arco.rotation.z = Math.PI / 2; arco.scale.set(1, 1, 0.55); arco.position.set(x, 8.15, z - 8); arco.castShadow = true; S.add(arco);
-      const [label, bg, fg] = SIGNS.market; this.placa(label, bg, fg, x, 6, z + 5.25, 0, 14, 2.2);
+      const [label, bg, fg] = SIGNS.market; this.placa(label, bg, fg, x, 6, z + 5.32, 0, 14, 2.2);
       for (let k = 0; k < 4; k++) {
         const bx = x - 15 + k * 10;
         this.bbox(6, 0.9, 2.4, bx, 0.15, z + 14, this.woodMat, true);
@@ -844,22 +1150,20 @@ export class World {
       this.locations.market = { ...loc, zone: { x, z: z + 25 }, drop: { x: x + 8, z: z + 22 } };
       return;
     }
-    if (type === 'cinema') {
-      const parede = this.matFachada('concreto', 0x9575cd);
-      this.addTower(40, 14, 26, x, z - 10, parede, { noFire: true });
-      const [label, bg, fg] = SIGNS.cinema;
-      const letreiro = this.makeSign(label, bg, fg, 16, 3.4); letreiro.position.set(x, 9.5, z + 3.3); S.add(letreiro);
-      const lamp = new T.MeshStandardMaterial({ color: 0xfff59d, emissive: 0xffd54f, emissiveIntensity: 0.6 });
-      for (let k = 0; k < 18; k++) { const b = new T.Mesh(new T.SphereGeometry(0.14, 6, 4), lamp); b.position.set(x - 8.2 + k * 0.96, 11.3, z + 3.4); S.add(b); const b2 = b.clone(); b2.position.y = 7.7; S.add(b2); }
-      this.bbox(5, 3.6, 0.2, x, 0.15, z + 3.1, this.doorMat);
-      for (const sx of [-17, 17]) trees.push([x + sx, 0.16, z + 18, 0.9, 'redonda']);
-      return;
-    }
     if (type === 'museum') {
       // museu com colunas e escadaria
       chao(this.plazaMat);
       const pedra = this.matFachada('concreto', 0xfff8e1, 1);
-      this.addTower(36, 12, 22, x, z - 12, pedra, { noFire: true, semTopo: true, semLojas: true });
+      this.salao(x, z - 12, 36, 22, 12, pedra, new T.MeshStandardMaterial({ color: 0xefebe9, roughness: 0.85, emissive: 0xefebe9, emissiveIntensity: 0.3 }), 4, false);
+      this.bbox(35, 0.04, 21, x, 0.15, z - 12, this.capMat, false);
+      // peças do museu em pedestais
+      [[0xffb300, 'vaso'], [0x8d6e63, 'osso'], [0x90caf9, 'cristal'], [0xe0e0e0, 'busto']].forEach(([c, tipo], k) => {
+        const px = x - 12 + k * 8, pz = z - 16;
+        this.bbox(2, 1.2, 2, px, 0.15, pz, this.capMat, true);
+        const m = new T.MeshStandardMaterial({ color: c, roughness: 0.5, metalness: tipo === 'cristal' ? 0.3 : 0 });
+        const g = tipo === 'vaso' ? new T.CylinderGeometry(0.35, 0.55, 1.2, 14) : tipo === 'osso' ? new T.TorusGeometry(0.6, 0.15, 8, 16, Math.PI) : tipo === 'cristal' ? new T.OctahedronGeometry(0.7) : new T.SphereGeometry(0.55, 14, 10);
+        const o = new T.Mesh(g, m); o.position.set(px, 2.05, pz); o.castShadow = true; S.add(o);
+      });
       for (let k = 0; k < 4; k++) this.bbox(30 - k * 1.2, 0.35, 2.2 - k * 0.4, x, 0.15 + k * 0.35, z + 0.6 - k * 0.2, this.capMat, true);
       for (let k = 0; k < 8; k++) { const c = new T.Mesh(new T.CylinderGeometry(0.6, 0.7, 10, 14), this.capMat); c.position.set(x - 14 + k * 4, 6.6, z - 0.4); c.castShadow = true; S.add(c); this.addCollider(x - 14.7 + k * 4, x - 13.3 + k * 4, z - 1.1, z + 0.3, 11.6); }
       const fr = new T.Mesh(new T.CylinderGeometry(2.6, 2.6, 36, 3), this.capMat); fr.rotation.z = Math.PI / 2; fr.rotation.x = Math.PI / 2; fr.scale.set(1, 1, 0.5); fr.position.set(x, 12.9, z - 0.6); fr.castShadow = true; S.add(fr);

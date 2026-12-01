@@ -4,30 +4,33 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
 <title>Bento City</title>
-<link rel="stylesheet" href="style.css?v=948f16e">
+<link rel="stylesheet" href="style.css?v=a88d84a">
 <script type="importmap">
 {
  "imports": {
   "three": "./vendor/three/build/three.module.js",
-  "./js/audio.js": "./js/audio.js?v=948f16e",
-  "./js/character.js": "./js/character.js?v=948f16e",
-  "./js/consts.js": "./js/consts.js?v=948f16e",
-  "./js/input.js": "./js/input.js?v=948f16e",
-  "./js/jobs.js": "./js/jobs.js?v=948f16e",
-  "./js/levels.js": "./js/levels.js?v=948f16e",
-  "./js/main.js": "./js/main.js?v=948f16e",
-  "./js/modes.js": "./js/modes.js?v=948f16e",
-  "./js/net.js": "./js/net.js?v=948f16e",
-  "./js/npc.js": "./js/npc.js?v=948f16e",
-  "./js/outfits.js": "./js/outfits.js?v=948f16e",
-  "./js/player.js": "./js/player.js?v=948f16e",
-  "./js/props.js": "./js/props.js?v=948f16e",
-  "./js/space.js": "./js/space.js?v=948f16e",
-  "./js/terrain.js": "./js/terrain.js?v=948f16e",
-  "./js/textures.js": "./js/textures.js?v=948f16e",
-  "./js/util.js": "./js/util.js?v=948f16e",
-  "./js/vehicles.js": "./js/vehicles.js?v=948f16e",
-  "./js/world.js": "./js/world.js?v=948f16e"
+  "./js/arcade.js": "./js/arcade.js?v=a88d84a",
+  "./js/audio.js": "./js/audio.js?v=a88d84a",
+  "./js/character.js": "./js/character.js?v=a88d84a",
+  "./js/consts.js": "./js/consts.js?v=a88d84a",
+  "./js/input.js": "./js/input.js?v=a88d84a",
+  "./js/jobs.js": "./js/jobs.js?v=a88d84a",
+  "./js/levels.js": "./js/levels.js?v=a88d84a",
+  "./js/lugares.js": "./js/lugares.js?v=a88d84a",
+  "./js/main.js": "./js/main.js?v=a88d84a",
+  "./js/modes.js": "./js/modes.js?v=a88d84a",
+  "./js/net.js": "./js/net.js?v=a88d84a",
+  "./js/npc.js": "./js/npc.js?v=a88d84a",
+  "./js/outfits.js": "./js/outfits.js?v=a88d84a",
+  "./js/player.js": "./js/player.js?v=a88d84a",
+  "./js/policia.js": "./js/policia.js?v=a88d84a",
+  "./js/props.js": "./js/props.js?v=a88d84a",
+  "./js/space.js": "./js/space.js?v=a88d84a",
+  "./js/terrain.js": "./js/terrain.js?v=a88d84a",
+  "./js/textures.js": "./js/textures.js?v=a88d84a",
+  "./js/util.js": "./js/util.js?v=a88d84a",
+  "./js/vehicles.js": "./js/vehicles.js?v=a88d84a",
+  "./js/world.js": "./js/world.js?v=a88d84a"
  }
 }
 </script>
@@ -43,6 +46,7 @@
     <div class="pill" id="money">$ 0</div>
     <div class="pill" id="stars">⭐ 0</div>
     <div class="pill" id="clock">09:00</div>
+    <div class="pill hidden" id="procurado"></div>
     <button class="pill hidden" id="online-pill" title="Quem está online com você (tecla O)">👥 <span id="online-count">1</span></button>
     <button class="pill hidden" id="code-pill" title="Convidar amigos">🔑 <span id="code-text"></span></button>
   </div>
@@ -161,6 +165,6 @@
   </div>
 </div>
 
-<script type="module" src="js/main.js?v=948f16e"></script>
+<script type="module" src="js/main.js?v=a88d84a"></script>
 </body>
 </html>

@@ -12,6 +12,8 @@ import { JobManager, JOBS } from './jobs.js';
 import { Input } from './input.js';
 import { Sfx } from './audio.js';
 import { Net } from './net.js';
+import { Lugares } from './lugares.js';
+import { Policia } from './policia.js';
 import { clamp, angLerp, mulberry32, dist2, wrapAngle, canvasTexture } from './util.js';
 
 // Aviso anônimo para a medição do queres.games (nunca dá erro; sem o site, não faz nada). Ver CLAUDE.md.
@@ -28,7 +30,7 @@ const SAVE_KEY = 'bentocity_save_v1';
 const defaultSave = () => ({
   name: '', money: 150, look: { shirt: 0x1e88e5, pants: 0x37474f, skin: 0xffdbac, hat: 'none', hatColor: 0xe53935 },
   hats: ['none'], vehicles: [], stats: {}, jobXP: null, gifts: [], items: [], stars: 0, fav: null, favSpace: null, spaceUnlocked: false,
-  missions: [], underUnlocked: false,
+  missions: [], underUnlocked: false, tickets: 0,
 });
 let save = defaultSave();
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) save = { ...save, ...s, look: { ...save.look, ...s.look } }; } catch (e) { /* no storage */ }
@@ -285,13 +287,27 @@ stations.push({ kind: 'elevator', to: 'moon', loc: world.locations.elevatorUnder
 stations.push({ kind: 'dealer', loc: world.locations.dealer, label: '🚗 Concessionária', color: '#263238' });
 stations.push({ kind: 'hangar', loc: world.locations.hangar, label: '✈️ Hangar (comprar aviões)', color: '#00695c' });
 stations.push({ kind: 'home', loc: world.locations.home, label: '🏠 Minha Casa', color: '#6d4c41' });
+// Lugares para entrar e pagar (Fliperama, Shopping, Clube, Clube Aquático, Cinema): lógica em lugares.js
+const lugares = new Lugares({
+  scene, world, player, save, persist: () => persist(), toast: (...a) => toast(...a), sfx, input,
+  openPanel: (...a) => openPanel(...a), closePanel: () => closePanel(),
+  openLoja: (id) => openLojaShopping(id), openPremios: () => openPremios(),
+});
+stations.push(...lugares.stations());
+// Polícia: crimes deixam a pessoa procurada; as viaturas só param quando ela chega em casa (lógica em policia.js)
+const policia = new Policia({
+  player, world, vehicles, save, sfx, persist: () => persist(), toast: (...a) => toast(...a),
+  spawnVehicle: (...a) => spawnVehicle(...a), removeVehicle: (v) => removeVehicle(v), exitVehicle: () => exitVehicle(),
+  ativo: () => !modes.active && jobs.current?.key !== 'police', // nos modos de brincadeira e no emprego de policial, não tem
+  marcarCasa: (on) => { const c = world.locations.home.zone; waypoint = on ? { x: c.x, z: c.z } : null; },
+});
 for (const s of stations) {
-  const z = s.loc.zone;
-  const ring = new THREE.Mesh(new THREE.RingGeometry(2.4, 3, 40), new THREE.MeshBasicMaterial({ color: s.color, transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
+  const z = s.loc.zone, R = s.r || 2.4;
+  const ring = new THREE.Mesh(new THREE.RingGeometry(R, R + 0.6, 40), new THREE.MeshBasicMaterial({ color: s.color, transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
   ring.rotation.x = -Math.PI / 2; ring.position.set(z.x, 0.2, z.z); scene.add(ring);
-  const disk = new THREE.Mesh(new THREE.CircleGeometry(2.4, 40), new THREE.MeshBasicMaterial({ color: s.color, transparent: true, opacity: 0.25 }));
+  const disk = new THREE.Mesh(new THREE.CircleGeometry(R, 40), new THREE.MeshBasicMaterial({ color: s.color, transparent: true, opacity: 0.25 }));
   disk.rotation.x = -Math.PI / 2; disk.position.set(z.x, 0.19, z.z); scene.add(disk);
-  const lab = labelSprite(s.label, s.color); lab.position.set(z.x, 5, z.z); scene.add(lab);
+  const lab = labelSprite(s.label, s.color); lab.position.set(z.x, s.alto || (s.small ? 3.6 : 5), z.z); if (s.small) lab.scale.multiplyScalar(0.6); scene.add(lab);
   s.sprite = lab; s.meshes = [ring, disk, lab];
   if (s.modeOnly) { s.hidden = true; for (const m of s.meshes) m.visible = false; }
 }
@@ -383,7 +399,8 @@ function enterVehicle(v) {
     const n = peds.spawnStatic(p.x, p.z); n.static = false; n.wave = false;
     n.cx = Math.round(p.x / 74 + 4.5) * 74 - 333; n.cz = Math.round(p.z / 74 + 4.5) * 74 - 333; n.s = 0; n.dir = 1; n.walkSpeed = 1.5; n.idle = 0;
     n.actor.knock(Math.sin(v.ry + Math.PI / 2) * 4, 4, Math.cos(v.ry + Math.PI / 2) * 4);
-    v.ai = null; toast('Você pegou o carro emprestado... 😅');
+    v.ai = null;
+    if (policia.ativo()) policia.crime('roubar'); else toast('Você pegou o carro emprestado... 😅');
   }
   if (!v.netId) v.netId = newNetId(), v.owner = net.id || 'me', netVehicles.set(v.netId, v);
   player.vehicle = v; v.driver = 'local'; player.vel.set(0, 0, 0);
@@ -455,8 +472,8 @@ let shopView = false;
 function itemCard(id, def, slot) {
   const cur = def.cur || '$', owned = slot === 'hat' ? save.hats.includes(id) : (save.items.includes(id) || id === 'none');
   const on = (save.look[slot] || 'none') === id;
-  const wallet = cur === '⭐' ? save.stars : save.money;
-  const price = cur === '⭐' ? `${def.price} ⭐` : `$${def.price}`;
+  const wallet = cur === '⭐' ? save.stars : cur === 'ticket' ? (save.tickets || 0) : save.money;
+  const price = cur === '⭐' ? `${def.price} ⭐` : cur === 'ticket' ? `${def.price} 🎟️` : `$${def.price}`;
   const btn = on ? (id === 'none' ? 'Usando' : 'Tirar') : owned ? 'Usar' : 'Comprar';
   return `<div class="item ${on ? 'on' : ''}"><div class="t">${def.name}</div><div class="p">${owned ? 'Comprado' : price}</div>
     <button class="btn ${owned ? 'blue' : 'green'}" data-buy="${id}" data-slot="${slot}" ${!owned && wallet < def.price ? 'disabled' : ''}>${btn}</button></div>`;
@@ -486,8 +503,10 @@ function openShop(cur = '$', tab) {
     }).join('')}</div><p class="small muted">O veículo favorito aparece quando você começa um emprego na Lua ou aperta 🚗 (tecla V).</p>`;
   } else {
     const list = [];
-    if (tab === 'hat') { if (!space) list.push(['none', HATS.none]); for (const [k, h] of Object.entries(HATS)) if (k !== 'none' && (h.cur || '$') === cur) list.push([k, h]); }
-    else for (const [k, it] of Object.entries(ITEMS)) if (it.slot === tab && it.cur === cur) list.push([k, it]);
+    // roupas do Shopping e prêmios do Fliperama aparecem aqui depois de comprados, para vestir
+    const deFora = (c, tem) => !space && (c === 'shopping' || c === 'ticket') && tem;
+    if (tab === 'hat') { if (!space) list.push(['none', HATS.none]); for (const [k, h] of Object.entries(HATS)) if (k !== 'none' && ((h.cur || '$') === cur || deFora(h.cur, save.hats.includes(k)))) list.push([k, h]); }
+    else for (const [k, it] of Object.entries(ITEMS)) if (it.slot === tab && (it.cur === cur || deFora(it.cur, save.items.includes(k)))) list.push([k, it]);
     body = `<div class="grid">${list.map(([k, d]) => itemCard(k, d, tab)).join('')}</div>`;
   }
   openPanel(`<h2>${space ? '🪐 Loja Espacial' : '👕 Loja de Roupas'}</h2>
@@ -495,17 +514,7 @@ function openShop(cur = '$', tab) {
     <div class="tabs">${tabs.map((t) => `<button class="tab ${t === tab ? 'on' : ''}" data-tab="${t}">${tabName(t)}</button>`).join('')}</div>${body}`, (el) => {
     el.querySelectorAll('[data-tab]').forEach((b) => b.onclick = () => openShop(cur, b.dataset.tab));
     el.querySelectorAll('.sw').forEach((sw) => sw.onclick = () => { save.look[sw.dataset.f] = +sw.dataset.c; applyLook(); openShop(cur, tab); });
-    el.querySelectorAll('[data-buy]').forEach((b) => b.onclick = () => {
-      const id = b.dataset.buy, slot = b.dataset.slot;
-      const def = slot === 'hat' ? HATS[id] : ITEMS[id];
-      const list = slot === 'hat' ? save.hats : save.items;
-      if (id !== 'none' && !list.includes(id)) {
-        if ((def.cur || '$') === '⭐') { if (save.stars < def.price) return; save.stars -= def.price; }
-        else { if (save.money < def.price) return; save.money -= def.price; }
-        list.push(id); sfx.coin(); toast(`Você comprou: ${def.name}!`);
-      } else if (save.look[slot] === id && id !== 'none') { save.look[slot] = slot === 'hat' ? 'none' : null; applyLook(); openShop(cur, tab); return; }
-      save.look[slot] = id; applyLook(); openShop(cur, tab);
-    });
+    el.querySelectorAll('[data-buy]').forEach((b) => b.onclick = () => { comprarOuVestir(b.dataset.buy, b.dataset.slot); openShop(cur, tab); });
     el.querySelectorAll('[data-uni]').forEach((b) => b.onclick = () => {
       const id = b.dataset.uni; if (!save.items.includes(id)) return;
       save.look.suit = save.look.suit === id ? null : id; applyLook(); openShop(cur, tab);
@@ -518,6 +527,40 @@ function openShop(cur = '$', tab) {
   }, true);
 }
 function applyLook() { refreshJobGear(); }
+// Comprar (se ainda não tem) e vestir/tirar uma peça. Serve para todas as lojas.
+function comprarOuVestir(id, slot) {
+  const def = slot === 'hat' ? HATS[id] : ITEMS[id];
+  const list = slot === 'hat' ? save.hats : save.items;
+  if (id !== 'none' && !list.includes(id)) {
+    const cur = def.cur || '$';
+    if (cur === '⭐') { if (save.stars < def.price) return; save.stars -= def.price; }
+    else if (cur === 'ticket') { if ((save.tickets || 0) < def.price) return; save.tickets -= def.price; }
+    else { if (save.money < def.price) return; save.money -= def.price; }
+    list.push(id); sfx.coin(); toast(`Você comprou: ${def.name}!`);
+  } else if (save.look[slot] === id && id !== 'none') { save.look[slot] = slot === 'hat' ? 'none' : null; applyLook(); return; }
+  save.look[slot] = id; applyLook();
+}
+// Lojas do Shopping Queres (moda, chapelaria, acessórios): só as peças daquela loja, pagas em $
+const LOJAS_SHOP = { moda: '👗 Moda Radical', chapelaria: '🎩 Chapelaria', acessorios: '💍 Acessórios' };
+function openLojaShopping(loja) {
+  const lista = [];
+  for (const [k, h] of Object.entries(HATS)) if (h.loja === loja) lista.push([k, h, 'hat']);
+  for (const [k, it] of Object.entries(ITEMS)) if (it.loja === loja) lista.push([k, it, it.slot]);
+  openPanel(`<h2>${LOJAS_SHOP[loja]}</h2><p class="small muted">Dinheiro: <b>$${save.money}</b> · Roupas que só tem aqui no Shopping. Depois de comprar, também dá para vestir na Loja de Roupas.</p>
+    <div class="grid">${lista.map(([k, d, slot]) => itemCard(k, d, slot)).join('')}</div>`, (el) => {
+    el.querySelectorAll('[data-buy]').forEach((b) => b.onclick = () => { comprarOuVestir(b.dataset.buy, b.dataset.slot); openLojaShopping(loja); });
+  }, true);
+}
+// Balcão de prêmios do Fliperama: troca fichas por roupas
+function openPremios() {
+  const lista = [];
+  for (const [k, h] of Object.entries(HATS)) if (h.cur === 'ticket') lista.push([k, h, 'hat']);
+  for (const [k, it] of Object.entries(ITEMS)) if (it.cur === 'ticket') lista.push([k, it, it.slot]);
+  openPanel(`<h2>🎟️ Prêmios do Fliperama</h2><p class="small muted">Fichas: <b>${save.tickets || 0} 🎟️</b> · Ganhe fichas jogando os videogames.</p>
+    <div class="grid">${lista.map(([k, d, slot]) => itemCard(k, d, slot)).join('')}</div>`, (el) => {
+    el.querySelectorAll('[data-buy]').forEach((b) => b.onclick = () => { comprarOuVestir(b.dataset.buy, b.dataset.slot); openPremios(); });
+  }, true);
+}
 
 function openDealer() {
   const list = Object.entries(VTYPES).filter(([, d]) => d.price && !d.air).map(([k, d]) => {
@@ -835,6 +878,8 @@ const MAP_ICON_SETS = {
   moon: { spaceshop: '🪐', mining: '💎', spacedelivery: '🛰️', repair: '📡', moonReturn: '🚀', secretSignal: '❓', elevatorMoon: '🕳️' },
   under: { elevatorUnder: '🛗', mushfarm: '🍄', robotshop: '🤖', lab: '🧪', power: '⚡', ubus: '🚐', lunch: '🍔', gemmine: '💠', uplaza: '✨' },
 };
+// todos os lugares para entrar aparecem no mapa (são muitos: o ícone vem do tipo)
+for (const l of Object.values(world.lugares)) MAP_ICON_SETS.earth[l.id] = { arcade: '🕹️', shopping: '🛍️', clube: '💃', aquatico: '🏊', cinema: '🎬' }[l.type];
 const curMap = () => MAPS[zoneOf(player.pos.x)];
 const curIcons = () => MAP_ICON_SETS[zoneOf(player.pos.x)];
 const bigCanvas = $('#bigmap-canvas'), bigCtx = bigCanvas.getContext('2d');
@@ -1170,8 +1215,38 @@ function nearestGrabbableNpc() {
   }
   return best;
 }
+// Tocar (ou clicar) em cima de uma porta: entra no prédio. Nos lugares pagos com a catraca fechada, abre a entrada.
+let toqueIni = null;
+canvas.addEventListener('pointerdown', (e) => { toqueIni = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+canvas.addEventListener('pointerup', (e) => {
+  const a = toqueIni; toqueIni = null;
+  if (!a || !started || panelOpen || player.vehicle || travel || lugares.sentado) return;
+  if (Math.hypot(e.clientX - a.x, e.clientY - a.y) > 14 || performance.now() - a.t > 500) return; // foi arrastar a câmera
+  const tx = input.locked ? innerWidth / 2 : e.clientX, ty = input.locked ? innerHeight / 2 : e.clientY;
+  let melhor = null, md = Math.max(60, innerWidth * 0.07);
+  for (const p of world.portas) {
+    if (Math.abs(p.x - player.pos.x) > 40 || Math.abs(p.z - player.pos.z) > 40) continue;
+    _v1.set(p.x, 1.6, p.z).project(camera);
+    if (_v1.z > 1) continue; // atrás da câmera
+    const d = Math.hypot((_v1.x + 1) / 2 * innerWidth - tx, (1 - _v1.y) / 2 * innerHeight - ty);
+    if (d < md) { md = d; melhor = p; }
+  }
+  if (melhor) entrarPelaPorta(melhor);
+});
+function entrarPelaPorta(p) {
+  const dentro = player.pos.z < p.z && player.pos.z > p.fundo && Math.abs(player.pos.x - p.x) < 30;
+  if (dentro) { player.pos.set(p.x, 0.3, p.z + 2.5); player.vel.set(0, 0, 0); player.ry = 0; toast('🚪 Você saiu.'); sfx.door(); return; }
+  const l = p.lugar && world.lugares[p.lugar];
+  if (l && l.catraca && !l.catraca.aberta) {
+    const st = stations.find((s) => s.kind === 'lugar' && s.acao === 'entrar' && s.lugar === p.lugar);
+    if (st) { player.pos.set(st.loc.zone.x, 0.3, st.loc.zone.z); player.vel.set(0, 0, 0); useStation(st); }
+    return;
+  }
+  player.pos.set(p.x, 0.3, p.z - 2.5); player.vel.set(0, 0, 0); player.ry = Math.PI;
+  sfx.door(); toast('🚪 Você entrou!');
+}
 function stationHere() {
-  for (const s of stations) if (!s.hidden && dist2(s.loc.zone.x, s.loc.zone.z, player.pos.x, player.pos.z) < 3.2) return s;
+  for (const s of stations) if (!s.hidden && dist2(s.loc.zone.x, s.loc.zone.z, player.pos.x, player.pos.z) < (s.r ? s.r + 0.6 : 3.2)) return s;
   return null;
 }
 function useStation(s) {
@@ -1186,6 +1261,7 @@ function useStation(s) {
   else if (s.kind === 'dealer') openDealer();
   else if (s.kind === 'hangar') openHangar();
   else if (s.kind === 'home') openHome();
+  else if (s.kind === 'lugar') lugares.use(s);
 }
 
 function handlePlayer(dt) {
@@ -1216,6 +1292,9 @@ function handlePlayer(dt) {
   } else if (player.ragdoll) {
     player.updateRagdoll(dt, world);
     prompt = '';
+  } else if (lugares.sentado) {
+    prompt = lugares.aviso();
+    if (input.pressed('KeyE') || input.pressed('KeyF')) lugares.levantar();
   } else {
     player.walk(dt, input, camYaw, world, sfx);
     // collide with vehicles (push out)
@@ -1236,8 +1315,8 @@ function handlePlayer(dt) {
     const st = mp ? null : stationHere();
     const nv = mp ? null : nearestVehicle();
     if (st) {
-      prompt = `E: ${st.label}`;
-      if (input.pressed('KeyE')) useStation(st);
+      prompt = `E ou ✋: ${st.label}`;
+      if (input.pressed('KeyE') || input.pressed('KeyF')) useStation(st); // no celular, a mãozinha também entra nos lugares
     } else if (nv) {
       prompt = `E: entrar (${nv.def.name})`;
       if (input.pressed('KeyE')) enterVehicle(nv);
@@ -1245,7 +1324,7 @@ function handlePlayer(dt) {
     if (input.pressed('KeyQ')) { const f = player.forward(); player.knock(f.x * 3, 4, f.z * 3); }
     if (input.pressed('KeyR')) respawn();
     const grabKey = input.pressed('KeyF') || (!sprayJob && input.pressed('Mouse0'));
-    if (mp) { /* the mode is using E/F */ } else if (player.held) {
+    if (mp || st) { /* the mode (or the place) is using E/F */ } else if (player.held) {
       prompt += (prompt ? ' · ' : '') + 'F: soltar · G: arremessar';
       if (grabKey) { player.release(false, G); sfx.grab(); }
       else if (input.pressed('KeyG') || input.pressed('Mouse2')) { player.release(true, G); sfx.throw(); }
@@ -1310,6 +1389,7 @@ function vehicleHits() {
       if (Math.abs(lp.x) < v.def.wid / 2 + 0.45 && Math.abs(lp.z) < v.def.len / 2 + 0.45 && a.pos.y < v.y + v.def.h && a.pos.y > v.y - 1) {
         if (a.ragdoll && a.ragT < 0.4) continue;
         a.knock(v.vel.x * 1.1, 5 + sp * 0.3, v.vel.z * 1.1, 10);
+        if (v.driver === 'local' && a !== player && !a.remote) policia.crime('atropelar');
         if (a === player || v.driver === 'local') { sfx.bonk(); shake = 0.4; }
         v.vel.multiplyScalar(0.92);
       }
@@ -1376,6 +1456,7 @@ function updateHud(dt) {
 
 // ---------------- Main loop ----------------
 let started = false, mode = 'offline', last = performance.now(), elapsed = 0, hudT = 0;
+let cullT = 0;
 const _seat = new THREE.Vector3();
 function frame(now) {
   requestAnimationFrame(frame);
@@ -1404,6 +1485,11 @@ function frame(now) {
     }
     collideVehicles(vehicles);
     vehicleHits();
+    // bater de propósito num carro com motorista (ou numa viatura) também é crime
+    if (player.vehicle && !player.vehicle.def.air && Math.abs(player.vehicle.speed()) > 9) {
+      const pv = player.vehicle;
+      for (const o of vehicles) if (o !== pv && o.ai && Math.hypot(o.pos.x - pv.pos.x, o.pos.z - pv.pos.z) < (o.def.len + pv.def.len) * 0.45) { policia.crime('bater'); break; }
+    }
     if (player.vehicle) {
       const v = player.vehicle;
       v.seatWorld(_seat); player.pos.copy(_seat);
@@ -1418,7 +1504,7 @@ function frame(now) {
       player.syncMesh();
       player.char.root.rotation.x = 0; player.char.root.rotation.z = 0;
       const sp = Math.hypot(player.vel.x, player.vel.z);
-      const mode2 = player.ragdoll ? 'ragdoll' : player.swimming ? 'swim' : player.held ? 'hold' : player.spraying ? 'spray' : 'walk';
+      const mode2 = player.ragdoll ? 'ragdoll' : lugares.sentado ? 'drive' : player.swimming ? 'swim' : player.held ? 'hold' : player.spraying ? 'spray' : lugares.dancando ? 'dance' : 'walk';
       player.char.animate(dt, { speed: sp, grounded: player.grounded || player.swimming, accel: player.lastAccel * 0.05, turn: player.turn, mode: mode2, aimPitch: -camPitch * 0.6, jet: player.jetting });
     }
     player.updateHeld();
@@ -1427,6 +1513,13 @@ function frame(now) {
     if (!peds.disabled) peds.update(dt, camera.position, player);
     jobs.update(dt, elapsed);
     modes.update(dt);
+    lugares.update(dt);
+    policia.update(dt);
+    // anéis e etiquetas dos lugares só aparecem de perto (são mais de 150: de longe ficariam pesados)
+    if (performance.now() - cullT > 400) {
+      cullT = performance.now();
+      for (const s of stations) if (s.kind === 'lugar') { const ver = !s.hidden && Math.abs(s.loc.zone.x - player.pos.x) < 110 && Math.abs(s.loc.zone.z - player.pos.z) < 110; if (s.meshes[0].visible !== ver) for (const m of s.meshes) m.visible = ver; }
+    }
     updateWater(dt);
     updateSkyPlanes(dt);
     updateGifts(dt, elapsed);
@@ -1434,7 +1527,7 @@ function frame(now) {
     netSend(dt);
     hudT += dt;
     if (hudT > 0.05) { updateHud(hudT); drawMinimap(); hudT = 0; }
-    updateCamera(dt);
+    if (!lugares.camera(camera)) updateCamera(dt);
     if (fotoCam) { camera.position.set(...fotoCam.pos); camera.lookAt(...fotoCam.olha); if (camera.fov !== 62) { camera.fov = 62; camera.updateProjectionMatrix(); } }
   } else {
     if (menuChar) {
@@ -1783,6 +1876,21 @@ const CENAS_FOTOS = {
   'caverna': { pos: [G2.UX + 455, 22, 60], olha: [G2.UX + 560, 34, -10], hora: 12, d: 'Parede da caverna de Lunópolis de perto: rocha com veios de cristal que brilham, pedras grandes no chão de rocha e cristais coloridos.' },
   'aeroporto': { pos: [-468, 7, -92], olha: [-500, 6, -125], hora: 10, d: 'Hangar do aeroporto de perto: chapa ondulada de metal, pátio de concreto e a pista.' },
 };
+// Lugares para entrar (Queres City): as posições vêm do mapa
+{
+  const lo = (k) => world.locations[k] || { x: 0, z: 0 };
+  const A = lo('arcade'), S = lo('shopping'), C = lo('clube'), Q = lo('aquatico'), K = lo('cinema');
+  Object.assign(CENAS_FOTOS, {
+    'fliperama-fora': { pos: [A.x + 8, 2.4, A.z + 32], olha: [A.x, 5, A.z + 8], hora: 15, d: 'Fachada do Fliperama: placa "FLIPERAMA", porta com catraca vermelha.' },
+    'fliperama': { pos: [A.x + 6, 3.2, A.z + 7], olha: [A.x - 12, 1.6, A.z - 18], hora: 15, d: 'Dentro do Fliperama: as 5 máquinas com as telas dos videogames (desenhadas pelo código), escorregador, cama elástica e piscina de bolinhas.' },
+    'shopping': { pos: [S.x, 2.6, S.z + 9], olha: [S.x, 2.8, S.z - 22], hora: 15, d: 'Dentro do Shopping Queres: as 3 lojas com placas, balcões e manequins vestindo as roupas novas.' },
+    'clube': { pos: [C.x + 12, 4, C.z + 6], olha: [C.x, 1, C.z - 12], hora: 15, d: 'Clube da Dança: pista colorida, globo espelhado, feixes de luz e cabine do DJ.' },
+    'aquatico': { pos: [Q.x + 20, 7, Q.z + 22], olha: [Q.x, 1, Q.z - 8], hora: 13, d: 'Clube Aquático: piscina elevada com água, trampolim, escadinhas, espreguiçadeiras e guarda-sóis, placa na entrada.' },
+    'porta': { pos: [lo('pizzeria').x + 6, 3, lo('pizzeria').z + 16], olha: [lo('pizzeria').x, 3, lo('pizzeria').z], hora: 11, d: 'Pizzaria de Bento City com a porta aberta (todo prédio com placa tem térreo para entrar).' },
+    'porta-dentro': { pos: [lo('pizzeria').x + 8, 2.6, lo('pizzeria').z - 0.5], olha: [lo('pizzeria').x - 6, 1.5, lo('pizzeria').z - 18], hora: 11, d: 'Térreo da Pizzaria por dentro: chão, balcão, prateleiras e vasos de cor lisa; paredes de dentro pintadas.' },
+    'cinema': { pos: [K.x, 3.6, K.z + 1], olha: [K.x, 6, K.z - 22.4], hora: 15, d: 'Dentro do Cinema: telão com o filminho desenhado pelo código (abertura "Robozinho e a Flor da Lua") e as poltronas.' },
+  });
+}
 function iniciarFotos(nome) {
   const c = CENAS_FOTOS[nome] || CENAS_FOTOS['bento-rua'];
   startGame('offline');
@@ -1799,5 +1907,5 @@ window.__fotos = { cenas: Object.keys(CENAS_FOTOS), descricoes: Object.fromEntri
 if (FOTOS) iniciarFotos(FOTOS);
 
 requestAnimationFrame(frame);
-window.__game = { G, world, player, vehicles, props, peds, jobs, startGame, net, renderer, scene, camera, modes };
+window.__game = { G, world, player, vehicles, props, peds, jobs, startGame, net, renderer, scene, camera, modes, lugares, policia, save, girarCamera: (y, p = 0.25) => { camYaw = y; camPitch = p; } };
 $('#callcar').addEventListener('click', (e) => { e.stopPropagation(); callFavorite(false); });
