@@ -191,3 +191,7 @@ label input { display: block; width: 100%; margin-top: 4px; padding: 10px 12px; 
 #arcade .arc-ctl button:active { background: #ab47bc; }
 #arcade p { margin: 4px 0; }
 #arcade .arc-top .close { position: static; flex: none; }
+
+/* Procurado pela polícia */
+#procurado { background: rgba(198, 40, 40, .85); color: #fff; animation: pisca-sirene 0.9s infinite alternate; }
+@keyframes pisca-sirene { from { background: rgba(198, 40, 40, .9); } to { background: rgba(21, 101, 192, .9); } }
