@@ -41,18 +41,24 @@ const SPECIAL_BENTO = {
   '8,8': 'garbage', '7,6': 'moving', '5,6': 'shop', '6,6': 'dealer', '1,5': 'home', '8,2': 'stunt', '1,1': 'rocket', '7,3': 'hospital', '3,3': 'police',
   '4,6': 'arcade2', '6,4': 'cinema2', '2,5': 'clube2', '5,3': 'shopping2', '4,2': 'aquatico2',
   '5,4': 'shopping3', '3,4': 'arcade3', '6,5': 'cinema3', '4,7': 'shopping4', '7,5': 'clube3', '2,6': 'shopping5',
+  '2,2': 'shopping9', '2,4': 'arcade5', '3,7': 'cinema5', '4,5': 'shopping10', '5,7': 'clube5', '6,2': 'aquatico4',
+  '6,7': 'shopping11', '7,2': 'arcade6', '7,4': 'cinema6', '7,7': 'shopping12',
 };
 const SPECIAL_QUERES = {
   '5,5': 'qplaza', '4,5': 'qpark', '0,4': 'bus', '6,3': 'post', '7,7': 'icecream', '3,7': 'construction', '6,6': 'flowers',
   '8,4': 'stadium', '3,3': 'market', '2,5': 'cinema', '5,2': 'museum',
   '6,5': 'arcade', '4,3': 'shopping', '7,4': 'clube', '4,7': 'aquatico',
   '5,4': 'shopping6', '3,5': 'arcade4', '5,6': 'shopping7', '6,4': 'cinema4', '2,4': 'clube4', '4,6': 'shopping8', '6,2': 'aquatico3',
+  '2,2': 'shopping13', '2,6': 'arcade7', '3,2': 'cinema7', '3,6': 'shopping14', '4,2': 'clube6', '5,7': 'aquatico5',
+  '6,7': 'shopping15', '7,2': 'arcade8', '7,5': 'cinema8', '7,6': 'shopping16',
 };
 // quarteirões especiais que têm um lote inteiro (grama, praça, quadra) por cima da calçada
-const LOTES = new Set(['park', 'plaza', 'stunt', 'rocket', 'qplaza', 'qpark', 'stadium', 'construction', 'flowers', 'market', 'museum', 'uplaza', 'elevator', 'upark', 'mushfarm', 'gemmine', 'aquatico', 'aquatico2', 'aquatico3']);
+const LOTES = new Set(['park', 'plaza', 'stunt', 'rocket', 'qplaza', 'qpark', 'stadium', 'construction', 'flowers', 'market', 'museum', 'uplaza', 'elevator', 'upark', 'mushfarm', 'gemmine', 'aquatico', 'aquatico2', 'aquatico3', 'aquatico4', 'aquatico5']);
 const LUGARES = ['arcade', 'shopping', 'clube', 'aquatico', 'cinema'];
 const NOMES_SHOPPING = { shopping: 'SHOPPING QUERES', shopping2: 'SHOPPING BENTO', shopping3: 'SHOPPING DA PRAÇA', shopping4: 'SHOPPING CENTRAL', shopping5: 'SHOPPING DO PARQUE',
-  shopping6: 'SHOPPING DA PREFEITURA', shopping7: 'SHOPPING ESTRELA', shopping8: 'SHOPPING DO SOL' };
+  shopping6: 'SHOPPING DA PREFEITURA', shopping7: 'SHOPPING ESTRELA', shopping8: 'SHOPPING DO SOL',
+  shopping9: 'SHOPPING ARCO-ÍRIS', shopping10: 'SHOPPING DA FONTE', shopping11: 'SHOPPING DO LAGO', shopping12: 'SHOPPING NORTE',
+  shopping13: 'SHOPPING DO MAR', shopping14: 'SHOPPING DO ESTÁDIO', shopping15: 'SHOPPING DA LUA', shopping16: 'SHOPPING DA PRAIA' };
 const SIGNS = {
   pizzeria: ['PIZZARIA', '#c62828', '#fff'], taxi: ['TÁXI', '#fbc02d', '#222'], fire: ['BOMBEIROS', '#b71c1c', '#fff'],
   garbage: ['COLETA DE LIXO', '#2e7d32', '#fff'], moving: ['MUDANÇAS', '#1565c0', '#fff'], shop: ['LOJA DE ROUPAS', '#8e24aa', '#fff'],
@@ -618,11 +624,39 @@ export class World {
     const T = THREE, S = this.S;
     const [label, bg, fg] = SIGNS[type];
     const mat = this.matFachada(tipo, cor);
-    const topo = this.predioComEntrada(x, z - 10, 40, 26, h, mat, cor, { semTopo: type === 'hospital' });
+    const topo = this.predioComEntrada(x, z - 10, 40, 26, h, mat, cor, { semTopo: type === 'hospital', semMoveis: type === 'home' });
     const sign = this.makeSign(label, bg, fg); sign.position.set(x, 5.6, z + 3.32); S.add(sign);
     const aw = new T.Mesh(new T.BoxGeometry(14, 0.3, 3), new T.MeshStandardMaterial({ color: new T.Color(bg) }));
     aw.position.set(x, 4.2, z + 4.6); aw.castShadow = true; S.add(aw);
     return topo;
+  }
+
+  // Minha Casa por dentro: cama, sofá, TV, mesa com cadeiras, tapete, cozinha e luminária (só cores lisas)
+  moveisDaCasa(x, zc) {
+    const T = THREE, S = this.S;
+    const cor = (c, e = 0.25) => this.corLisa(c, e);
+    const m = (w, h, d, cx, y, cz, c, col = true) => this.bbox(w, h, d, cx, y, cz, cor(c), col);
+    // quarto (fundo à esquerda)
+    m(3.4, 0.6, 5, x - 15, 0.15, zc - 9, 0x8d6e63); m(3.2, 0.25, 4.6, x - 15, 0.75, zc - 9, 0x42a5f5, false);
+    m(2.6, 0.3, 0.9, x - 15, 1.0, zc - 10.8, 0xffffff, false); m(3.4, 1.6, 0.3, x - 15, 0.15, zc - 11.6, 0x6d4c41);
+    m(1, 0.9, 1, x - 12.3, 0.15, zc - 11, 0xa1887f);
+    const abajur = new T.Mesh(new T.ConeGeometry(0.35, 0.5, 12, 1, true), cor(0xfff59d, 0.8)); abajur.position.set(x - 12.3, 1.5, zc - 11); S.add(abajur);
+    // sala: tapete, sofá e TV
+    m(7, 0.03, 5, x + 9, 0.16, zc - 3, 0xef5350, false);
+    m(6, 0.8, 1.6, x + 9, 0.15, zc + 1, 0x5c6bc0); m(6, 1.0, 0.4, x + 9, 0.95, zc + 1.6, 0x5c6bc0, false);
+    for (const s of [-1, 1]) m(0.5, 1.2, 1.6, x + 9 + s * 3.2, 0.15, zc + 1, 0x3949ab);
+    m(4, 0.7, 1, x + 9, 0.15, zc - 8.5, 0x4e342e);
+    const tv = new T.Mesh(new T.BoxGeometry(3.6, 2, 0.15), cor(0x111111, 0)); tv.position.set(x + 9, 2, zc - 8.6); S.add(tv);
+    const tela = new T.Mesh(new T.PlaneGeometry(3.3, 1.75), new T.MeshBasicMaterial({ color: 0x4fc3f7 })); tela.position.set(x + 9, 2, zc - 8.52); S.add(tela);
+    // mesa com 4 cadeiras
+    m(3, 0.1, 2, x - 2, 1.0, zc - 1, 0xa1887f, false); for (const [a, b] of [[-1.3, -0.8], [1.3, -0.8], [-1.3, 0.8], [1.3, 0.8]]) m(0.12, 0.85, 0.12, x - 2 + a, 0.15, zc - 1 + b, 0x6d4c41, false);
+    this.addCollider(x - 3.5, x - 0.5, zc - 2, zc, 1.1);
+    for (const [a, b] of [[-0.8, -1.7], [0.8, -1.7], [-0.8, 1.7], [0.8, 1.7]]) { m(0.8, 0.55, 0.8, x - 2 + a, 0.15, zc - 1 + b, 0xffb74d); m(0.8, 0.8, 0.12, x - 2 + a, 0.7, zc - 1 + b + Math.sign(b) * 0.35, 0xffb74d, false); }
+    // cozinha (fundo à direita): balcão, fogão e geladeira
+    m(6, 1.1, 1.2, x + 12, 0.15, zc - 11.6, 0xeceff1); m(1.4, 0.05, 1, x + 13.5, 1.26, zc - 11.6, 0x212121, false);
+    m(1.4, 2.6, 1.3, x + 16.5, 0.15, zc - 11.5, 0xffffff);
+    // vasos de planta
+    for (const [a, b] of [[-17.5, 0], [17.5, -4]]) { m(0.9, 0.8, 0.9, x + a, 0.15, zc + b, 0x8d6e63); const f = new T.Mesh(new T.SphereGeometry(0.7, 10, 8), cor(0x43a047)); f.position.set(x + a, 1.6, zc + b); S.add(f); }
   }
 
   // Prédio com a porta aberta: o térreo é oco (dá para entrar andando) e os andares de cima ficam por cima.
@@ -630,20 +664,22 @@ export class World {
   predioComEntrada(x, zc, w, d, h, mat, cor = 0xffffff, opts = {}) {
     const T = THREE, TER = 4.4;
     const clara = new T.Color(cor).lerp(new T.Color(0xffffff), 0.55).getHex();
-    const pintura = new T.MeshStandardMaterial({ color: clara, roughness: 0.85, emissive: clara, emissiveIntensity: 0.35 }); // por dentro a sombra do prédio deixaria tudo escuro
+    const pintura = this.corLisa(clara, 0.35); // por dentro a sombra do prédio deixaria tudo escuro
     const baixo = h - TER < 6; // prédio baixo: o salão ocupa a altura toda
     this.salao(x, zc, w, d, baixo ? h : TER, mat, pintura, 4, false);
     const z0 = zc - d / 2, x0 = x - w / 2, x1 = x + w / 2;
     this.bbox(w - 1, 0.04, d - 1, x, 0.15, zc, opts.chao || this.pisoMat || (this.pisoMat = new T.MeshStandardMaterial({ color: 0xd7ccc8, roughness: 0.9, emissive: 0xd7ccc8, emissiveIntensity: 0.25 })), false);
     const madeira = this.moveisMat || (this.moveisMat = new T.MeshStandardMaterial({ color: 0x8d6e63, roughness: 0.8, emissive: 0x8d6e63, emissiveIntensity: 0.3 }));
-    const ct = new T.Color(cor).multiplyScalar(0.8), tampo = new T.MeshStandardMaterial({ color: ct, roughness: 0.6, emissive: ct, emissiveIntensity: 0.3 });
-    this.bbox(12, 1.1, 1.4, x, 0.15, z0 + 4.5, madeira);
-    this.bbox(12.3, 0.12, 1.6, x, 1.25, z0 + 4.5, tampo, false);
-    for (const sx of [x0 + 1.1, x1 - 1.1]) {
-      this.bbox(1.2, 2.6, 9, sx, 0.15, zc - 2, madeira);
-      for (const yy of [0.9, 1.7, 2.5]) this.bbox(1.3, 0.08, 9, sx, yy, zc - 2, tampo, false);
+    const tampo = this.corLisa(new T.Color(cor).multiplyScalar(0.8).getHex(), 0.3);
+    if (!opts.semMoveis) {
+      this.bbox(12, 1.1, 1.4, x, 0.15, z0 + 4.5, madeira);
+      this.bbox(12.3, 0.12, 1.6, x, 1.25, z0 + 4.5, tampo, false);
+      for (const sx of [x0 + 1.1, x1 - 1.1]) {
+        this.bbox(1.2, 2.6, 9, sx, 0.15, zc - 2, madeira);
+        for (const yy of [0.9, 1.7, 2.5]) this.bbox(1.3, 0.08, 9, sx, yy, zc - 2, tampo, false);
+      }
+      for (const sx of [x0 + 2, x1 - 2]) this.bbox(1, 0.8, 1, sx, 0.15, zc + d / 2 - 2, tampo);
     }
-    for (const sx of [x0 + 2, x1 - 2]) this.bbox(1, 0.8, 1, sx, 0.15, zc + d / 2 - 2, tampo);
     if (baixo) return 0.15 + h;
     const hh = Math.max(8, Math.round((h - TER) / 4) * 4);
     this.addTower(w, hh, d, x, zc, mat, { y0: 0.15 + TER, noFire: true, semTopo: opts.semTopo });
@@ -724,6 +760,7 @@ export class World {
     const pal = { pizzeria: 0xffe0b2, taxi: 0xfff176, fire: 0xef9a9a, garbage: 0xa5d6a7, moving: 0x90caf9, shop: 0xe1bee7, dealer: 0xeceff1, home: 0xffccbc, hospital: 0xfafafa, police: 0x90caf9 };
     const h0 = type === 'home' ? 8 : type === 'hospital' ? 16 : 12;
     const h = this.predioDeTrabalho(type, x, z, h0, pal[type], type === 'hospital' || type === 'dealer' ? 'concreto' : 'reboco') - 0.15;
+    if (type === 'home') this.moveisDaCasa(x, z - 10);
     if (type === 'dealer') {
       for (let k = 0; k < 3; k++) { const p = new T.Mesh(new T.CylinderGeometry(3, 3, 0.3, 24), this.whiteMat); p.position.set(x - 14 + k * 14, 0.3, z + 12); S.add(p); }
     }
@@ -789,8 +826,21 @@ export class World {
   }
 
   buildLugar(type, x, z, chao, trees, id = type) {
+    const cena = this.S, grupo = new THREE.Group();
+    this.S = grupo;
+    try { return this.montarLugar(type, x, z, chao, trees, id); }
+    finally { this.S = cena; cena.add(grupo); if (this.lugares[id]) this.lugares[id].grupo = grupo; }
+  }
+
+  // Material de cor lisa, um só por cor: as peças da mesma cor viram um desenho só (o celular agradece)
+  corLisa(c, e = 0) {
+    const k = c + ':' + e; this._cores = this._cores || {};
+    return this._cores[k] || (this._cores[k] = new THREE.MeshStandardMaterial({ color: c, roughness: 0.85, emissive: e ? c : 0, emissiveIntensity: e }));
+  }
+
+  montarLugar(type, x, z, chao, trees, id) {
     const T = THREE, S = this.S, r = this.rng;
-    const pinta = (c) => new T.MeshStandardMaterial({ color: c, roughness: 0.85 });
+    const pinta = (c) => this.corLisa(c);
     const caixa = (w, h, d, cx, y, cz, mat, col = true) => this.bbox(w, h, d, cx, y, cz, mat, col);
     const L = { type, id, zones: {} };
     this.lugares[id] = L;

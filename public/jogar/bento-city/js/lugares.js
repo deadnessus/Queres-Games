@@ -78,6 +78,7 @@ export class Lugares {
           ch.animate(0.016, { speed: 0, grounded: true, mode: 'walk' });
           const base = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.7, 0.6, 16), new THREE.MeshStandardMaterial({ color: 0xffffff }));
           base.position.set(p.x, 0.45, p.z); S.add(base, ch.root);
+          ch.root.traverse((o) => { o.castShadow = false; }); // sem sombra: são muitos bonecos parados
           (sh.bonecos || (sh.bonecos = [])).push(ch.root, base);
         });
       }
@@ -176,8 +177,9 @@ export class Lugares {
       // catracas fecham sozinhas quando a pessoa vai embora (aí precisa pagar de novo)
       if (l.catraca && l.catraca.aberta && !this.dentro(l, x, z) && !perto(l, 45)) w.catraca(l.id, false);
       const pertinho = perto(l);
+      if (l.grupo) { const ver = perto(l, 170); if (l.grupo.visible !== ver) l.grupo.visible = ver; } // de longe, a parte de dentro some
       // manequins só aparecem de perto (são muitos shoppings: assim o celular não fica lento)
-      if (l.bonecos && l.bonecos[0].visible !== pertinho) for (const b of l.bonecos) b.visible = pertinho;
+      if (l.bonecos) { const ver = perto(l, 45); if (l.bonecos[0].visible !== ver) for (const b of l.bonecos) b.visible = ver; }
       if (!pertinho) continue;
       if (l.type === 'arcade') this.fliperama(l, dt, x, z);
       else if (l.type === 'clube') this.clube(l, dt, x, z);

@@ -1446,6 +1446,7 @@ function updateHud(dt) {
 
 // ---------------- Main loop ----------------
 let started = false, mode = 'offline', last = performance.now(), elapsed = 0, hudT = 0;
+let cullT = 0;
 const _seat = new THREE.Vector3();
 function frame(now) {
   requestAnimationFrame(frame);
@@ -1498,6 +1499,11 @@ function frame(now) {
     jobs.update(dt, elapsed);
     modes.update(dt);
     lugares.update(dt);
+    // anéis e etiquetas dos lugares só aparecem de perto (são mais de 150: de longe ficariam pesados)
+    if (performance.now() - cullT > 400) {
+      cullT = performance.now();
+      for (const s of stations) if (s.kind === 'lugar') { const ver = !s.hidden && Math.abs(s.loc.zone.x - player.pos.x) < 110 && Math.abs(s.loc.zone.z - player.pos.z) < 110; if (s.meshes[0].visible !== ver) for (const m of s.meshes) m.visible = ver; }
+    }
     updateWater(dt);
     updateSkyPlanes(dt);
     updateGifts(dt, elapsed);

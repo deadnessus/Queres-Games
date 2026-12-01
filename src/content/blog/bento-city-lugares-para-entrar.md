@@ -4,7 +4,7 @@ resumo: "Lugares novos onde dá para entrar e pagar: um fliperama com 5 videogam
 data: 2026-12-01T19:35:00-03:00
 jogo: bento-city
 ---
-O **Bento City** ganhou lugares para entrar, brincar e gastar o dinheiro dos empregos! São muitos, espalhados por **Queres City** e **Bento City**: **8 shoppings**, 4 fliperamas, 3 cinemas, 4 clubes da dança e 3 clubes aquáticos.
+O **Bento City** ganhou lugares para entrar, brincar e gastar o dinheiro dos empregos! São muitos, espalhados por **Queres City** e **Bento City**: **43 lugares**: 16 shoppings, 8 fliperamas, 8 cinemas, 6 clubes da dança e 5 clubes aquáticos.
 
 ## O que mudou
 
@@ -14,5 +14,6 @@ O **Bento City** ganhou lugares para entrar, brincar e gastar o dinheiro dos emp
 - **🏊 Clube Aquático** (entrada $8): piscina para nadar, com escadinha e trampolim para pular.
 - **🎬 Cinema** (entrada $8): sente na poltrona e assista a **"Robozinho e a Flor da Lua"**, um filminho curtinho com música, feito dentro do próprio jogo.
 - **Todo prédio com placa tem porta**: a Pizzaria, o Hospital, a Polícia, os Correios, o Mercado, o Museu (que tem peças em exposição) e os prédios de Lunópolis agora têm a porta aberta e dá para entrar no térreo. É só andar até lá ou **tocar em cima da porta** (no computador, clicar) para entrar e, de dentro, tocar de novo para sair. Nos lugares pagos, tocar na porta abre a entrada.
+- **🏠 Minha Casa por dentro**: entre pela porta e tem cama, sofá, TV, mesa com cadeiras, tapete, cozinha e plantas.
 - **No celular, a mãozinha ✋ também entra**: perto de uma entrada, de um videogame, de uma loja, da pista de dança ou da poltrona do cinema, toque em ✋ (ou em E).
 - No mapa, os lugares novos aparecem com 🕹️ 🛍️ 💃 🏊 🎬.
