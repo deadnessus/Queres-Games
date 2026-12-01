@@ -344,10 +344,9 @@ export const espaco = {
     // os outros: prédio de trabalho com fachada futurista, letreiro de neon e porta de vidro
     const [label, bg, fg] = SIGNS_UNDER[type] || ['LUNÓPOLIS', '#311b92', '#fff'];
     const mat = this.matFachada('scifi', { robotshop: 0xc8d8e8, lab: 0xd8fff4, power: 0xfff0c8, ubus: 0xc8d0ff, lunch: 0xffd8ec }[type] || 0xffffff, 0, 'under');
-    this.addTower(40, type === 'lab' ? 16 : 12, 26, x, z - 10, mat, { noFire: true, semTopo: true });
-    const sign = this.makeSign(label, bg, fg); sign.position.set(x, 5.6, z + 3.25); S.add(sign);
+    this.predioComEntrada(x, z - 10, 40, 26, type === 'lab' ? 16 : 12, mat, 0x90a4ae, { semTopo: true, chao: new T.MeshStandardMaterial({ color: 0x37474f, roughness: 0.6, metalness: 0.3 }) });
+    const sign = this.makeSign(label, bg, fg); sign.position.set(x, 5.6, z + 3.32); S.add(sign);
     this.bbox(14, 0.25, 3, x, 4.2, z + 4.6, neon(new T.Color(bg).getHex()));
-    this.bbox(3, 3.4, 0.2, x, 0.15, z + 3.1, new T.MeshStandardMaterial({ color: 0x80deea, emissive: 0x00bcd4, emissiveIntensity: 0.5, transparent: true, opacity: 0.8 }));
     if (type === 'power') {
       const reator = new T.Mesh(new T.CylinderGeometry(4, 4, 10, 24), new T.MeshStandardMaterial({ color: 0x546e7a, metalness: 0.7, roughness: 0.3 })); reator.position.set(x + 13, 5.15, z + 14); S.add(reator);
       const nucleo = new T.Mesh(new T.CylinderGeometry(2.6, 2.6, 10.4, 24), neon(0xffd740)); nucleo.position.copy(reator.position); nucleo.scale.set(0.8, 1, 0.8); S.add(nucleo);

@@ -70,7 +70,10 @@ export class Player extends Actor {
     const fx = Math.sin(camYaw), fz = Math.cos(camYaw), rx = -fz, rz = fx;
     let dx = fx * ax.y + rx * ax.x, dz = fz * ax.y + rz * ax.x;
     const mag = Math.hypot(dx, dz);
-    const water = world.isWater(this.pos.x, this.pos.z) && this.pos.y < -0.2;
+    // água: o mar (nível -0,3) ou uma piscina, que tem o próprio nível
+    const pool = world.poolAt ? world.poolAt(this.pos.x, this.pos.z) : null;
+    const lvl = pool ? pool.level : -0.3, inWater = !!pool || world.isWater(this.pos.x, this.pos.z);
+    const water = inWater && this.pos.y < lvl + 0.1;
     this.swimming = water;
     const run = input.down('ShiftLeft') || input.down('ShiftRight') || mag > 0.95 && input.touch.moveId !== null;
     const max = water ? 3 : this.held ? (run ? 7 : 4.5) : run ? 9 : 5;
@@ -99,8 +102,8 @@ export class Player extends Actor {
     if (this.grounded) this.fuel = Math.min(this.maxFuel, this.fuel + dt * 1.2);
     this.pos.addScaledVector(this.vel, dt);
     const g = world.groundAt(this.pos.x, this.pos.z, this.pos.y);
-    const floor = water ? -1.1 : g;
-    if (world.isWater(this.pos.x, this.pos.z) && this.pos.y < -0.9) { this.pos.y = Math.max(this.pos.y, -1.1); if (this.vel.y < 0) this.vel.y *= 0.5; }
+    const floor = water ? Math.max(lvl - 0.8, g) : g; // na piscina, os degraus da escadinha seguram o boneco
+    if (inWater && this.pos.y < lvl - 0.6) { this.pos.y = Math.max(this.pos.y, lvl - 0.8); if (this.vel.y < 0) this.vel.y *= 0.5; }
     if (this.pos.y <= floor) {
       if (!this.grounded && this.vel.y < -18 * Math.sqrt(grav)) this.knock(this.vel.x * 0.5, 3, this.vel.z * 0.5);
       this.pos.y = floor; this.vel.y = 0; this.grounded = true;

@@ -178,3 +178,16 @@ label input { display: block; width: 100%; margin-top: 4px; padding: 10px 12px; 
 @media (max-width: 760px), (pointer: coarse), (max-height: 500px) {
   #online-total { top: 128px; right: 8px; width: 116px; font-size: 11px; }
 }
+
+/* Fliperama: os videogames abrem por cima da cidade */
+#arcade { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(5,0,20,.82); }
+#arcade .arc-box { background: #1b0b3a; border: 3px solid #ffeb3b; border-radius: 18px; padding: 10px; width: min(360px, 96vw); text-align: center; box-shadow: 0 0 40px rgba(255,235,59,.35); }
+#arcade .arc-top { display: flex; align-items: center; gap: 8px; justify-content: space-between; margin-bottom: 6px; }
+#arcade .arc-top b { font-size: 16px; }
+#arcade #arc-pts { color: #69f0ae; font-weight: 700; }
+#arcade canvas { width: 100%; max-height: 62vh; aspect-ratio: 320 / 420; object-fit: contain; border-radius: 10px; background: #000; touch-action: none; }
+#arcade .arc-ctl { display: flex; gap: 6px; justify-content: center; margin-top: 6px; }
+#arcade .arc-ctl button { width: 56px; height: 48px; font-size: 22px; border-radius: 12px; border: 0; background: #6a1b9a; color: #fff; touch-action: none; }
+#arcade .arc-ctl button:active { background: #ab47bc; }
+#arcade p { margin: 4px 0; }
+#arcade .arc-top .close { position: static; flex: none; }

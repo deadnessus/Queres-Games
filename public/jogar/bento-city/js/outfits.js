@@ -158,3 +158,74 @@ export function registerUniforms(jobs) {
     }
   }
 }
+
+// ---------- Shopping de Queres City (cur 'shopping': pago em $, só nas lojas do shopping) ----------
+// loja: 'moda' (roupas), 'acessorios'. Os chapéus do shopping ficam em HATS (character.js).
+Object.assign(ITEMS, {
+  jaqueta: { slot: 'suit', name: 'Jaqueta Jeans', price: 180, cur: 'shopping', loja: 'moda', shirt: 0x3f6fb5, pants: 0x263238, build() { const b = new THREE.Group();
+    mesh(b, new THREE.TorusGeometry(0.3, 0.06, 6, 18), M(0x2f5a96), 0, 0.92, 0, Math.PI / 2);
+    for (const s of [-1, 1]) mesh(b, new THREE.BoxGeometry(0.12, 0.1, 0.03), M(0x2f5a96), s * 0.2, 0.6, 0.42);
+    for (let i = 0; i < 4; i++) mesh(b, new THREE.SphereGeometry(0.025, 6, 4), M(0xffd54f, { metalness: 0.8 }), 0, 0.82 - i * 0.16, 0.435);
+    return { body: b }; } },
+  moletom: { slot: 'suit', name: 'Moletom com Capuz', price: 150, cur: 'shopping', loja: 'moda', shirt: 0x9e9e9e, pants: 0x37474f, build(c) { const b = new THREE.Group();
+    mesh(b, new THREE.SphereGeometry(0.3, 12, 8, 0, Math.PI * 2, 0, Math.PI / 2), M(0x8d8d8d), 0, 0.92, -0.32, -1.9);
+    mesh(b, new THREE.BoxGeometry(0.4, 0.18, 0.04), M(0x7a7a7a), 0, 0.28, 0.43);
+    for (const s of [-1, 1]) mesh(b, new THREE.CylinderGeometry(0.012, 0.012, 0.25), M(0xffffff), s * 0.08, 0.78, 0.4);
+    return { body: b }; } },
+  havaiana: { slot: 'suit', name: 'Camisa de Praia', price: 120, cur: 'shopping', loja: 'moda', shirt: 0x26c6da, pants: 0xf5deb3, build() { const b = new THREE.Group();
+    const cores = [0xff7043, 0xffee58, 0xec407a, 0xffffff];
+    for (let i = 0; i < 12; i++) { const a = i * 2.4, y = 0.15 + (i % 4) * 0.2; mesh(b, new THREE.SphereGeometry(0.06, 8, 6), M(cores[i % 4]), Math.cos(a) * 0.43, y, Math.sin(a) * 0.43).scale.set(1, 1, 0.4); }
+    return { body: b }; } },
+  esqueitista: { slot: 'suit', name: 'Roupa de Skatista', price: 200, cur: 'shopping', loja: 'moda', shirt: 0xff7043, pants: 0x455a64, build() { const b = new THREE.Group();
+    band(b, 0.62, 0x212121, 0.437); mesh(b, new THREE.BoxGeometry(0.3, 0.2, 0.03), M(0xffffff), 0, 0.45, 0.435);
+    return { body: b }; } },
+  smoking: { slot: 'suit', name: 'Smoking de Festa', price: 350, cur: 'shopping', loja: 'moda', shirt: 0x212121, pants: 0x212121, build() { const b = new THREE.Group();
+    mesh(b, new THREE.BoxGeometry(0.2, 0.5, 0.03), M(0xffffff), 0, 0.6, 0.425);
+    for (const s of [-1, 1]) mesh(b, new THREE.ConeGeometry(0.06, 0.13, 8), M(0x212121), s * 0.07, 0.86, 0.4, 0, 0, s * Math.PI / 2);
+    for (let i = 0; i < 3; i++) mesh(b, new THREE.SphereGeometry(0.02, 6, 4), M(0x212121), 0, 0.7 - i * 0.12, 0.445);
+    return { body: b }; } },
+  gamer: { slot: 'suit', name: 'Roupa Gamer', price: 280, cur: 'shopping', loja: 'moda', shirt: 0x212121, pants: 0x1a237e, build() { const b = new THREE.Group(), h = new THREE.Group();
+    band(b, 0.3, 0x00e5ff, 0.437, 1.2); band(b, 0.6, 0xff4081, 0.437, 1.2);
+    mesh(h, new THREE.TorusGeometry(0.36, 0.03, 6, 20, Math.PI), M(0x212121), 0, 0.02, 0, 0, Math.PI / 2, 0);
+    for (const s of [-1, 1]) mesh(h, new THREE.CylinderGeometry(0.1, 0.1, 0.07, 12), M(0x00e5ff, { emissive: 0x00e5ff, emissiveIntensity: 0.8 }), s * 0.36, 0, 0, 0, 0, Math.PI / 2);
+    return { body: b, head: h }; } },
+  pijama: { slot: 'suit', name: 'Pijama de Estrelinhas', price: 90, cur: 'shopping', loja: 'moda', shirt: 0x7986cb, pants: 0x7986cb, build() { const b = new THREE.Group();
+    for (let i = 0; i < 10; i++) { const a = i * 1.9, y = 0.1 + (i % 5) * 0.18; mesh(b, new THREE.OctahedronGeometry(0.045), M(0xfff59d, { emissive: 0xfff59d, emissiveIntensity: 0.3 }), Math.cos(a) * 0.44, y, Math.sin(a) * 0.44); }
+    return { body: b }; } },
+  time: { slot: 'suit', name: 'Camisa do Time de Queres', price: 160, cur: 'shopping', loja: 'moda', shirt: 0x2e7d32, pants: 0xffffff, build() { const b = new THREE.Group();
+    for (const s of [-1, 1]) mesh(b, new THREE.BoxGeometry(0.06, 0.62, 0.02), M(0xffffff), s * 0.18, 0.5, 0.43);
+    mesh(b, new THREE.CylinderGeometry(0.09, 0.09, 0.02, 16), M(0xffd54f), 0, 0.7, 0.44, Math.PI / 2);
+    return { body: b }; } },
+  oculosCoracao: { slot: 'face', name: 'Óculos de Coração', price: 70, cur: 'shopping', loja: 'acessorios', build() { const h = new THREE.Group(); const k = M(0xff4081, { roughness: 0.3 });
+    for (const s of [-1, 1]) { const c = mesh(h, new THREE.SphereGeometry(0.085, 10, 8), k, s * 0.13, 0.06, 0.33); c.scale.set(1, 0.9, 0.35); }
+    mesh(h, new THREE.BoxGeometry(0.08, 0.02, 0.02), k, 0, 0.08, 0.35); return { head: h }; } },
+  corrente: { slot: 'neck', name: 'Corrente Dourada', price: 260, cur: 'shopping', loja: 'acessorios', build() { const b = new THREE.Group(); const g = M(0xffd54f, { metalness: 0.9, roughness: 0.2 });
+    mesh(b, new THREE.TorusGeometry(0.3, 0.025, 6, 24, Math.PI), g, 0, 0.9, 0.05, Math.PI / 2 + 0.7); mesh(b, new THREE.OctahedronGeometry(0.06), g, 0, 0.66, 0.44); return { body: b }; } },
+  violao: { slot: 'back', name: 'Violão nas Costas', price: 300, cur: 'shopping', loja: 'acessorios', build() { const b = new THREE.Group(); const w = M(0xa1662f);
+    mesh(b, new THREE.SphereGeometry(0.25, 14, 10), w, 0.05, 0.35, -0.52).scale.set(1, 1.15, 0.35);
+    mesh(b, new THREE.BoxGeometry(0.07, 0.6, 0.04), M(0x5d4037), 0.05, 0.85, -0.52); mesh(b, new THREE.CylinderGeometry(0.07, 0.07, 0.02, 12), M(0x212121), 0.05, 0.38, -0.44, Math.PI / 2);
+    return { body: b }; } },
+  skateCostas: { slot: 'back', name: 'Skate nas Costas', price: 220, cur: 'shopping', loja: 'acessorios', build() { const b = new THREE.Group();
+    mesh(b, new THREE.BoxGeometry(0.24, 0.9, 0.04), M(0x7e57c2), 0, 0.5, -0.5);
+    for (const y of [0.15, 0.85]) for (const s of [-1, 1]) mesh(b, new THREE.CylinderGeometry(0.04, 0.04, 0.04, 10), M(0xfff176), s * 0.09, y, -0.55, Math.PI / 2);
+    return { body: b }; } },
+  asasBorboleta: { slot: 'back', name: 'Asas de Borboleta', price: 240, cur: 'shopping', loja: 'acessorios', build(c) { const b = new THREE.Group();
+    for (const s of [-1, 1]) for (const [y, sc] of [[0.75, 1], [0.4, 0.7]]) mesh(b, new THREE.SphereGeometry(0.32 * sc, 12, 8), M(c, { transparent: true, opacity: 0.8, side: THREE.DoubleSide }), s * 0.3 * sc, y, -0.48, 0, 0, s * 0.5).scale.set(1, 1, 0.12);
+    return { body: b }; } },
+
+  // ---------- Prêmios do fliperama (cur 'ticket': trocados por fichas) ----------
+  oculos3d: { slot: 'face', name: 'Óculos 3D', price: 30, cur: 'ticket', build() { const h = new THREE.Group();
+    mesh(h, new THREE.BoxGeometry(0.17, 0.1, 0.03), M(0xe53935, { transparent: true, opacity: 0.8 }), -0.13, 0.06, 0.34); mesh(h, new THREE.BoxGeometry(0.17, 0.1, 0.03), M(0x1e88e5, { transparent: true, opacity: 0.8 }), 0.13, 0.06, 0.34);
+    mesh(h, new THREE.BoxGeometry(0.46, 0.03, 0.03), M(0xffffff), 0, 0.12, 0.34); return { head: h }; } },
+  medalhaArcade: { slot: 'neck', name: 'Medalha do Fliperama', price: 60, cur: 'ticket', build() { const b = new THREE.Group();
+    mesh(b, new THREE.TorusGeometry(0.3, 0.02, 6, 20, Math.PI), M(0xff4081), 0, 0.92, 0.05, Math.PI / 2 + 0.6);
+    mesh(b, new THREE.BoxGeometry(0.16, 0.16, 0.03), M(0x00e5ff, { emissive: 0x00e5ff, emissiveIntensity: 0.6 }), 0, 0.68, 0.43); return { body: b }; } },
+  balao: { slot: 'back', name: 'Balão de Gás', price: 80, cur: 'ticket', build(c) { const b = new THREE.Group();
+    mesh(b, new THREE.CylinderGeometry(0.008, 0.008, 1.3), M(0xffffff), 0.3, 1.25, -0.3); mesh(b, new THREE.SphereGeometry(0.28, 14, 10), M(c, { roughness: 0.3 }), 0.3, 2.05, -0.3).scale.set(1, 1.15, 1);
+    return { body: b }; } },
+  fantasiaFliperama: { slot: 'suit', name: 'Fantasia de Fliperama', price: 150, cur: 'ticket', shirt: 0x3949ab, pants: 0x283593, build() { const b = new THREE.Group();
+    mesh(b, new THREE.BoxGeometry(0.5, 0.36, 0.05), M(0x111111, { emissive: 0x00e676, emissiveIntensity: 0.25 }), 0, 0.62, 0.42);
+    mesh(b, new THREE.CylinderGeometry(0.03, 0.03, 0.16), M(0x212121), -0.12, 0.3, 0.46, 0.4); mesh(b, new THREE.SphereGeometry(0.05, 8, 6), M(0xe53935), -0.12, 0.38, 0.49);
+    for (const [x, c] of [[0.06, 0xffeb3b], [0.16, 0x00e5ff]]) mesh(b, new THREE.CylinderGeometry(0.04, 0.04, 0.03, 10), M(c), x, 0.3, 0.45, Math.PI / 2);
+    return { body: b }; } },
+});
