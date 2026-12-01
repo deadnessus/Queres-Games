@@ -78,6 +78,7 @@ export class Lugares {
           ch.animate(0.016, { speed: 0, grounded: true, mode: 'walk' });
           const base = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.7, 0.6, 16), new THREE.MeshStandardMaterial({ color: 0xffffff }));
           base.position.set(p.x, 0.45, p.z); S.add(base, ch.root);
+          (sh.bonecos || (sh.bonecos = [])).push(ch.root, base);
         });
       }
     }
@@ -165,7 +166,7 @@ export class Lugares {
     return true;
   }
 
-  aviso() { return this.sentado ? 'E: levantar e sair do filme' : ''; }
+  aviso() { return this.sentado ? 'E ou ✋: levantar e sair do filme' : ''; }
 
   update(dt) {
     this.t += dt;
@@ -174,7 +175,10 @@ export class Lugares {
     for (const l of Object.values(this.L)) {
       // catracas fecham sozinhas quando a pessoa vai embora (aí precisa pagar de novo)
       if (l.catraca && l.catraca.aberta && !this.dentro(l, x, z) && !perto(l, 45)) w.catraca(l.id, false);
-      if (!perto(l)) continue;
+      const pertinho = perto(l);
+      // manequins só aparecem de perto (são muitos shoppings: assim o celular não fica lento)
+      if (l.bonecos && l.bonecos[0].visible !== pertinho) for (const b of l.bonecos) b.visible = pertinho;
+      if (!pertinho) continue;
       if (l.type === 'arcade') this.fliperama(l, dt, x, z);
       else if (l.type === 'clube') this.clube(l, dt, x, z);
       else if (l.type === 'aquatico' && !p.vehicle && !p.ragdoll) {

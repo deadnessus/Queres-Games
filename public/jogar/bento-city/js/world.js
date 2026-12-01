@@ -40,15 +40,19 @@ const SPECIAL_BENTO = {
   '4,4': 'park', '5,5': 'plaza', '3,6': 'pizzeria', '6,3': 'taxi', '2,3': 'fire',
   '8,8': 'garbage', '7,6': 'moving', '5,6': 'shop', '6,6': 'dealer', '1,5': 'home', '8,2': 'stunt', '1,1': 'rocket', '7,3': 'hospital', '3,3': 'police',
   '4,6': 'arcade2', '6,4': 'cinema2', '2,5': 'clube2', '5,3': 'shopping2', '4,2': 'aquatico2',
+  '5,4': 'shopping3', '3,4': 'arcade3', '6,5': 'cinema3', '4,7': 'shopping4', '7,5': 'clube3', '2,6': 'shopping5',
 };
 const SPECIAL_QUERES = {
   '5,5': 'qplaza', '4,5': 'qpark', '0,4': 'bus', '6,3': 'post', '7,7': 'icecream', '3,7': 'construction', '6,6': 'flowers',
   '8,4': 'stadium', '3,3': 'market', '2,5': 'cinema', '5,2': 'museum',
   '6,5': 'arcade', '4,3': 'shopping', '7,4': 'clube', '4,7': 'aquatico',
+  '5,4': 'shopping6', '3,5': 'arcade4', '5,6': 'shopping7', '6,4': 'cinema4', '2,4': 'clube4', '4,6': 'shopping8', '6,2': 'aquatico3',
 };
 // quarteirões especiais que têm um lote inteiro (grama, praça, quadra) por cima da calçada
-const LOTES = new Set(['park', 'plaza', 'stunt', 'rocket', 'qplaza', 'qpark', 'stadium', 'construction', 'flowers', 'market', 'museum', 'uplaza', 'elevator', 'upark', 'mushfarm', 'gemmine', 'aquatico', 'aquatico2']);
+const LOTES = new Set(['park', 'plaza', 'stunt', 'rocket', 'qplaza', 'qpark', 'stadium', 'construction', 'flowers', 'market', 'museum', 'uplaza', 'elevator', 'upark', 'mushfarm', 'gemmine', 'aquatico', 'aquatico2', 'aquatico3']);
 const LUGARES = ['arcade', 'shopping', 'clube', 'aquatico', 'cinema'];
+const NOMES_SHOPPING = { shopping: 'SHOPPING QUERES', shopping2: 'SHOPPING BENTO', shopping3: 'SHOPPING DA PRAÇA', shopping4: 'SHOPPING CENTRAL', shopping5: 'SHOPPING DO PARQUE',
+  shopping6: 'SHOPPING DA PREFEITURA', shopping7: 'SHOPPING ESTRELA', shopping8: 'SHOPPING DO SOL' };
 const SIGNS = {
   pizzeria: ['PIZZARIA', '#c62828', '#fff'], taxi: ['TÁXI', '#fbc02d', '#222'], fire: ['BOMBEIROS', '#b71c1c', '#fff'],
   garbage: ['COLETA DE LIXO', '#2e7d32', '#fff'], moving: ['MUDANÇAS', '#1565c0', '#fff'], shop: ['LOJA DE ROUPAS', '#8e24aa', '#fff'],
@@ -650,9 +654,9 @@ export class World {
     const loc = { x, z, zone: { x, z: z + 25 }, spawn: { x: x + 10, z: z + 37 + 3.5, ry: Math.PI / 2 } };
     this.locations[type] = loc;
     // lugares para entrar e pagar (os mesmos de Queres City, com nome terminado em 2)
-    if (LUGARES.includes(type.replace(/2$/, ''))) {
+    if (LUGARES.includes(type.replace(/\d+$/, ''))) {
       const chao = (mat) => { const um = mat.userData.uvm?.[0] || 8; const g = new T.Mesh(boxUV(new T.BoxGeometry(52, 0.32, 52), 52, 0.32, 52, um), mat); g.position.set(x, 0, z); g.receiveShadow = true; S.add(g); };
-      this.buildLugar(type.replace(/2$/, ''), x, z, chao, trees, type);
+      this.buildLugar(type.replace(/\d+$/, ''), x, z, chao, trees, type);
       return;
     }
     if (type === 'park') {
@@ -835,7 +839,7 @@ export class World {
       const s = this.salao(x, z - 6, 48, 36, 7.5, this.matFachada('vidro', 0xb3e5fc), pinta(0xfafafa), 7, false);
       Object.assign(L, s);
       this.bbox(47, 0.04, 35, x, 0.15, z - 6, this.plazaMat, false, 0, [8, 8]);
-      this.placa(id === type ? 'SHOPPING QUERES' : 'SHOPPING BENTO', '#00838f', '#ffffff', x, 7.5, z + 12.3, 0, 14, 2.6);
+      this.placa(NOMES_SHOPPING[id] || 'SHOPPING', '#00838f', '#ffffff', x, 7.5, z + 12.3, 0, 14, 2.6);
       L.zones.entrada = { x, z: z + 15 };
       L.lojas = [];
       const lojas = [['moda', 'MODA RADICAL', '#e91e63', x - 15], ['chapelaria', 'CHAPELARIA', '#6d4c41', x], ['acessorios', 'ACESSÓRIOS', '#7b1fa2', x + 15]];
@@ -949,7 +953,7 @@ export class World {
     const loc = { x, z, zone: { x, z: z + 25 }, spawn: { x: x + 10, z: z + 37 + 3.5, ry: Math.PI / 2 }, city: 'queres' };
     this.locations[type] = loc;
     const chao = (mat) => { const um = mat.userData.uvm?.[0] || 8; const g = new T.Mesh(boxUV(new T.BoxGeometry(52, 0.32, 52), 52, 0.32, 52, um), mat); g.position.set(x, 0, z); g.receiveShadow = true; S.add(g); };
-    if (LUGARES.includes(type) && this.buildLugar(type, x, z, chao, trees)) return;
+    if (LUGARES.includes(type.replace(/\d+$/, '')) && this.buildLugar(type.replace(/\d+$/, ''), x, z, chao, trees, type)) return;
     if (type === 'qplaza') {
       // Praça Central com chafariz de dois andares e a Prefeitura com torre do relógio (lá ficam as missões)
       chao(this.plazaMat);

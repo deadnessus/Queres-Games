@@ -865,10 +865,12 @@ const MAPS = world.makeMaps();
 const MAP_TITLES = { earth: 'Mapa: Bento City, Queres City e o campo', moon: 'Mapa da Lua', under: 'Mapa de Lunópolis' };
 const MAP_ICON_SETS = {
   earth: { airport: '✈️', heliBase: '🚁', hospital: '🏥', police: '🚓', fishing: '🎣', rocket: '🚀', pizzeria: '🍕', taxi: '🚕', garbage: '🗑️', moving: '📦', fire: '🚒', shop: '👕', dealer: '🚗', home: '🏠', stunt: '🛹', park: '🌳', plaza: '⛲',
-    cityhall: '🏛️', bus: '🚌', post: '📬', icecream: '🍦', construction: '🏗️', flowers: '🌻', farm: '🚜', stadium: '⚽', market: '🛒', museum: '🏺', cinema: '🎬', farol: '🗼', qpark: '🎡', arcade: '🕹️', shopping: '🛍️', clube: '💃', aquatico: '🏊', arcade2: '🕹️', shopping2: '🛍️', clube2: '💃', aquatico2: '🏊', cinema2: '🎬' },
+    cityhall: '🏛️', bus: '🚌', post: '📬', icecream: '🍦', construction: '🏗️', flowers: '🌻', farm: '🚜', stadium: '⚽', market: '🛒', museum: '🏺', cinema: '🎬', farol: '🗼', qpark: '🎡' },
   moon: { spaceshop: '🪐', mining: '💎', spacedelivery: '🛰️', repair: '📡', moonReturn: '🚀', secretSignal: '❓', elevatorMoon: '🕳️' },
   under: { elevatorUnder: '🛗', mushfarm: '🍄', robotshop: '🤖', lab: '🧪', power: '⚡', ubus: '🚐', lunch: '🍔', gemmine: '💠', uplaza: '✨' },
 };
+// todos os lugares para entrar aparecem no mapa (são muitos: o ícone vem do tipo)
+for (const l of Object.values(world.lugares)) MAP_ICON_SETS.earth[l.id] = { arcade: '🕹️', shopping: '🛍️', clube: '💃', aquatico: '🏊', cinema: '🎬' }[l.type];
 const curMap = () => MAPS[zoneOf(player.pos.x)];
 const curIcons = () => MAP_ICON_SETS[zoneOf(player.pos.x)];
 const bigCanvas = $('#bigmap-canvas'), bigCtx = bigCanvas.getContext('2d');
@@ -1253,7 +1255,7 @@ function handlePlayer(dt) {
     prompt = '';
   } else if (lugares.sentado) {
     prompt = lugares.aviso();
-    if (input.pressed('KeyE')) lugares.levantar();
+    if (input.pressed('KeyE') || input.pressed('KeyF')) lugares.levantar();
   } else {
     player.walk(dt, input, camYaw, world, sfx);
     // collide with vehicles (push out)
@@ -1274,8 +1276,8 @@ function handlePlayer(dt) {
     const st = mp ? null : stationHere();
     const nv = mp ? null : nearestVehicle();
     if (st) {
-      prompt = `E: ${st.label}`;
-      if (input.pressed('KeyE')) useStation(st);
+      prompt = `E ou ✋: ${st.label}`;
+      if (input.pressed('KeyE') || input.pressed('KeyF')) useStation(st); // no celular, a mãozinha também entra nos lugares
     } else if (nv) {
       prompt = `E: entrar (${nv.def.name})`;
       if (input.pressed('KeyE')) enterVehicle(nv);
@@ -1283,7 +1285,7 @@ function handlePlayer(dt) {
     if (input.pressed('KeyQ')) { const f = player.forward(); player.knock(f.x * 3, 4, f.z * 3); }
     if (input.pressed('KeyR')) respawn();
     const grabKey = input.pressed('KeyF') || (!sprayJob && input.pressed('Mouse0'));
-    if (mp) { /* the mode is using E/F */ } else if (player.held) {
+    if (mp || st) { /* the mode (or the place) is using E/F */ } else if (player.held) {
       prompt += (prompt ? ' · ' : '') + 'F: soltar · G: arremessar';
       if (grabKey) { player.release(false, G); sfx.grab(); }
       else if (input.pressed('KeyG') || input.pressed('Mouse2')) { player.release(true, G); sfx.throw(); }
