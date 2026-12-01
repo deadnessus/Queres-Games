@@ -184,6 +184,7 @@ export class World {
     this.locations = {};
     this.lugares = {}; // lugares para entrar e pagar (fliperama, shopping, cinema, clube, clube aquático)
     this.pools = [];   // piscinas (água com nível próprio)
+    this.portas = [];  // portas dos prédios: tocar nelas entra
     this.parking = [];
     this.gifts = [];
     this.time = 9; // horas
@@ -340,7 +341,7 @@ export class World {
     geo.translate(x, y0 + h / 2, z);
     const parts = splitBox(geo);
     this.batch(mat, parts.walls); this.batch(roof, parts.roof);
-    const c = this.addCollider(x - w / 2, x + w / 2, z - d / 2, z + d / 2, y0 + h, 0);
+    const c = this.addCollider(x - w / 2, x + w / 2, z - d / 2, z + d / 2, y0 + h, opts.y0 ? y0 : 0); // andar de cima: a colisão começa no y0 (o térreo embaixo pode ser oco)
     if (!opts.noFire) this.buildings.push(c);
     return c;
   }
@@ -769,7 +770,9 @@ export class World {
       g.position.set(x, y0, z1); S.add(g);
       catraca = { c, hAberta: -99, hFechada: c.h, grupo: g, barra, aberta: false };
     }
-    return { x0: x0 + t, x1: x1 - t, z0: z0 + t, z1: z1 - t, porta: { x, z: z1 }, catraca };
+    const porta = { x, z: z1, fundo: z0 + t, lugar: null };
+    this.portas.push(porta);
+    return { x0: x0 + t, x1: x1 - t, z0: z0 + t, z1: z1 - t, porta, catraca };
   }
   // A catraca do lugar abre (pagou) ou fecha. Só neste aparelho: cada um paga a sua entrada.
   catraca(lugar, aberta) {
@@ -795,7 +798,7 @@ export class World {
     if (type === 'arcade') {
       // Fliperama com parquinho: 5 videogames, balcão de prêmios, escorregador, cama elástica e piscina de bolinhas
       const s = this.salao(x, z - 5, 44, 30, 7, this.matFachada('reboco', 0x5e35b1), pinta(0x311b92), 5);
-      Object.assign(L, s);
+      Object.assign(L, s); if (s.catraca) s.porta.lugar = id;
       caixa(43, 0.04, 29, x, 0.15, z - 5, pinta(0x1a1040), false);
       this.placa('FLIPERAMA', '#6a1b9a', '#ffeb3b', x, 7.2, z + 10.3, 0, 12, 2.6);
       L.zones.entrada = { x, z: z + 13 };
@@ -837,7 +840,7 @@ export class World {
     if (type === 'shopping') {
       // Shopping com três lojas (moda, chapelaria, acessórios) e manequins
       const s = this.salao(x, z - 6, 48, 36, 7.5, this.matFachada('vidro', 0xb3e5fc), pinta(0xfafafa), 7, false);
-      Object.assign(L, s);
+      Object.assign(L, s); if (s.catraca) s.porta.lugar = id;
       this.bbox(47, 0.04, 35, x, 0.15, z - 6, this.plazaMat, false, 0, [8, 8]);
       this.placa(NOMES_SHOPPING[id] || 'SHOPPING', '#00838f', '#ffffff', x, 7.5, z + 12.3, 0, 14, 2.6);
       L.zones.entrada = { x, z: z + 15 };
@@ -858,7 +861,7 @@ export class World {
     if (type === 'clube') {
       // Clube da dança: pista com luz, globo espelhado e cabine do DJ
       const s = this.salao(x, z - 6, 40, 30, 7, this.matFachada('reboco', 0xec407a), pinta(0x1a0e2e), 5);
-      Object.assign(L, s);
+      Object.assign(L, s); if (s.catraca) s.porta.lugar = id;
       caixa(39, 0.04, 29, x, 0.15, z - 6, pinta(0x120a20), false);
       this.placa('CLUBE DA DANÇA', '#ad1457', '#fff59d', x, 7.2, z + 9.3, 0, 12, 2.4);
       L.zones.entrada = { x, z: z + 12 };
@@ -889,6 +892,7 @@ export class World {
       const g = new T.Group(); for (let k = 0; k < 3; k++) { const b = new T.Mesh(new T.BoxGeometry(3.7, 0.12, 0.12), barra); b.position.set(0, 0.5 + k * 0.4, 0); g.add(b); }
       g.position.set(x, 0.15, z + 26); S.add(g);
       L.catraca = { c, hAberta: -99, hFechada: c.h, grupo: g, barra, aberta: false };
+      this.portas.push({ x, z: z + 26, fundo: z - 24, lugar: id });
       this.placa('CLUBE AQUÁTICO', '#0277bd', '#ffffff', x, 3.4, z + 26.3, 0, 10, 2);
       for (const sx of [-1.95, 1.95]) caixa(0.3, 3, 0.3, x + sx, 0.15, z + 26, this.poleMat, false);
       L.zones.entrada = { x, z: z + 29 };
@@ -921,7 +925,7 @@ export class World {
       // Cinema por dentro: telão, poltronas e catraca (a fachada com o letreiro continua igual)
       const parede = this.matFachada('concreto', 0x9575cd);
       const s = this.salao(x, z - 10, 40, 26, 14, parede, pinta(0x1a1a2e), 5);
-      Object.assign(L, s);
+      Object.assign(L, s); if (s.catraca) s.porta.lugar = id;
       caixa(39, 0.04, 25, x, 0.15, z - 10, pinta(0x3e2723), false);
       const [label, bg, fg] = SIGNS.cinema;
       const letreiro = this.makeSign(label, bg, fg, 16, 3.4); letreiro.position.set(x, 9.5, z + 3.3); S.add(letreiro);

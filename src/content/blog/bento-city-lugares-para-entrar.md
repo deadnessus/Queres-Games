@@ -13,6 +13,6 @@ O **Bento City** ganhou lugares para entrar, brincar e gastar o dinheiro dos emp
 - **💃 Clube da Dança** (entrada $10): pista que pisca colorida, globo espelhado, luzes e música. Vá até a pista, aperte **E** e o seu boneco dança.
 - **🏊 Clube Aquático** (entrada $8): piscina para nadar, com escadinha e trampolim para pular.
 - **🎬 Cinema** (entrada $8): sente na poltrona e assista a **"Robozinho e a Flor da Lua"**, um filminho curtinho com música, feito dentro do próprio jogo.
-- **Todo prédio com placa tem porta**: a Pizzaria, o Hospital, a Polícia, os Correios, o Mercado, o Museu (que tem peças em exposição) e os prédios de Lunópolis agora têm a porta aberta e dá para entrar no térreo.
+- **Todo prédio com placa tem porta**: a Pizzaria, o Hospital, a Polícia, os Correios, o Mercado, o Museu (que tem peças em exposição) e os prédios de Lunópolis agora têm a porta aberta e dá para entrar no térreo. É só andar até lá ou **tocar em cima da porta** (no computador, clicar) para entrar e, de dentro, tocar de novo para sair. Nos lugares pagos, tocar na porta abre a entrada.
 - **No celular, a mãozinha ✋ também entra**: perto de uma entrada, de um videogame, de uma loja, da pista de dança ou da poltrona do cinema, toque em ✋ (ou em E).
 - No mapa, os lugares novos aparecem com 🕹️ 🛍️ 💃 🏊 🎬.

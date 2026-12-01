@@ -1206,6 +1206,36 @@ function nearestGrabbableNpc() {
   }
   return best;
 }
+// Tocar (ou clicar) em cima de uma porta: entra no prédio. Nos lugares pagos com a catraca fechada, abre a entrada.
+let toqueIni = null;
+canvas.addEventListener('pointerdown', (e) => { toqueIni = { x: e.clientX, y: e.clientY, t: performance.now() }; });
+canvas.addEventListener('pointerup', (e) => {
+  const a = toqueIni; toqueIni = null;
+  if (!a || !started || panelOpen || player.vehicle || travel || lugares.sentado) return;
+  if (Math.hypot(e.clientX - a.x, e.clientY - a.y) > 14 || performance.now() - a.t > 500) return; // foi arrastar a câmera
+  const tx = input.locked ? innerWidth / 2 : e.clientX, ty = input.locked ? innerHeight / 2 : e.clientY;
+  let melhor = null, md = Math.max(60, innerWidth * 0.07);
+  for (const p of world.portas) {
+    if (Math.abs(p.x - player.pos.x) > 40 || Math.abs(p.z - player.pos.z) > 40) continue;
+    _v1.set(p.x, 1.6, p.z).project(camera);
+    if (_v1.z > 1) continue; // atrás da câmera
+    const d = Math.hypot((_v1.x + 1) / 2 * innerWidth - tx, (1 - _v1.y) / 2 * innerHeight - ty);
+    if (d < md) { md = d; melhor = p; }
+  }
+  if (melhor) entrarPelaPorta(melhor);
+});
+function entrarPelaPorta(p) {
+  const dentro = player.pos.z < p.z && player.pos.z > p.fundo && Math.abs(player.pos.x - p.x) < 30;
+  if (dentro) { player.pos.set(p.x, 0.3, p.z + 2.5); player.vel.set(0, 0, 0); player.ry = 0; toast('🚪 Você saiu.'); sfx.door(); return; }
+  const l = p.lugar && world.lugares[p.lugar];
+  if (l && l.catraca && !l.catraca.aberta) {
+    const st = stations.find((s) => s.kind === 'lugar' && s.acao === 'entrar' && s.lugar === p.lugar);
+    if (st) { player.pos.set(st.loc.zone.x, 0.3, st.loc.zone.z); player.vel.set(0, 0, 0); useStation(st); }
+    return;
+  }
+  player.pos.set(p.x, 0.3, p.z - 2.5); player.vel.set(0, 0, 0); player.ry = Math.PI;
+  sfx.door(); toast('🚪 Você entrou!');
+}
 function stationHere() {
   for (const s of stations) if (!s.hidden && dist2(s.loc.zone.x, s.loc.zone.z, player.pos.x, player.pos.z) < (s.r ? s.r + 0.6 : 3.2)) return s;
   return null;
@@ -1855,5 +1885,5 @@ window.__fotos = { cenas: Object.keys(CENAS_FOTOS), descricoes: Object.fromEntri
 if (FOTOS) iniciarFotos(FOTOS);
 
 requestAnimationFrame(frame);
-window.__game = { G, world, player, vehicles, props, peds, jobs, startGame, net, renderer, scene, camera, modes, lugares, save };
+window.__game = { G, world, player, vehicles, props, peds, jobs, startGame, net, renderer, scene, camera, modes, lugares, save, girarCamera: (y, p = 0.25) => { camYaw = y; camPitch = p; } };
 $('#callcar').addEventListener('click', (e) => { e.stopPropagation(); callFavorite(false); });
