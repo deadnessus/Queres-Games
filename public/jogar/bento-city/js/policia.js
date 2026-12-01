@@ -1,6 +1,6 @@
 // Polícia: quem comete crimes (roubar carro com motorista, atropelar alguém, bater num carro de propósito)
 // fica PROCURADO. Viaturas com sirene vão atrás da pessoa. Só param quando ela chega em casa (Minha Casa).
-// Se uma viatura alcançar e a pessoa estiver parada ou devagar por um instante, ela é pega e perde todo o dinheiro.
+// Encostar na viatura (em cima ou nos lados, menos na frente e na traseira) = pego: perde todo o dinheiro.
 // Tudo acontece só neste aparelho (as viaturas não vão para o online).
 import { roadLine, zoneOf } from './world.js';
 import { clamp, wrapAngle } from './util.js';
@@ -86,15 +86,33 @@ export class Policia {
     if (Math.hypot(pl.pos.x - casa.x, pl.pos.z - (casa.z - 10)) < 26 && Math.abs(pl.pos.x - casa.x) < 22) {
       this.limpar(); this.toast('🏠 Você chegou em casa! A polícia desistiu.', 'money'); this.sfx.success(); return;
     }
-    // pego: viatura do lado e a pessoa parada ou devagar
-    const lento = pl.vehicle ? Math.abs(pl.vehicle.speed()) < 5 : Math.hypot(pl.vel.x, pl.vel.z) < 5;
-    let perto = 1e9;
-    for (const v of this.carros) if (v.ai) perto = Math.min(perto, Math.hypot(v.pos.x - pl.pos.x, v.pos.z - pl.pos.z));
-    this.pegoT = perto < 5.5 && lento ? this.pegoT + dt : Math.max(0, this.pegoT - dt);
-    if (this.pegoT > 1.2) { this.pego(); return; }
+    // pego: encostou na viatura (em cima ou nos lados; a frente com as luzes e a placa e a traseira não contam)
+    let perto = 1e9, encostou = false;
+    for (const v of this.carros) {
+      if (!v.ai) continue;
+      perto = Math.min(perto, Math.hypot(v.pos.x - pl.pos.x, v.pos.z - pl.pos.z));
+      if (this.encostou(v)) encostou = true;
+    }
+    this.pegoT = encostou ? this.pegoT + dt : 0;
+    if (this.pegoT > 0.1) { this.pego(); return; }
     // sirene
     this.sireneT += dt;
     if (perto < 100 && this.sireneT > 0.45) { this.sireneT = 0; this.alt = !this.alt; this.sfx.tone(this.alt ? 950 : 700, 0.4, 'sine', 0.05 * (1 - perto / 110)); }
+  }
+
+  // a pessoa (ou o carro dela) está encostando nesta viatura?
+  encostou(v) {
+    const pl = this.player, d = v.def, meioL = d.len / 2, meioW = d.wid / 2, topo = v.y + d.h;
+    if (pl.vehicle) {
+      // carro com carro: o centro do carro da pessoa ao lado da viatura (não na frente nem atrás dela)
+      const o = pl.vehicle, lp = v.toLocal(o.pos.x, o.pos.z);
+      return Math.abs(lp.x) < meioW + o.def.wid / 2 + 0.25 && Math.abs(lp.z) < meioL - 0.3 && Math.abs(o.y - v.y) < 2.5;
+    }
+    const lp = v.toLocal(pl.pos.x, pl.pos.z);
+    if (Math.abs(lp.x) > meioW + 0.6 || Math.abs(lp.z) > meioL + 0.6) return false; // longe
+    if (pl.pos.y > topo + 1 || pl.pos.y < v.y - 1) return false;
+    if (pl.pos.y > topo - 0.5) return true; // em cima do carro
+    return Math.abs(lp.z) < meioL - 0.7; // nos lados; na frente (luzes e placa) e na traseira, não
   }
 
   pego() {
