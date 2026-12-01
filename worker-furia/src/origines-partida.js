@@ -4,7 +4,7 @@
 //
 // Como o jogo funciona (repositório deadnessus/idade-da-pedra, docs/11-plano-multiplayer.md e src/net/):
 //  - sala de espera: quem criou escolhe o modo (1 contra 1, 2 contra 2, todos contra todos com 3 ou 4), a dificuldade
-//    do computador, as regras (normais ou beta) e o mapa (Lácio ou Vale do Nilo), troca as pessoas de vaga e começa (com
+//    do computador, as regras (normais ou beta) e o mapa (Lácio, Vale do Nilo ou Ática), troca as pessoas de vaga e começa (com
 //    pelo menos 2 pessoas). As vagas vazias viram computador. Cada pessoa escolhe a civilização da própria vaga (Roma ou
 //    Egito); a das vagas do computador, quem criou;
 //  - todos os aparelhos rodam a mesma partida, a partir da semente sorteada aqui. Pela internet só viajam as ORDENS, em
@@ -28,8 +28,8 @@
 //
 // Mensagens (só números, fora o jogo salvo):
 //   sala de espera, de quem criou: cfg [modo, dificuldade], [modo, dificuldade, regras (0 normal, 1 beta)] ou
-//   [modo, dificuldade, regras, mapa (0 Lácio, 1 Vale do Nilo)], troca [vaga, vaga], civ [civ, vaga do computador], comeca;
-//   de todos: civ [civ (0 Roma, 1 Egito)] (a própria vaga), sai
+//   [modo, dificuldade, regras, mapa (0 Lácio, 1 Vale do Nilo, 2 Ática)], troca [vaga, vaga], civ [civ, vaga do computador], comeca;
+//   de todos: civ [civ (0 Roma, 1 Egito, 2 Grécia)] (a própria vaga), sai
 //   partida, do anfitrião: t (turno), s (jogo salvo), p [pausa], cede; dos outros: c (ordem), r (pede o jogo de novo);
 //   de todos: sinal [tipo, x, z], sai
 //   daqui para os aparelhos: ok, sala, comeca, t, s, p, c {v: vaga}, r {v}, sinal [vaga, tipo, x, z], caiu {v},
@@ -146,7 +146,7 @@ function soNumeros(x, nivel) {
   }
   return false;
 }
-const jogoValido = (d) => !!d && typeof d === 'object' && !Array.isArray(d) && (d.v === 1 || d.v === 2) && !!d.meta && typeof d.meta === 'object' && soNumeros(d, 0);
+const jogoValido = (d) => !!d && typeof d === 'object' && !Array.isArray(d) && (d.v === 1 || d.v === 2 || d.v === 3) && !!d.meta && typeof d.meta === 'object' && soNumeros(d, 0);   // v3: desde a Grécia (D50 do jogo)
 
 export class SalaPartidaOrigines {
   constructor(ctx, env) {
@@ -172,7 +172,7 @@ export class SalaPartidaOrigines {
   }
   vaga(sala, conta) { return sala.vagas.indexOf(conta); }
   nomes(sala) { return sala.vagas.slice(0, MODOS[sala.modo].vagas).map((c) => (c === null ? '' : sala.nomes[c] || '?')); }
-  /** a civilização de cada vaga (0 Roma, 1 Egito; a sala de antes desta mudança não tem: todos de Roma) */
+  /** a civilização de cada vaga (0 Roma, 1 Egito, 2 Grécia; a sala de antes desta mudança não tem: todos de Roma) */
   civs(sala) { return (sala.civs || [0, 0, 0, 0]).slice(0, MODOS[sala.modo].vagas); }
   /** a sala de espera para cada um (com a vaga dele) */
   mostrarSala(sala) {
@@ -269,18 +269,18 @@ export class SalaPartidaOrigines {
     if (sala.estado === 'espera') {
       const n = MODOS[sala.modo].vagas;
       if (!sala.civs) sala.civs = [0, 0, 0, 0];   // sala criada antes desta mudança
-      // a civilização (D46 do jogo: 0 Roma, 1 Egito): cada pessoa escolhe a da própria vaga; quem criou, também as do computador
-      if (m.t === 'civ' && (inteiros(m.d, 1) || inteiros(m.d, 2)) && (m.d[0] === 0 || m.d[0] === 1)) {
+      // a civilização (D46 do jogo: 0 Roma, 1 Egito; D50: 2 Grécia): cada pessoa escolhe a da própria vaga; quem criou, também as do computador
+      if (m.t === 'civ' && (inteiros(m.d, 1) || inteiros(m.d, 2)) && m.d[0] >= 0 && m.d[0] <= 2) {
         const v = m.d.length === 2 ? m.d[1] : eu;
         if (v < 0 || v >= n || (v !== eu && (a.conta !== sala.criador || sala.vagas[v] !== null))) return;
         sala.civs[v] = m.d[0];
         await this.guardar(sala); this.mostrarSala(sala); return;
       }
       if (a.conta !== sala.criador) return;   // o resto da sala de espera, só quem criou
-      // regras (D34 do jogo): 0 normais, 1 beta; mapa (D47 do jogo): 0 Lácio, 1 Vale do Nilo; o jogo de antes manda só
-      // [modo, dificuldade] ou [modo, dificuldade, regras]
-      const zeroUm = (x) => x === 0 || x === 1;
-      if (m.t === 'cfg' && (inteiros(m.d, 2) || (inteiros(m.d, 3) && zeroUm(m.d[2])) || (inteiros(m.d, 4) && zeroUm(m.d[2]) && zeroUm(m.d[3]))) && MODOS[m.d[0]] && m.d[1] >= 0 && m.d[1] <= 2) {
+      // regras (D34 do jogo): 0 normais, 1 beta; mapa (D47 do jogo): 0 Lácio, 1 Vale do Nilo (D51: 2 Ática); o jogo de antes
+      // manda só [modo, dificuldade] ou [modo, dificuldade, regras]
+      const zeroUm = (x) => x === 0 || x === 1, mapaOk = (x) => x >= 0 && x <= 2;
+      if (m.t === 'cfg' && (inteiros(m.d, 2) || (inteiros(m.d, 3) && zeroUm(m.d[2])) || (inteiros(m.d, 4) && zeroUm(m.d[2]) && mapaOk(m.d[3]))) && MODOS[m.d[0]] && m.d[1] >= 0 && m.d[1] <= 2) {
         const gente = sala.vagas.filter((c) => c !== null);
         if (gente.length > MODOS[m.d[0]].vagas) return;   // não cabe quem já está
         if (MODOS[m.d[0]].vagas < n || sala.vagas.slice(MODOS[m.d[0]].vagas).some((c) => c !== null)) {   // menos vagas: junta todo mundo no começo (cada um com a sua civilização)

@@ -1354,6 +1354,14 @@ button.big.papel small {
   padding: 5px 8px;
   font-size: 13px;
 }
+.screen .seg.civs {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+.screen .seg.civs button {
+  min-width: 0;
+  padding: 5px 8px;
+}
 .vagas {
   display: flex;
   flex-direction: column;
