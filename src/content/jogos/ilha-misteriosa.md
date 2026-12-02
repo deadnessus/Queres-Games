@@ -1,6 +1,7 @@
 ---
 titulo: A Ilha Misteriosa
 descricao: "RPG de sobrevivência. Seja o engenheiro Cyrus Smith numa ilha vulcânica: recolha recursos, construa, plante e acenda o sinal de resgate."
+genero: "RPG de sobrevivência"
 status: jogavel
 autores: [jojo, bento]
 ordem: 5

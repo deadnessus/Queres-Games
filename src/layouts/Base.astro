@@ -1,19 +1,28 @@
 ---
 import '../styles/global.css';
+import { IMAGEM_PADRAO, absoluto, jsonParaHtml } from '../data/seo';
 
 interface Props {
   titulo?: string;
+  tituloExato?: boolean; // usa o título como está, sem acrescentar " · queres.games"
   descricao?: string;
   semIndexar?: boolean; // páginas internas (ex.: /painel): pede aos buscadores para não listar
+  imagem?: { src: string; largura: number; altura: number; alt?: string }; // prévia ao compartilhar (WhatsApp, redes)
+  tipo?: 'website' | 'article';
+  jsonld?: unknown; // dados estruturados (schema.org) da página
 }
 
 const {
   titulo,
-  descricao = 'Todos os jogos criados pelos irmãos Jojô e Bento, para jogar no navegador.',
+  tituloExato = false,
+  descricao = 'Jogos feitos pelos irmãos Jojô e Bento para jogar grátis no navegador, no computador ou no celular.',
   semIndexar = false,
+  imagem = IMAGEM_PADRAO,
+  tipo = 'website',
+  jsonld,
 } = Astro.props;
 
-const tituloCompleto = titulo ? `${titulo} · queres.games` : 'queres.games · jogos feitos por Jojô e Bento';
+const tituloCompleto = titulo ? (tituloExato ? titulo : `${titulo} · queres.games`) : 'queres.games · jogos grátis feitos por Jojô e Bento';
 const caminho = Astro.url.pathname;
 const ativo = (base: string) => (caminho === base || caminho.startsWith(base) ? 'page' : undefined);
 ---
@@ -27,18 +36,23 @@ const ativo = (base: string) => (caminho === base || caminho.startsWith(base) ? 
     {semIndexar && <meta name="robots" content="noindex, nofollow" />}
     <link rel="canonical" href={new URL(caminho, Astro.site)} />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <meta property="og:type" content="website" />
+    <link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+    <meta property="og:type" content={tipo} />
     <meta property="og:site_name" content="queres.games" />
     <meta property="og:title" content={tituloCompleto} />
     <meta property="og:description" content={descricao} />
+    <meta property="og:url" content={new URL(caminho, Astro.site)} />
+    <meta property="og:image" content={absoluto(imagem.src)} />
+    <meta property="og:image:width" content={String(imagem.largura)} />
+    <meta property="og:image:height" content={String(imagem.altura)} />
+    <meta property="og:image:alt" content={imagem.alt || tituloCompleto} />
     <meta property="og:locale" content="pt_BR" />
+    <meta name="twitter:card" content="summary_large_image" />
     <meta name="theme-color" content="#14102b" />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Nunito:wght@400;700;800&display=swap"
-    />
+    <!-- Fontes guardadas no próprio site (public/fonts/, licença OFL): sem Google Fonts, mais rápido e sem entregar o IP de quem visita -->
+    <link rel="preload" href="/fonts/press-start-2p-latin-400.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/nunito-latin-400.woff2" as="font" type="font/woff2" crossorigin />
+    {jsonld && <script type="application/ld+json" set:html={jsonParaHtml(jsonld)} />}
   </head>
   <body>
     <header class="topo">

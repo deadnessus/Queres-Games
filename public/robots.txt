@@ -1,0 +1,7 @@
+# queres.games: jogos feitos por Jojô e Bento. Buscadores são bem-vindos.
+User-agent: *
+Disallow: /api/
+Disallow: /painel/
+Disallow: /online/
+
+Sitemap: https://queres.games/sitemap.xml

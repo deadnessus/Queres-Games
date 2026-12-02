@@ -1,6 +1,7 @@
 ---
 titulo: "Quiver"
 descricao: "Jogue tinta ou gás na água e veja o campo de vetores misturar as cores (amarelo com azul dá verde). Ponha redemoinhos, ralos, fontes e correntezas, ou escreva a sua própria equação na aba Equações."
+genero: "tinta, água e campo de vetores"
 status: jogavel
 autores: [pai]
 ordem: 19

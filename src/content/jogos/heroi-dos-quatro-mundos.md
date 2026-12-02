@@ -1,6 +1,7 @@
 ---
 titulo: Herói dos Quatro Mundos
 descricao: Aventura em 3D. Derrote os quatro chefões, abra o portal e descubra outros mundos.
+genero: "aventura em 3D"
 status: jogavel
 autores: [jojo]
 ordem: 1
