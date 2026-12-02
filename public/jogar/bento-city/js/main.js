@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { World, EDGE, WATER_Z, BEACH_Z, MX, MZ, isSpace, AX, zoneOf, CITIES, QX, UX, cityAt } from './world.js';
-import { ITEMS, SLOT_NAMES, registerUniforms, uniformId } from './outfits.js';
+import { ITEMS, SLOT_NAMES, registerUniforms, uniformId, CATALOGO_SHOPPING } from './outfits.js';
 import { LEVELS, STAT_JOB, PERKS, levelOf, progressInfo } from './levels.js';
 import { ModeManager, MODES } from './modes.js';
 import { Character, HATS, SKINS, makeHat } from './character.js';
@@ -291,7 +291,7 @@ stations.push({ kind: 'home', loc: world.locations.home, label: '🏠 Minha Casa
 const lugares = new Lugares({
   scene, world, player, save, persist: () => persist(), toast: (...a) => toast(...a), sfx, input,
   openPanel: (...a) => openPanel(...a), closePanel: () => closePanel(),
-  openLoja: (id) => openLojaShopping(id), openPremios: () => openPremios(),
+  openLoja: (id, lugar) => openLojaShopping(id, lugar), openPremios: () => openPremios(), openArmario: () => openArmario(),
 });
 stations.push(...lugares.stations());
 // Polícia: crimes deixam a pessoa procurada; as viaturas só param quando ela chega em casa (lógica em policia.js)
@@ -540,15 +540,30 @@ function comprarOuVestir(id, slot) {
   } else if (save.look[slot] === id && id !== 'none') { save.look[slot] = slot === 'hat' ? 'none' : null; applyLook(); return; }
   save.look[slot] = id; applyLook();
 }
-// Lojas do Shopping Queres (moda, chapelaria, acessórios): só as peças daquela loja, pagas em $
+// Lojas dos shoppings (moda, chapelaria, acessórios): cada shopping vende peças diferentes (CATALOGO_SHOPPING), pagas em $
 const LOJAS_SHOP = { moda: '👗 Moda Radical', chapelaria: '🎩 Chapelaria', acessorios: '💍 Acessórios' };
-function openLojaShopping(loja) {
+function openLojaShopping(loja, lugar = 'shopping') {
   const lista = [];
-  for (const [k, h] of Object.entries(HATS)) if (h.loja === loja) lista.push([k, h, 'hat']);
-  for (const [k, it] of Object.entries(ITEMS)) if (it.loja === loja) lista.push([k, it, it.slot]);
+  for (const k of (CATALOGO_SHOPPING[lugar] || CATALOGO_SHOPPING.shopping)[loja]) {
+    if (HATS[k]) lista.push([k, HATS[k], 'hat']); else if (ITEMS[k]) lista.push([k, ITEMS[k], ITEMS[k].slot]);
+  }
   openPanel(`<h2>${LOJAS_SHOP[loja]}</h2><p class="small muted">Dinheiro: <b>$${save.money}</b> · Roupas que só tem aqui no Shopping. Depois de comprar, também dá para vestir na Loja de Roupas.</p>
     <div class="grid">${lista.map(([k, d, slot]) => itemCard(k, d, slot)).join('')}</div>`, (el) => {
-    el.querySelectorAll('[data-buy]').forEach((b) => b.onclick = () => { comprarOuVestir(b.dataset.buy, b.dataset.slot); openLojaShopping(loja); });
+    el.querySelectorAll('[data-buy]').forEach((b) => b.onclick = () => { comprarOuVestir(b.dataset.buy, b.dataset.slot); openLojaShopping(loja, lugar); });
+  }, true);
+}
+// Meu Armário (nos shoppings): tudo o que a pessoa já tem, para vestir ou tirar
+function openArmario(aba = 'suit') {
+  const abas = { suit: '👕 Roupas', hat: '🎩 Chapéus', face: '🕶️ Rosto', neck: '📿 Pescoço', back: '🎒 Costas' };
+  const lista = [];
+  if (aba === 'hat') { lista.push(['none', HATS.none, 'hat']); for (const k of save.hats) if (k !== 'none' && HATS[k]) lista.push([k, HATS[k], 'hat']); }
+  else for (const k of save.items) if (ITEMS[k] && ITEMS[k].slot === aba) lista.push([k, ITEMS[k], aba]);
+  const total = save.items.filter((k) => ITEMS[k]).length + save.hats.filter((k) => k !== 'none' && HATS[k]).length;
+  openPanel(`<h2>🚪 Meu Armário</h2><p class="small muted">Tudo o que você já tem: <b>${total}</b> peças. Toque para vestir ou tirar.</p>
+    <div class="tabs">${Object.entries(abas).map(([k, n]) => `<button class="tab ${k === aba ? 'on' : ''}" data-armario="${k}">${n}</button>`).join('')}</div>
+    ${lista.length ? `<div class="grid">${lista.map(([k, d, slot]) => itemCard(k, d, slot)).join('')}</div>` : '<p class="small muted">Você ainda não tem nada aqui. Compre nas lojas!</p>'}`, (el) => {
+    el.querySelectorAll('[data-armario]').forEach((b) => b.onclick = () => openArmario(b.dataset.armario));
+    el.querySelectorAll('[data-buy]').forEach((b) => b.onclick = () => { comprarOuVestir(b.dataset.buy, b.dataset.slot); openArmario(aba); });
   }, true);
 }
 // Balcão de prêmios do Fliperama: troca fichas por roupas

@@ -3,7 +3,7 @@
 // aqui fica o que acontece lá dentro.
 import * as THREE from 'three';
 import { GAMES, abrirJogo, desenharCapa } from './arcade.js';
-import { ITEMS } from './outfits.js';
+import { ITEMS, CATALOGO_SHOPPING } from './outfits.js';
 import { Character, HATS } from './character.js';
 
 const PRECO = { arcade: 5, clube: 10, aquatico: 8, cinema: 8 };
@@ -34,7 +34,10 @@ export class Lugares {
         l.maquinas.forEach((m, i) => st(l, 'jogar', m.zona, `${GAMES[i].icone} ${GAMES[i].nome}`, '#6a1b9a', { jogo: GAMES[i].id, r: 1.4, small: true, alto: i % 2 ? 4.5 : 3.4 }));
         st(l, 'premios', l.zones.premios, '🎟️ Prêmios', '#ff8f00', { r: 1.8, small: true });
       }
-      if (l.type === 'shopping') for (const loja of l.lojas) st(l, 'loja', loja.zona, `🛍️ ${loja.nome}`, '#00838f', { loja: loja.id, small: true });
+      if (l.type === 'shopping') {
+        for (const loja of l.lojas) st(l, 'loja', loja.zona, `🛍️ ${loja.nome}`, '#00838f', { loja: loja.id, small: true });
+        st(l, 'armario', l.zones.armario, '🚪 Meu Armário', '#6d4c41', { small: true });
+      }
       if (l.type === 'clube') st(l, 'dancar', l.zones.pista, '💃 Dançar', '#ad1457', { small: true });
       if (l.type === 'cinema') st(l, 'sentar', l.zones.sentar, '🍿 Assistir ao filme', '#4527a0', { small: true });
     }
@@ -67,12 +70,14 @@ export class Lugares {
     // manequins do shopping vestindo o que a loja vende
     for (const sh of this.todos('shopping')) {
       for (const loja of sh.lojas) {
-        const roupas = Object.entries(ITEMS).filter(([, it]) => it.loja === loja.id);
-        const chapeus = Object.keys(HATS).filter((k) => HATS[k].loja === loja.id);
+        // os manequins vestem o que ESTE shopping vende
+        const cat = CATALOGO_SHOPPING[sh.id] || CATALOGO_SHOPPING.shopping;
+        const roupas = cat[loja.id].filter((k) => ITEMS[k]).map((k) => [k, ITEMS[k]]);
+        const chapeus = cat[loja.id].filter((k) => HATS[k]);
         loja.manequins.forEach((p, k) => {
           const look = { shirt: 0xeeeeee, pants: 0x9e9e9e, skin: 0xe0e0e0, hat: 'none', hatColor: [0xe91e63, 0x29b6f6][k] };
-          if (chapeus.length) look.hat = chapeus[(k + (sh.id === sh.type ? 0 : 2)) % chapeus.length];
-          for (const [id, it] of roupas.slice(k * 2, k * 2 + 3)) look[it.slot] = id;
+          if (chapeus.length) look.hat = chapeus[k % chapeus.length];
+          if (roupas.length) { const [id, it] = roupas[k % roupas.length]; look[it.slot] = id; }
           const ch = new Character(look);
           ch.root.position.set(p.x, 0.75, p.z);
           ch.animate(0.016, { speed: 0, grounded: true, mode: 'walk' });
@@ -137,7 +142,8 @@ export class Lugares {
       return;
     }
     if (s.acao === 'premios') { this.openPremios(); return; }
-    if (s.acao === 'loja') { this.openLoja(s.loja); return; }
+    if (s.acao === 'loja') { this.openLoja(s.loja, s.lugar); return; }
+    if (s.acao === 'armario') { this.openArmario(); return; }
     if (s.acao === 'dancar') {
       this.dancando = !this.dancando;
       this.toast(this.dancando ? '💃 Dançando! Ande para parar.' : 'Parou de dançar.');
