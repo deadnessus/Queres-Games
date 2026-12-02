@@ -1,3 +1,9 @@
+/* Fontes guardadas no próprio site (public/fonts/, licença SIL OFL 1.1). Antes vinham do Google Fonts. */
+@font-face { font-family: 'Press Start 2P'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/press-start-2p-latin-400.woff2') format('woff2'); }
+@font-face { font-family: 'Nunito'; font-style: normal; font-weight: 400; font-display: swap; src: url('/fonts/nunito-latin-400.woff2') format('woff2'); }
+@font-face { font-family: 'Nunito'; font-style: normal; font-weight: 700; font-display: swap; src: url('/fonts/nunito-latin-700.woff2') format('woff2'); }
+@font-face { font-family: 'Nunito'; font-style: normal; font-weight: 800; font-display: swap; src: url('/fonts/nunito-latin-800.woff2') format('woff2'); }
+
 :root {
   --fundo: #14102b;
   --painel: #1f1945;
@@ -163,3 +169,4 @@ h2.titulo-secao { font-size: 22px; color: var(--amarelo); margin-bottom: 12px; }
 .etiqueta[hidden] { display: none; }
 .etiqueta-top { background: var(--amarelo); }
 .etiqueta-novo { background: var(--rosa); color: #ffffff; }
+.post-jogar { margin-top: 32px; }

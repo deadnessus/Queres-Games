@@ -2,11 +2,15 @@
 // 1) acrescenta o contador (/contar-jogo.js) na página de cada jogo em dist/jogar/<slug>/index.html;
 // 2) acrescenta a telemetria anônima (/telemetria.js) em TODAS as páginas .html de cada jogo, com a versão do jogo
 //    (lida de public/jogar/<slug>/versao.json; sem o arquivo, "sem-versao") e os nomes de eventos permitidos;
+// 2b) SEO da página de cada jogo (dist/jogar/<slug>/index.html): título descritivo, descrição, idioma, canonical,
+//     prévia de compartilhamento (og:/twitter:) e dados estruturados (schema.org/VideoGame), com os dados do card do jogo
+//     (dist/seo-jogos.json, gerado por src/pages/seo-jogos.json.ts e apagado aqui). O que o jogo já tiver (descrição,
+//     og:, ld+json, lang) é mantido; só o <title> é sempre trocado.
 // 3) grava dist/jogos.json (lista de jogos, usada por /api/jogos/<slug>) e dist/telemetria-jogos.json
 //    ({ slug: { versao, eventos, botoes } }, usado por /api/telemetria para recusar jogos, versões e eventos inventados e por
 //    /api/painel/resumo para dizer quais botões nunca foram usados). "botoes" = nomes dos botões/links/menus escritos no HTML do jogo.
 // Não altera os arquivos em public/jogar: a cópia original dos jogos fica intacta.
-import { readdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { readdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 
 const dist = new URL('../dist/', import.meta.url).pathname;
@@ -70,7 +74,68 @@ function botoesDoHtml(html) {
   return [...nomes].filter(Boolean).slice(0, 150);
 }
 
+// ---------- SEO das páginas dos jogos ----------
+const arquivoSeo = join(dist, 'seo-jogos.json');
+let seo = {};
+if (existsSync(arquivoSeo)) {
+  try { seo = JSON.parse(readFileSync(arquivoSeo, 'utf8')); } catch (e) { console.warn(`[pos-build] seo-jogos.json inválido: ${e.message}`); }
+  rmSync(arquivoSeo); // só serve para o build; não é publicado
+} else console.warn('[pos-build] sem dist/seo-jogos.json: páginas dos jogos ficam sem SEO');
+const attr = (t) => String(t).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+const textoHtml = (t) => String(t).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+// Põe as etiquetas no cabeçalho. Muitos jogos escrevem o HTML sem </head> (é válido): aí vão logo depois do <title>.
+function inserirNoHead(html, tags) {
+  const bloco = tags.join('\n');
+  if (/<\/head>/i.test(html)) return html.replace(/<\/head>/i, () => `${bloco}\n</head>`);
+  if (/<\/title>/i.test(html)) return html.replace(/<\/title>/i, () => `</title>\n${bloco}`);
+  if (/<head[^>]*>/i.test(html)) return html.replace(/<head[^>]*>/i, (m) => `${m}\n${bloco}`);
+  if (/<meta[^>]*charset[^>]*>/i.test(html)) return html.replace(/<meta[^>]*charset[^>]*>/i, (m) => `${m}\n${bloco}`);
+  return null;
+}
+function aplicarSeo(html, d) {
+  const feito = [];
+  const extra = [];
+  // título descritivo (o que aparece no Google)
+  if (/<title[^>]*>[\s\S]*?<\/title>/i.test(html)) html = html.replace(/<title[^>]*>[\s\S]*?<\/title>/i, () => `<title>${textoHtml(d.titulo)}</title>`);
+  else extra.push(`<title>${textoHtml(d.titulo)}</title>`);
+  feito.push('título');
+  // idioma: só quando a página não diz nenhum (as que dizem "en" têm o jogo em inglês)
+  const tagHtml = html.match(/<html\b[^>]*>/i);
+  if (tagHtml && !/\blang\s*=/i.test(tagHtml[0])) { html = html.replace(/<html\b/i, '<html lang="pt-BR"'); feito.push('lang'); }
+  const idioma = (html.match(/<html\b[^>]*\blang\s*=\s*["']?([A-Za-z-]+)/i) || [])[1] || 'pt-BR';
+  if (!/<meta[^>]+name\s*=\s*["']description["']/i.test(html)) { extra.push(`<meta name="description" content="${attr(d.descricao)}">`); feito.push('descrição'); }
+  if (!/rel\s*=\s*["']canonical["']/i.test(html)) { extra.push(`<link rel="canonical" href="${attr(d.url)}">`); feito.push('canonical'); }
+  if (!/property\s*=\s*["']og:title["']/i.test(html)) {
+    extra.push(
+      '<meta property="og:type" content="website">',
+      '<meta property="og:site_name" content="queres.games">',
+      `<meta property="og:title" content="${attr(d.titulo)}">`,
+      `<meta property="og:description" content="${attr(d.descricao)}">`,
+      `<meta property="og:url" content="${attr(d.url)}">`,
+      `<meta property="og:image" content="${attr(d.imagem.url)}">`,
+      `<meta property="og:image:width" content="${d.imagem.largura}">`,
+      `<meta property="og:image:height" content="${d.imagem.altura}">`,
+      `<meta property="og:image:alt" content="${attr(d.imagem.alt)}">`,
+      '<meta property="og:locale" content="pt_BR">',
+      '<meta name="twitter:card" content="summary_large_image">',
+    );
+    feito.push('og');
+  }
+  if (!/application\/ld\+json/i.test(html)) {
+    const ld = { ...d.jsonld, inLanguage: idioma };
+    extra.push(`<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, '\\u003c')}</script>`);
+    feito.push('schema');
+  }
+  if (extra.length) {
+    const novo = inserirNoHead(html, extra);
+    if (novo === null) return { html, feito: feito.filter((f) => f === 'título' || f === 'lang') };
+    html = novo;
+  }
+  return { html, feito };
+}
+
 const telemetria = {};
+const seoFeito = [];
 for (const slug of slugs) {
   const arquivo = join(pasta, slug, 'index.html');
   if (!existsSync(arquivo)) { console.warn(`[pos-build] ${slug}: sem index.html, pulei`); continue; }
@@ -81,8 +146,13 @@ for (const slug of slugs) {
   if (!html.includes('/contar-jogo.js')) {
     const tag = `<script src="/contar-jogo.js" data-jogo="${slug}" defer></script>`;
     html = /<\/body>/i.test(html) ? html.replace(/<\/body>/i, `${tag}\n</body>`) : `${html}\n${tag}\n`;
-    writeFileSync(arquivo, html);
   }
+  if (seo[slug]) {
+    const r = aplicarSeo(html, seo[slug]);
+    html = r.html;
+    seoFeito.push(`${slug}(${r.feito.join(',') || 'nada'})`);
+  } else seoFeito.push(`${slug}(sem card)`);
+  writeFileSync(arquivo, html);
 
   const botoes = new Set();
   for (const pagina of paginasHtml(join(pasta, slug))) {
@@ -101,4 +171,5 @@ for (const slug of slugs) {
 writeFileSync(join(dist, 'jogos.json'), JSON.stringify(slugs));
 writeFileSync(join(dist, 'telemetria-jogos.json'), JSON.stringify(telemetria));
 console.log(`[pos-build] contador e telemetria incluídos em ${slugs.length} jogos: ${slugs.join(', ')}`);
+console.log(`[pos-build] SEO: ${seoFeito.join(', ')}`);
 console.log(`[pos-build] versões: ${slugs.map((s) => `${s}=${telemetria[s]?.versao}`).join(', ')}`);

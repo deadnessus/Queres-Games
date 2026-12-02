@@ -1,6 +1,7 @@
 ---
 titulo: Ginga (Dribble Game)
 descricao: "Jogo de futebol para celular. Leia o defensor, drible com os dois polegares e faça o gol."
+genero: "futebol de drible para celular"
 status: em-desenvolvimento
 autores: [jojo, bento]
 ordem: 9

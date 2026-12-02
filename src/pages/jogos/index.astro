@@ -4,12 +4,19 @@ import Base from '../../layouts/Base.astro';
 import GameCard from '../../components/GameCard.astro';
 import OrdemJogos from '../../components/OrdemJogos.astro';
 import { lancamentos } from '../../data/lancamentos';
+import { absoluto, jsonLdJogo } from '../../data/seo';
 
 const jogos = (await getCollection('jogos')).sort((a, b) => a.data.ordem - b.data.ordem);
 const sombras = ['var(--rosa)', 'var(--amarelo)', 'var(--ciano)'];
 const datas = await lancamentos();
+const jsonld = {
+  '@context': 'https://schema.org',
+  '@type': 'ItemList',
+  name: 'Jogos do queres.games',
+  itemListElement: jogos.map((j, i) => ({ '@type': 'ListItem', position: i + 1, url: absoluto(j.data.url), item: jsonLdJogo(j) })),
+};
 ---
-<Base titulo="Jogos" descricao="Os jogos dos irmãos Jojô e Bento, para jogar no navegador.">
+<Base titulo="Jogos grátis para jogar no navegador" descricao="Todos os jogos de Jojô e Bento, grátis e sem baixar: aventura, corrida, estratégia, puzzle, futebol e jogos online com amigos por código, sem chat." jsonld={jsonld}>
   <div class="pagina">
     <header class="pagina-titulo">
       <h1>Jogos</h1>

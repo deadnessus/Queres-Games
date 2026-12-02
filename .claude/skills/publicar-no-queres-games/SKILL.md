@@ -60,6 +60,7 @@ Relate com honestidade o que foi testado (abriu sem erros) e o que não foi (mec
 ---
 titulo: Nome do Jogo
 descricao: "Texto curto. Use aspas se tiver dois-pontos: assim."
+genero: "corrida em 3D"    # o que o jogo é, em poucas palavras, tirado da descrição (vai no título da página do jogo no Google)
 status: jogavel            # ou em-desenvolvimento
 autores: [jojo, bento]     # pergunte se não souber
 ordem: 6
@@ -73,6 +74,7 @@ links:                     # opcional, aparece ao lado do botão Jogar
 ```
 
 - **Capa**: screenshot do jogo rodando (Playwright, de preferência `deviceScaleFactor: 2`), recortada e salva em 800×450 webp: `convert shot.png -crop LxA+X+Y +repage -resize 800x450! -quality 85 public/capas/<slug>.webp`. Olhe a imagem antes de usar. Jogo de celular em retrato: centralize o print sobre um degradê 800×450.
+- **Capa também em .jpg** (é a imagem da prévia do link no WhatsApp e nas redes; sem ela, vai a .webp): `convert public/capas/<slug>.webp -quality 84 public/capas/<slug>.jpg` (ou Python/PIL). O título, a descrição e os dados para o Google da página do jogo entram sozinhos no build (ver **SEO** no CLAUDE.md); não edite os arquivos do jogo para isso.
 - **Manuais**: PDFs em `public/manuais/<slug>/` e link no campo `links`. Se o jogo atualizou o manual, substitua os PDFs.
 
 ## 4. Post no blog (diário)

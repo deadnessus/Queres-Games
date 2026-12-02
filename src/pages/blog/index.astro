@@ -8,7 +8,7 @@ const titulos = Object.fromEntries(jogos.map((j) => [j.id, j.data.titulo]));
 const posts = (await getCollection('blog')).sort((a, b) => b.data.data.valueOf() - a.data.data.valueOf());
 const cores = ['var(--rosa)', 'var(--amarelo)', 'var(--ciano)'];
 ---
-<Base titulo="Blog" descricao="O andamento dos jogos de Jojô e Bento.">
+<Base titulo="Blog: o diário dos jogos" descricao="O diário dos jogos de Jojô e Bento: novidades, jogos novos, modos online e como cada jogo foi feito.">
   <div class="pagina">
     <header class="pagina-titulo">
       <h1>Blog</h1>

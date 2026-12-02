@@ -6,6 +6,7 @@ import OrdemJogos from '../components/OrdemJogos.astro';
 import { lancamentos } from '../data/lancamentos';
 import PostCard from '../components/PostCard.astro';
 import Devs from '../components/Devs.astro';
+import { SITE, NOME_SITE } from '../data/seo';
 
 const jogos = (await getCollection('jogos')).sort((a, b) => a.data.ordem - b.data.ordem);
 const destaque = jogos.find((j) => j.data.destaque) ?? jogos[0];
@@ -15,8 +16,17 @@ const titulos = Object.fromEntries(jogos.map((j) => [j.id, j.data.titulo]));
 const sombras = ['var(--rosa)', 'var(--amarelo)', 'var(--ciano)'];
 const datas = await lancamentos();
 const coresPost = ['var(--rosa)', 'var(--amarelo)', 'var(--ciano)'];
+const descricaoHome = 'Jogos feitos pelos irmãos Jojô e Bento para jogar grátis no navegador, no computador ou no celular: aventura, corrida, estratégia, puzzle e jogos online com amigos, sem chat.';
+const jsonld = {
+  '@context': 'https://schema.org',
+  '@type': 'WebSite',
+  name: NOME_SITE,
+  url: `${SITE}/`,
+  inLanguage: 'pt-BR',
+  description: descricaoHome,
+};
 ---
-<Base>
+<Base descricao={descricaoHome} jsonld={jsonld}>
   <div class="pagina">
     <section class="hero">
       <div class="hero-texto">
