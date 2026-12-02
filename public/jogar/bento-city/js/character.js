@@ -152,7 +152,9 @@ export class Character {
     this.matShirt.metalness = metal; this.matPants.metalness = metal; this.matShirt.roughness = metal ? 0.35 : 0.7;
     this.hatSlot.clear(); this.headWear.clear(); this.bodyWear.clear();
     this.jetFlames = null;
-    if (L.hat && L.hat !== 'none') this.hatSlot.add(makeHat(L.hat, L.hatColor ?? 0xe53935));
+    // chapéus dos shoppings em outra cor: a mesma forma (base) com a cor fixa da peça
+    const hd = HATS[L.hat];
+    if (L.hat && L.hat !== 'none') this.hatSlot.add(makeHat(hd && hd.base || L.hat, hd && hd.cor != null ? hd.cor : (L.hatColor ?? 0xe53935)));
     for (const slot of ['suit', 'face', 'neck', 'back']) {
       const it = L[slot] && ITEMS[L[slot]];
       if (!it) continue;

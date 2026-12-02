@@ -41,7 +41,7 @@ const SPECIAL_BENTO = {
   '8,8': 'garbage', '7,6': 'moving', '5,6': 'shop', '6,6': 'dealer', '1,5': 'home', '8,2': 'stunt', '1,1': 'rocket', '7,3': 'hospital', '3,3': 'police',
   '4,6': 'arcade2', '6,4': 'cinema2', '2,5': 'clube2', '5,3': 'shopping2', '4,2': 'aquatico2',
   '5,4': 'shopping3', '3,4': 'arcade3', '6,5': 'cinema3', '7,5': 'clube3', 
-  '2,2': 'shopping9', '2,4': 'arcade5', '3,7': 'cinema5', '5,7': 'clube5', '6,2': 'aquatico4',
+  '2,2': 'shopping9', '4,7': 'shopping4', '6,7': 'shopping11', '2,4': 'arcade5', '3,7': 'cinema5', '5,7': 'clube5', '6,2': 'aquatico4',
   '7,2': 'arcade6', '7,4': 'cinema6', 
 };
 const SPECIAL_QUERES = {
@@ -49,15 +49,16 @@ const SPECIAL_QUERES = {
   '8,4': 'stadium', '3,3': 'market', '2,5': 'cinema', '5,2': 'museum',
   '6,5': 'arcade', '4,3': 'shopping', '7,4': 'clube', '4,7': 'aquatico',
   '5,4': 'shopping6', '3,5': 'arcade4', '6,4': 'cinema4', '2,4': 'clube4', '6,2': 'aquatico3',
-  '2,2': 'shopping13', '2,6': 'arcade7', '3,2': 'cinema7', '4,2': 'clube6', '5,7': 'aquatico5',
+  '2,2': 'shopping13', '5,6': 'shopping7', '3,6': 'shopping14', '2,6': 'arcade7', '3,2': 'cinema7', '4,2': 'clube6', '5,7': 'aquatico5',
   '7,2': 'arcade8', '7,5': 'cinema8', 
 };
 // quarteirões especiais que têm um lote inteiro (grama, praça, quadra) por cima da calçada
-const LOTES = new Set(['park', 'plaza', 'stunt', 'rocket', 'qplaza', 'qpark', 'stadium', 'construction', 'flowers', 'market', 'museum', 'uplaza', 'elevator', 'upark', 'mushfarm', 'gemmine', 'aquatico', 'aquatico2', 'aquatico3', 'aquatico4', 'aquatico5']);
-const LUGARES = ['arcade', 'shopping', 'clube', 'aquatico', 'cinema'];
+const LOTES = new Set(['park', 'plaza', 'stunt', 'rocket', 'qplaza', 'qpark', 'stadium', 'construction', 'flowers', 'market', 'museum', 'uplaza', 'elevator', 'upark', 'mushfarm', 'gemmine', 'aquatico', 'aquatico2', 'aquatico3', 'aquatico4', 'aquatico5', 'aquatico6']);
+export const LUGARES = ['arcade', 'shopping', 'clube', 'aquatico', 'cinema'];
 const NOMES_SHOPPING = { shopping: 'SHOPPING QUERES', shopping2: 'SHOPPING BENTO', shopping3: 'SHOPPING DA PRAÇA', shopping4: 'SHOPPING CENTRAL', shopping5: 'SHOPPING DO PARQUE',
   shopping6: 'SHOPPING DA PREFEITURA', shopping7: 'SHOPPING ESTRELA', shopping8: 'SHOPPING DO SOL',
   shopping9: 'SHOPPING ARCO-ÍRIS', shopping10: 'SHOPPING DA FONTE', shopping11: 'SHOPPING DO LAGO', shopping12: 'SHOPPING NORTE',
+  shopping17: 'SHOPPING LUNAR', shopping18: 'SHOPPING CRATERA', shopping19: 'SHOPPING DOS COGUMELOS', shopping20: 'SHOPPING CRISTAL', shopping21: 'SHOPPING ÓRBITA',
   shopping13: 'SHOPPING DO MAR', shopping14: 'SHOPPING DO ESTÁDIO', shopping15: 'SHOPPING DA LUA', shopping16: 'SHOPPING DA PRAIA' };
 const SIGNS = {
   pizzeria: ['PIZZARIA', '#c62828', '#fff'], taxi: ['TÁXI', '#fbc02d', '#222'], fire: ['BOMBEIROS', '#b71c1c', '#fff'],

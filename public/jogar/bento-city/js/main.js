@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { World, EDGE, WATER_Z, BEACH_Z, MX, MZ, isSpace, AX, zoneOf, CITIES, QX, UX, cityAt } from './world.js';
-import { ITEMS, SLOT_NAMES, registerUniforms, uniformId, CATALOGO_SHOPPING } from './outfits.js';
+import { ITEMS, SLOT_NAMES, registerUniforms, uniformId, CATALOGO_SHOPPING, montarCatalogo } from './outfits.js';
 import { LEVELS, STAT_JOB, PERKS, levelOf, progressInfo } from './levels.js';
 import { ModeManager, MODES } from './modes.js';
 import { Character, HATS, SKINS, makeHat } from './character.js';
@@ -24,6 +24,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const mobile = matchMedia('(pointer: coarse)').matches;
 const FOTOS = new URLSearchParams(location.search).get('fotos');
 registerUniforms(JOBS);
+montarCatalogo(HATS); // as 180 peças dos 15 shoppings
 
 // ---------------- Save data ----------------
 const SAVE_KEY = 'bentocity_save_v1';
@@ -274,6 +275,7 @@ function labelSprite(text, bg = '#ff7043') {
 }
 for (const [key, j] of Object.entries(JOBS)) if (!j.hidden) stations.push({ kind: 'job', job: key, loc: world.locations[j.place], label: `${j.icon} ${j.name}`, color: j.space ? '#3949ab' : '#ff7043' });
 stations.push({ kind: 'shop', loc: world.locations.shop, label: '👕 Loja de Roupas', color: '#8e24aa' });
+if (world.locations.lojaroupas) stations.push({ kind: 'shop', loc: world.locations.lojaroupas, label: '👕 Loja de Roupas', color: '#8e24aa' });
 stations.push({ kind: 'spaceshop', loc: world.locations.spaceshop, label: '🪐 Loja Espacial', color: '#6a1b9a' });
 stations.push({ kind: 'rocket', loc: world.locations.rocket, label: '🚀 Missão Espacial', color: '#0d47a1' });
 // Rocket next to the plaza: only in the modes, whose play area is the city centre
@@ -894,7 +896,8 @@ const MAP_ICON_SETS = {
   under: { elevatorUnder: '🛗', mushfarm: '🍄', robotshop: '🤖', lab: '🧪', power: '⚡', ubus: '🚐', lunch: '🍔', gemmine: '💠', uplaza: '✨' },
 };
 // todos os lugares para entrar aparecem no mapa (são muitos: o ícone vem do tipo)
-for (const l of Object.values(world.lugares)) MAP_ICON_SETS.earth[l.id] = { arcade: '🕹️', shopping: '🛍️', clube: '💃', aquatico: '🏊', cinema: '🎬' }[l.type];
+for (const l of Object.values(world.lugares)) MAP_ICON_SETS[zoneOf(world.locations[l.id].x)][l.id] = { arcade: '🕹️', shopping: '🛍️', clube: '💃', aquatico: '🏊', cinema: '🎬' }[l.type];
+MAP_ICON_SETS.under.lojaroupas = '👕';
 const curMap = () => MAPS[zoneOf(player.pos.x)];
 const curIcons = () => MAP_ICON_SETS[zoneOf(player.pos.x)];
 const bigCanvas = $('#bigmap-canvas'), bigCtx = bigCanvas.getContext('2d');

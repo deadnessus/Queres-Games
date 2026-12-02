@@ -5,11 +5,14 @@ import { mulberry32, canvasTexture } from './util.js';
 import * as TX from './textures.js';
 import { Terrain, materialTerreno } from './terrain.js';
 import { MX, MZ, UX, UZ } from './consts.js';
-import { CITIES, boxUV, makeRocket, smooth, plano, fbm2, ridged } from './world.js';
+import { CITIES, boxUV, makeRocket, smooth, plano, fbm2, ridged, LUGARES } from './world.js';
 
 const SPECIAL_UNDER = {
   '5,5': 'uplaza', '4,5': 'elevator', '2,3': 'mushfarm', '7,3': 'robotshop', '6,7': 'lab', '3,7': 'power',
   '7,6': 'ubus', '5,2': 'lunch', '8,8': 'gemmine', '4,4': 'upark',
+  // lugares para entrar (os mesmos de Bento City e Queres City) e uma loja de roupas
+  '3,4': 'shopping17', '6,4': 'shopping18', '4,6': 'shopping19', '2,6': 'shopping20', '6,2': 'shopping21',
+  '3,2': 'arcade9', '5,6': 'cinema9', '2,5': 'clube7', '6,5': 'aquatico6', '4,3': 'lojaroupas',
 };
 const SIGNS_UNDER = {
   mushfarm: ['FAZENDA DE COGUMELOS', '#6a1b9a', '#e1f5fe'], robotshop: ['OFICINA DE ROBÔS', '#37474f', '#80deea'], lab: ['LABORATÓRIO', '#00695c', '#e0f7fa'],
@@ -290,6 +293,16 @@ export const espaco = {
     this.locations[type] = loc;
     const chao = (mat) => { const g = new T.Mesh(boxUV(new T.BoxGeometry(52, 0.32, 52), 52, 0.32, 52, 4), mat); g.position.set(x, 0, z); g.receiveShadow = true; S.add(g); };
     const neon = (c) => new T.MeshStandardMaterial({ color: c, emissive: c, emissiveIntensity: 1.4 });
+    const base = type.replace(/\d+$/, '');
+    if (LUGARES.includes(base)) { this.buildLugar(base, x, z, chao, trees, type); return; }
+    if (type === 'lojaroupas') {
+      // Loja de Roupas de Lunópolis (a mesma da Bento City), com a porta aberta
+      const mat = this.matFachada('scifi', 0xe1bee7, 0, 'under');
+      this.predioComEntrada(x, z - 10, 40, 26, 12, mat, 0xce93d8, { semTopo: true, chao: new T.MeshStandardMaterial({ color: 0x37474f, roughness: 0.6, metalness: 0.3 }) });
+      const sign = this.makeSign('LOJA DE ROUPAS', '#8e24aa', '#fff'); sign.position.set(x, 5.6, z + 3.32); S.add(sign);
+      this.bbox(14, 0.25, 3, x, 4.2, z + 4.6, neon(0x8e24aa));
+      return;
+    }
     if (type === 'uplaza') {
       chao(this.sidewalkSub);
       // chafariz de holograma: anéis que giram e um núcleo que brilha

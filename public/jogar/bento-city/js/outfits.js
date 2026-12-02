@@ -266,13 +266,40 @@ Object.assign(ITEMS, {
     mesh(b, new THREE.BoxGeometry(0.04, 1.0, 0.04), M(0xffffff), 0, 0.55, -0.47); return { body: b }; } },
 });
 
-// Cada shopping vende roupas diferentes: 2 roupas (Moda), 2 chapéus (Chapelaria) e 2 acessórios (Acessórios)
-export const CATALOGO_SHOPPING = {
-  shopping: { moda: ['jaqueta', 'smoking'], chapelaria: ['boina', 'tricornio'], acessorios: ['corrente', 'violao'] },
-  shopping2: { moda: ['moletom', 'time'], chapelaria: ['bucket', 'capaceteSkate'], acessorios: ['skateCostas', 'oculosCoracao'] },
-  shopping3: { moda: ['pijama', 'gamer'], chapelaria: ['coroaFlores', 'orelhasGato'], acessorios: ['asasBorboleta', 'fones'] },
-  shopping6: { moda: ['havaiana', 'corrida'], chapelaria: ['faixa', 'tiara'], acessorios: ['pranchaSurf', 'oculosNatacao'] },
-  shopping9: { moda: ['detetive', 'cientista'], chapelaria: ['chapeuDetetive', 'aviador'], acessorios: ['monoculo', 'apito'] },
-  shopping13: { moda: ['chuva', 'esqueitista'], chapelaria: ['chapeuChuva', 'antenas'], acessorios: ['guardachuva', 'raquete'] },
-};
-
+// Cada shopping vende 12 peças diferentes: 4 roupas (Moda), 4 chapéus (Chapelaria) e 4 acessórios (Acessórios).
+// São 15 shoppings (5 em Bento City, 5 em Queres City e 5 em Lunópolis) = 180 peças, nenhuma repetida.
+// As peças novas são as mesmas formas em outras cores, cada uma com o seu nome ("Moletom com Capuz (verde)").
+export const SHOPPINGS = ['shopping', 'shopping2', 'shopping3', 'shopping6', 'shopping9', 'shopping13', 'shopping4', 'shopping7',
+  'shopping11', 'shopping14', 'shopping17', 'shopping18', 'shopping19', 'shopping20', 'shopping21'];
+const CORES = [['vermelho', 0xe53935], ['azul', 0x1e88e5], ['verde', 0x43a047], ['roxo', 0x8e24aa], ['laranja', 0xfb8c00],
+  ['rosa', 0xec407a], ['amarelo', 0xfdd835], ['preto', 0x212121], ['branco', 0xfafafa], ['turquesa', 0x00acc1]];
+// formas que mudam de cor (roupas: camisa e calça; chapéus e acessórios: a cor da peça)
+const BASE_ROUPAS = ['jaqueta', 'moletom', 'havaiana', 'esqueitista', 'smoking', 'gamer', 'pijama', 'time', 'corrida', 'detetive', 'cientista', 'chuva'];
+const BASE_CHAPEUS = ['bucket', 'boina', 'capaceteSkate', 'orelhasGato', 'faixa', 'chapeuDetetive', 'antenas', 'cap', 'beanie', 'wizardhat', 'sombrero', 'party'];
+const BASE_ACESSORIOS = ['fones', 'apito', 'guardachuva', 'raquete', 'pranchaSurf', 'asasBorboleta', 'mustache', 'heromask', 'tie', 'bowtie', 'scarf', 'backpack', 'cape'];
+const escura = (c) => { const k = new THREE.Color(c).multiplyScalar(0.55); return k.getHex(); };
+// HATS vem do character.js (passado no montarCatalogo para não criar import circular)
+function variante(tipo, base, k, b, HATS) {
+  const tabela = tipo === 'hat' ? HATS : ITEMS, orig = tabela[base];
+  // a peça original do shopping (sem cor fixa) aparece no primeiro shopping que a vende
+  if (k === 0 && orig.cur === 'shopping') return base;
+  const [nomeCor, cor] = CORES[(b * 3 + k * 7) % CORES.length];
+  const id = `${base}_${nomeCor}`;
+  if (!tabela[id]) {
+    const preco = Math.round(((orig.cur === 'shopping' ? orig.price : orig.price * 1.3) + k * 15) / 5) * 5;
+    const nome = `${orig.name} (${nomeCor})`;
+    if (tipo === 'hat') tabela[id] = { name: nome, price: preco, cur: 'shopping', base, cor };
+    else if (tipo === 'suit') tabela[id] = { ...orig, name: nome, price: preco, cur: 'shopping', shirt: cor, pants: escura(cor) };
+    else tabela[id] = { ...orig, name: nome, price: preco, cur: 'shopping', build: () => orig.build(cor) };
+  }
+  return id;
+}
+export const CATALOGO_SHOPPING = {};
+export function montarCatalogo(HATS) {
+  if (Object.keys(CATALOGO_SHOPPING).length) return CATALOGO_SHOPPING;
+  SHOPPINGS.forEach((loja, s) => {
+    const lista = (tipo, bases) => Array.from({ length: 4 }, (_, j) => { const n = s * 4 + j, b = n % bases.length; return variante(tipo, bases[b], Math.floor(n / bases.length), b, HATS); });
+    CATALOGO_SHOPPING[loja] = { moda: lista('suit', BASE_ROUPAS), chapelaria: lista('hat', BASE_CHAPEUS), acessorios: lista('acc', BASE_ACESSORIOS) };
+  });
+  return CATALOGO_SHOPPING;
+}
