@@ -13,7 +13,6 @@ import { Input } from './input.js';
 import { Sfx } from './audio.js';
 import { Net } from './net.js';
 import { Lugares } from './lugares.js';
-import { Policia } from './policia.js';
 import { clamp, angLerp, mulberry32, dist2, wrapAngle, canvasTexture } from './util.js';
 
 // Aviso anônimo para a medição do queres.games (nunca dá erro; sem o site, não faz nada). Ver CLAUDE.md.
@@ -296,13 +295,6 @@ const lugares = new Lugares({
   openLoja: (id, lugar) => openLojaShopping(id, lugar), openPremios: () => openPremios(), openArmario: () => openArmario(),
 });
 stations.push(...lugares.stations());
-// Polícia: crimes deixam a pessoa procurada; as viaturas só param quando ela chega em casa (lógica em policia.js)
-const policia = new Policia({
-  player, world, vehicles, save, sfx, persist: () => persist(), toast: (...a) => toast(...a),
-  spawnVehicle: (...a) => spawnVehicle(...a), removeVehicle: (v) => removeVehicle(v), exitVehicle: () => exitVehicle(),
-  ativo: () => !modes.active && jobs.current?.key !== 'police', // nos modos de brincadeira e no emprego de policial, não tem
-  marcarCasa: (on) => { const c = world.locations.home.zone; waypoint = on ? { x: c.x, z: c.z } : null; },
-});
 for (const s of stations) {
   const z = s.loc.zone, R = s.r || 2.4;
   const ring = new THREE.Mesh(new THREE.RingGeometry(R, R + 0.6, 40), new THREE.MeshBasicMaterial({ color: s.color, transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
@@ -401,8 +393,7 @@ function enterVehicle(v) {
     const n = peds.spawnStatic(p.x, p.z); n.static = false; n.wave = false;
     n.cx = Math.round(p.x / 74 + 4.5) * 74 - 333; n.cz = Math.round(p.z / 74 + 4.5) * 74 - 333; n.s = 0; n.dir = 1; n.walkSpeed = 1.5; n.idle = 0;
     n.actor.knock(Math.sin(v.ry + Math.PI / 2) * 4, 4, Math.cos(v.ry + Math.PI / 2) * 4);
-    v.ai = null;
-    if (policia.ativo()) policia.crime('roubar'); else toast('Você pegou o carro emprestado... 😅');
+    v.ai = null; toast('Você pegou o carro emprestado... 😅');
   }
   if (!v.netId) v.netId = newNetId(), v.owner = net.id || 'me', netVehicles.set(v.netId, v);
   player.vehicle = v; v.driver = 'local'; player.vel.set(0, 0, 0);
@@ -1407,7 +1398,6 @@ function vehicleHits() {
       if (Math.abs(lp.x) < v.def.wid / 2 + 0.45 && Math.abs(lp.z) < v.def.len / 2 + 0.45 && a.pos.y < v.y + v.def.h && a.pos.y > v.y - 1) {
         if (a.ragdoll && a.ragT < 0.4) continue;
         a.knock(v.vel.x * 1.1, 5 + sp * 0.3, v.vel.z * 1.1, 10);
-        if (v.driver === 'local' && a !== player && !a.remote) policia.crime('atropelar');
         if (a === player || v.driver === 'local') { sfx.bonk(); shake = 0.4; }
         v.vel.multiplyScalar(0.92);
       }
@@ -1503,11 +1493,6 @@ function frame(now) {
     }
     collideVehicles(vehicles);
     vehicleHits();
-    // bater de propósito num carro com motorista (ou numa viatura) também é crime
-    if (player.vehicle && !player.vehicle.def.air && Math.abs(player.vehicle.speed()) > 9) {
-      const pv = player.vehicle;
-      for (const o of vehicles) if (o !== pv && o.ai && Math.hypot(o.pos.x - pv.pos.x, o.pos.z - pv.pos.z) < (o.def.len + pv.def.len) * 0.45) { policia.crime('bater'); break; }
-    }
     if (player.vehicle) {
       const v = player.vehicle;
       v.seatWorld(_seat); player.pos.copy(_seat);
@@ -1532,7 +1517,6 @@ function frame(now) {
     jobs.update(dt, elapsed);
     modes.update(dt);
     lugares.update(dt);
-    policia.update(dt);
     // anéis e etiquetas dos lugares só aparecem de perto (são mais de 150: de longe ficariam pesados)
     if (performance.now() - cullT > 400) {
       cullT = performance.now();
@@ -1925,5 +1909,5 @@ window.__fotos = { cenas: Object.keys(CENAS_FOTOS), descricoes: Object.fromEntri
 if (FOTOS) iniciarFotos(FOTOS);
 
 requestAnimationFrame(frame);
-window.__game = { G, world, player, vehicles, props, peds, jobs, startGame, net, renderer, scene, camera, modes, lugares, policia, save, girarCamera: (y, p = 0.25) => { camYaw = y; camPitch = p; } };
+window.__game = { G, world, player, vehicles, props, peds, jobs, startGame, net, renderer, scene, camera, modes, lugares, save, girarCamera: (y, p = 0.25) => { camYaw = y; camPitch = p; } };
 $('#callcar').addEventListener('click', (e) => { e.stopPropagation(); callFavorite(false); });

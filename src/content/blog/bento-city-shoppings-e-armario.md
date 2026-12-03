@@ -13,3 +13,4 @@ Os shoppings do **Bento City** ficaram diferentes uns dos outros, e a cidade esc
 - **🚪 Meu Armário**: em todo shopping, perto da porta, tem um armário. Chegue perto e toque na mãozinha ✋ (ou aperte E) para ver todas as roupas, chapéus e acessórios que você já tem, separados por abas, e vestir ou tirar o que quiser.
 - **Lunópolis** ganhou também um **Fliperama**, um **Cinema**, um **Clube da Dança**, um **Clube Aquático** (com a gravidade da Lua, o pulo do trampolim vai longe!) e uma **Loja de Roupas**.
 - Os manequins de cada loja mostram as peças daquele shopping.
+- **A polícia saiu do jogo**: não tem mais perseguição nem "procurado".
