@@ -40,24 +40,25 @@ const SPECIAL_BENTO = {
   '4,4': 'park', '5,5': 'plaza', '3,6': 'pizzeria', '6,3': 'taxi', '2,3': 'fire',
   '8,8': 'garbage', '7,6': 'moving', '5,6': 'shop', '6,6': 'dealer', '1,5': 'home', '8,2': 'stunt', '1,1': 'rocket', '7,3': 'hospital', '3,3': 'police',
   '4,6': 'arcade2', '6,4': 'cinema2', '2,5': 'clube2', '5,3': 'shopping2', '4,2': 'aquatico2',
-  '5,4': 'shopping3', '3,4': 'arcade3', '6,5': 'cinema3', '4,7': 'shopping4', '7,5': 'clube3', '2,6': 'shopping5',
-  '2,2': 'shopping9', '2,4': 'arcade5', '3,7': 'cinema5', '4,5': 'shopping10', '5,7': 'clube5', '6,2': 'aquatico4',
-  '6,7': 'shopping11', '7,2': 'arcade6', '7,4': 'cinema6', '7,7': 'shopping12',
+  '5,4': 'shopping3', '3,4': 'arcade3', '6,5': 'cinema3', '7,5': 'clube3', 
+  '2,2': 'shopping9', '4,7': 'shopping4', '6,7': 'shopping11', '2,4': 'arcade5', '3,7': 'cinema5', '5,7': 'clube5', '6,2': 'aquatico4',
+  '7,2': 'arcade6', '7,4': 'cinema6', 
 };
 const SPECIAL_QUERES = {
   '5,5': 'qplaza', '4,5': 'qpark', '0,4': 'bus', '6,3': 'post', '7,7': 'icecream', '3,7': 'construction', '6,6': 'flowers',
   '8,4': 'stadium', '3,3': 'market', '2,5': 'cinema', '5,2': 'museum',
   '6,5': 'arcade', '4,3': 'shopping', '7,4': 'clube', '4,7': 'aquatico',
-  '5,4': 'shopping6', '3,5': 'arcade4', '5,6': 'shopping7', '6,4': 'cinema4', '2,4': 'clube4', '4,6': 'shopping8', '6,2': 'aquatico3',
-  '2,2': 'shopping13', '2,6': 'arcade7', '3,2': 'cinema7', '3,6': 'shopping14', '4,2': 'clube6', '5,7': 'aquatico5',
-  '6,7': 'shopping15', '7,2': 'arcade8', '7,5': 'cinema8', '7,6': 'shopping16',
+  '5,4': 'shopping6', '3,5': 'arcade4', '6,4': 'cinema4', '2,4': 'clube4', '6,2': 'aquatico3',
+  '2,2': 'shopping13', '5,6': 'shopping7', '3,6': 'shopping14', '2,6': 'arcade7', '3,2': 'cinema7', '4,2': 'clube6', '5,7': 'aquatico5',
+  '7,2': 'arcade8', '7,5': 'cinema8', 
 };
 // quarteirões especiais que têm um lote inteiro (grama, praça, quadra) por cima da calçada
-const LOTES = new Set(['park', 'plaza', 'stunt', 'rocket', 'qplaza', 'qpark', 'stadium', 'construction', 'flowers', 'market', 'museum', 'uplaza', 'elevator', 'upark', 'mushfarm', 'gemmine', 'aquatico', 'aquatico2', 'aquatico3', 'aquatico4', 'aquatico5']);
-const LUGARES = ['arcade', 'shopping', 'clube', 'aquatico', 'cinema'];
+const LOTES = new Set(['park', 'plaza', 'stunt', 'rocket', 'qplaza', 'qpark', 'stadium', 'construction', 'flowers', 'market', 'museum', 'uplaza', 'elevator', 'upark', 'mushfarm', 'gemmine', 'aquatico', 'aquatico2', 'aquatico3', 'aquatico4', 'aquatico5', 'aquatico6']);
+export const LUGARES = ['arcade', 'shopping', 'clube', 'aquatico', 'cinema'];
 const NOMES_SHOPPING = { shopping: 'SHOPPING QUERES', shopping2: 'SHOPPING BENTO', shopping3: 'SHOPPING DA PRAÇA', shopping4: 'SHOPPING CENTRAL', shopping5: 'SHOPPING DO PARQUE',
   shopping6: 'SHOPPING DA PREFEITURA', shopping7: 'SHOPPING ESTRELA', shopping8: 'SHOPPING DO SOL',
   shopping9: 'SHOPPING ARCO-ÍRIS', shopping10: 'SHOPPING DA FONTE', shopping11: 'SHOPPING DO LAGO', shopping12: 'SHOPPING NORTE',
+  shopping17: 'SHOPPING LUNAR', shopping18: 'SHOPPING CRATERA', shopping19: 'SHOPPING DOS COGUMELOS', shopping20: 'SHOPPING CRISTAL', shopping21: 'SHOPPING ÓRBITA',
   shopping13: 'SHOPPING DO MAR', shopping14: 'SHOPPING DO ESTÁDIO', shopping15: 'SHOPPING DA LUA', shopping16: 'SHOPPING DA PRAIA' };
 const SIGNS = {
   pizzeria: ['PIZZARIA', '#c62828', '#fff'], taxi: ['TÁXI', '#fbc02d', '#222'], fire: ['BOMBEIROS', '#b71c1c', '#fff'],
@@ -903,6 +904,12 @@ export class World {
         this.placa(nome, cor, '#ffffff', sx, 4.6, z - 23.2, 0, 8, 1.6);
         L.lojas.push({ id, nome, x: sx, z: z - 17.6, zona: { x: sx, z: z - 15 }, manequins: [{ x: sx - 3, z: z - 21 }, { x: sx + 3, z: z - 21 }] });
       }
+      // armário: com E ou a mãozinha, mostra tudo o que a pessoa já tem para vestir
+      const ax = x - 22.6, az = z + 4;
+      caixa(1.4, 3.2, 3.4, ax, 0.15, az, pinta(0x8d6e63));
+      for (const sz of [-0.82, 0.82]) caixa(0.06, 2.8, 1.55, ax + 0.72, 0.35, az + sz, pinta(0xbcaaa4), false);
+      for (const sz of [-0.14, 0.14]) caixa(0.08, 0.45, 0.08, ax + 0.78, 1.6, az + sz, pinta(0xffd54f), false);
+      L.zones.armario = { x: ax + 3, z: az };
       // praça de alimentação: bancos e vasos
       for (const sx of [-12, 12]) { caixa(4, 0.5, 1, x + sx, 0.15, z + 2, this.woodMat); trees.push([x + sx, 0.16, z - 4, 0.6, 'redonda']); }
       return true;

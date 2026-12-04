@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { World, EDGE, WATER_Z, BEACH_Z, MX, MZ, isSpace, AX, zoneOf, CITIES, QX, UX, cityAt } from './world.js';
-import { ITEMS, SLOT_NAMES, registerUniforms, uniformId } from './outfits.js';
+import { ITEMS, SLOT_NAMES, registerUniforms, uniformId, CATALOGO_SHOPPING, montarCatalogo } from './outfits.js';
 import { LEVELS, STAT_JOB, PERKS, levelOf, progressInfo } from './levels.js';
 import { ModeManager, MODES } from './modes.js';
 import { Character, HATS, SKINS, makeHat } from './character.js';
@@ -13,7 +13,6 @@ import { Input } from './input.js';
 import { Sfx } from './audio.js';
 import { Net } from './net.js';
 import { Lugares } from './lugares.js';
-import { Policia } from './policia.js';
 import { clamp, angLerp, mulberry32, dist2, wrapAngle, canvasTexture } from './util.js';
 
 // Aviso anônimo para a medição do queres.games (nunca dá erro; sem o site, não faz nada). Ver CLAUDE.md.
@@ -24,6 +23,7 @@ const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&
 const mobile = matchMedia('(pointer: coarse)').matches;
 const FOTOS = new URLSearchParams(location.search).get('fotos');
 registerUniforms(JOBS);
+montarCatalogo(HATS); // as 180 peças dos 15 shoppings
 
 // ---------------- Save data ----------------
 const SAVE_KEY = 'bentocity_save_v1';
@@ -274,6 +274,7 @@ function labelSprite(text, bg = '#ff7043') {
 }
 for (const [key, j] of Object.entries(JOBS)) if (!j.hidden) stations.push({ kind: 'job', job: key, loc: world.locations[j.place], label: `${j.icon} ${j.name}`, color: j.space ? '#3949ab' : '#ff7043' });
 stations.push({ kind: 'shop', loc: world.locations.shop, label: '👕 Loja de Roupas', color: '#8e24aa' });
+if (world.locations.lojaroupas) stations.push({ kind: 'shop', loc: world.locations.lojaroupas, label: '👕 Loja de Roupas', color: '#8e24aa' });
 stations.push({ kind: 'spaceshop', loc: world.locations.spaceshop, label: '🪐 Loja Espacial', color: '#6a1b9a' });
 stations.push({ kind: 'rocket', loc: world.locations.rocket, label: '🚀 Missão Espacial', color: '#0d47a1' });
 // Rocket next to the plaza: only in the modes, whose play area is the city centre
@@ -291,16 +292,9 @@ stations.push({ kind: 'home', loc: world.locations.home, label: '🏠 Minha Casa
 const lugares = new Lugares({
   scene, world, player, save, persist: () => persist(), toast: (...a) => toast(...a), sfx, input,
   openPanel: (...a) => openPanel(...a), closePanel: () => closePanel(),
-  openLoja: (id) => openLojaShopping(id), openPremios: () => openPremios(),
+  openLoja: (id, lugar) => openLojaShopping(id, lugar), openPremios: () => openPremios(), openArmario: () => openArmario(),
 });
 stations.push(...lugares.stations());
-// Polícia: crimes deixam a pessoa procurada; as viaturas só param quando ela chega em casa (lógica em policia.js)
-const policia = new Policia({
-  player, world, vehicles, save, sfx, persist: () => persist(), toast: (...a) => toast(...a),
-  spawnVehicle: (...a) => spawnVehicle(...a), removeVehicle: (v) => removeVehicle(v), exitVehicle: () => exitVehicle(),
-  ativo: () => !modes.active && jobs.current?.key !== 'police', // nos modos de brincadeira e no emprego de policial, não tem
-  marcarCasa: (on) => { const c = world.locations.home.zone; waypoint = on ? { x: c.x, z: c.z } : null; },
-});
 for (const s of stations) {
   const z = s.loc.zone, R = s.r || 2.4;
   const ring = new THREE.Mesh(new THREE.RingGeometry(R, R + 0.6, 40), new THREE.MeshBasicMaterial({ color: s.color, transparent: true, opacity: 0.9, side: THREE.DoubleSide }));
@@ -399,8 +393,7 @@ function enterVehicle(v) {
     const n = peds.spawnStatic(p.x, p.z); n.static = false; n.wave = false;
     n.cx = Math.round(p.x / 74 + 4.5) * 74 - 333; n.cz = Math.round(p.z / 74 + 4.5) * 74 - 333; n.s = 0; n.dir = 1; n.walkSpeed = 1.5; n.idle = 0;
     n.actor.knock(Math.sin(v.ry + Math.PI / 2) * 4, 4, Math.cos(v.ry + Math.PI / 2) * 4);
-    v.ai = null;
-    if (policia.ativo()) policia.crime('roubar'); else toast('Você pegou o carro emprestado... 😅');
+    v.ai = null; toast('Você pegou o carro emprestado... 😅');
   }
   if (!v.netId) v.netId = newNetId(), v.owner = net.id || 'me', netVehicles.set(v.netId, v);
   player.vehicle = v; v.driver = 'local'; player.vel.set(0, 0, 0);
@@ -540,15 +533,30 @@ function comprarOuVestir(id, slot) {
   } else if (save.look[slot] === id && id !== 'none') { save.look[slot] = slot === 'hat' ? 'none' : null; applyLook(); return; }
   save.look[slot] = id; applyLook();
 }
-// Lojas do Shopping Queres (moda, chapelaria, acessórios): só as peças daquela loja, pagas em $
+// Lojas dos shoppings (moda, chapelaria, acessórios): cada shopping vende peças diferentes (CATALOGO_SHOPPING), pagas em $
 const LOJAS_SHOP = { moda: '👗 Moda Radical', chapelaria: '🎩 Chapelaria', acessorios: '💍 Acessórios' };
-function openLojaShopping(loja) {
+function openLojaShopping(loja, lugar = 'shopping') {
   const lista = [];
-  for (const [k, h] of Object.entries(HATS)) if (h.loja === loja) lista.push([k, h, 'hat']);
-  for (const [k, it] of Object.entries(ITEMS)) if (it.loja === loja) lista.push([k, it, it.slot]);
+  for (const k of (CATALOGO_SHOPPING[lugar] || CATALOGO_SHOPPING.shopping)[loja]) {
+    if (HATS[k]) lista.push([k, HATS[k], 'hat']); else if (ITEMS[k]) lista.push([k, ITEMS[k], ITEMS[k].slot]);
+  }
   openPanel(`<h2>${LOJAS_SHOP[loja]}</h2><p class="small muted">Dinheiro: <b>$${save.money}</b> · Roupas que só tem aqui no Shopping. Depois de comprar, também dá para vestir na Loja de Roupas.</p>
     <div class="grid">${lista.map(([k, d, slot]) => itemCard(k, d, slot)).join('')}</div>`, (el) => {
-    el.querySelectorAll('[data-buy]').forEach((b) => b.onclick = () => { comprarOuVestir(b.dataset.buy, b.dataset.slot); openLojaShopping(loja); });
+    el.querySelectorAll('[data-buy]').forEach((b) => b.onclick = () => { comprarOuVestir(b.dataset.buy, b.dataset.slot); openLojaShopping(loja, lugar); });
+  }, true);
+}
+// Meu Armário (nos shoppings): tudo o que a pessoa já tem, para vestir ou tirar
+function openArmario(aba = 'suit') {
+  const abas = { suit: '👕 Roupas', hat: '🎩 Chapéus', face: '🕶️ Rosto', neck: '📿 Pescoço', back: '🎒 Costas' };
+  const lista = [];
+  if (aba === 'hat') { lista.push(['none', HATS.none, 'hat']); for (const k of save.hats) if (k !== 'none' && HATS[k]) lista.push([k, HATS[k], 'hat']); }
+  else for (const k of save.items) if (ITEMS[k] && ITEMS[k].slot === aba) lista.push([k, ITEMS[k], aba]);
+  const total = save.items.filter((k) => ITEMS[k]).length + save.hats.filter((k) => k !== 'none' && HATS[k]).length;
+  openPanel(`<h2>🚪 Meu Armário</h2><p class="small muted">Tudo o que você já tem: <b>${total}</b> peças. Toque para vestir ou tirar.</p>
+    <div class="tabs">${Object.entries(abas).map(([k, n]) => `<button class="tab ${k === aba ? 'on' : ''}" data-armario="${k}">${n}</button>`).join('')}</div>
+    ${lista.length ? `<div class="grid">${lista.map(([k, d, slot]) => itemCard(k, d, slot)).join('')}</div>` : '<p class="small muted">Você ainda não tem nada aqui. Compre nas lojas!</p>'}`, (el) => {
+    el.querySelectorAll('[data-armario]').forEach((b) => b.onclick = () => openArmario(b.dataset.armario));
+    el.querySelectorAll('[data-buy]').forEach((b) => b.onclick = () => { comprarOuVestir(b.dataset.buy, b.dataset.slot); openArmario(aba); });
   }, true);
 }
 // Balcão de prêmios do Fliperama: troca fichas por roupas
@@ -879,7 +887,8 @@ const MAP_ICON_SETS = {
   under: { elevatorUnder: '🛗', mushfarm: '🍄', robotshop: '🤖', lab: '🧪', power: '⚡', ubus: '🚐', lunch: '🍔', gemmine: '💠', uplaza: '✨' },
 };
 // todos os lugares para entrar aparecem no mapa (são muitos: o ícone vem do tipo)
-for (const l of Object.values(world.lugares)) MAP_ICON_SETS.earth[l.id] = { arcade: '🕹️', shopping: '🛍️', clube: '💃', aquatico: '🏊', cinema: '🎬' }[l.type];
+for (const l of Object.values(world.lugares)) MAP_ICON_SETS[zoneOf(world.locations[l.id].x)][l.id] = { arcade: '🕹️', shopping: '🛍️', clube: '💃', aquatico: '🏊', cinema: '🎬' }[l.type];
+MAP_ICON_SETS.under.lojaroupas = '👕';
 const curMap = () => MAPS[zoneOf(player.pos.x)];
 const curIcons = () => MAP_ICON_SETS[zoneOf(player.pos.x)];
 const bigCanvas = $('#bigmap-canvas'), bigCtx = bigCanvas.getContext('2d');
@@ -1389,7 +1398,6 @@ function vehicleHits() {
       if (Math.abs(lp.x) < v.def.wid / 2 + 0.45 && Math.abs(lp.z) < v.def.len / 2 + 0.45 && a.pos.y < v.y + v.def.h && a.pos.y > v.y - 1) {
         if (a.ragdoll && a.ragT < 0.4) continue;
         a.knock(v.vel.x * 1.1, 5 + sp * 0.3, v.vel.z * 1.1, 10);
-        if (v.driver === 'local' && a !== player && !a.remote) policia.crime('atropelar');
         if (a === player || v.driver === 'local') { sfx.bonk(); shake = 0.4; }
         v.vel.multiplyScalar(0.92);
       }
@@ -1485,11 +1493,6 @@ function frame(now) {
     }
     collideVehicles(vehicles);
     vehicleHits();
-    // bater de propósito num carro com motorista (ou numa viatura) também é crime
-    if (player.vehicle && !player.vehicle.def.air && Math.abs(player.vehicle.speed()) > 9) {
-      const pv = player.vehicle;
-      for (const o of vehicles) if (o !== pv && o.ai && Math.hypot(o.pos.x - pv.pos.x, o.pos.z - pv.pos.z) < (o.def.len + pv.def.len) * 0.45) { policia.crime('bater'); break; }
-    }
     if (player.vehicle) {
       const v = player.vehicle;
       v.seatWorld(_seat); player.pos.copy(_seat);
@@ -1514,7 +1517,6 @@ function frame(now) {
     jobs.update(dt, elapsed);
     modes.update(dt);
     lugares.update(dt);
-    policia.update(dt);
     // anéis e etiquetas dos lugares só aparecem de perto (são mais de 150: de longe ficariam pesados)
     if (performance.now() - cullT > 400) {
       cullT = performance.now();
@@ -1907,5 +1909,5 @@ window.__fotos = { cenas: Object.keys(CENAS_FOTOS), descricoes: Object.fromEntri
 if (FOTOS) iniciarFotos(FOTOS);
 
 requestAnimationFrame(frame);
-window.__game = { G, world, player, vehicles, props, peds, jobs, startGame, net, renderer, scene, camera, modes, lugares, policia, save, girarCamera: (y, p = 0.25) => { camYaw = y; camPitch = p; } };
+window.__game = { G, world, player, vehicles, props, peds, jobs, startGame, net, renderer, scene, camera, modes, lugares, save, girarCamera: (y, p = 0.25) => { camYaw = y; camPitch = p; } };
 $('#callcar').addEventListener('click', (e) => { e.stopPropagation(); callFavorite(false); });
