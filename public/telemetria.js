@@ -4,7 +4,9 @@
 // O que mede: sessões, tempo ativo, erros de JavaScript, celular/computador, faixa de largura da tela,
 // aparelho que volta em outro dia e a versão do jogo. Mais os eventos opcionais de QG.evento() e QUANTAS VEZES
 // cada botão (ou link/menu) foi usado, só pelo NOME técnico do elemento (id ou data-...), nunca pelo texto.
-// O que NÃO faz: não manda IP, nome, e-mail, texto livre nem identificador de aparelho ou de conta.
+// O que NÃO faz: não manda IP, nome, e-mail, texto livre nem identificador de aparelho ou de conta (o script não sabe quem
+// está logado). Só o SERVIDOR, ao receber o lote, vê o cookie de login do próprio site e, se houver conta logada, soma o
+// tempo jogado e as sessões daquele jogo no dia à conta (apelido). Cliques, erros e eventos nunca são ligados à conta.
 // A "memória" do aparelho (já visitou? quando?) fica só no navegador, em localStorage, e nunca é enviada:
 // o que vai para o servidor são só contagens ("1 aparelho voltou depois de 2 a 7 dias").
 // Respeita Do Not Track / Global Privacy Control. Nunca lança erro: tudo dentro de try/catch.
@@ -85,14 +87,15 @@
   function enviar(lote) {
     var corpo = JSON.stringify(lote);
     seguro(function () {
-      // fetch com keepalive sobrevive ao fechar a aba e NÃO leva cookies (credentials: 'omit').
+      // fetch com keepalive sobrevive ao fechar a aba. Leva o cookie de login do próprio site (same-origin) para o servidor
+      // poder somar o tempo por conta; sem login, nada muda.
       if (window.fetch && window.Request && 'keepalive' in Request.prototype) {
-        fetch(URL_ENVIO, { method: 'POST', headers: { 'content-type': 'application/json' }, body: corpo, keepalive: true, credentials: 'omit' })
+        fetch(URL_ENVIO, { method: 'POST', headers: { 'content-type': 'application/json' }, body: corpo, keepalive: true, credentials: 'same-origin' })
           .catch(function () {});
         return;
       }
       if (navigator.sendBeacon && navigator.sendBeacon(URL_ENVIO, new Blob([corpo], { type: 'application/json' }))) return;
-      fetch(URL_ENVIO, { method: 'POST', headers: { 'content-type': 'application/json' }, body: corpo, credentials: 'omit' }).catch(function () {});
+      fetch(URL_ENVIO, { method: 'POST', headers: { 'content-type': 'application/json' }, body: corpo, credentials: 'same-origin' }).catch(function () {});
     });
   }
 

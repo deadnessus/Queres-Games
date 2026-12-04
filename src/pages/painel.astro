@@ -1,11 +1,11 @@
 ---
 import Base from '../layouts/Base.astro';
 ---
-<Base titulo="Painel" descricao="Números anônimos de uso dos jogos (só para o dono do site)." semIndexar>
+<Base titulo="Painel" descricao="Números de uso dos jogos (só para o dono do site)." semIndexar>
   <div class="pagina">
     <header class="pagina-titulo">
       <h1>Painel</h1>
-      <p>Números somados de uso dos jogos. Nada aqui identifica uma pessoa.</p>
+      <p>Números de uso dos jogos. As tabelas dos jogos são somas anônimas; a parte <b>Contas</b> mostra o tempo de cada conta logada (só o apelido gerado).</p>
     </header>
 
     <section class="secao painel" style="padding-top:0">
@@ -32,6 +32,7 @@ import Base from '../layouts/Base.astro';
           <span id="painel-gerado" class="painel-ajuda"></span>
         </div>
         <div id="painel-matriz"></div>
+        <div id="painel-contas"></div>
         <div id="painel-jogos"></div>
         <details class="painel-bloco">
           <summary>Como ler estes números</summary>
@@ -68,6 +69,18 @@ import Base from '../layouts/Base.astro';
     .painel th, .painel td { text-align: right; padding: 6px 10px; border-bottom: 1px solid var(--painel-2); white-space: nowrap; }
     .painel th:first-child, .painel td:first-child { text-align: left; }
     .painel td.texto { text-align: left; white-space: normal; word-break: break-word; }
+    .painel-matriz > h3:not(:first-child) { margin-top: 30px; }
+    .painel-matriz select.painel-filtro { flex: 0 0 auto; margin: 0 0 12px; padding: 8px 12px; }
+    .painel-matriz p.painel-ajuda { margin: 4px 0 12px; max-width: 760px; }
+    .painel-chips { display: flex; flex-wrap: wrap; gap: 8px 10px; margin: 0 0 16px; }
+    .painel-chips span { background: var(--painel-2); padding: 6px 12px; font-size: 14px; }
+    .painel-chips b { color: var(--amarelo); }
+    .painel td.texto-esq { text-align: left; }
+    .painel td.m1 { background: rgba(62, 230, 208, 0.12); }
+    .painel td.m2 { background: rgba(62, 230, 208, 0.28); }
+    .painel td.m3 { background: rgba(62, 230, 208, 0.45); color: #ffffff; }
+    .painel td.m4 { background: rgba(62, 230, 208, 0.65); color: #14102b; font-weight: 800; }
+    .painel td.boa { color: var(--ciano); font-weight: 800; }
     .painel .fraca { color: var(--texto-fraco); }
     .painel .alerta { color: var(--rosa); font-weight: 800; }
   </style>
@@ -183,6 +196,130 @@ import Base from '../layouts/Base.astro';
         });
       }
 
+      // ---------- Contas: tempo por conta e quanto cada conta volta ----------
+      var SITUACAO = {
+        nova: ['Nova', ''], fiel: ['Fiel', 'boa'], voltando: ['Voltando', ''], esfriando: ['Esfriando', 'alerta'],
+        sumida: ['Sumida', 'alerta'], nunca_voltou: ['Só veio 1 dia', 'alerta'], sem_dia_ativo: ['Menos de 1 min', 'fraca']
+      };
+      var quando = function (n) { return n == null ? '–' : n === 0 ? 'hoje' : n === 1 ? 'ontem' : 'há ' + n + ' dias'; };
+      var minCurto = function (s) { if (!s) return '–'; if (s < 30) return '<1 min'; return minutos(s); };
+      var diaCurto = function (iso) { return iso ? curtoDia(iso) : '–'; };
+      var xde = function (o) { return !o || !o.elegiveis ? '–' : o.voltaram + ' de ' + o.elegiveis + ' (' + Math.round(o.voltaram * 100 / o.elegiveis) + '%)'; };
+      function classeCalor(s) { var m = s / 60; return m >= 60 ? 'm4' : m >= 30 ? 'm3' : m >= 10 ? 'm2' : m >= 1 ? 'm1' : ''; }
+
+      function matrizContas(c, jogo) {
+        var dias = diasDoPeriodo(c.periodo.de, c.periodo.ate);
+        var valor = function (x, dia) { var d = x.por_dia[dia]; return d ? (jogo ? (d.j[jogo] || 0) : d.t) : 0; };
+        var linhas = c.contas.map(function (x) {
+          var por = dias.map(function (dia) { return valor(x, dia); });
+          return { apelido: x.apelido, por: por, total: por.reduce(function (a, b) { return a + b; }, 0) };
+        }).filter(function (l) { return l.total > 0; }).sort(function (a, b) { return b.total - a.total; });
+        if (!linhas.length) return el('p', 'Nenhuma conta com tempo' + (jogo ? ' neste jogo' : '') + ' no período.', 'fraca');
+        var corpo = linhas.map(function (l) { return [l.apelido].concat(l.por.map(minCurto), [minCurto(l.total)]); });
+        var somaDia = dias.map(function (_, i) { return linhas.reduce(function (t, l) { return t + l.por[i]; }, 0); });
+        corpo.push(['Todas as contas'].concat(somaDia.map(minCurto), [minCurto(somaDia.reduce(function (a, b) { return a + b; }, 0))]));
+        var t = tabela(['Conta'].concat(dias.map(curtoDia), ['Total']), corpo);
+        var rows = t.tBodies[0].rows;
+        rows[rows.length - 1].className = 'total';
+        Array.prototype.forEach.call(rows, function (r, ri) {
+          Array.prototype.forEach.call(r.cells, function (td, i) {
+            if (!i) return;
+            if (td.textContent === '–') td.className = 'zero';
+            else if (ri < rows.length - 1 && i <= dias.length) td.className = classeCalor(linhas[ri].por[i - 1]);
+          });
+        });
+        var rola = el('div', null, 'painel-rolagem'); rola.appendChild(t);
+        return rola;
+      }
+
+      function desenharContas(c) {
+        var raiz = $('painel-contas'); raiz.textContent = '';
+        var r = c.resumo;
+        var caixa = el('div', null, 'painel-matriz');
+        caixa.appendChild(el('h3', 'Contas: quem volta'));
+        caixa.appendChild(el('p', 'Só contas que estavam logadas enquanto jogavam, pelo apelido gerado (sem nome real). Só você vê isto, com a chave. Guardado por ' + c.retencao_dias + ' dias. Dia ativo = pelo menos ' + c.dia_ativo_minimo_s + ' s jogados no dia.', 'painel-ajuda'));
+        var chips = el('div', null, 'painel-chips');
+        [['Contas com dados', r.contas_com_dados], ['Ativas hoje', r.ativas_hoje], ['Ativas em 7 dias', r.ativas_7_dias], ['Ativas em 30 dias', r.ativas_30_dias],
+          ['Novas (7 dias)', r.novas_7_dias], ['Já conhecidas que voltaram (7 dias)', r.voltaram_7_dias], ['Aderência', r.aderencia_pct == null ? '–' : String(r.aderencia_pct).replace('.', ',') + '%']
+        ].forEach(function (p) { var sp = document.createElement('span'); sp.appendChild(document.createTextNode(p[0] + ': ')); sp.appendChild(el('b', typeof p[1] === 'number' ? fmt(p[1]) : p[1])); chips.appendChild(sp); });
+        caixa.appendChild(chips);
+        var sit = Object.keys(c.situacoes).map(function (k) { return (SITUACAO[k] ? SITUACAO[k][0] : k) + ' ' + c.situacoes[k]; }).join(' · ');
+        if (sit) caixa.appendChild(el('p', 'Situação das contas: ' + sit, 'painel-ajuda'));
+        if (!c.contas.length) { caixa.appendChild(el('p', 'Ainda sem dados: aparecem quando alguém joga com a conta logada.', 'fraca')); raiz.appendChild(caixa); return; }
+
+        // 1) Quem volta
+        caixa.appendChild(el('h3', 'Retorno de cada conta'));
+        var linhas = c.contas.map(function (x) {
+          var sit = SITUACAO[x.situacao] || [x.situacao, ''];
+          return [x.apelido, sit[0], diaCurto(x.criada), diaCurto(x.primeiro_dia), x.ultimo_dia ? diaCurto(x.ultimo_dia) + ' (' + quando(x.dias_desde_ultima) + ')' : '–',
+            x.dias_ativos_periodo + ' de ' + c.periodo.dias, fmt(x.dias_ativos_total), x.sequencia_atual + ' (maior ' + x.maior_sequencia + ')', fmt(x.voltas),
+            x.intervalo_medio_dias == null ? '–' : x.intervalo_medio_dias + ' dias', minutos(x.tempo_periodo_s), x.media_por_dia_ativo_s == null ? '–' : minutos(x.media_por_dia_ativo_s), x.jogo_principal || '–'];
+        });
+        var t1 = tabela(['Conta', 'Situação', 'Criada', '1ª vez vista', 'Última vez', 'Dias ativos (período)', 'Dias ativos (total)', 'Sequência', 'Voltas', 'Intervalo médio', 'Tempo no período', 'Média por dia ativo', 'Jogo mais jogado'], linhas);
+        Array.prototype.forEach.call(t1.tBodies[0].rows, function (row, i) {
+          var cl = (SITUACAO[c.contas[i].situacao] || ['', ''])[1]; if (cl) row.cells[1].className = cl;
+          row.cells[12].className = 'texto-esq';
+        });
+        var r1 = el('div', null, 'painel-rolagem'); r1.appendChild(t1); caixa.appendChild(r1);
+
+        // 2) Tempo por conta e por dia (com filtro de jogo)
+        caixa.appendChild(el('h3', 'Tempo por conta e por dia'));
+        var sel = document.createElement('select'); sel.className = 'painel-filtro';
+        var op0 = el('option', 'Todos os jogos'); op0.value = ''; sel.appendChild(op0);
+        c.jogos.forEach(function (j) { var o = el('option', j.jogo); o.value = j.jogo; sel.appendChild(o); });
+        var alvo = document.createElement('div'); alvo.appendChild(matrizContas(c, ''));
+        sel.addEventListener('change', function () { alvo.textContent = ''; alvo.appendChild(matrizContas(c, sel.value)); });
+        caixa.appendChild(sel); caixa.appendChild(alvo);
+
+        // 3) Tempo por conta e por jogo (período)
+        caixa.appendChild(el('h3', 'Tempo por conta e por jogo (período)'));
+        var jogos = c.jogos.map(function (j) { return j.jogo; });
+        var l3 = c.contas.filter(function (x) { return x.tempo_periodo_s > 0; }).map(function (x) {
+          return [x.apelido].concat(jogos.map(function (j) { return minCurto(x.por_jogo[j] || 0); }), [minCurto(x.tempo_periodo_s)]);
+        });
+        var t3 = tabela(['Conta'].concat(jogos, ['Total']), l3);
+        Array.prototype.forEach.call(t3.tBodies[0].rows, function (row, ri) {
+          var conta = c.contas.filter(function (x) { return x.tempo_periodo_s > 0; })[ri];
+          Array.prototype.forEach.call(row.cells, function (td, i) {
+            if (!i) return;
+            if (td.textContent === '–') td.className = 'zero';
+            else if (i <= jogos.length) td.className = classeCalor(conta.por_jogo[jogos[i - 1]] || 0);
+          });
+        });
+        var r3 = el('div', null, 'painel-rolagem'); r3.appendChild(t3); caixa.appendChild(r3);
+
+        // 4) Retorno por jogo
+        caixa.appendChild(el('h3', 'Quais jogos fazem a conta voltar (período)'));
+        caixa.appendChild(el('p', 'Voltaram = contas que jogaram aquele jogo em 2 ou mais dias diferentes do período (pelo menos ' + c.dia_ativo_minimo_s + ' s em cada).', 'painel-ajuda'));
+        var r4 = el('div', null, 'painel-rolagem');
+        r4.appendChild(tabela(['Jogo', 'Contas', 'Voltaram', '% que voltou', 'Tempo total', 'Tempo médio por conta'], c.jogos.map(function (j) {
+          return [j.jogo, fmt(j.contas), fmt(j.contas_voltaram), j.contas ? Math.round(j.contas_voltaram * 100 / j.contas) + '%' : '–', minutos(j.tempo_s), minutos(j.tempo_medio_por_conta_s)];
+        })));
+        caixa.appendChild(r4);
+
+        // 5) Retorno por semana de chegada
+        caixa.appendChild(el('h3', 'Retorno por semana de chegada'));
+        caixa.appendChild(el('p', 'Agrupa as contas pela semana da primeira vez vista. "x de y": y = contas cuja janela já terminou, x = quantas voltaram nela.', 'painel-ajuda'));
+        var r5 = el('div', null, 'painel-rolagem');
+        r5.appendChild(tabela(['Semana de', 'Contas', 'Voltou no dia seguinte', 'Voltou em até 7 dias', 'Voltou em até 30 dias'],
+          c.coortes.map(function (k) { return [diaCurto(k.semana), fmt(k.contas), xde(k.voltou_em_1_dia), xde(k.voltou_em_7_dias), xde(k.voltou_em_30_dias)]; })));
+        caixa.appendChild(r5);
+
+        var det = el('details', null, 'painel-bloco');
+        det.appendChild(el('summary', 'Como ler a parte de Contas'));
+        var ul = document.createElement('ul'); c.notas.forEach(function (n) { ul.appendChild(el('li', n)); }); det.appendChild(ul);
+        caixa.appendChild(det);
+        raiz.appendChild(caixa);
+      }
+
+      function carregarContas(chave) {
+        var raiz = $('painel-contas');
+        return fetch('/api/painel/contas?dias=' + $('painel-dias').value, { headers: { authorization: 'Bearer ' + chave }, cache: 'no-store' })
+          .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+          .then(desenharContas)
+          .catch(function (e) { raiz.textContent = ''; raiz.appendChild(el('p', 'Não consegui carregar a parte de Contas agora' + (e && e.message ? ' (erro ' + e.message + ')' : '') + '.', 'painel-aviso')); });
+      }
+
       function carregar(chave) {
         aviso('Carregando…', true);
         return fetch('/api/painel/resumo?dias=' + $('painel-dias').value, { headers: { authorization: 'Bearer ' + chave }, cache: 'no-store' })
@@ -198,6 +335,7 @@ import Base from '../layouts/Base.astro';
             try { sessionStorage.setItem(CHAVE, chave); } catch (e) {}
             $('painel-entrar').hidden = true; $('painel-conteudo').hidden = false;
             desenhar(d);
+            carregarContas(chave);
           })
           .catch(function () { aviso('Sem conexão com o site.'); });
       }

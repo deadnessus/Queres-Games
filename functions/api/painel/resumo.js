@@ -6,7 +6,7 @@ import { chaveConfigurada, chaveValida, diaBrasilia, FUSO, json, lerConfig, prep
 
 const NOTAS = [
   'Dia = dia no horário de Brasília. Versão = commit curto do jogo de origem (public/jogar/<slug>/versao.json) ou "sem-versao".',
-  'sessoes = aba aberta e usada; nova sessão depois de 30 min parado. Não há como ligar sessões a pessoas.',
+  'sessoes = aba aberta e usada; nova sessão depois de 30 min parado. Estes números são só somas, sem ligação a pessoas; o tempo por conta logada fica à parte, em /api/painel/contas (uso humano).',
   'aparelhos_dia = aparelhos diferentes naquele dia; somar dias conta o mesmo aparelho de novo (não é "aparelhos únicos do período").',
   'voltaram = aparelhos que abriram o jogo de novo em outro dia, por tempo desde a última visita (1 dia, 2 a 7 dias, 8 dias ou mais). Aparelho que limpa os dados do navegador conta como novo.',
   'tempo_ativo_s só conta aba visível e com toque, clique, tecla ou rolagem nos últimos 30 s. Controle de videogame não conta como interação.',
