@@ -264,42 +264,173 @@ Object.assign(ITEMS, {
   pranchaSurf: { slot: 'back', name: 'Prancha de Surfe', price: 260, cur: 'shopping', build(c) { const b = new THREE.Group();
     const p = mesh(b, new THREE.CapsuleGeometry(0.17, 0.95, 4, 12), M(c), 0, 0.55, -0.5); p.scale.set(1, 1, 0.18);
     mesh(b, new THREE.BoxGeometry(0.04, 1.0, 0.04), M(0xffffff), 0, 0.55, -0.47); return { body: b }; } },
+
+  // ---------- Modelos novos dos shoppings: 18 roupas, 18 acessórios (e 18 chapéus no character.js) ----------
+  macacao: { slot: 'suit', name: 'Macacão Jeans', price: 190, cur: 'shopping', shirt: 0xfafafa, pants: 0x3f6fb5, build() { const b = new THREE.Group(), j = M(0x3f6fb5);
+    mesh(b, new THREE.BoxGeometry(0.5, 0.36, 0.03), j, 0, 0.32, 0.43); for (const s of [-1, 1]) mesh(b, new THREE.BoxGeometry(0.07, 0.55, 0.03), j, s * 0.18, 0.72, 0.4, 0.1);
+    for (const s of [-1, 1]) mesh(b, new THREE.SphereGeometry(0.03, 6, 4), M(0xffd54f, { metalness: 0.8 }), s * 0.18, 0.5, 0.45); return { body: b }; } },
+  colete: { slot: 'suit', name: 'Colete de Lã', price: 140, cur: 'shopping', shirt: 0xffffff, pants: 0x5d4037, build() { const b = new THREE.Group(), v = M(0x8e24aa);
+    for (const s of [-1, 1]) mesh(b, new THREE.BoxGeometry(0.2, 0.62, 0.04), v, s * 0.16, 0.5, 0.42, 0, 0, s * 0.06);
+    for (let i = 0; i < 3; i++) mesh(b, new THREE.SphereGeometry(0.022, 6, 4), M(0xffffff), 0.03, 0.66 - i * 0.14, 0.45); return { body: b }; } },
+  kimono: { slot: 'suit', name: 'Kimono de Karatê', price: 210, cur: 'shopping', shirt: 0xffffff, pants: 0xffffff, build() { const b = new THREE.Group();
+    band(b, 0.3, 0x212121); mesh(b, new THREE.BoxGeometry(0.06, 0.22, 0.03), M(0x212121), 0.12, 0.2, 0.44, 0, 0, 0.3);
+    mesh(b, new THREE.BoxGeometry(0.06, 0.5, 0.02), M(0xeeeeee), 0, 0.68, 0.44, 0, 0, 0.5); return { body: b }; } },
+  futebol: { slot: 'suit', name: 'Uniforme de Futebol', price: 160, cur: 'shopping', shirt: 0x1e88e5, pants: 0xffffff, build() { const b = new THREE.Group();
+    mesh(b, new THREE.CylinderGeometry(0.11, 0.11, 0.02, 16), M(0xffffff), 0, 0.62, 0.44, Math.PI / 2); mesh(b, new THREE.BoxGeometry(0.05, 0.12, 0.022), M(0x1e88e5), 0, 0.62, 0.455);
+    band(b, 0.9, 0xffffff); return { body: b }; } },
+  basquete: { slot: 'suit', name: 'Regata de Basquete', price: 150, cur: 'shopping', shirt: 0xfb8c00, pants: 0xfb8c00, build() { const b = new THREE.Group();
+    mesh(b, new THREE.BoxGeometry(0.1, 0.16, 0.022), M(0xffffff), -0.06, 0.6, 0.44); mesh(b, new THREE.BoxGeometry(0.1, 0.16, 0.022), M(0xffffff), 0.07, 0.6, 0.44);
+    band(b, 0.15, 0xffffff); return { body: b }; } },
+  marinheiro: { slot: 'suit', name: 'Roupa de Marinheiro', price: 170, cur: 'shopping', shirt: 0xffffff, pants: 0x1a237e, build() { const b = new THREE.Group();
+    mesh(b, new THREE.BoxGeometry(0.62, 0.22, 0.03), M(0x1a237e), 0, 0.82, -0.4); mesh(b, new THREE.ConeGeometry(0.1, 0.16, 3), M(0xe53935), 0, 0.72, 0.44, Math.PI);
+    return { body: b }; } },
+  cauboi: { slot: 'suit', name: 'Roupa de Caubói', price: 230, cur: 'shopping', shirt: 0xd7ccc8, pants: 0x3f6fb5, build() { const b = new THREE.Group(), v = M(0x795548);
+    for (const s of [-1, 1]) mesh(b, new THREE.BoxGeometry(0.2, 0.6, 0.04), v, s * 0.17, 0.52, 0.42); band(b, 0.15, 0x4e342e);
+    mesh(b, new THREE.BoxGeometry(0.12, 0.09, 0.03), M(0xffd54f, { metalness: 0.8 }), 0, 0.15, 0.45); return { body: b }; } },
+  mecanico: { slot: 'suit', name: 'Macacão de Mecânico', price: 150, cur: 'shopping', shirt: 0x546e7a, pants: 0x546e7a, build() { const b = new THREE.Group();
+    mesh(b, new THREE.BoxGeometry(0.14, 0.12, 0.02), M(0x37474f), 0.16, 0.66, 0.44); mesh(b, new THREE.BoxGeometry(0.03, 0.18, 0.02), M(0xb0bec5, { metalness: 0.8 }), 0.16, 0.72, 0.455, 0, 0, 0.3);
+    mesh(b, new THREE.BoxGeometry(0.03, 0.75, 0.02), M(0x90a4ae), 0, 0.5, 0.44); return { body: b }; } },
+  pintor: { slot: 'suit', name: 'Avental de Pintor', price: 120, cur: 'shopping', shirt: 0x90caf9, pants: 0x37474f, build() { const b = new THREE.Group();
+    mesh(b, new THREE.BoxGeometry(0.5, 0.62, 0.03), M(0xfafafa), 0, 0.42, 0.44);
+    [[0xe53935, -0.12, 0.55], [0xfdd835, 0.1, 0.4], [0x43a047, -0.05, 0.25], [0x1e88e5, 0.14, 0.62]].forEach(([c, x, y]) => mesh(b, new THREE.CylinderGeometry(0.05, 0.05, 0.02, 10), M(c), x, y, 0.46, Math.PI / 2));
+    return { body: b }; } },
+  mergulho: { slot: 'suit', name: 'Roupa de Mergulho', price: 240, cur: 'shopping', shirt: 0x212121, pants: 0x212121, build() { const b = new THREE.Group();
+    band(b, 0.55, 0x00e5ff, 0.437, 0.6); band(b, 0.25, 0x00e5ff, 0.437, 0.6);
+    for (const s of [-1, 1]) mesh(b, new THREE.CylinderGeometry(0.1, 0.1, 0.55, 12), M(0xfdd835), s * 0.12, 0.55, -0.5); return { body: b }; } },
+  esqui: { slot: 'suit', name: 'Jaqueta de Esqui', price: 260, cur: 'shopping', shirt: 0xe91e63, pants: 0x212121, build() { const b = new THREE.Group();
+    band(b, 0.7, 0xffffff); band(b, 0.6, 0x212121); mesh(b, new THREE.TorusGeometry(0.3, 0.08, 8, 18), M(0xffffff), 0, 0.93, 0, Math.PI / 2); return { body: b }; } },
+  roqueiro: { slot: 'suit', name: 'Jaqueta de Roqueiro', price: 280, cur: 'shopping', shirt: 0x212121, pants: 0x263238, build() { const b = new THREE.Group(), prata = M(0xcfd8dc, { metalness: 0.9, roughness: 0.2 });
+    for (let i = 0; i < 6; i++) for (const s of [-1, 1]) mesh(b, new THREE.ConeGeometry(0.025, 0.05, 6), prata, s * (0.12 + (i % 2) * 0.08), 0.8 - Math.floor(i / 2) * 0.1, 0.44, Math.PI / 2);
+    mesh(b, new THREE.BoxGeometry(0.03, 0.6, 0.02), prata, 0.04, 0.5, 0.445, 0, 0, 0.15); return { body: b }; } },
+  fantasiaGato: { slot: 'suit', name: 'Fantasia de Gato', price: 200, cur: 'shopping', shirt: 0xff9800, pants: 0xff9800, build() { const b = new THREE.Group(), h = new THREE.Group();
+    mesh(b, new THREE.CylinderGeometry(0.04, 0.025, 0.7, 8), M(0xff9800), 0, 0.15, -0.6, 1.0); mesh(b, new THREE.SphereGeometry(0.22, 12, 8), M(0xffe0b2), 0, 0.42, 0.3).scale.set(1, 1.3, 0.5);
+    for (const s of [-1, 1]) mesh(h, new THREE.ConeGeometry(0.11, 0.22, 4), M(0xff9800), s * 0.2, 0.36, 0, 0, 0, -s * 0.3); return { body: b, head: h }; } },
+  fantasiaDragao: { slot: 'suit', name: 'Fantasia de Dragão', price: 380, cur: 'shopping', shirt: 0x43a047, pants: 0x2e7d32, build() { const b = new THREE.Group();
+    for (let i = 0; i < 4; i++) mesh(b, new THREE.ConeGeometry(0.07, 0.16, 4), M(0xfdd835), 0, 0.85 - i * 0.2, -0.46, -Math.PI / 2);
+    mesh(b, new THREE.ConeGeometry(0.12, 0.8, 8), M(0x43a047), 0, 0.1, -0.7, -1.2); mesh(b, new THREE.SphereGeometry(0.24, 12, 8), M(0xc5e1a5), 0, 0.42, 0.28).scale.set(1, 1.3, 0.5); return { body: b }; } },
+  fantasiaPinguim: { slot: 'suit', name: 'Fantasia de Pinguim', price: 220, cur: 'shopping', shirt: 0x212121, pants: 0x212121, build() { const b = new THREE.Group();
+    mesh(b, new THREE.SphereGeometry(0.3, 14, 10), M(0xfafafa), 0, 0.42, 0.25).scale.set(1, 1.35, 0.6); mesh(b, new THREE.ConeGeometry(0.06, 0.12, 6), M(0xff9800), 0, 0.92, 0.42, Math.PI / 2);
+    return { body: b }; } },
+  listrada: { slot: 'suit', name: 'Camiseta Listrada', price: 90, cur: 'shopping', shirt: 0xffffff, pants: 0x1565c0, build() { const b = new THREE.Group();
+    for (let i = 0; i < 5; i++) band(b, 0.2 + i * 0.16, 0xe53935); return { body: b }; } },
+  arcoiris: { slot: 'suit', name: 'Camiseta Arco-íris', price: 130, cur: 'shopping', shirt: 0xffffff, pants: 0x5c6bc0, build() { const b = new THREE.Group();
+    [0xe53935, 0xfb8c00, 0xfdd835, 0x43a047, 0x1e88e5, 0x8e24aa].forEach((c, i) => band(b, 0.18 + i * 0.13, c)); return { body: b }; } },
+  pescador: { slot: 'suit', name: 'Colete de Pescador', price: 130, cur: 'shopping', shirt: 0x8bc34a, pants: 0x6d4c41, build() { const b = new THREE.Group(), v = M(0x827717);
+    for (const s of [-1, 1]) { mesh(b, new THREE.BoxGeometry(0.2, 0.55, 0.04), v, s * 0.16, 0.55, 0.42); for (const y of [0.45, 0.65]) mesh(b, new THREE.BoxGeometry(0.12, 0.1, 0.03), M(0x9e9d24), s * 0.16, y, 0.45); }
+    return { body: b }; } },
+  mascaraBaile: { slot: 'face', name: 'Máscara de Baile', price: 90, cur: 'shopping', build(c) { const h = new THREE.Group(); const k = M(c, { metalness: 0.4, roughness: 0.3 });
+    for (const s of [-1, 1]) { const o = mesh(h, new THREE.TorusGeometry(0.08, 0.03, 6, 14), k, s * 0.13, 0.06, 0.33); o.scale.set(1.3, 0.9, 1); }
+    mesh(h, new THREE.BoxGeometry(0.1, 0.04, 0.03), k, 0, 0.07, 0.35); mesh(h, new THREE.ConeGeometry(0.03, 0.2, 6), M(0xffd54f), 0.26, 0.16, 0.3, 0, 0, -0.6); return { head: h }; } },
+  oculosEstrela: { slot: 'face', name: 'Óculos de Estrela', price: 75, cur: 'shopping', build(c) { const h = new THREE.Group(); const k = M(c, { roughness: 0.3 });
+    for (const s of [-1, 1]) mesh(h, new THREE.CylinderGeometry(0.1, 0.1, 0.03, 5), k, s * 0.13, 0.06, 0.34, Math.PI / 2);
+    mesh(h, new THREE.BoxGeometry(0.08, 0.02, 0.02), k, 0, 0.08, 0.35); return { head: h }; } },
+  oculosGigantes: { slot: 'face', name: 'Óculos Gigantes', price: 80, cur: 'shopping', build(c) { const h = new THREE.Group(); const k = M(c, { roughness: 0.3 });
+    for (const s of [-1, 1]) { mesh(h, new THREE.TorusGeometry(0.13, 0.025, 6, 20), k, s * 0.15, 0.06, 0.34); mesh(h, new THREE.CircleGeometry(0.12, 18), M(0xe1f5fe, { transparent: true, opacity: 0.35 }), s * 0.15, 0.06, 0.345); }
+    return { head: h }; } },
+  bigodeEnrolado: { slot: 'face', name: 'Bigode Enrolado', price: 40, cur: 'shopping', build(c) { const h = new THREE.Group(); const k = M(c);
+    for (const s of [-1, 1]) { mesh(h, new THREE.CapsuleGeometry(0.03, 0.1, 4, 8), k, s * 0.07, -0.08, 0.34, 0, 0, s * 1.3); mesh(h, new THREE.TorusGeometry(0.03, 0.015, 6, 10, Math.PI * 1.5), k, s * 0.14, -0.06, 0.33); }
+    return { head: h }; } },
+  colarPerolas: { slot: 'neck', name: 'Colar de Pérolas', price: 180, cur: 'shopping', build(c) { const b = new THREE.Group(); const k = M(c, { roughness: 0.2, metalness: 0.3 });
+    for (let i = 0; i < 13; i++) { const a = Math.PI * (i / 12); mesh(b, new THREE.SphereGeometry(0.035, 8, 6), k, Math.cos(a) * 0.3, 0.88 - Math.sin(a) * 0.12, 0.05 + Math.sin(a) * 0.36); }
+    return { body: b }; } },
+  medalhao: { slot: 'neck', name: 'Medalhão', price: 200, cur: 'shopping', build(c) { const b = new THREE.Group();
+    mesh(b, new THREE.TorusGeometry(0.3, 0.012, 6, 24, Math.PI), M(0xffd54f, { metalness: 0.8 }), 0, 0.9, 0.05, Math.PI / 2 + 0.7);
+    mesh(b, new THREE.CylinderGeometry(0.08, 0.08, 0.03, 16), M(0xffd54f, { metalness: 0.8, roughness: 0.2 }), 0, 0.64, 0.45, Math.PI / 2); mesh(b, new THREE.OctahedronGeometry(0.04), M(c), 0, 0.64, 0.475); return { body: b }; } },
+  lenco: { slot: 'neck', name: 'Lenço no Pescoço', price: 35, cur: 'shopping', build(c) { const b = new THREE.Group();
+    mesh(b, new THREE.TorusGeometry(0.3, 0.05, 6, 18), M(c), 0, 0.9, 0, Math.PI / 2); mesh(b, new THREE.ConeGeometry(0.12, 0.2, 3), M(c), 0, 0.76, 0.42, Math.PI); return { body: b }; } },
+  cachecolListrado: { slot: 'neck', name: 'Cachecol Listrado', price: 45, cur: 'shopping', build(c) { const b = new THREE.Group();
+    mesh(b, new THREE.TorusGeometry(0.31, 0.07, 8, 20), M(c), 0, 0.9, 0, Math.PI / 2);
+    for (let i = 0; i < 3; i++) mesh(b, new THREE.BoxGeometry(0.12, 0.1, 0.04), M(i % 2 ? 0xffffff : c), 0.18, 0.75 - i * 0.1, 0.42); return { body: b }; } },
+  bolsa: { slot: 'neck', name: 'Bolsa a Tiracolo', price: 110, cur: 'shopping', build(c) { const b = new THREE.Group();
+    mesh(b, new THREE.BoxGeometry(0.05, 1.0, 0.02), M(0x5d4037), 0, 0.5, 0.44, 0, 0, 0.75); mesh(b, new THREE.BoxGeometry(0.26, 0.2, 0.1), M(c), 0.3, 0.2, 0.38); return { body: b }; } },
+  mochilaUrso: { slot: 'back', name: 'Mochila de Ursinho', price: 130, cur: 'shopping', build(c) { const b = new THREE.Group(); const k = M(c);
+    mesh(b, new THREE.SphereGeometry(0.24, 12, 10), k, 0, 0.55, -0.55).scale.set(1, 1.1, 0.7); for (const s of [-1, 1]) mesh(b, new THREE.SphereGeometry(0.08, 8, 6), k, s * 0.17, 0.78, -0.55);
+    for (const s of [-1, 1]) mesh(b, new THREE.SphereGeometry(0.025, 6, 4), M(0x212121), s * 0.07, 0.6, -0.7); return { body: b }; } },
+  espada: { slot: 'back', name: 'Espada de Brinquedo', price: 120, cur: 'shopping', build(c) { const b = new THREE.Group();
+    mesh(b, new THREE.BoxGeometry(0.08, 0.9, 0.03), M(0xcfd8dc, { metalness: 0.7, roughness: 0.3 }), 0.1, 0.55, -0.5, 0, 0, 0.5);
+    mesh(b, new THREE.BoxGeometry(0.25, 0.05, 0.05), M(c), -0.12, 0.17, -0.5, 0, 0, 0.5); mesh(b, new THREE.CylinderGeometry(0.03, 0.03, 0.15), M(0x5d4037), -0.17, 0.08, -0.5, 0, 0, 0.5); return { body: b }; } },
+  arco: { slot: 'back', name: 'Arco nas Costas', price: 140, cur: 'shopping', build(c) { const b = new THREE.Group();
+    mesh(b, new THREE.TorusGeometry(0.45, 0.025, 6, 20, Math.PI), M(c), 0, 0.5, -0.5, 0, 0, -Math.PI / 2 + 0.4); mesh(b, new THREE.CylinderGeometry(0.005, 0.005, 0.9), M(0xffffff), -0.17, 0.5, -0.5, 0, 0, 0.4);
+    return { body: b }; } },
+  casco: { slot: 'back', name: 'Casco de Tartaruga', price: 160, cur: 'shopping', build(c) { const b = new THREE.Group();
+    const k = mesh(b, new THREE.SphereGeometry(0.42, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2), M(c), 0, 0.45, -0.38, -Math.PI / 2); k.scale.set(1, 1, 0.9);
+    for (const [x, y] of [[0, 0.45], [-0.15, 0.25], [0.15, 0.25], [-0.15, 0.65], [0.15, 0.65]]) mesh(b, new THREE.CylinderGeometry(0.08, 0.08, 0.03, 6), M(0xfdd835), x, y, -0.78, Math.PI / 2);
+    return { body: b }; } },
+  asasAnjo: { slot: 'back', name: 'Asas de Anjo', price: 280, cur: 'shopping', build(c) { const b = new THREE.Group(); const k = M(c, { roughness: 0.5 });
+    for (const s of [-1, 1]) for (let i = 0; i < 3; i++) mesh(b, new THREE.CapsuleGeometry(0.06, 0.35 - i * 0.08, 4, 8), k, s * (0.25 + i * 0.12), 0.75 - i * 0.08, -0.5, 0, 0, s * (1.0 + i * 0.25));
+    return { body: b }; } },
+  guitarra: { slot: 'back', name: 'Guitarra Elétrica', price: 320, cur: 'shopping', build(c) { const b = new THREE.Group();
+    mesh(b, new THREE.BoxGeometry(0.4, 0.32, 0.06), M(c, { roughness: 0.3 }), 0.05, 0.3, -0.52, 0, 0, 0.3); mesh(b, new THREE.BoxGeometry(0.06, 0.6, 0.04), M(0x5d4037), -0.07, 0.72, -0.52, 0, 0, 0.3);
+    mesh(b, new THREE.BoxGeometry(0.12, 0.08, 0.02), M(0xfafafa), 0.05, 0.3, -0.48, 0, 0, 0.3); return { body: b }; } },
+  raboRaposa: { slot: 'back', name: 'Rabo de Raposa', price: 100, cur: 'shopping', build(c) { const b = new THREE.Group();
+    mesh(b, new THREE.CapsuleGeometry(0.1, 0.45, 4, 10), M(c), 0, 0.15, -0.65, -1.0); mesh(b, new THREE.SphereGeometry(0.1, 10, 8), M(0xffffff), 0, 0.33, -0.85); return { body: b }; } },
+  escudo: { slot: 'back', name: 'Escudo de Brinquedo', price: 150, cur: 'shopping', build(c) { const b = new THREE.Group();
+    mesh(b, new THREE.CylinderGeometry(0.3, 0.3, 0.05, 20), M(c), 0, 0.5, -0.52, Math.PI / 2); mesh(b, new THREE.TorusGeometry(0.28, 0.025, 6, 20), M(0xffd54f, { metalness: 0.7 }), 0, 0.5, -0.55);
+    mesh(b, new THREE.OctahedronGeometry(0.08), M(0xffd54f, { metalness: 0.7 }), 0, 0.5, -0.56); return { body: b }; } },
+  tanqueMergulho: { slot: 'back', name: 'Tanque de Mergulho', price: 170, cur: 'shopping', build(c) { const b = new THREE.Group();
+    for (const s of [-1, 1]) mesh(b, new THREE.CylinderGeometry(0.1, 0.1, 0.6, 12), M(c, { metalness: 0.5, roughness: 0.3 }), s * 0.12, 0.5, -0.52);
+    mesh(b, new THREE.TorusGeometry(0.12, 0.015, 6, 14, Math.PI), M(0x212121), 0, 0.85, -0.52); return { body: b }; } },
 });
 
 // Cada shopping vende 12 peças diferentes: 4 roupas (Moda), 4 chapéus (Chapelaria) e 4 acessórios (Acessórios).
 // São 15 shoppings (5 em Bento City, 5 em Queres City e 5 em Lunópolis) = 180 peças, nenhuma repetida.
-// As peças novas são as mesmas formas em outras cores, cada uma com o seu nome ("Moletom com Capuz (verde)").
+// Cada shopping tem 2 modelos só dele e 2 versões coloridas ("Moletom com Capuz (verde)") de cada tipo.
 export const SHOPPINGS = ['shopping', 'shopping2', 'shopping3', 'shopping6', 'shopping9', 'shopping13', 'shopping4', 'shopping7',
   'shopping11', 'shopping14', 'shopping17', 'shopping18', 'shopping19', 'shopping20', 'shopping21'];
 const CORES = [['vermelho', 0xe53935], ['azul', 0x1e88e5], ['verde', 0x43a047], ['roxo', 0x8e24aa], ['laranja', 0xfb8c00],
   ['rosa', 0xec407a], ['amarelo', 0xfdd835], ['preto', 0x212121], ['branco', 0xfafafa], ['turquesa', 0x00acc1]];
-// formas que mudam de cor (roupas: camisa e calça; chapéus e acessórios: a cor da peça)
-const BASE_ROUPAS = ['jaqueta', 'moletom', 'havaiana', 'esqueitista', 'smoking', 'gamer', 'pijama', 'time', 'corrida', 'detetive', 'cientista', 'chuva'];
-const BASE_CHAPEUS = ['bucket', 'boina', 'capaceteSkate', 'orelhasGato', 'faixa', 'chapeuDetetive', 'antenas', 'cap', 'beanie', 'wizardhat', 'sombrero', 'party'];
-const BASE_ACESSORIOS = ['fones', 'apito', 'guardachuva', 'raquete', 'pranchaSurf', 'asasBorboleta', 'mustache', 'heromask', 'tie', 'bowtie', 'scarf', 'backpack', 'cape'];
-const escura = (c) => { const k = new THREE.Color(c).multiplyScalar(0.55); return k.getHex(); };
-// HATS vem do character.js (passado no montarCatalogo para não criar import circular)
-function variante(tipo, base, k, b, HATS) {
-  const tabela = tipo === 'hat' ? HATS : ITEMS, orig = tabela[base];
-  // a peça original do shopping (sem cor fixa) aparece no primeiro shopping que a vende
-  if (k === 0 && orig.cur === 'shopping') return base;
-  const [nomeCor, cor] = CORES[(b * 3 + k * 7) % CORES.length];
-  const id = `${base}_${nomeCor}`;
+// 30 modelos de cada tipo: cada shopping vende 2 modelos que só ele tem + 2 versões coloridas, em roupas, chapéus e acessórios
+const MODELOS_ROUPAS = ['jaqueta', 'moletom', 'havaiana', 'esqueitista', 'smoking', 'gamer', 'pijama', 'time', 'corrida', 'detetive', 'cientista', 'chuva',
+  'macacao', 'colete', 'kimono', 'futebol', 'basquete', 'marinheiro', 'cauboi', 'mecanico', 'pintor', 'mergulho', 'esqui', 'roqueiro',
+  'fantasiaGato', 'fantasiaDragao', 'fantasiaPinguim', 'listrada', 'arcoiris', 'pescador'];
+const MODELOS_CHAPEUS = ['bucket', 'boina', 'coroaFlores', 'capaceteSkate', 'orelhasGato', 'tricornio', 'faixa', 'tiara', 'chapeuDetetive', 'aviador', 'chapeuChuva', 'antenas',
+  'gorroPompom', 'orelhasUrso', 'unicornio', 'bandana', 'boneReto', 'viseira', 'capacetePiloto', 'panama', 'miniCartola', 'laco', 'helice', 'cogumelo',
+  'abobora', 'chapeuMarinheiro', 'touca', 'coroaLouros', 'orelhasCoelho', 'chapeuPalhaco'];
+const MODELOS_ACESSORIOS = ['corrente', 'violao', 'skateCostas', 'oculosCoracao', 'asasBorboleta', 'fones', 'pranchaSurf', 'oculosNatacao', 'monoculo', 'apito', 'guardachuva', 'raquete',
+  'mascaraBaile', 'oculosEstrela', 'oculosGigantes', 'bigodeEnrolado', 'colarPerolas', 'medalhao', 'lenco', 'cachecolListrado', 'bolsa', 'mochilaUrso',
+  'espada', 'arco', 'casco', 'asasAnjo', 'guitarra', 'raboRaposa', 'escudo', 'tanqueMergulho'];
+// os que mudam de cor de verdade (os chapéus usam a cor da peça; os acessórios recebem a cor no build)
+const PINTAVEIS_CHAPEUS = ['bucket', 'boina', 'capaceteSkate', 'orelhasGato', 'faixa', 'chapeuDetetive', 'antenas', 'gorroPompom', 'orelhasUrso', 'unicornio', 'bandana', 'boneReto',
+  'viseira', 'capacetePiloto', 'panama', 'miniCartola', 'laco', 'helice', 'cogumelo', 'abobora', 'chapeuMarinheiro', 'touca', 'coroaLouros', 'orelhasCoelho', 'chapeuPalhaco'];
+const PINTAVEIS_ACESSORIOS = ['asasBorboleta', 'fones', 'pranchaSurf', 'apito', 'guardachuva', 'raquete', 'mascaraBaile', 'oculosEstrela', 'oculosGigantes', 'bigodeEnrolado',
+  'colarPerolas', 'medalhao', 'lenco', 'cachecolListrado', 'bolsa', 'mochilaUrso', 'espada', 'arco', 'casco', 'asasAnjo', 'guitarra', 'raboRaposa', 'escudo', 'tanqueMergulho'];
+const escura = (c) => new THREE.Color(c).multiplyScalar(0.55).getHex();
+// peça em outra cor: id "<modelo>_<cor>" (HATS vem do character.js, passado por parâmetro para não criar import circular)
+export function variante(tipo, base, nomeCor, HATS) {
+  const tabela = tipo === 'hat' ? HATS : ITEMS, orig = tabela[base], par = CORES.find((c) => c[0] === nomeCor);
+  if (!orig || !par) return null;
+  const cor = par[1], id = `${base}_${nomeCor}`;
   if (!tabela[id]) {
-    const preco = Math.round(((orig.cur === 'shopping' ? orig.price : orig.price * 1.3) + k * 15) / 5) * 5;
-    const nome = `${orig.name} (${nomeCor})`;
+    const preco = Math.round(((orig.cur === 'shopping' ? orig.price : orig.price * 1.3) + 20) / 5) * 5, nome = `${orig.name} (${nomeCor})`;
     if (tipo === 'hat') tabela[id] = { name: nome, price: preco, cur: 'shopping', base, cor };
-    else if (tipo === 'suit') tabela[id] = { ...orig, name: nome, price: preco, cur: 'shopping', shirt: cor, pants: escura(cor) };
+    else if (orig.slot === 'suit') tabela[id] = { ...orig, name: nome, price: preco, cur: 'shopping', shirt: cor, pants: escura(cor) };
     else tabela[id] = { ...orig, name: nome, price: preco, cur: 'shopping', build: () => orig.build(cor) };
   }
   return id;
 }
+// quem comprou uma peça colorida de antes continua com ela (o id diz o modelo e a cor)
+export function garantirPeca(id, HATS) {
+  if (ITEMS[id] || HATS[id] || typeof id !== 'string') return;
+  const k = id.lastIndexOf('_'); if (k < 0) return;
+  const base = id.slice(0, k), cor = id.slice(k + 1);
+  variante(HATS[base] ? 'hat' : 'acc', base, cor, HATS);
+}
 export const CATALOGO_SHOPPING = {};
 export function montarCatalogo(HATS) {
   if (Object.keys(CATALOGO_SHOPPING).length) return CATALOGO_SHOPPING;
+  const usados = new Set();
   SHOPPINGS.forEach((loja, s) => {
-    const lista = (tipo, bases) => Array.from({ length: 4 }, (_, j) => { const n = s * 4 + j, b = n % bases.length; return variante(tipo, bases[b], Math.floor(n / bases.length), b, HATS); });
-    CATALOGO_SHOPPING[loja] = { moda: lista('suit', BASE_ROUPAS), chapelaria: lista('hat', BASE_CHAPEUS), acessorios: lista('acc', BASE_ACESSORIOS) };
+    const lista = (tipo, modelos, pintaveis) => {
+      const out = [modelos[s * 2], modelos[s * 2 + 1]]; // 2 modelos que só este shopping vende
+      for (let j = 0; j < 2; j++) { // + 2 versões coloridas (de modelos de outros shoppings)
+        const n = s * 2 + j, b = (n * 7 + 3) % pintaveis.length, k = Math.floor(n / pintaveis.length);
+        let c = (b * 3 + k * 5 + s) % CORES.length, id = variante(tipo, pintaveis[b], CORES[c][0], HATS);
+        while (usados.has(id)) { c = (c + 1) % CORES.length; id = variante(tipo, pintaveis[b], CORES[c][0], HATS); } // nunca repete
+        usados.add(id); out.push(id);
+      }
+      return out;
+    };
+    CATALOGO_SHOPPING[loja] = { moda: lista('suit', MODELOS_ROUPAS, MODELOS_ROUPAS), chapelaria: lista('hat', MODELOS_CHAPEUS, PINTAVEIS_CHAPEUS), acessorios: lista('acc', MODELOS_ACESSORIOS, PINTAVEIS_ACESSORIOS) };
   });
   return CATALOGO_SHOPPING;
 }

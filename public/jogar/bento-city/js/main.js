@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { World, EDGE, WATER_Z, BEACH_Z, MX, MZ, isSpace, AX, zoneOf, CITIES, QX, UX, cityAt } from './world.js';
-import { ITEMS, SLOT_NAMES, registerUniforms, uniformId, CATALOGO_SHOPPING, montarCatalogo } from './outfits.js';
+import { ITEMS, SLOT_NAMES, registerUniforms, uniformId, CATALOGO_SHOPPING, montarCatalogo, garantirPeca } from './outfits.js';
 import { LEVELS, STAT_JOB, PERKS, levelOf, progressInfo } from './levels.js';
 import { ModeManager, MODES } from './modes.js';
 import { Character, HATS, SKINS, makeHat } from './character.js';
@@ -36,6 +36,8 @@ let save = defaultSave();
 try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s) save = { ...save, ...s, look: { ...save.look, ...s.look } }; } catch (e) { /* no storage */ }
 // Career XP: earlier work (from stats) counts the first time
 if (save.created === undefined) save.created = !!save.name;
+// peças coloridas compradas antes continuam valendo
+for (const id of [...(save.items || []), ...(save.hats || []), save.look.hat, save.look.suit, save.look.face, save.look.neck, save.look.back]) garantirPeca(id, HATS);
 if (!save.jobXP) { save.jobXP = {}; for (const [k, j] of Object.entries(STAT_JOB)) if (save.stats[k]) save.jobXP[j] = save.stats[k]; }
 function persist() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(save)); } catch (e) { /* ignore */ } }
 
