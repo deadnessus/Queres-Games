@@ -1,14 +1,21 @@
 // POST /api/telemetria  -> recebe um lote anônimo de contagens de um jogo e SOMA nos contadores do dia.
 // Quem chama é o /telemetria.js que o build coloca nas páginas de /jogar/<slug>/ (scripts/pos-build.mjs).
-// Não lê cookie, não guarda IP, não tem identificador de aparelho nem de conta. Ver functions/_lib/telemetria.js.
+// Não guarda IP e não tem identificador de aparelho. Lê o cookie de login SÓ para somar o tempo jogado e as sessões por
+// conta (tel_conta_dia), e só de quem está logado; quem não está logado continua anônimo. Ver functions/_lib/telemetria.js.
 // Responde 204 mesmo quando descarta o lote (o jogo nunca precisa tentar de novo); 503 sem o banco.
-import { origemInvalida } from '../_lib/conta.js';
+import { contaAtual, origemInvalida } from '../_lib/conta.js';
 import {
-  COLUNAS_DIARIO, LIMITE_LOTES_DIA, MAX_BYTES_LOTE, MAX_ERROS_DISTINTOS_POR_JOGO_DIA, MAX_EVENTOS_DISTINTOS_POR_JOGO_DIA,
+  COLUNAS_DIARIO, LIMITE_LOTES_DIA, RETENCAO_CONTA_DIAS, MAX_BYTES_LOTE, MAX_ERROS_DISTINTOS_POR_JOGO_DIA, MAX_EVENTOS_DISTINTOS_POR_JOGO_DIA,
   MAX_BOTOES_DISTINTOS_POR_JOGO_DIA, MAX_VERSOES_POR_JOGO_DIA, SLUG, diaBrasilia, json, lerConfig, normalizarLote, prepararBanco,
 } from '../_lib/telemetria.js';
 
 const vazio = () => new Response(null, { status: 204, headers: { 'cache-control': 'no-store' } });
+
+// Quem está logado (só o número da conta; nunca falha o lote por causa disso).
+async function contaDoLote(request, env) {
+  try { const c = await contaAtual(request, env); return c ? c.id : null; } catch { return null; }
+}
+let ultimaLimpezaConta = ''; // dia em que esta instância já apagou o tempo por conta antigo
 
 export async function onRequest({ request, env }) {
   if (request.method !== 'POST') return new Response(null, { status: 405, headers: { allow: 'POST' } });
@@ -144,6 +151,26 @@ export async function onRequest({ request, env }) {
           )
           .bind(jogo, dia, versao, JSON.stringify(novos)),
       );
+    }
+
+    // Tempo por conta (só logado): segundos ativos e sessões do jogo naquele dia. Cliques, erros e eventos não entram aqui.
+    if (lote.ativo > 0 || lote.inicio) {
+      const contaId = await contaDoLote(request, env);
+      if (contaId) {
+        comandos.push(
+          db
+            .prepare(
+              `INSERT INTO tel_conta_dia (conta_id, jogo, dia, tempo_s, sessoes) VALUES (?1, ?2, ?3, ?4, ?5)
+               ON CONFLICT (conta_id, jogo, dia) DO UPDATE SET tempo_s = tempo_s + excluded.tempo_s, sessoes = sessoes + excluded.sessoes`,
+            )
+            .bind(contaId, jogo, dia, lote.ativo, lote.inicio ? 1 : 0),
+        );
+      }
+    }
+    // Uma vez por dia por instância: apaga o tempo por conta mais antigo que a retenção (180 dias).
+    if (ultimaLimpezaConta !== dia) {
+      ultimaLimpezaConta = dia;
+      comandos.push(db.prepare('DELETE FROM tel_conta_dia WHERE dia < ?').bind(diaBrasilia(Date.now() - RETENCAO_CONTA_DIAS * 86400 * 1000)));
     }
 
     await db.batch(comandos);

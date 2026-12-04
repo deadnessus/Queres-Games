@@ -27,7 +27,7 @@ Quem joga são crianças. Na dúvida, **não colete e pergunte ao dono** (o pai 
   e `QGConta.me()`, `QGConta.entrar()`, `QGConta.montar(elemento, ...)`, `QGConta.perfil()`. **Não faça telas de login próprias.** Ranking e dados por jogador precisam de função no servidor do site: peça ao dono para fazer na sessão do repositório `queres-games` (skill `login-queres-games` de lá).
 - **Online entre jogadores**: por **código de sala**, sem chat, mostrando só o apelido da conta.
 - **Mundo aberto** (qualquer pessoa com conta entra, sem código, como o Live do Bento City): pode, por decisão do dono (30/11/2026), desde que **só com conta**, **sem chat**, mostrando só o apelido, e com o **servidor conferindo cada mensagem** (só números e nomes da lista do jogo; o resto é jogado fora). Num jogo novo, confirme com o dono antes.
-- Medição **anônima do site**: só somas (ver `telemetria-queres-games`).
+- Medição **do site**: anônima, só somas, exceto que o site soma o tempo jogado por conta logada (decisão do pai, 04/12/2026; só o servidor do site faz isso, o jogo não). O jogo **nunca** liga medição a conta por conta própria (ver `telemetria-queres-games`).
 
 ## Antes de publicar
 Rode o verificador (`preparar-jogo-para-queres-games`): ele avisa campo de e-mail/telefone, chat, endereços externos e analytics. Explique cada aviso ao dono.

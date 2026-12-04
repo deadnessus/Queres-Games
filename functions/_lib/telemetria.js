@@ -1,6 +1,8 @@
-// Telemetria anônima dos jogos (Cloudflare Pages Functions + D1, binding "DB").
-// Regras de privacidade (site infantil): nenhum identificador de pessoa ou de aparelho chega aqui,
-// nada de IP, nome, e-mail ou texto livre, e NADA é ligado à conta de apelido. Só chegam contagens.
+// Telemetria dos jogos (Cloudflare Pages Functions + D1, binding "DB").
+// Regras de privacidade (site infantil): nenhum identificador de aparelho chega aqui, nada de IP, nome, e-mail ou texto
+// livre. Só chegam contagens. ÚNICA ligação com a conta (decisão do pai, 04/12/2026): para quem está LOGADO, o tempo
+// jogado e as sessões de cada jogo por dia são somados também por conta (tabela tel_conta_dia, só o apelido gerado;
+// apagada sozinha depois de RETENCAO_CONTA_DIAS dias). Cliques em botões, erros e eventos NUNCA são ligados à conta.
 // Detalhes e motivos: CLAUDE.md, seção "Telemetria".
 //
 // Para não estourar o plano grátis (D1: 100 mil linhas gravadas por dia; Functions: 100 mil
@@ -17,6 +19,8 @@ export const MAX_ERROS_DISTINTOS_POR_JOGO_DIA = 30;
 export const MAX_EVENTOS_DISTINTOS_POR_JOGO_DIA = 100;
 export const MAX_BYTES_LOTE = 4096;
 export const MAX_BOTOES_DISTINTOS_POR_JOGO_DIA = 60; // nomes de elementos por jogo, dia e versão; o resto vira "outros"
+export const RETENCAO_CONTA_DIAS = 180; // o tempo por conta e dia mais antigo que isso é apagado
+export const DIA_ATIVO_MINIMO_S = 60; // "dia ativo" de uma conta = pelo menos 1 minuto jogado naquele dia
 
 export const CABECALHOS = { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' };
 export const json = (corpo, status = 200, extra = {}) =>
@@ -46,6 +50,10 @@ export async function prepararBanco(db) {
     // Uma linha por jogo/dia/versão com os contadores de uso de botões em JSON ({ "btn-skip": 12, ... }): 1 gravação por lote.
     db.prepare(
       "CREATE TABLE IF NOT EXISTS tel_cliques (jogo TEXT NOT NULL, dia TEXT NOT NULL, versao TEXT NOT NULL, dados TEXT NOT NULL DEFAULT '{}', PRIMARY KEY (jogo, dia, versao)) WITHOUT ROWID",
+    ),
+    db.prepare(
+      // Tempo por CONTA (só de quem está logado): uma linha por conta/jogo/dia, com segundos ativos e sessões. Nada mais.
+      'CREATE TABLE IF NOT EXISTS tel_conta_dia (conta_id INTEGER NOT NULL, jogo TEXT NOT NULL, dia TEXT NOT NULL, tempo_s INTEGER NOT NULL DEFAULT 0, sessoes INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (conta_id, jogo, dia)) WITHOUT ROWID',
     ),
     db.prepare(
       'CREATE TABLE IF NOT EXISTS tel_eventos (jogo TEXT NOT NULL, dia TEXT NOT NULL, versao TEXT NOT NULL, nome TEXT NOT NULL, valor TEXT NOT NULL, vezes INTEGER NOT NULL DEFAULT 0, sessoes INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (jogo, dia, versao, nome, valor)) WITHOUT ROWID',

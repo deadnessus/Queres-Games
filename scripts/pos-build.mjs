@@ -17,7 +17,7 @@ const dist = new URL('../dist/', import.meta.url).pathname;
 const pasta = join(dist, 'jogar');
 const slugs = readdirSync(pasta, { withFileTypes: true }).filter((d) => d.isDirectory()).map((d) => d.name).sort();
 
-const VERSAO_TEL = 2; // troque ao mudar public/telemetria.js (fura o cache do navegador)
+const VERSAO_TEL = 3; // troque ao mudar public/telemetria.js (fura o cache do navegador)
 const NOME_EVENTO = /^[a-z][a-z0-9_]{1,31}$/;
 const PASTAS_IGNORADAS = new Set(['vendor', 'lib', 'node_modules']); // bibliotecas guardadas no site: não são páginas do jogo
 
