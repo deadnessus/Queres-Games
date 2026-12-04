@@ -36,6 +36,24 @@ export const HATS = {
   aviador: { name: 'Gorro de Aviador', price: 180, cur: 'shopping' },
   chapeuChuva: { name: 'Chapéu de Chuva', price: 70, cur: 'shopping' },
   antenas: { name: 'Antenas de Joaninha', price: 60, cur: 'shopping' },
+  gorroPompom: { name: 'Gorro com Pompom', price: 70, cur: 'shopping' },
+  orelhasUrso: { name: 'Orelhas de Ursinho', price: 65, cur: 'shopping' },
+  unicornio: { name: 'Chifre de Unicórnio', price: 120, cur: 'shopping' },
+  bandana: { name: 'Bandana', price: 40, cur: 'shopping' },
+  boneReto: { name: 'Boné de Aba Reta', price: 75, cur: 'shopping' },
+  viseira: { name: 'Viseira de Tênis', price: 50, cur: 'shopping' },
+  capacetePiloto: { name: 'Capacete de Piloto', price: 220, cur: 'shopping' },
+  panama: { name: 'Chapéu Panamá', price: 130, cur: 'shopping' },
+  miniCartola: { name: 'Mini Cartola', price: 110, cur: 'shopping' },
+  laco: { name: 'Laço de Cabelo', price: 35, cur: 'shopping' },
+  helice: { name: 'Boné de Hélice', price: 90, cur: 'shopping' },
+  cogumelo: { name: 'Chapéu de Cogumelo', price: 100, cur: 'shopping' },
+  abobora: { name: 'Chapéu de Abóbora', price: 95, cur: 'shopping' },
+  chapeuMarinheiro: { name: 'Chapéu de Marinheiro', price: 60, cur: 'shopping' },
+  touca: { name: 'Touca de Banho', price: 30, cur: 'shopping' },
+  coroaLouros: { name: 'Coroa de Louros', price: 150, cur: 'shopping' },
+  orelhasCoelho: { name: 'Orelhas de Coelho', price: 70, cur: 'shopping' },
+  chapeuPalhaco: { name: 'Chapéu de Palhaço', price: 55, cur: 'shopping' },
 };
 
 export function makeHat(type, color = 0xe53935) {
@@ -73,6 +91,24 @@ export function makeHat(type, color = 0xe53935) {
     case 'aviador': { const couro = new THREE.MeshStandardMaterial({ color: 0x795548 }); add(new THREE.SphereGeometry(0.4, 16, 10, 0, Math.PI * 2, 0, Math.PI / 1.7), couro, -0.12); const lente = new THREE.MeshStandardMaterial({ color: 0x81d4fa, metalness: 0.5, roughness: 0.1 }); for (const sx of [-1, 1]) add(new THREE.CylinderGeometry(0.08, 0.08, 0.06, 12), lente, 0.08, sx * 0.12, 0.33).rotation.x = Math.PI / 2; break; }
     case 'chapeuChuva': { const am = new THREE.MeshStandardMaterial({ color: 0xfdd835 }); add(new THREE.SphereGeometry(0.36, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), am, -0.05); const aba = add(new THREE.CylinderGeometry(0.52, 0.56, 0.03, 22), am, -0.06, 0, -0.06); aba.rotation.x = -0.15; break; }
     case 'antenas': { const preto = new THREE.MeshStandardMaterial({ color: 0x212121 }); add(new THREE.TorusGeometry(0.34, 0.02, 6, 24, Math.PI), preto, -0.05).rotation.set(0, Math.PI / 2, Math.PI / 2); for (const sx of [-1, 1]) { const a = add(new THREE.CylinderGeometry(0.015, 0.015, 0.4), preto, 0.42, sx * 0.13); a.rotation.z = -sx * 0.35; add(new THREE.SphereGeometry(0.07, 10, 8), mat, 0.62, sx * 0.21); } break; }
+    case 'gorroPompom': add(new THREE.SphereGeometry(0.38, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat, -0.07); add(new THREE.TorusGeometry(0.37, 0.05, 6, 24), new THREE.MeshStandardMaterial({ color: 0xffffff }), -0.07).rotation.x = Math.PI / 2; add(new THREE.SphereGeometry(0.11, 10, 8), new THREE.MeshStandardMaterial({ color: 0xffffff }), 0.34); break;
+    case 'orelhasUrso': { const dentro = new THREE.MeshStandardMaterial({ color: 0xffccbc }); for (const sx of [-1, 1]) { add(new THREE.SphereGeometry(0.11, 10, 8), mat, 0.02, sx * 0.24, 0); add(new THREE.SphereGeometry(0.06, 8, 6), dentro, 0.02, sx * 0.24, 0.06); } add(new THREE.TorusGeometry(0.34, 0.02, 6, 24, Math.PI), mat, -0.05).rotation.set(0, Math.PI / 2, Math.PI / 2); break; }
+    case 'unicornio': { add(new THREE.ConeGeometry(0.07, 0.38, 10), new THREE.MeshStandardMaterial({ color: 0xfff59d, metalness: 0.4, roughness: 0.3 }), 0.15, 0, 0.16).rotation.x = 0.35; add(new THREE.TorusGeometry(0.34, 0.025, 6, 24, Math.PI), mat, -0.05).rotation.set(0, Math.PI / 2, Math.PI / 2); for (const sx of [-1, 1]) add(new THREE.ConeGeometry(0.06, 0.14, 6), mat, 0.02, sx * 0.22, -0.02); break; }
+    case 'bandana': { add(new THREE.SphereGeometry(0.375, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2.4), mat, -0.08); const n = add(new THREE.ConeGeometry(0.08, 0.2, 4), mat, -0.12, 0, -0.38); n.rotation.x = -1.2; break; }
+    case 'boneReto': add(new THREE.SphereGeometry(0.36, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat, -0.05); add(new THREE.BoxGeometry(0.46, 0.03, 0.32), new THREE.MeshStandardMaterial({ color: 0x212121 }), -0.04, 0, 0.4); add(new THREE.SphereGeometry(0.04, 8, 6), mat, 0.31); break;
+    case 'viseira': { add(new THREE.TorusGeometry(0.36, 0.035, 6, 24), mat, -0.12).rotation.x = Math.PI / 2; const a = add(new THREE.CylinderGeometry(0.22, 0.22, 0.02, 16, 1, false, 0, Math.PI), mat, -0.12, 0, 0.3); a.rotation.y = -Math.PI / 2; break; }
+    case 'capacetePiloto': { add(new THREE.SphereGeometry(0.42, 18, 12, 0, Math.PI * 2, 0, Math.PI / 1.6), mat, -0.18); add(new THREE.BoxGeometry(0.5, 0.14, 0.1), new THREE.MeshStandardMaterial({ color: 0x263238, metalness: 0.6, roughness: 0.2 }), -0.25, 0, 0.36); add(new THREE.BoxGeometry(0.06, 0.3, 0.86), new THREE.MeshStandardMaterial({ color: 0xffffff }), 0.1); break; }
+    case 'panama': { const palha = new THREE.MeshStandardMaterial({ color: 0xfff3e0 }); add(new THREE.CylinderGeometry(0.26, 0.3, 0.22, 18), palha, 0.04); add(new THREE.CylinderGeometry(0.5, 0.5, 0.03, 22), palha, -0.07); add(new THREE.CylinderGeometry(0.305, 0.305, 0.06, 18), mat, -0.03); break; }
+    case 'miniCartola': { const k = add(new THREE.CylinderGeometry(0.14, 0.14, 0.24, 16), mat, 0.12, 0.12); k.rotation.z = -0.3; add(new THREE.CylinderGeometry(0.22, 0.22, 0.03, 16), mat, 0.0, 0.08).rotation.z = -0.3; break; }
+    case 'laco': for (const sx of [-1, 1]) add(new THREE.ConeGeometry(0.1, 0.2, 4), mat, 0.18, sx * 0.1 + 0.15).rotation.z = sx * Math.PI / 2; add(new THREE.SphereGeometry(0.05, 8, 6), mat, 0.18, 0.15); break;
+    case 'helice': { add(new THREE.SphereGeometry(0.36, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat, -0.05); add(new THREE.CylinderGeometry(0.015, 0.015, 0.14), new THREE.MeshStandardMaterial({ color: 0x212121 }), 0.36); const h = new THREE.MeshStandardMaterial({ color: 0xfdd835 }); add(new THREE.BoxGeometry(0.5, 0.01, 0.07), h, 0.43); add(new THREE.BoxGeometry(0.07, 0.01, 0.5), new THREE.MeshStandardMaterial({ color: 0x1e88e5 }), 0.43); break; }
+    case 'cogumelo': { const c = add(new THREE.SphereGeometry(0.5, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), mat, -0.02); c.scale.set(1, 0.65, 1); const w = new THREE.MeshStandardMaterial({ color: 0xffffff }); for (const [x, z] of [[0.2, 0.15], [-0.18, 0.2], [0, -0.25], [0.25, -0.12], [-0.25, -0.1]]) add(new THREE.SphereGeometry(0.07, 8, 6), w, 0.2, x, z); break; }
+    case 'abobora': { const ab = add(new THREE.SphereGeometry(0.4, 16, 10), mat, 0.12); ab.scale.set(1, 0.6, 1); add(new THREE.CylinderGeometry(0.04, 0.05, 0.12, 8), new THREE.MeshStandardMaterial({ color: 0x33691e }), 0.4); break; }
+    case 'chapeuMarinheiro': { const w = new THREE.MeshStandardMaterial({ color: 0xffffff }); add(new THREE.CylinderGeometry(0.3, 0.3, 0.12, 18), w, -0.02); add(new THREE.CylinderGeometry(0.38, 0.38, 0.05, 20), w, 0.02); add(new THREE.CylinderGeometry(0.305, 0.305, 0.04, 18), mat, -0.06); break; }
+    case 'touca': { const t = add(new THREE.SphereGeometry(0.39, 16, 10, 0, Math.PI * 2, 0, Math.PI / 1.9), mat, -0.1); for (let i = 0; i < 6; i++) add(new THREE.SphereGeometry(0.05, 6, 4), new THREE.MeshStandardMaterial({ color: 0xffffff }), 0.1 + (i % 2) * 0.1, Math.cos(i) * 0.25, Math.sin(i) * 0.25); break; }
+    case 'coroaLouros': { for (let i = 0; i < 14; i++) { const a = (i / 14) * Math.PI * 1.7 + 0.8; const f = add(new THREE.SphereGeometry(0.06, 6, 4), mat, -0.08, Math.cos(a) * 0.34, Math.sin(a) * 0.34); f.scale.set(1, 0.5, 1.8); f.rotation.y = -a; } break; }
+    case 'orelhasCoelho': { const dentro = new THREE.MeshStandardMaterial({ color: 0xf8bbd0 }); for (const sx of [-1, 1]) { const o = add(new THREE.CapsuleGeometry(0.06, 0.32, 4, 8), mat, 0.3, sx * 0.12); o.rotation.z = -sx * 0.15; const i2 = add(new THREE.CapsuleGeometry(0.03, 0.26, 4, 8), dentro, 0.3, sx * 0.12, 0.04); i2.rotation.z = -sx * 0.15; } add(new THREE.TorusGeometry(0.34, 0.02, 6, 24, Math.PI), mat, -0.05).rotation.set(0, Math.PI / 2, Math.PI / 2); break; }
+    case 'chapeuPalhaco': { add(new THREE.ConeGeometry(0.24, 0.5, 14), mat, 0.22); const p = new THREE.MeshStandardMaterial({ color: 0xfafafa }); for (const y of [0.1, 0.25, 0.4]) add(new THREE.SphereGeometry(0.05, 8, 6), p, y, 0, 0.24 - y * 0.42); add(new THREE.SphereGeometry(0.08, 8, 6), p, 0.5); break; }
     case 'party': add(new THREE.ConeGeometry(0.2, 0.55, 14), mat, 0.25); add(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshStandardMaterial({ color: 0xfff176 }), 0.54); break;
   }
   return g;
