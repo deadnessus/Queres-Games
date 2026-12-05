@@ -63,3 +63,23 @@ h2 { margin: 0; }
 #tela-inicio { background: linear-gradient(rgba(8, 14, 10, 0.45) 0%, rgba(8, 14, 10, 0) 22%, rgba(8, 14, 10, 0) 50%, rgba(8, 14, 10, 0.85) 82%); justify-content: flex-start; padding-top: max(28px, env(safe-area-inset-top)); padding-bottom: max(28px, env(safe-area-inset-bottom)); }
 #tela-inicio h1 { margin-bottom: auto; }
 #tela-inicio p { text-shadow: 0 2px 4px rgba(0, 0, 0, 0.8); }
+
+/* poções: o menu que abre no botão 🧪 e os poderes ativos */
+.menu-pocoes { position: absolute; z-index: 3; top: calc(max(8px, env(safe-area-inset-top)) + 56px); right: max(10px, env(safe-area-inset-right)); display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; max-width: 92vw; }
+.menu-pocoes[hidden] { display: none; }
+.menu-pocoes button { position: relative; width: 56px; height: 52px; padding: 0; font-size: 24px; background: rgba(40,20,60,.85); border-color: #f0abfc; }
+.menu-pocoes .qt, .menu-pocoes .tecla { position: absolute; font-size: 12px; font-weight: 800; text-shadow: 0 1px 2px #000; }
+.menu-pocoes .qt { right: 4px; bottom: 2px; }
+.menu-pocoes .tecla { left: 5px; top: 2px; opacity: .8; }
+.efeitos { position: absolute; z-index: 2; left: 50%; transform: translateX(-50%); bottom: calc(max(14px, env(safe-area-inset-bottom)) + 4px); background: rgba(0,0,0,.55); padding: 4px 12px; border-radius: 10px; font-weight: 800; font-size: 18px; pointer-events: none; }
+.efeitos[hidden] { display: none; }
+/* muitas defesas: duas colunas */
+.construir { flex-wrap: wrap-reverse; max-height: calc(100vh - 260px); width: auto; align-content: flex-end; }
+
+/* arena online */
+.arena-entrar { display: flex; gap: 8px; }
+#arena-codigo { width: 150px; font: inherit; font-size: 22px; font-weight: 800; letter-spacing: 6px; text-align: center; text-transform: uppercase; padding: 8px; border-radius: 12px; border: 3px solid #6c62b8; background: #1c1838; color: #fff; user-select: text; -webkit-user-select: text; }
+.arena-hud { position: absolute; z-index: 2; left: 50%; transform: translateX(-50%); top: calc(max(8px, env(safe-area-inset-top)) + 62px); background: rgba(0,0,0,.55); padding: 6px 12px; border-radius: 12px; font-size: 14px; font-weight: 700; pointer-events: none; text-align: center; min-width: 160px; }
+.arena-hud[hidden] { display: none; }
+#arena-sala { color: #ffd23f; font-weight: 800; margin-bottom: 2px; }
+#arena-placar .eu { color: #7dffa0; }
