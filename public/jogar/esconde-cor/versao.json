@@ -1,0 +1,15 @@
+{
+  "commit": "ec68ec3",
+  "data_do_commit": "2026-12-05T23:31:48+00:00",
+  "branch": "main",
+  "origem": "deadnessus/esconde-esconde",
+  "gravado_em": "2026-12-05T23:32:58.111Z",
+  "eventos": [
+    "primeira_pintura",
+    "primeiro_giro",
+    "primeira_mistura",
+    "pintou",
+    "toque_perdido",
+    "desafio_fim"
+  ]
+}

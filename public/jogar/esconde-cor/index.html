@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Esconde Cor</title>
+  <script type="module" crossorigin src="./assets/index-RVAJekKD.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CQFNFQNa.css">
+</head>
+<body>
+<main id="app">
+  <canvas id="tela" aria-label="Boneco de pano"></canvas>
+  <p id="carregando" role="status">Carregando o boneco…</p>
+  <p id="aviso" role="alert" hidden></p>
+  <div id="debug" hidden></div>
+  <p id="dica" role="status" hidden>Escolha um pote e toque no boneco</p>
+  <nav id="botoes" aria-label="Controles" hidden>
+    <div id="ferramentas" role="group" aria-label="Ferramentas">
+      <button id="btn-balao" type="button" title="Balão: pinta o corpo todo (B)">Balão</button>
+      <button id="btn-punhado" type="button" aria-pressed="true" title="Punhado: toque no boneco (Z)">Punhado</button>
+    </div>
+    <div id="acoes" role="group" aria-label="Ações">
+      <button id="btn-olhar" type="button" aria-pressed="false" title="Olhar de pegador (V)">Olhar de pegador</button>
+      <button id="btn-poses" type="button" aria-expanded="false" aria-controls="lista-poses" title="Poses (Q)">Poses</button>
+      <div id="lista-poses" role="group" aria-label="Poses" hidden></div>
+      <button id="btn-banho" type="button" title="Banho: tira todo o pó">Banho</button>
+    </div>
+    <div id="base">
+      <label id="forca-linha">Força <span>fino</span><input id="forca" type="range" min="0" max="1" step="0.05" value="0.5"><span>nuvem</span></label>
+      <div id="potes" role="group" aria-label="Potes de pó"></div>
+    </div>
+  </nav>
+</main>
+</body>
+</html>

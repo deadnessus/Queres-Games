@@ -1,0 +1,611 @@
+{
+  "gerado": "npm run arte (arte/montar.mjs)",
+  "triangulos": 19098,
+  "pontos": 11906,
+  "pecas": [
+    {
+      "nome": "corpo",
+      "triangulos": 12930
+    },
+    {
+      "nome": "dupatta",
+      "triangulos": 2252
+    },
+    {
+      "nome": "oculos",
+      "triangulos": 1458
+    },
+    {
+      "nome": "chinelo_E",
+      "triangulos": 989
+    },
+    {
+      "nome": "chinelo_D",
+      "triangulos": 989
+    },
+    {
+      "nome": "botao_ombro_E",
+      "triangulos": 120
+    },
+    {
+      "nome": "botao_ombro_D",
+      "triangulos": 120
+    },
+    {
+      "nome": "botao_quadril_E",
+      "triangulos": 120
+    },
+    {
+      "nome": "botao_quadril_D",
+      "triangulos": 120
+    }
+  ],
+  "ossos": [
+    "quadril",
+    "coluna1",
+    "coluna2",
+    "peito",
+    "pescoco",
+    "cabeca",
+    "ombro_E",
+    "braco_E",
+    "antebraco_E",
+    "mao_E",
+    "coxa_E",
+    "canela_E",
+    "pe_E",
+    "ombro_D",
+    "braco_D",
+    "antebraco_D",
+    "mao_D",
+    "coxa_D",
+    "canela_D",
+    "pe_D",
+    "barra_frente_1",
+    "barra_frente_2",
+    "barra_costas_1",
+    "barra_costas_2",
+    "dupatta_E_1",
+    "dupatta_E_2",
+    "dupatta_E_3",
+    "dupatta_E_4",
+    "dupatta_D_1",
+    "dupatta_D_2",
+    "dupatta_D_3",
+    "dupatta_D_4"
+  ],
+  "regioes": [
+    "cabeca",
+    "tronco",
+    "braco_E",
+    "braco_D",
+    "perna_E",
+    "perna_D",
+    "dupatta"
+  ],
+  "materiais": [
+    "pano",
+    "pano_rosto",
+    "verniz",
+    "sola"
+  ],
+  "moldes": [
+    "kurta.costas",
+    "kurta_dentro.costas",
+    "cabeca.costas",
+    "pajama_D.costas",
+    "pajama_E.costas",
+    "manga_D.costas",
+    "manga_E.costas",
+    "perna_D.sola",
+    "perna_E.sola",
+    "perna_D.calcanhar",
+    "perna_E.calcanhar",
+    "braco_D.costas",
+    "braco_E.costas",
+    "perna_D.peito",
+    "perna_E.peito",
+    "pajama_D.frente",
+    "pajama_E.frente",
+    "kurta.frente",
+    "kurta_dentro.frente",
+    "braco_D.frente",
+    "braco_E.frente",
+    "manga_D.frente",
+    "manga_E.frente",
+    "cabeca.frente",
+    "dupatta.fora",
+    "dupatta.dentro",
+    "oculos.haste_D_baixo",
+    "oculos.haste_E_baixo",
+    "oculos.haste_D_cima",
+    "oculos.haste_E_cima",
+    "oculos.aro_D_costas",
+    "oculos.aro_E_costas",
+    "oculos.aro_E_frente",
+    "oculos.aro_D_frente",
+    "oculos.ponte_baixo",
+    "oculos.ponte_cima",
+    "chinelo_E.sola",
+    "chinelo_E.baixo",
+    "chinelo_E.tira2_fora",
+    "chinelo_E.tira2_dentro",
+    "chinelo_E.tira1_dentro",
+    "chinelo_E.tira1_fora",
+    "chinelo_D.sola",
+    "chinelo_D.baixo",
+    "chinelo_D.tira2_fora",
+    "chinelo_D.tira2_dentro",
+    "chinelo_D.tira1_dentro",
+    "chinelo_D.tira1_fora",
+    "botao_ombro_E.costas",
+    "botao_ombro_E.frente",
+    "botao_ombro_D.costas",
+    "botao_ombro_D.frente",
+    "botao_quadril_E.costas",
+    "botao_quadril_E.frente",
+    "botao_quadril_D.frente",
+    "botao_quadril_D.costas"
+  ],
+  "atlas": 1024,
+  "sangria": 8,
+  "texelsPorMetro": 450,
+  "usoDoAtlas": 0.563,
+  "mapas": {
+    "1024": {
+      "relevo": "relevo-1024.ktx2",
+      "oclusao": "oclusao-1024.ktx2"
+    },
+    "2048": {
+      "relevo": "relevo-2048.ktx2",
+      "oclusao": "oclusao-2048.ktx2"
+    }
+  },
+  "trama": {
+    "arquivo": "trama.ktx2",
+    "metros": 0.05,
+    "fios": 40
+  },
+  "rosto": {
+    "arquivo": "expressoes.ktx2",
+    "centro": [
+      0,
+      1.41
+    ],
+    "lado": 0.16,
+    "fundo": 0.0003,
+    "faixa": 0.0019,
+    "expressoes": [
+      "normal",
+      "apertado",
+      "surpresa",
+      "sorriso"
+    ]
+  },
+  "poses": [
+    {
+      "nome": "em_pe",
+      "rotulo": "Em pé",
+      "vida": {
+        "respira": 1,
+        "balanca": 1,
+        "olha": 1
+      }
+    },
+    {
+      "nome": "agachado",
+      "rotulo": "Agachado",
+      "vida": {
+        "respira": 1,
+        "balanca": 0.35,
+        "olha": 1
+      }
+    },
+    {
+      "nome": "estatua",
+      "rotulo": "Estátua",
+      "vida": {
+        "respira": 0.45,
+        "balanca": 0.15,
+        "olha": 0.3
+      }
+    }
+  ],
+  "molas": [
+    {
+      "ossos": [
+        "barra_frente_1",
+        "barra_frente_2"
+      ],
+      "ponta": [
+        0,
+        0.5,
+        0.155
+      ]
+    },
+    {
+      "ossos": [
+        "barra_costas_1",
+        "barra_costas_2"
+      ],
+      "ponta": [
+        0,
+        0.5,
+        -0.164
+      ]
+    },
+    {
+      "ossos": [
+        "dupatta_E_1",
+        "dupatta_E_2",
+        "dupatta_E_3",
+        "dupatta_E_4"
+      ],
+      "ponta": [
+        0.1086,
+        0.7002,
+        0.1268
+      ]
+    },
+    {
+      "ossos": [
+        "dupatta_D_1",
+        "dupatta_D_2",
+        "dupatta_D_3",
+        "dupatta_D_4"
+      ],
+      "ponta": [
+        -0.1092,
+        0.7004,
+        0.1288
+      ]
+    }
+  ],
+  "colisores": [
+    {
+      "nome": "cabeca",
+      "osso": "cabeca",
+      "tipo": "elipse",
+      "c": [
+        0,
+        1.41,
+        0.005
+      ],
+      "r": [
+        0.134,
+        0.144,
+        0.126
+      ]
+    },
+    {
+      "nome": "pescoco",
+      "osso": "pescoco",
+      "tipo": "cone",
+      "a": [
+        0,
+        1.24,
+        0
+      ],
+      "b": [
+        0,
+        1.33,
+        0
+      ],
+      "ra": 0.056,
+      "rb": 0.048
+    },
+    {
+      "nome": "peito",
+      "osso": "peito",
+      "tipo": "elipse",
+      "c": [
+        0,
+        1.13,
+        0
+      ],
+      "r": [
+        0.169,
+        0.144,
+        0.119
+      ],
+      "tronco": true
+    },
+    {
+      "nome": "barriga",
+      "osso": "coluna2",
+      "tipo": "elipse",
+      "c": [
+        0,
+        1.03,
+        0
+      ],
+      "r": [
+        0.154,
+        0.134,
+        0.109
+      ],
+      "tronco": true
+    },
+    {
+      "nome": "cintura",
+      "osso": "coluna1",
+      "tipo": "elipse",
+      "c": [
+        0,
+        0.93,
+        0
+      ],
+      "r": [
+        0.159,
+        0.124,
+        0.112
+      ],
+      "tronco": true
+    },
+    {
+      "nome": "saia",
+      "osso": "quadril",
+      "tipo": "elipse",
+      "c": [
+        0,
+        0.8,
+        -0.005
+      ],
+      "r": [
+        0.2,
+        0.12,
+        0.14
+      ],
+      "tronco": true
+    },
+    {
+      "nome": "saia_baixo",
+      "osso": "quadril",
+      "tipo": "elipse",
+      "c": [
+        0,
+        0.66,
+        -0.005
+      ],
+      "r": [
+        0.22,
+        0.17,
+        0.15
+      ],
+      "tronco": true
+    },
+    {
+      "nome": "ombro_E",
+      "osso": "ombro_E",
+      "tipo": "elipse",
+      "c": [
+        0.135,
+        1.235,
+        -0.005
+      ],
+      "r": [
+        0.079,
+        0.069,
+        0.072
+      ]
+    },
+    {
+      "nome": "braco_E",
+      "osso": "braco_E",
+      "tipo": "cone",
+      "a": [
+        0.165,
+        1.245,
+        -0.005
+      ],
+      "b": [
+        0.345,
+        1.0939,
+        -0.005
+      ],
+      "ra": 0.066,
+      "rb": 0.059
+    },
+    {
+      "nome": "antebraco_E",
+      "osso": "antebraco_E",
+      "tipo": "cone",
+      "a": [
+        0.345,
+        1.0939,
+        -0.005
+      ],
+      "b": [
+        0.5097,
+        0.9557,
+        -0.005
+      ],
+      "ra": 0.047,
+      "rb": 0.04
+    },
+    {
+      "nome": "mao_E",
+      "osso": "mao_E",
+      "tipo": "elipse",
+      "c": [
+        0.5557,
+        0.9172,
+        -0.005
+      ],
+      "r": [
+        0.06,
+        0.062,
+        0.036
+      ],
+      "mao": true
+    },
+    {
+      "nome": "coxa_E",
+      "osso": "coxa_E",
+      "tipo": "cone",
+      "a": [
+        0.085,
+        0.8,
+        0
+      ],
+      "b": [
+        0.095,
+        0.45,
+        0.005
+      ],
+      "ra": 0.086,
+      "rb": 0.088
+    },
+    {
+      "nome": "canela_E",
+      "osso": "canela_E",
+      "tipo": "cone",
+      "a": [
+        0.095,
+        0.45,
+        0.005
+      ],
+      "b": [
+        0.1,
+        0.15,
+        0
+      ],
+      "ra": 0.088,
+      "rb": 0.058
+    },
+    {
+      "nome": "pe_E",
+      "osso": "pe_E",
+      "tipo": "elipse",
+      "c": [
+        0.1,
+        0.045,
+        0.035
+      ],
+      "r": [
+        0.058,
+        0.05,
+        0.108
+      ]
+    },
+    {
+      "nome": "ombro_D",
+      "osso": "ombro_D",
+      "tipo": "elipse",
+      "c": [
+        -0.135,
+        1.235,
+        -0.005
+      ],
+      "r": [
+        0.079,
+        0.069,
+        0.072
+      ]
+    },
+    {
+      "nome": "braco_D",
+      "osso": "braco_D",
+      "tipo": "cone",
+      "a": [
+        -0.165,
+        1.245,
+        -0.005
+      ],
+      "b": [
+        -0.345,
+        1.0939,
+        -0.005
+      ],
+      "ra": 0.066,
+      "rb": 0.059
+    },
+    {
+      "nome": "antebraco_D",
+      "osso": "antebraco_D",
+      "tipo": "cone",
+      "a": [
+        -0.345,
+        1.0939,
+        -0.005
+      ],
+      "b": [
+        -0.5097,
+        0.9557,
+        -0.005
+      ],
+      "ra": 0.047,
+      "rb": 0.04
+    },
+    {
+      "nome": "mao_D",
+      "osso": "mao_D",
+      "tipo": "elipse",
+      "c": [
+        -0.5557,
+        0.9172,
+        -0.005
+      ],
+      "r": [
+        0.06,
+        0.062,
+        0.036
+      ],
+      "mao": true
+    },
+    {
+      "nome": "coxa_D",
+      "osso": "coxa_D",
+      "tipo": "cone",
+      "a": [
+        -0.085,
+        0.8,
+        0
+      ],
+      "b": [
+        -0.095,
+        0.45,
+        0.005
+      ],
+      "ra": 0.086,
+      "rb": 0.088
+    },
+    {
+      "nome": "canela_D",
+      "osso": "canela_D",
+      "tipo": "cone",
+      "a": [
+        -0.095,
+        0.45,
+        0.005
+      ],
+      "b": [
+        -0.1,
+        0.15,
+        0
+      ],
+      "ra": 0.088,
+      "rb": 0.058
+    },
+    {
+      "nome": "pe_D",
+      "osso": "pe_D",
+      "tipo": "elipse",
+      "c": [
+        -0.1,
+        0.045,
+        0.035
+      ],
+      "r": [
+        0.058,
+        0.05,
+        0.108
+      ]
+    }
+  ],
+  "nuvem": {
+    "arquivo": "nuvem.ktx2",
+    "quadros": 16,
+    "lado": 4
+  }
+}

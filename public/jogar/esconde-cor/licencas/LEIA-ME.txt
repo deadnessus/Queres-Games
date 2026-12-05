@@ -1,0 +1,7 @@
+Esconde Cor: bibliotecas de terceiros que vão dentro do jogo
+
+- three.js 0.187.0 (motor 3D, com o carregador de glTF e o decodificador meshopt): licença MIT, em three.js-LICENSE.txt
+- meshoptimizer (decodificador das malhas comprimidas, dentro do three.js): licença MIT, em meshoptimizer-LICENSE.txt
+- Basis Universal (transcodificador das texturas KTX2, em assets/basis_transcoder-*): Licença Apache 2.0, em basis-universal-LICENSE.txt
+
+O boneco, as texturas e os movimentos são arte própria, feita pelo código da pasta arte/ do repositório.
