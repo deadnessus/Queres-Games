@@ -1,7 +1,7 @@
 ---
 titulo: "Os cards dos jogos ficaram mais curtos"
 resumo: "Cada jogo agora mostra uma frase curta. Para ler tudo, é só tocar na frase ou em ver mais."
-data: 2026-12-06T12:00:00-03:00
+data: 2026-12-06T11:40:00-03:00
 ---
 A lista de jogos ficou **mais fácil de ler**, principalmente no celular.
 
