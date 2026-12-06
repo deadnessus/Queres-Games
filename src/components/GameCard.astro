@@ -11,6 +11,9 @@ interface Props {
 const { jogo, sombra = 'var(--rosa)', lancamento } = Astro.props;
 const d = jogo.data;
 const jogavel = d.status === 'jogavel';
+// frase curta do card: o gênero do jogo (campo "genero", tirado da descrição), com a 1ª letra maiúscula.
+// A descrição inteira abre ao tocar na frase ("ver mais").
+const frase = d.genero ? d.genero.charAt(0).toUpperCase() + d.genero.slice(1) + '.' : '';
 ---
 <article class="card" style={`--sombra:${sombra}`} data-slug={jogo.id} data-ordem={d.ordem} data-lancamento={lancamento}>
   <div class="card-capa" style={`background:linear-gradient(160deg, ${d.cores[0]}, ${d.cores[1]})`}>
@@ -29,12 +32,21 @@ const jogavel = d.status === 'jogavel';
       {jogavel ? 'Jogável' : 'Em desenvolvimento'}
     </span>
     <h3>{d.titulo}</h3>
-    <p>{d.descricao}</p>
-    <div class="autores">
-      {d.autores.map((a) => <i style={`background:${devs[a].cor}`}></i>)}
-      <span>Por {creditos(d.autores)}</span>
+    {frase ? (
+      <details class="card-mais">
+        <summary><span class="card-frase">{frase}</span> <span class="ver-mais">ver mais</span><span class="ver-menos">ver menos</span></summary>
+        <p>{d.descricao}</p>
+      </details>
+    ) : (
+      <p>{d.descricao}</p>
+    )}
+    <div class="card-info">
+      <div class="autores">
+        {d.autores.map((a) => <i style={`background:${devs[a].cor}`}></i>)}
+        <span>Por {creditos(d.autores)}</span>
+      </div>
+      <span class="contagem" data-contagem={jogo.id} hidden>Jogado <b></b> vezes</span>
     </div>
-    <span class="contagem" data-contagem={jogo.id} hidden>Jogado <b></b> vezes</span>
     <div class="card-acoes">
       <a href={d.url} class="card-jogar" aria-label={`Jogar ${d.titulo}`}>Jogar →</a>
       {d.links.map((l) => <a href={l.url} class="card-link" target="_blank" rel="noopener">{l.rotulo}</a>)}

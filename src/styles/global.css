@@ -102,6 +102,16 @@ h2.titulo-secao { font-size: 22px; color: var(--amarelo); margin-bottom: 12px; }
 .autores i { width: 14px; height: 14px; display: block; }
 .autores i + i { margin-left: -4px; }
 .contagem { font-size: 14px; font-weight: 700; color: var(--texto-fraco); }
+.card-info { display: flex; flex-direction: column; gap: 6px; }
+/* frase curta + "ver mais": a descrição inteira abre ao tocar (src/components/GameCard.astro) */
+.card-mais summary { list-style: none; cursor: pointer; color: var(--texto-suave); }
+.card-mais summary::-webkit-details-marker { display: none; }
+.card-mais .ver-mais, .card-mais .ver-menos { font-weight: 800; font-size: 14px; color: var(--ciano); text-decoration: underline; text-underline-offset: 3px; white-space: nowrap; }
+.card-mais .ver-menos, .card-mais[open] .ver-mais { display: none; }
+.card-mais[open] .ver-menos { display: inline; }
+.card-mais[open] .card-frase { color: #ffffff; font-weight: 700; }
+.card-mais p { margin-top: 8px; }
+.card-mais summary:focus-visible { outline: 3px solid var(--amarelo); outline-offset: 3px; }
 .contagem b { font-weight: 800; color: var(--texto); }
 .card-acoes { margin-top: auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0 24px; }
 .card-jogar { font-weight: 800; color: var(--amarelo); padding: 10px 0; }
