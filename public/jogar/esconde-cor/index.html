@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Esconde Cor</title>
-  <script type="module" crossorigin src="./assets/index-RVAJekKD.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-CQFNFQNa.css">
+  <script type="module" crossorigin src="./assets/index-CptCFZMj.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CY8iDD1c.css">
 </head>
 <body>
 <main id="app">
@@ -27,7 +27,11 @@
     </div>
     <div id="base">
       <label id="forca-linha">Força <span>fino</span><input id="forca" type="range" min="0" max="1" step="0.05" value="0.5"><span>nuvem</span></label>
-      <div id="potes" role="group" aria-label="Potes de pó"></div>
+      <button id="thali" type="button" title="Thali: a mistura. Segure para esvaziar (Backspace)">
+        <span id="thali-cor" aria-hidden="true"></span>
+        <span id="thali-textos"><span id="thali-nome"></span><span id="thali-linha"><span id="thali-vagas" aria-hidden="true"></span><span id="thali-receita"></span></span></span>
+      </button>
+      <div id="potes" role="group" aria-label="Potes de pó: toque põe 1 pitada no thali, dois toques põem só aquele pote"></div>
     </div>
   </nav>
 </main>
