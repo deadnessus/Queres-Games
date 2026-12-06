@@ -1,0 +1,11 @@
+---
+titulo: "Esconde Cor"
+descricao: "Um boneco de pano 3D para pintar com o pó colorido do Holi, a festa das cores da Índia. Escolha um dos 8 potes, jogue um balão no corpo todo ou um punhado onde tocar, misture as cores, gire o boneco e troque de pose. Por enquanto é o ateliê de pintura; o esconde-esconde vem depois."
+genero: "pintura com pó colorido em 3D"
+status: em-desenvolvimento
+autores: [jojo, bento, pai]
+ordem: 20
+capa: /capas/esconde-cor.webp
+cores: ['#f0a500', '#e0447a']
+url: /jogar/esconde-cor/
+---
