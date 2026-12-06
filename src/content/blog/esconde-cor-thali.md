@@ -23,3 +23,7 @@ No computador, as teclas de 1 a 8 põem pitadas, Shift com a tecla dá a cor pur
 ## O que vem a seguir
 
 Estamos começando as próximas ferramentas: o pichkari (a pistola de água do Holi), o carimbo e o botão de desfazer.
+
+## Atualização de 6 de dezembro
+
+O pichkari, o carimbo e o botão de desfazer já chegaram. Veja em [Esconde Cor: chegaram o pichkari, o carimbo e o botão de desfazer](/blog/esconde-cor-pichkari-carimbo/).

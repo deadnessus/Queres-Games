@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Esconde Cor</title>
-  <script type="module" crossorigin src="./assets/index-CptCFZMj.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-CY8iDD1c.css">
+  <script type="module" crossorigin src="./assets/index-BPAB8zfR.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-B5JlBwZu.css">
 </head>
 <body>
 <main id="app">
@@ -18,11 +18,14 @@
     <div id="ferramentas" role="group" aria-label="Ferramentas">
       <button id="btn-balao" type="button" title="Balão: pinta o corpo todo (B)">Balão</button>
       <button id="btn-punhado" type="button" aria-pressed="true" title="Punhado: toque no boneco (Z)">Punhado</button>
+      <button id="btn-pichkari" type="button" aria-pressed="false" title="Pichkari: arraste o dedo no boneco (X)">Pichkari</button>
+      <button id="btn-carimbo" type="button" aria-pressed="false" title="Carimbo: toque no boneco; toque de novo aqui para trocar o desenho (C)"><canvas id="carimbo-desenho" width="44" height="44" aria-hidden="true"></canvas><span class="rotulo">Carimbo: <span id="carimbo-padrao">folhas</span></span></button>
     </div>
     <div id="acoes" role="group" aria-label="Ações">
       <button id="btn-olhar" type="button" aria-pressed="false" title="Olhar de pegador (V)">Olhar de pegador</button>
       <button id="btn-poses" type="button" aria-expanded="false" aria-controls="lista-poses" title="Poses (Q)">Poses</button>
       <div id="lista-poses" role="group" aria-label="Poses" hidden></div>
+      <button id="btn-desfazer" type="button" aria-disabled="true" title="Desfazer o último passo, até 3 vezes (Ctrl + Z)">Desfazer</button>
       <button id="btn-banho" type="button" title="Banho: tira todo o pó">Banho</button>
     </div>
     <div id="base">
