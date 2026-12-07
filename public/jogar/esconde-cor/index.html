@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Esconde Cor</title>
-  <script type="module" crossorigin src="./assets/index-BPAB8zfR.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-B5JlBwZu.css">
+  <script type="module" crossorigin src="./assets/index-BMizmvV1.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-Dr7n5w0c.css">
 </head>
 <body>
 <main id="app">
@@ -24,9 +24,14 @@
     <div id="acoes" role="group" aria-label="Ações">
       <button id="btn-olhar" type="button" aria-pressed="false" title="Olhar de pegador (V)">Olhar de pegador</button>
       <button id="btn-poses" type="button" aria-expanded="false" aria-controls="lista-poses" title="Poses (Q)">Poses</button>
-      <div id="lista-poses" role="group" aria-label="Poses" hidden></div>
+      <button id="btn-ajustar" type="button" aria-expanded="false" aria-controls="painel-ajustes" title="Ajustar a pose: girar, inclinar, abaixar e os braços">Ajustar</button>
       <button id="btn-desfazer" type="button" aria-disabled="true" title="Desfazer o último passo, até 3 vezes (Ctrl + Z)">Desfazer</button>
       <button id="btn-banho" type="button" title="Banho: tira todo o pó">Banho</button>
+      <button id="btn-amostra" type="button" aria-expanded="false" aria-controls="lista-amostras" title="Amostra do parque atrás do boneco (A)">Amostra</button>
+      <button id="btn-desafio" type="button" title="Desafio: 40 s para esconder o boneco na grama ou na madeira (D)"><span id="desafio-texto" role="timer">Desafio</span><span id="desafio-barra" aria-hidden="true" hidden><i></i></span></button>
+      <button id="btn-pronto" type="button" title="Pronto! O pegador olha de longe e dá a nota (P)">Pronto!</button>
+      <div id="lista-poses" class="lista" role="group" aria-label="Poses" hidden></div>
+      <div id="lista-amostras" class="lista" role="group" aria-label="Amostras do parque" hidden></div>
     </div>
     <div id="base">
       <label id="forca-linha">Força <span>fino</span><input id="forca" type="range" min="0" max="1" step="0.05" value="0.5"><span>nuvem</span></label>
@@ -36,7 +41,38 @@
       </button>
       <div id="potes" role="group" aria-label="Potes de pó: toque põe 1 pitada no thali, dois toques põem só aquele pote"></div>
     </div>
+    <div id="painel-ajustes" role="group" aria-label="Ajustar a pose" hidden>
+      <label class="ajuste"><span>Girar</span><input id="ajuste-girar" type="range" min="-180" max="180" step="15" value="0"></label>
+      <label class="ajuste"><span>Inclinar</span><input id="ajuste-inclinar" type="range" min="-30" max="30" step="5" value="0"></label>
+      <label class="ajuste"><span>Abaixar</span><input id="ajuste-abaixar" type="range" min="0" max="1" step="0.1" value="0"><span id="abaixar-nao" hidden>Nesta pose, não abaixa</span></label>
+      <div id="ajustes-botoes">
+        <button id="btn-braco-esquerda" class="braco" type="button" title="O braço da esquerda: da pose, aberto ou para cima"></button>
+        <button id="btn-ajustes-normal" type="button" title="Tudo volta ao normal: o giro, a inclinação, a altura e os braços">Voltar ao normal</button>
+        <button id="btn-braco-direita" class="braco" type="button" title="O braço da direita: da pose, aberto ou para cima"></button>
+      </div>
+    </div>
   </nav>
+  <div id="nota-fundo" hidden>
+    <section id="nota" role="dialog" aria-modal="true" aria-labelledby="nota-titulo" aria-describedby="nota-texto">
+      <div id="nota-cabeca">
+        <p id="nota-estrelas"><span id="nota-desenho" aria-hidden="true"></span><span id="nota-numero"></span></p>
+        <h2 id="nota-titulo"></h2>
+      </div>
+      <figure id="nota-figura">
+        <canvas id="nota-foto" width="160" height="90" role="img" aria-label="O boneco visto de longe, do olhar de pegador"></canvas>
+        <figcaption>O que o pegador vê, de longe</figcaption>
+      </figure>
+      <p id="nota-texto"></p>
+      <p id="nota-desafio" hidden></p>
+      <div id="nota-dica"></div>
+      <div id="nota-botoes">
+        <button id="btn-desafio-comecar" type="button" hidden>Começar!</button>
+        <button id="btn-desafio-de-novo" type="button" hidden>De novo</button>
+        <button id="btn-nota-ok" type="button">Continuar</button>
+        <button id="btn-desafio-agora-nao" type="button" hidden>Agora não</button>
+      </div>
+    </section>
+  </div>
 </main>
 </body>
 </html>

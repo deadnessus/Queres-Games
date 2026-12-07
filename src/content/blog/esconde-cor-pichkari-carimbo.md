@@ -22,3 +22,7 @@ No computador, a tecla X escolhe o pichkari e a C, o carimbo (C de novo troca o 
 ## O que vem a seguir
 
 Agora vamos fazer as placas de amostra, pedaços do cenário para comparar com a cor do boneco, e um medidor de camuflagem, que mostra o quanto o boneco some no fundo.
+
+## Atualização de 7 de dezembro
+
+As placas de amostra, a nota de camuflagem no Pronto!, o desafio de 40 segundos e as 8 poses já chegaram. Veja em [Esconde Cor: amostras do parque, nota de camuflagem e o desafio de 40 segundos](/blog/esconde-cor-amostras-desafio/).
