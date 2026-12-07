@@ -1,6 +1,7 @@
 ---
 import type { CollectionEntry } from 'astro:content';
 import { devs, creditos } from '../data/devs';
+import { destaqueAtivo } from '../data/destaque';
 
 interface Props {
   jogo: CollectionEntry<'jogos'>;
@@ -11,13 +12,16 @@ interface Props {
 const { jogo, sombra = 'var(--rosa)', lancamento } = Astro.props;
 const d = jogo.data;
 const jogavel = d.status === 'jogavel';
+// destaque temporário (src/data/destaque.ts): a etiqueta vale até a data; o OrdemJogos esconde depois, mesmo com a página antiga
+const emTeste = destaqueAtivo(jogo);
 // frase curta do card: o gênero do jogo (campo "genero", tirado da descrição), com a 1ª letra maiúscula.
 // A descrição inteira abre ao tocar na frase ("ver mais").
 const frase = d.genero ? d.genero.charAt(0).toUpperCase() + d.genero.slice(1) + '.' : '';
 ---
-<article class="card" style={`--sombra:${sombra}`} data-slug={jogo.id} data-ordem={d.ordem} data-lancamento={lancamento}>
+<article class="card" style={`--sombra:${sombra}`} data-slug={jogo.id} data-ordem={d.ordem} data-lancamento={lancamento} data-destaque-ate={d.destaque_ate?.toISOString()}>
   <div class="card-capa" style={`background:linear-gradient(160deg, ${d.cores[0]}, ${d.cores[1]})`}>
     <div class="card-etiquetas">
+      <span class="etiqueta etiqueta-teste" hidden={!emTeste}>Ajude a testar</span>
       <span class="etiqueta etiqueta-top" hidden>★ Mais jogado</span>
       <span class="etiqueta etiqueta-novo" hidden>Novo!</span>
     </div>
