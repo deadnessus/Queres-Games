@@ -24,3 +24,7 @@ No computador, a tecla A troca a amostra, P é o Pronto!, D é o desafio e Q tro
 ## O que vem a seguir
 
 Agora vamos testar com crianças de verdade, cada uma no seu celular, para ver se dá para entender os controles sozinho e se a câmera atrapalha. O jogo vai avisar ao site alguns acontecimentos, como a primeira pintura e o fim do desafio, sem nenhum dado de quem joga.
+
+## Atualização de 7 de dezembro
+
+O jogo já avisa ao site esses acontecimentos, sem saber quem joga. Veja o que é contado em [Esconde Cor: o jogo agora conta o que funciona, sem saber quem joga](/blog/esconde-cor-o-que-funciona/).
