@@ -13,6 +13,9 @@ const jogos = defineCollection({
     autores: z.array(z.enum(['jojo', 'bento', 'pai'])),
     ordem: z.number(),
     destaque: z.boolean().default(false),
+    // destaque TEMPORÁRIO: até esse instante o jogo é o destaque da página inicial e o 1º dos cards, por cima do "mais jogado".
+    // Passou da data, volta sozinho ao normal (sem precisar publicar de novo). Veja src/data/destaque.ts
+    destaque_ate: z.coerce.date().optional(),
     // dia em que o jogo chegou ao site (para a etiqueta NOVO). Sem isso, vale a data do 1º post do blog com "jogo: <slug>"
     lancamento: z.coerce.date().optional(),
     // caminho da imagem de capa dentro de /public (ex.: /capas/heroi.webp)

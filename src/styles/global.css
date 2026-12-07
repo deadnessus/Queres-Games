@@ -179,4 +179,5 @@ h2.titulo-secao { font-size: 22px; color: var(--amarelo); margin-bottom: 12px; }
 .etiqueta[hidden] { display: none; }
 .etiqueta-top { background: var(--amarelo); }
 .etiqueta-novo { background: var(--rosa); color: #ffffff; }
+.etiqueta-teste { background: var(--ciano); }
 .post-jogar { margin-top: 32px; }

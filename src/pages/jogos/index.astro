@@ -4,9 +4,11 @@ import Base from '../../layouts/Base.astro';
 import GameCard from '../../components/GameCard.astro';
 import OrdemJogos from '../../components/OrdemJogos.astro';
 import { lancamentos } from '../../data/lancamentos';
+import { ordemDosCards } from '../../data/destaque';
 import { absoluto, jsonLdJogo } from '../../data/seo';
 
 const jogos = (await getCollection('jogos')).sort((a, b) => a.data.ordem - b.data.ordem);
+const cards = ordemDosCards(jogos);
 const sombras = ['var(--rosa)', 'var(--amarelo)', 'var(--ciano)'];
 const datas = await lancamentos();
 const jsonld = {
@@ -24,7 +26,7 @@ const jsonld = {
     </header>
     <section class="secao" style="padding-top:0">
       <div class="grade">
-        {jogos.map((j, i) => <GameCard jogo={j} sombra={sombras[i % sombras.length]} lancamento={datas[j.id]} />)}
+        {cards.map((j, i) => <GameCard jogo={j} sombra={sombras[i % sombras.length]} lancamento={datas[j.id]} />)}
       </div>
     </section>
   </div>

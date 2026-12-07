@@ -2,6 +2,9 @@
 // Reordena os cards de jogos pelos mais jogados (/api/ranking-jogos), mostra as etiquetas "Mais jogado" e "Novo!"
 // e, na página inicial, troca o DESTAQUE pelo jogo mais jogado. Sem resposta da API (sem internet, sem banco,
 // erro), fica tudo como no HTML: ordem fixa do campo "ordem" e o destaque marcado no card.
+// Destaque TEMPORÁRIO (card com data-destaque-ate, campo "destaque_ate" do jogo; src/data/destaque.ts): enquanto a data
+// não passa, esse jogo fica em 1º nos cards e no DESTAQUE ("★ AJUDE A TESTAR"), por cima do mais jogado. Passou da data,
+// o navegador volta ao normal sozinho, mesmo que a página tenha sido gerada antes.
 // Para não "pular" a tela a cada visita, a última ordem recebida fica guardada no navegador (só uma lista de nomes
 // de jogos) e é aplicada na hora; a nova chega logo depois.
 ---
@@ -10,10 +13,25 @@
     var DIAS_NOVO = 7;
     var CHAVE = 'qg-ranking-jogos';
     var SOMBRAS = ['var(--rosa)', 'var(--amarelo)', 'var(--ciano)'];
+    var ROTULO_TESTE = '★ AJUDE A TESTAR';
     var grade = document.querySelector('.grade');
     if (!grade) return;
 
     function cards() { return Array.prototype.slice.call(grade.querySelectorAll('.card[data-slug]')); }
+
+    // destaque temporário: slug do jogo cuja data ainda não passou (vazio se nenhum) e se algum já venceu
+    var TEMP = '', VENCIDO = false;
+    try {
+      cards().forEach(function (c) {
+        var t = Date.parse(c.getAttribute('data-destaque-ate') || '');
+        if (!t) return;
+        if (t > Date.now()) { if (!TEMP) TEMP = c.getAttribute('data-slug'); } else { VENCIDO = true; }
+      });
+      cards().forEach(function (c) {
+        var e = c.querySelector('.etiqueta-teste');
+        if (e) e.hidden = c.getAttribute('data-slug') !== TEMP;
+      });
+    } catch (e) {}
 
     // etiqueta "Novo!": jogo que chegou ao site há até 7 dias (data do card ou do 1º post do blog)
     try {
@@ -29,6 +47,7 @@
       if (!r || !Array.isArray(r.ordem)) return;
       var pos = {};
       r.ordem.forEach(function (s, i) { pos[s] = i; });
+      if (TEMP) pos[TEMP] = -1;
       var top = {};
       (r.mais_jogados || []).forEach(function (s) { top[s] = true; });
       var lista = cards().sort(function (a, b) {
@@ -42,18 +61,19 @@
         var e = c.querySelector('.etiqueta-top');
         if (e) e.hidden = !top[c.getAttribute('data-slug')];
       });
-      trocarDestaque(r.ordem[0]);
+      if (TEMP) trocarDestaque(TEMP, ROTULO_TESTE);
+      else trocarDestaque(r.ordem[0], '★ MAIS JOGADO');
     }
 
-    // página inicial: o destaque passa a ser o 1º da lista (o mais jogado)
-    function trocarDestaque(slug) {
+    // página inicial: o destaque passa a ser o 1º da lista (o mais jogado) ou o destaque temporário
+    function trocarDestaque(slug, textoRotulo) {
       var caixa = document.getElementById('destaque');
       var fonte = document.getElementById('jogos-destaque');
       if (!caixa || !fonte || !slug) return;
       var dados; try { dados = JSON.parse(fonte.textContent)[slug]; } catch (e) { return; }
       if (!dados) return;
       var rotulo = document.getElementById('destaque-rotulo');
-      if (rotulo) rotulo.textContent = '★ MAIS JOGADO';
+      if (rotulo) rotulo.textContent = textoRotulo;
       if (caixa.getAttribute('data-slug') === slug) return;
       caixa.setAttribute('data-slug', slug);
       var link = caixa.querySelector('a.janela');
@@ -71,6 +91,16 @@
       }
     }
 
+    // 0) o destaque temporário já venceu (página gerada antes da data): volta à ordem fixa e ao destaque normal,
+    //    sem esperar o ranking (que, se chegar, reordena por cima)
+    if (VENCIDO && !TEMP) {
+      try {
+        cards().sort(function (a, b) { return Number(a.getAttribute('data-ordem')) - Number(b.getAttribute('data-ordem')); })
+          .forEach(function (c, i) { grade.appendChild(c); c.style.setProperty('--sombra', SOMBRAS[i % SOMBRAS.length]); });
+        var caixa0 = document.getElementById('destaque');
+        if (caixa0) trocarDestaque(caixa0.getAttribute('data-padrao'), 'DESTAQUE');
+      } catch (e) {}
+    }
     // 1) a última ordem guardada neste navegador, na hora (evita a tela "pular")
     try { aplicar(JSON.parse(localStorage.getItem(CHAVE) || 'null')); } catch (e) {}
     // 2) a ordem de agora

@@ -5,6 +5,8 @@ genero: "pintura com pó colorido em 3D"
 status: em-desenvolvimento
 autores: [jojo, bento, pai]
 ordem: 20
+# destaque da semana (07 a 13/12/2026) para ajudar nos testes; vence sozinho no fim do domingo 13/12 (Brasília)
+destaque_ate: 2026-12-13T23:59:59-03:00
 capa: /capas/esconde-cor.webp
 cores: ['#f0a500', '#e0447a']
 url: /jogar/esconde-cor/
