@@ -1,6 +1,6 @@
 ---
 titulo: "Esconde Cor"
-descricao: "Um boneco de pano 3D para pintar com o pó colorido do Holi, a festa das cores da Índia. Misture até 2 dos 8 potes no thali, o prato de misturar, e pinte com um balão, um punhado, o jato do pichkari ou um carimbo de folhas, grama, madeira ou listras. Errou? Dá para desfazer. Gire o boneco e troque de pose. Por enquanto é o ateliê de pintura; o esconde-esconde vem depois."
+descricao: "Um boneco de pano 3D para pintar com o pó colorido do Holi, a festa das cores da Índia. Misture até 2 dos 8 potes no thali, o prato de misturar, e pinte com um balão, um punhado, o jato do pichkari ou um carimbo de folhas, grama, madeira ou listras. Errou? Dá para desfazer. Ponha uma amostra do parque atrás do boneco e toque em Pronto!: o pegador olha de longe e dá uma nota de camuflagem. Tem o desafio de 40 segundos, 8 poses e um painel para ajustar o giro, a inclinação e os braços. Por enquanto é o ateliê de pintura; o esconde-esconde vem depois."
 genero: "pintura com pó colorido em 3D"
 status: em-desenvolvimento
 autores: [jojo, bento, pai]
