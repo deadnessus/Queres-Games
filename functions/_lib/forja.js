@@ -14,7 +14,7 @@ export { json };
 // Para trocar: gere o hash novo com  node -e "..."  (ver docs no repositório Dice-Forge) ou cadastre a variável
 // FORJA_SENHA (texto ou segredo) no Cloudflare Pages, que passa a valer no lugar desta.
 const SENHA_SAL = 'forja-amigos-2026-12';
-const SENHA_HASH = ''; // preenchido quando o dono passar a senha
+const SENHA_HASH = 'e64d35c9e0295a3c723dc2f70244507aac8642e5fcf906f98e3ed8924d4e33fe';
 
 export const normalizarSenha = (s) => String(s ?? '').trim().toLowerCase();
 
