@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Esconde Cor</title>
-  <script type="module" crossorigin src="./assets/index-C1BfRLzU.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-Dr7n5w0c.css">
+  <script type="module" crossorigin src="./assets/index-BlnOC0SM.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-BnRM4OnT.css">
 </head>
 <body>
 <main id="app">
@@ -22,6 +22,7 @@
       <button id="btn-carimbo" type="button" aria-pressed="false" title="Carimbo: toque no boneco; toque de novo aqui para trocar o desenho (C)"><canvas id="carimbo-desenho" width="44" height="44" aria-hidden="true"></canvas><span class="rotulo">Carimbo: <span id="carimbo-padrao">folhas</span></span></button>
     </div>
     <div id="acoes" role="group" aria-label="Ações">
+      <button id="btn-andar" type="button" title="Andar pelo parque (Tab)" hidden>Andar</button>
       <button id="btn-olhar" type="button" aria-pressed="false" title="Olhar de pegador (V)">Olhar de pegador</button>
       <button id="btn-poses" type="button" aria-expanded="false" aria-controls="lista-poses" title="Poses (Q)">Poses</button>
       <button id="btn-ajustar" type="button" aria-expanded="false" aria-controls="painel-ajustes" title="Ajustar a pose: girar, inclinar, abaixar e os braços">Ajustar</button>
@@ -52,6 +53,29 @@
       </div>
     </div>
   </nav>
+  <div id="andar" hidden>
+    <div id="joystick" aria-hidden="true"><i></i></div>
+    <button id="btn-mapa" type="button" aria-expanded="false" aria-controls="mapa-fundo" title="Mapa do parque (M)">Mapa</button>
+    <div id="andar-botoes" role="group" aria-label="Andar">
+      <button id="btn-contexto" type="button" hidden></button>
+      <button id="btn-pular" type="button" title="Pular (Espaço)">Pular</button>
+      <button id="btn-pintar" type="button" title="Pintar o boneco (Tab)">Pintar</button>
+    </div>
+  </div>
+  <div id="mapa-fundo" hidden>
+    <section id="mapa" role="dialog" aria-modal="true" aria-labelledby="mapa-titulo" aria-describedby="mapa-dica">
+      <div id="mapa-lado">
+        <h2 id="mapa-titulo">Mapa do parque</h2>
+        <p id="mapa-dica">Toque numa zona para ir até lá</p>
+        <button id="btn-mapa-fechar" type="button" title="Fechar o mapa (Esc)">Fechar</button>
+      </div>
+      <div id="mapa-desenho">
+        <canvas id="mapa-tela" aria-hidden="true"></canvas>
+        <div id="mapa-zonas" role="group" aria-label="Zonas do parque"></div>
+        <div id="mapa-boneco" aria-hidden="true"><i></i></div>
+      </div>
+    </section>
+  </div>
   <div id="nota-fundo" hidden>
     <section id="nota" role="dialog" aria-modal="true" aria-labelledby="nota-titulo" aria-describedby="nota-texto">
       <div id="nota-cabeca">
