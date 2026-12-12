@@ -1,19 +1,19 @@
 // Desenho da partida no canvas. O campo do jogo é 360 x 640; em celulares compridos a tela mostra
 // também um pedaço acima e abaixo dele (o cenário cobre essa sobra e o painel sobe para o topo).
-import * as L from './logica.js?v=11';
-import { INIMIGOS, COMBO, CHEFES } from './dados.js?v=11';
-import { TIPOS, desenharInimigo, desenharJogador, desenharOutraNave, resolucao, CORES_NAVE } from './naves.js?v=11';
-import { desenharChefe, desenharBarraDoChefe } from './desenho-chefes.js?v=11';
-import { desenharEfeitos, deslocamentoDoTremor, CORES_CAPSULA } from './efeitos.js?v=11';
-import { CENARIOS, desenharCenario, TOPO, BASE } from './cenario.js?v=11';
-import { capsulaPorId } from './capsulas.js?v=11';
+import * as L from './logica.js?v=14';
+import { INIMIGOS, COMBO, CHEFES } from './dados.js?v=14';
+import { TIPOS, desenharInimigo, desenharJogador, desenharOutraNave, resolucao, CORES_NAVE } from './naves.js?v=14';
+import { desenharChefe, desenharBarraDoChefe } from './desenho-chefes.js?v=14';
+import { desenharEfeitos, deslocamentoDoTremor, CORES_CAPSULA } from './efeitos.js?v=14';
+import { CENARIOS, desenharCenario, TOPO, BASE } from './cenario.js?v=14';
+import { capsulaPorId } from './capsulas.js?v=14';
 
 const TAU = Math.PI * 2;
 const ESCURO = '#02030c';
 const FONTE = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
 // Nível de qualidade (qualidade.js): main.js troca quando o celular pede menos enfeites.
-let Q = { brilhoPainel: true, halos: true, cenario: 'completo' };
+let Q = { brilhoPainel: true, halos: true, cenario: 'completo', auras: true };
 export function definirQualidade(nivel) {
   Q = nivel;
 }
@@ -297,7 +297,7 @@ function desenharTiroInimigo(g, s, x, y, t) {
 
 /* ---------- inimigos: avisos, escudo, raio ---------- */
 
-const COR_AVISO = { reto: '#9dff3c', duplo: '#ff6070', ferrao: '#d4ff3c', bomba: '#ffb02e', teia: '#f0f0ff', raio: '#ff3b3b', leque: '#ffe9c8', guiado: '#ff5fd2' };
+export const COR_AVISO = { reto: '#9dff3c', duplo: '#ff6070', ferrao: '#d4ff3c', bomba: '#ffb02e', teia: '#f0f0ff', raio: '#ff3b3b', leque: '#ffe9c8', guiado: '#ff5fd2' };
 
 // Antes de atacar, a nave avisa: um brilho cresce embaixo dela (e a sentinela mostra a linha do raio).
 function desenharAviso(g, n, x, y, tiro, t) {
@@ -367,6 +367,26 @@ function desenharEscudoInimigo(g, x, y, t) {
   g.restore();
 }
 
+// Brilho em volta de cada inimigo, na cor dele (uma imagem pronta por cor: desenhar é barato).
+const auras = new Map();
+function aura(cor) {
+  let c = auras.get(cor);
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const gc = c.getContext('2d');
+    const gr = gc.createRadialGradient(32, 32, 0, 32, 32, 32);
+    gr.addColorStop(0, rgba(cor, 0.6));
+    gr.addColorStop(0.45, rgba(cor, 0.24));
+    gr.addColorStop(1, rgba(cor, 0));
+    gc.fillStyle = gr;
+    gc.fillRect(0, 0, 64, 64);
+    auras.set(cor, c);
+  }
+  return c;
+}
+
 function desenharInimigos(g, p, t, alfa, vista) {
   const bonus = p.onda.especie === 'bonus';
   for (const n of p.naves) {
@@ -384,6 +404,15 @@ function desenharInimigos(g, p, t, alfa, vista) {
     }
     if (a && a.fase === 'aviso') desenharAviso(g, n, x, y, tiro, t);
     if (a && a.fase === 'raio') desenharRaio(g, a.x, y + 18, t, vista);
+    if (Q.auras) {
+      // brilho pulsando em volta do inimigo (mais forte e vermelho quando está furioso)
+      const r = n.filhote ? 20 : 38;
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      g.globalAlpha = 0.5 + 0.2 * Math.sin(t * 3 + n.i * 1.7);
+      g.drawImage(aura(n.furia ? '#ff3b3b' : TIPOS[n.tipo].cor), x - r, y - r, r * 2, r * 2);
+      g.restore();
+    }
     g.save();
     g.translate(x, y);
     g.rotate(n.inclina);
@@ -391,6 +420,14 @@ function desenharInimigos(g, p, t, alfa, vista) {
     desenharInimigo(g, n.tipo, Math.floor(t * (n.furia ? 9 : 5) + n.i) % 2, n.filhote ? 0.55 : 1, variante);
     g.restore();
     if (n.escudo) desenharEscudoInimigo(g, x, y, t);
+  }
+}
+
+// No 3D, os monstros e o brilho do aviso de ataque são da camada 3D: aqui fica só o raio da sentinela.
+function desenharAvisos(g, p, t, alfa, vista) {
+  for (const n of p.naves) {
+    const a = n.ataque;
+    if (n.vivo && a && a.fase === 'raio') desenharRaio(g, a.x, L.entre(n.ya, n.y, alfa) + 18, t, vista);
   }
 }
 
@@ -847,10 +884,20 @@ function desenharPlacarDoEsquadrao(g, p, vista) {
 /* ---------- partida inteira ---------- */
 
 // `alfa` (0 a 1): quanto do próximo passo já passou. O desenho fica entre o passo anterior e o atual (L.entre).
-export function desenharPartida(g, p, ef, t, vista = VISTA_PADRAO, alfa = 1) {
-  pintarFundoDaOnda(g, t, vista, p.fase);
+// `por3d` (Teste 3D, etapa A do plano 3D): o cenário, os monstros e a nave do jogador são desenhados pela camada 3D,
+// atrás deste canvas; aqui ficam os tiros, os efeitos, os avisos de ataque e o painel, por cima. `tremor`: o mesmo
+// deslocamento da tela que a camada 3D usou neste quadro.
+export function desenharPartida(g, p, ef, t, vista = VISTA_PADRAO, alfa = 1, { por3d = false, tremor = null } = {}) {
+  if (por3d) {
+    g.save();
+    g.setTransform(1, 0, 0, 1, 0, 0);
+    g.clearRect(0, 0, g.canvas.width, g.canvas.height);
+    g.restore();
+  } else {
+    pintarFundoDaOnda(g, t, vista, p.fase);
+  }
 
-  const tr = deslocamentoDoTremor(ef);
+  const tr = tremor || deslocamentoDoTremor(ef);
   g.save();
   if (vista.ex > 0.5) {
     // em tela larga, nada do jogo aparece fora do campo
@@ -862,7 +909,8 @@ export function desenharPartida(g, p, ef, t, vista = VISTA_PADRAO, alfa = 1) {
 
   const entre = (o) => [L.entre(o.xa, o.x, alfa), L.entre(o.ya, o.y, alfa)];
   desenharChefe(g, p, t, alfa, vista, resolucao(), Q.halos);
-  desenharInimigos(g, p, t, alfa, vista);
+  if (por3d) desenharAvisos(g, p, t, alfa, vista);
+  else desenharInimigos(g, p, t, alfa, vista);
   for (const c of p.capsulas) desenharCapsula(g, c, ...entre(c), t);
   for (const m of p.meteoros) desenharMeteoro(g, m, ...entre(m), t);
   for (const s of p.disparos) desenharTiroInimigo(g, s, ...entre(s), t);
@@ -873,7 +921,7 @@ export function desenharPartida(g, p, ef, t, vista = VISTA_PADRAO, alfa = 1) {
   // nave do jogador (pisca quando está invulnerável; no esquadrão, caída, fica só a cápsula de resgate)
   const jx = L.entre(p.jxAntes, p.jx, alfa);
   if (!p.caido && !(p.invulneravel > 0 && Math.floor(p.invulneravel * 14) % 2 === 0)) {
-    desenharJogador(g, jx, L.Y_JOGADOR, t, p.vx);
+    if (!por3d) desenharJogador(g, jx, L.Y_JOGADOR, t, p.vx);
     if (p.poderes.teia > 0) desenharTeiaNaNave(g, jx, L.Y_JOGADOR, p.poderes.teia);
   }
   if (p.poderes.escudo && !p.caido) desenharEscudoJogador(g, jx, L.Y_JOGADOR, t);

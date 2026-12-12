@@ -8,11 +8,12 @@
 //   brilhoPainel: brilho nos números do painel
 //   halos: brilho em volta dos tiros
 //   cenario: 'completo' (com naves e combates ao fundo), 'simples' (céu, névoa e estrelas) ou 'minimo' (céu e estrelas)
+//   auras: brilho pulsando em volta de cada inimigo (o enfeite mais caro: sai primeiro)
 export const NIVEIS = [
-  { densidade: 2, particulas: 1, brilhoPainel: true, halos: true, cenario: 'completo' },
-  { densidade: 1.5, particulas: 0.6, brilhoPainel: false, halos: true, cenario: 'completo' },
-  { densidade: 1.25, particulas: 0.4, brilhoPainel: false, halos: false, cenario: 'simples' },
-  { densidade: 1, particulas: 0.25, brilhoPainel: false, halos: false, cenario: 'minimo' },
+  { densidade: 2, particulas: 1, brilhoPainel: true, halos: true, cenario: 'completo', auras: true },
+  { densidade: 1.5, particulas: 0.6, brilhoPainel: false, halos: true, cenario: 'completo', auras: false },
+  { densidade: 1.25, particulas: 0.4, brilhoPainel: false, halos: false, cenario: 'simples', auras: false },
+  { densidade: 1, particulas: 0.25, brilhoPainel: false, halos: false, cenario: 'minimo', auras: false },
 ];
 
 export const QPS_MINIMO = 50; // quadros por segundo

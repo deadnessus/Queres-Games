@@ -1,9 +1,9 @@
 {
-  "commit": "7bc46c1",
-  "data_do_commit": "2026-11-21T13:33:44+00:00",
+  "commit": "0cf0568",
+  "data_do_commit": "2026-12-12T22:47:55+00:00",
   "branch": "main",
   "origem": "deadnessus/Megamania",
-  "gravado_em": "2026-11-21T13:34:03.533Z",
+  "gravado_em": "2026-12-12T22:48:03.159Z",
   "eventos": [
     "partida_iniciada",
     "partida_terminada",

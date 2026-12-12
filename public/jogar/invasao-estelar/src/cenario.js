@@ -3,7 +3,7 @@
 // Tudo fica escuro e sem contraste de propósito: o que importa na tela são as naves e os tiros.
 // O cenário cobre mais que o campo do jogo (de TOPO a BASE), porque em celulares compridos
 // a tela mostra um pedaço acima e abaixo do campo.
-import { LARGURA } from './logica.js?v=11';
+import { LARGURA } from './logica.js?v=14';
 
 const TAU = Math.PI * 2;
 const W = LARGURA;
@@ -72,17 +72,74 @@ const ESTRELAS = [
   for (let i = 0; i < 12; i++) ESTRELAS[2].lista.push({ x: r() * W, y: r() * ALT, r: 1.1 + r() * 0.6, f: r() * TAU });
 }
 
+// Cores das estrelas: a maioria branca, algumas azuladas e amareladas.
+const COR_ESTRELA = ['#ffffff', '#ffffff', '#cfe0ff', '#fff2cf'];
+
 function estrelas(g, t, mov) {
-  g.fillStyle = '#ffffff';
-  for (const camada of ESTRELAS) {
-    for (const e of camada.lista) {
-      g.globalAlpha = camada.alfa * (0.55 + 0.45 * Math.sin(t * 2 + e.f));
+  ESTRELAS.forEach((camada, c) => {
+    camada.lista.forEach((e, i) => {
+      const brilho = 0.55 + 0.45 * Math.sin(t * 2 + e.f);
+      const y = TOPO + volta(e.y + t * camada.v * mov, ALT);
+      g.globalAlpha = camada.alfa * brilho;
+      g.fillStyle = COR_ESTRELA[i % COR_ESTRELA.length];
       g.beginPath();
-      g.arc(e.x, TOPO + volta(e.y + t * camada.v * mov, ALT), e.r, 0, TAU);
+      g.arc(e.x, y, e.r, 0, TAU);
       g.fill();
-    }
-  }
+      if (c === 2 && brilho > 0.75) {
+        // as estrelas mais perto cintilam em cruz
+        const l = e.r * 4.5 * brilho;
+        g.globalAlpha = 0.35 * camada.alfa * brilho;
+        g.fillRect(e.x - l, y - 0.5, l * 2, 1);
+        g.fillRect(e.x - 0.5, y - l, 1, l * 2);
+      }
+    });
+  });
   g.globalAlpha = 1;
+}
+
+// Poeira passando rápido bem perto: dá a sensação de que a nave está voando.
+const POEIRA = [];
+{
+  const r = sorteio(23);
+  for (let i = 0; i < 14; i++) POEIRA.push({ x: r() * W, y: r() * ALT, l: 8 + r() * 14, v: 150 + r() * 120 });
+}
+function poeira(g, t, mov) {
+  if (mov < 0.9) return; // só na partida
+  g.strokeStyle = 'rgba(190,210,255,.16)';
+  g.lineWidth = 1;
+  g.beginPath();
+  for (const p of POEIRA) {
+    const y = TOPO + volta(p.y + t * p.v, ALT);
+    g.moveTo(p.x, y);
+    g.lineTo(p.x, y + p.l);
+  }
+  g.stroke();
+}
+
+// Estrela cadente: de vez em quando um risco brilhante atravessa o céu.
+const PERIODO_CADENTE = 7.3;
+function estrelaCadente(g, t) {
+  const n = Math.floor(t / PERIODO_CADENTE);
+  const k = (t - n * PERIODO_CADENTE) / 0.9; // 0,9 s para atravessar
+  if (k < 0 || k > 1) return;
+  const x0 = 30 + ruido(n, 1) * (W - 60);
+  const y0 = TOPO + 160 + ruido(n, 2) * 380;
+  const lado = ruido(n, 3) < 0.5 ? -1 : 1;
+  const dx = lado * 230;
+  const dy = 150;
+  const x = x0 + dx * k;
+  const y = y0 + dy * k;
+  const cauda = 0.22;
+  const gr = g.createLinearGradient(x - dx * cauda, y - dy * cauda, x, y);
+  gr.addColorStop(0, 'rgba(255,255,255,0)');
+  gr.addColorStop(1, `rgba(255,255,255,${0.85 * Math.sin(Math.PI * k)})`);
+  g.strokeStyle = gr;
+  g.lineWidth = 1.6;
+  g.lineCap = 'round';
+  g.beginPath();
+  g.moveTo(x - dx * cauda, y - dy * cauda);
+  g.lineTo(x, y);
+  g.stroke();
 }
 
 // manchas de fumaça e gás; a imagem emenda em cima e embaixo para poder rolar sem costura
@@ -702,7 +759,9 @@ export function desenharCenario(g, t, indice, mov = 1, nivel = 'completo') {
     g.globalCompositeOperation = 'lighter';
     claroesAoLonge(g, t, 9, c.semente);
     rajadas(g, t, 8, c.semente);
+    estrelaCadente(g, t);
     g.globalCompositeOperation = 'source-over';
+    poeira(g, t, mov);
   }
   if (nivel !== 'minimo') desenharAcontecimentos(g, t);
   // véu escuro: empurra o cenário para trás das naves e dos tiros

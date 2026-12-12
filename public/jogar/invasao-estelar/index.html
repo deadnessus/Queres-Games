@@ -8,7 +8,7 @@
 <meta name="description" content="Pilote sua nave, derrube ondas de naves alienígenas e entre no ranking.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=11">
+<link rel="stylesheet" href="style.css?v=14">
 <!-- login do queres.games: só existe quando o jogo está no site; sem ele, os botões de conta somem -->
 <script src="/conta.js?v=2"></script>
 </head>
@@ -28,6 +28,7 @@
       <button id="btn-jogar" class="btn principal" type="button">Jogar</button>
       <button id="btn-desafio" class="btn desafio" type="button" hidden>Desafio do dia</button>
       <button id="btn-amigos" class="btn amigos" type="button" hidden>Jogar com amigos</button>
+      <button id="btn-teste-3d" class="btn teste-3d" type="button" hidden>Teste 3D</button>
       <div class="linha-botoes">
         <button id="btn-recruta" class="btn" type="button">Recruta</button>
         <button id="btn-ranking" class="btn" type="button" hidden>Ranking</button>
@@ -176,6 +177,7 @@
   </section>
 
   <section id="tela-jogo" class="tela tela-jogo" hidden>
+    <canvas id="campo3d" aria-hidden="true" hidden></canvas>
     <canvas id="campo" aria-label="Partida"></canvas>
     <div id="pausa" class="sobre" hidden>
       <h2>Pausado</h2>
@@ -197,6 +199,7 @@
     <div id="fim-stats" class="numeros"></div>
     <div id="fim-inimigos" class="inimigos-fim" hidden></div>
     <p id="fim-detalhe" class="ajuda"></p>
+    <p id="fim-3d" class="ajuda aviso-3d" hidden></p>
     <p id="fim-recorde" class="ajuda"></p>
     <p id="fim-ranking" class="ajuda aviso-ranking" role="status"></p>
     <div id="fim-progresso" class="progresso-fim" hidden></div>
@@ -212,6 +215,6 @@
   </section>
 
 </main>
-<script type="module" src="src/main.js?v=11"></script>
+<script type="module" src="src/main.js?v=14"></script>
 </body>
 </html>

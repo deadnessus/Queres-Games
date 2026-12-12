@@ -3,28 +3,31 @@
 // sair do lugar). Os pontos, que o servidor confere, ficam em logica.js e em servidor/functions/_lib/invasao-estelar.js.
 
 export const DIFICULDADE = {
+  // Ajuste de 21/11/2026 (issue #29, o dono achou fácil demais): mais ataques, mais tiros na tela, tiros mais rápidos
+  // e mais mirados, menos cápsulas e nave extra mais rara. Medido com um robô que joga como uma pessoa atenta: a
+  // partida média caiu de 7,7 para 4,3 minutos (termina perto da onda 8, a do 1º chefão). O Recruta continua calmo.
   ondasPorVolta: 8, // a cada volta de 8 ondas o jogo acelera
-  aceleracaoPorVolta: 0.12, // +12% de velocidade a cada volta
+  aceleracaoPorVolta: 0.15, // +15% de velocidade a cada volta
   navesNoComeco: 8,
   navesNoMaximo: 12,
   ondasParaMaisUmaNave: 2, // +1 nave a cada 2 ondas, até o máximo
   energiaNoComeco: 60, // segundos de energia na 1ª volta (não pode passar de ENERGIA_MAX_SEG, que o servidor usa)
   energiaMinima: 35,
   energiaPerdidaPorVolta: 3,
-  chanceDeTiro: 0.06, // chance de cada nave atacar, por segundo, multiplicada pela aceleração da volta
-  disparosNaTela: 5, // máximo de tiros inimigos na tela na 1ª volta
-  disparosExtrasPorVolta: 1,
-  disparosExtrasMax: 2,
-  miraNoComeco: 0.3, // quanto o tiro inimigo mira na nave (0 = reto, 1 = mira bem)
+  chanceDeTiro: 0.08, // chance de cada nave atacar, por segundo, multiplicada pela aceleração da volta
+  disparosNaTela: 6, // máximo de tiros inimigos na tela na 1ª volta
+  disparosExtrasPorVolta: 2,
+  disparosExtrasMax: 4,
+  miraNoComeco: 0.4, // quanto o tiro inimigo mira na nave (0 = reto, 1 = mira bem)
   miraPorVolta: 0.25,
-  velDisparo: 190, // px/s
-  velDisparoPorVolta: 30,
-  velDisparoVariacao: 40, // cada tiro sorteia um pouco a mais de velocidade, até isso
+  velDisparo: 210, // px/s
+  velDisparoPorVolta: 35,
+  velDisparoVariacao: 50, // cada tiro sorteia um pouco a mais de velocidade, até isso
   // Degraus dentro de cada volta, pela posição da onda (1 a 8): o começo da volta é mais calmo.
   // Calibrar com o painel do site (em que onda as partidas terminam, por versão).
   degrauDaPosicao: [0, 0, 1, 1, 1, 2, 2, 2],
-  chancePorDegrau: 0.1, // +10% de ataques por degrau
-  velDisparoPorDegrau: 0.05, // +5% na velocidade dos tiros por degrau
+  chancePorDegrau: 0.15, // +15% de ataques por degrau
+  velDisparoPorDegrau: 0.06, // +6% na velocidade dos tiros por degrau
 };
 
 // Modos de jogo. O Recruta é mais calmo e não entra no ranking.
@@ -131,7 +134,7 @@ export const NAVES_JOGADOR = {
 export const COMBO = { janela: 1.5, maximo: 5 };
 
 // Cápsulas: caem às vezes de inimigos derrubados; a nave pega encostando nelas.
-export const CAPSULA = { chance: 0.1, vel: 95, maxNaTela: 2 };
+export const CAPSULA = { chance: 0.07, vel: 95, maxNaTela: 2 };
 export const CAPSULAS = [
   { id: 'duplo', nome: 'Tiro duplo', segundos: 10, peso: 22 }, // 2 lasers por vez
   { id: 'leque', nome: 'Leque', segundos: 8, peso: 16 }, // 3 lasers abertos
@@ -154,6 +157,13 @@ export function indiceComInimigos(fase) {
 
 export const especieDaFase = (fase) => ESPECIAIS[((fase - 1) % DIFICULDADE.ondasPorVolta) + 1] || 'normal';
 
+// Quantas naves vêm numa onda normal desse tipo (quem aguenta 2 tiros vem em menos naves).
+export function navesDaOnda(fase, tipo) {
+  const D = DIFICULDADE;
+  const naves = Math.min(D.navesNoMaximo, D.navesNoComeco + Math.floor((fase - 1) / D.ondasParaMaisUmaNave));
+  return INIMIGOS[tipo].vida > 1 ? Math.max(6, Math.round(naves * 0.75)) : naves;
+}
+
 // Tudo o que define uma onda, a partir do número dela e do modo de jogo.
 export function ondaDaFase(fase, modo = 'normal') {
   const D = DIFICULDADE;
@@ -167,8 +177,7 @@ export function ondaDaFase(fase, modo = 'normal') {
   let padrao = SEQUENCIA_PADROES[k % SEQUENCIA_PADROES.length];
   if (especie === 'bonus' && padrao === 3) padrao = 5; // na onda bônus ninguém mergulha até a nave
   const acel = 1 + D.aceleracaoPorVolta * volta;
-  let naves = Math.min(D.navesNoMaximo, D.navesNoComeco + Math.floor((fase - 1) / D.ondasParaMaisUmaNave));
-  if (INIMIGOS[tipo].vida > 1) naves = Math.max(6, Math.round(naves * 0.75)); // quem aguenta 2 tiros vem em menos naves
+  let naves = navesDaOnda(fase, tipo);
   if (especie === 'meteoros' || especie === 'chefe') naves = 0; // o chefão solta os inimigos dele durante a luta
   let energia = Math.max(D.energiaMinima, D.energiaNoComeco - D.energiaPerdidaPorVolta * volta) + M.energiaExtra;
   if (especie === 'bonus') energia = BONUS.energia;

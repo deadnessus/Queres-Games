@@ -1,18 +1,19 @@
 // Laço do esquadrão (Etapa 4, #25). Quem criou a sala ("anfitrião") roda as ondas no motor, com os colegas, e manda a
 // foto do jogo umas 15 vezes por segundo. Os outros ("convidados") movem a própria nave na hora, desenham a foto e
 // avisam quando são atingidos. As regras ficam em esquadrao.js e motor.js; aqui ficam o tempo, as mensagens e o desenho.
-import * as L from './logica.js?v=11';
-import { novaPartida, avancar } from './motor.js?v=11';
-import { desenharPartida, iniciarSalto } from './desenho.js?v=11';
-import { novosEfeitos, reagir, atualizarEfeitos, rastroDoMotor, chefeExplodindo } from './efeitos.js?v=11';
-import { tocar, vibrar } from './som.js?v=11';
-import { tocarMusica, intensidadeDaOnda } from './musica.js?v=11';
-import { explodirCruzadorAoFundo } from './cenario.js?v=11';
+import * as L from './logica.js?v=14';
+import { novaPartida, avancar } from './motor.js?v=14';
+import { desenharPartida, iniciarSalto } from './desenho.js?v=14';
+import { novosEfeitos, reagir, atualizarEfeitos, rastroDoMotor, chefeExplodindo, fumacaDeDano } from './efeitos.js?v=14';
+import { INIMIGOS } from './dados.js?v=14';
+import { tocar, vibrar } from './som.js?v=14';
+import { tocarMusica, intensidadeDaOnda } from './musica.js?v=14';
+import { explodirCruzadorAoFundo } from './cenario.js?v=14';
 import {
   novoColega, colegaSaiu, atualizarColega, colegaAtingido, fotoDoEsquadrao, lerFoto, novoConvidado, passoConvidado,
   conferirAtingido, aplicarFotoNoConvidado, mensagemDoConvidado, vistaDoConvidado, FOTOS_POR_SEGUNDO,
-} from './esquadrao.js?v=11';
-import { ORDEM_NAVES, ORDEM_CORES } from './duelo.js?v=11';
+} from './esquadrao.js?v=14';
+import { ORDEM_NAVES, ORDEM_CORES } from './duelo.js?v=14';
 
 const FOTO_MS = 1000 / FOTOS_POR_SEGUNDO;
 const FIM_MS = 2600; // as últimas explosões antes do placar
@@ -147,6 +148,7 @@ function anfitriao(ctx, sessao, inicio, aoTerminar) {
     const c = p.chefe;
     if (c && !c.vivo && c.morrendo > 0) chefeExplodindo(ef, c.x, c.y, c.id === 'nave-mae' ? 240 : 110, dtv);
     if (p.estado === 'jogando' && !p.caido) rastroDoMotor(ef, L.entre(p.jxAntes, p.jx, alfa), L.Y_JOGADOR, dtv);
+    for (const n of p.naves) if (n.vivo && !n.filhote && n.vida < INIMIGOS[n.tipo].vida) fumacaDeDano(ef, n.x, n.y, dtv);
     placar();
     desenharPartida(ctx.g, p, ef, tms / 1000, ctx.vista, alfa);
     requestAnimationFrame(quadro);
@@ -220,6 +222,10 @@ function convidado(ctx, sessao, inicio, aoTerminar) {
       const c = q.chefe;
       if (c && !c.vivo && c.morrendo > 0) chefeExplodindo(ef, c.x, c.y, c.id === 'nave-mae' ? 240 : 110, dtv);
       if (!cv.caido && !q.fim) rastroDoMotor(ef, L.entre(cv.xa, cv.x, alfa), L.Y_JOGADOR, dtv);
+      for (const n of q.naves) {
+        const ferida = n.furia || (INIMIGOS[n.tipo] && INIMIGOS[n.tipo].especial === 'escudo' && !n.escudo);
+        if (!n.filhote && ferida) fumacaDeDano(ef, n.x, n.y, dtv);
+      }
       desenharPartida(ctx.g, vistaDoConvidado(q, cv, u, alfa, nomes), ef, tms / 1000, ctx.vista, 1);
     } else {
       // ainda sem foto: só o fundo (acabou de começar)

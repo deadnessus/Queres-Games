@@ -1,10 +1,10 @@
 // Chefões: no fim de cada volta (ondas 8, 16, 24...), um dos três, em rodízio: Nave-mãe, Rainha Aranha e Olho
 // Gigante. Todo ataque avisa antes (brilho, linha ou a área do raio pintada). Sem tela nem canvas (testado com
 // node --test). Quem dá os pontos e tira as vidas é motor.js; aqui só se move, se ataca e se conta a vida.
-import * as L from './logica.js?v=11';
-import { CHEFES, MINIONS_MAX, PONTOS_CHEFE, forcaDoChefe } from './dados.js?v=11';
-import { novoTiro } from './tiros.js?v=11';
-import { novaNave } from './inimigos.js?v=11';
+import * as L from './logica.js?v=14';
+import { CHEFES, MINIONS_MAX, PONTOS_CHEFE, forcaDoChefe } from './dados.js?v=14';
+import { novoTiro } from './tiros.js?v=14';
+import { novaNave } from './inimigos.js?v=14';
 
 export const Y_CHEFE = 182; // altura onde o chefão fica depois de entrar (abaixo da barra de vida)
 const ENTRADA = 2.2; // segundos descendo do alto

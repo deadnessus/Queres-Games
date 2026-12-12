@@ -1,8 +1,8 @@
 // Desenho dos chefões (canvas): Nave-mãe, Rainha Aranha e Olho Gigante, os avisos dos ataques deles e a barra de
 // vida. A lógica fica em chefes.js; aqui só se desenha.
-import * as L from './logica.js?v=11';
-import { CHEFES } from './dados.js?v=11';
-import { CASCO_NAVE_MAE, DURACAO_MORTE, vidaDoChefe } from './chefes.js?v=11';
+import * as L from './logica.js?v=14';
+import { CHEFES } from './dados.js?v=14';
+import { CASCO_NAVE_MAE, DURACAO_MORTE, vidaDoChefe } from './chefes.js?v=14';
 
 const TAU = Math.PI * 2;
 const FONTE = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';

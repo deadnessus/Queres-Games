@@ -1,7 +1,7 @@
 // Efeitos visuais (só desenho): faíscas, pedaços de nave, ondas de choque, pontos subindo, tremor de tela e
 // rastro do motor. Ficam separados do motor da partida: o motor diz o que aconteceu (eventos), aqui se decide
 // como mostrar. Nada daqui muda a partida.
-import { TIPOS } from './naves.js?v=11';
+import { TIPOS } from './naves.js?v=14';
 
 const TAU = Math.PI * 2;
 const FONTE = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -26,7 +26,45 @@ export const NOMES_CAPSULA = {
 // `rand`: sorteio só dos efeitos (não é o da partida). `tremorMax`: 0 a 1, para a opção "menos tremor".
 export function novosEfeitos(rand = Math.random) {
   // fator: quanto das faíscas aparece (a qualidade automática diminui em celular fraco)
-  return { rand, particulas: [], pedacos: [], ondas: [], textos: [], tremor: 0, clarao: 0, corClarao: '255,120,60', fator: 1, tremorMax: 1 };
+  return {
+    rand, particulas: [], pedacos: [], ondas: [], textos: [], bolas: [], fumaca: [],
+    tremor: 0, clarao: 0, corClarao: '255,120,60', fator: 1, tremorMax: 1,
+    pedacos3d: false, // Teste 3D: os pedaços das naves que explodem são da camada 3D (não são desenhados aqui)
+  };
+}
+
+// Bola de fogo (ou de luz, com `luz`): um clarão que cresce rápido e some. `luz` é a cor de um brilho sem fogo
+// (o clarão do tiro da nave, por exemplo).
+function bola(ef, x, y, raio, dur = 0.34, luz = null) {
+  ef.bolas.push({ x, y, t: 0, dur, raio, luz });
+}
+
+// Fumaça: nuvens escuras que saem devagar, crescem e somem.
+function fumaca(ef, x, y, quantidade, espalha = 12, tom = 62) {
+  const r = ef.rand;
+  const total = Math.round(quantidade * ef.fator);
+  for (let i = 0; i < total; i++) {
+    const a = r() * TAU;
+    const v = 8 + r() * 26;
+    ef.fumaca.push({
+      x: x + Math.cos(a) * espalha * r(), y: y + Math.sin(a) * espalha * r(), vx: Math.cos(a) * v, vy: Math.sin(a) * v - 14,
+      r: 4 + r() * 5, cresce: 9 + r() * 11, vida: 0.6 + r() * 0.5, max: 1.1, tom: tom + Math.round(r() * 26),
+    });
+  }
+}
+
+// Brasas: pontinhos acesos que caem devagar depois da explosão.
+function brasas(ef, x, y, quantidade, forca) {
+  const r = ef.rand;
+  const total = Math.round(quantidade * ef.fator);
+  for (let i = 0; i < total; i++) {
+    const a = r() * TAU;
+    const v = forca * (0.15 + r() * 0.35);
+    ef.particulas.push({
+      x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 30, peso: 90,
+      vida: 0.9 + r() * 0.7, max: 1.6, r: 1 + r() * 1.3, cor: r() < 0.5 ? '#ffb347' : '#ff7a3c',
+    });
+  }
 }
 
 function faiscas(ef, x, y, cor, quantidade, forca) {
@@ -37,15 +75,19 @@ function faiscas(ef, x, y, cor, quantidade, forca) {
     const v = forca * (0.25 + r() * 0.75);
     ef.particulas.push({
       x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v,
-      vida: 0.45 + r() * 0.45, max: 0.9, r: 1.2 + r() * 2.2,
+      vida: 0.45 + r() * 0.45, max: 0.9, r: 1.2 + r() * 2.2, rastro: true,
       cor: r() < 0.3 ? '#ffffff' : r() < 0.55 ? '#ffd45e' : cor,
     });
   }
 }
 
+// Explosão: clarão e bola de fogo, faíscas com rastro, onda de choque, fumaça e brasas.
 function explosao(ef, x, y, cor, quantidade, forca) {
   faiscas(ef, x, y, cor, quantidade, forca);
   ef.ondas.push({ x, y, t: 0, dur: 0.42, raio: forca * 0.3, cor });
+  bola(ef, x, y, 12 + forca * 0.11, 0.3 + forca / 1500);
+  fumaca(ef, x, y, 1 + quantidade / 7, forca * 0.05);
+  brasas(ef, x, y, 2 + quantidade / 6, forca);
 }
 
 // A nave quebra em pedaços que giram e caem.
@@ -80,7 +122,7 @@ export function reagir(ef, ev) {
       const cor = TIPOS[ev.nave].cor;
       const tam = ev.filhote ? 0.6 : 1;
       explosao(ef, ev.x, ev.y, cor, ev.filhote ? 10 : 18, ev.filhote ? 130 : 190);
-      quebrar(ef, ev.x, ev.y, cor, ev.grande ? 10 : 7, tam);
+      if (!ef.pedacos3d) quebrar(ef, ev.x, ev.y, cor, ev.grande ? 10 : 7, tam);
       if (ev.pontos) texto(ef, ev.x, ev.y - 6, ev.mult > 1 ? `+${ev.pontos} ×${ev.mult}` : `+${ev.pontos}`, ev.mult > 1 ? '#ffd45e' : '#ffffff', ev.mult > 1 ? 14 : 12);
       if (ev.grande) {
         tremer(ef, 0.18);
@@ -90,6 +132,7 @@ export function reagir(ef, ev) {
     }
     case 'dano':
       faiscas(ef, ev.x, ev.y + 10, '#ffffff', 6, 120);
+      bola(ef, ev.x, ev.y + 10, 11, 0.12);
       return 0;
     case 'escudo_quebrou':
       quebrar(ef, ev.x, ev.y + 14, '#7fe9ff', 8, 0.8);
@@ -101,7 +144,7 @@ export function reagir(ef, ev) {
       return 0.03;
     case 'perdeu':
       explosao(ef, ev.x, ev.y, '#ff8a3c', 36, 260);
-      quebrar(ef, ev.x, ev.y, '#c9d4ff', 10, 1.1);
+      if (!ef.pedacos3d) quebrar(ef, ev.x, ev.y, '#c9d4ff', 10, 1.1);
       tremer(ef, 0.45);
       ef.clarao = 0.35;
       ef.corClarao = '255,120,60';
@@ -113,6 +156,8 @@ export function reagir(ef, ev) {
       tremer(ef, 0.12);
       return 0.05;
     case 'tiro':
+      // clarão na ponta da nave a cada tiro
+      bola(ef, ev.x, ev.y + 2, 10, 0.08, '140,245,255');
       for (let i = 0; i < Math.max(1, Math.round(3 * ef.fator)); i++) {
         ef.particulas.push({ x: ev.x, y: ev.y, vx: (ef.rand() - 0.5) * 70, vy: -20 - ef.rand() * 40, vida: 0.15, max: 0.15, r: 1.4, cor: '#9ff6ff' });
       }
@@ -139,6 +184,7 @@ export function reagir(ef, ev) {
     case 'meteoro_quebrou':
       quebrar(ef, ev.x, ev.y, '#8a6a52', 9, 1.2);
       faiscas(ef, ev.x, ev.y, '#ff9a3c', 12, 160);
+      fumaca(ef, ev.x, ev.y, 5, 10, 80); // poeira da pedra
       return 0;
     case 'meteoro_passou':
       return 0;
@@ -148,12 +194,15 @@ export function reagir(ef, ev) {
     // chefões
     case 'casco':
       faiscas(ef, ev.x, ev.y, '#ffb02e', 4, 110);
+      bola(ef, ev.x, ev.y, 8, 0.1, '255,190,90');
       return 0;
     case 'dano_chefe':
       faiscas(ef, ev.x, ev.y, '#ffffff', 5, 120);
+      bola(ef, ev.x, ev.y, 13, 0.14);
       return 0;
     case 'parte_caiu':
       explosao(ef, ev.x, ev.y, '#ff6a4c', 22, 210);
+      bola(ef, ev.x, ev.y, 46, 0.45);
       quebrar(ef, ev.x, ev.y, '#57475f', 9, 1.1);
       tremer(ef, 0.2);
       return 0.06;
@@ -163,6 +212,8 @@ export function reagir(ef, ev) {
       return 0;
     case 'chefe_derrotado':
       explosao(ef, ev.x, ev.y, '#ffd45e', 60, 340);
+      bola(ef, ev.x, ev.y, 120, 0.9);
+      fumaca(ef, ev.x, ev.y, 14, 60);
       quebrar(ef, ev.x, ev.y, '#57475f', 22, 1.8);
       ef.ondas.push({ x: ev.x, y: ev.y, t: 0, dur: 1.1, raio: 420, cor: '#ffffff' });
       tremer(ef, 0.6);
@@ -199,7 +250,18 @@ export function atualizarEfeitos(ef, dt) {
     p.y += p.vy * dt;
     p.vx *= 1 - Math.min(1, 2.2 * dt);
     p.vy *= 1 - Math.min(1, 2.2 * dt);
+    if (p.peso) p.vy += p.peso * dt; // brasas caem
   }
+  for (const b of ef.bolas) b.t += dt;
+  ef.bolas = ef.bolas.filter((b) => b.t < b.dur);
+  for (const f of ef.fumaca) {
+    f.vida -= dt;
+    f.x += f.vx * dt;
+    f.y += f.vy * dt;
+    f.vx *= 1 - Math.min(1, 1.6 * dt);
+    f.vy = f.vy * (1 - Math.min(1, 1.6 * dt)) - 6 * dt; // sobe devagar
+  }
+  ef.fumaca = ef.fumaca.filter((f) => f.vida > 0);
   ef.particulas = ef.particulas.filter((p) => p.vida > 0);
   for (const p of ef.pedacos) {
     p.vida -= dt;
@@ -219,6 +281,18 @@ export function atualizarEfeitos(ef, dt) {
   ef.textos = ef.textos.filter((t) => t.vida > 0);
   ef.tremor = Math.max(0, ef.tremor - dt);
   ef.clarao = Math.max(0, ef.clarao - dt);
+}
+
+// Inimigo ferido (quem aguenta 2 tiros, depois do 1º): solta fumaça e, às vezes, faíscas.
+export function fumacaDeDano(ef, x, y, dt) {
+  const r = ef.rand;
+  if (r() < dt * 9 * ef.fator) {
+    ef.fumaca.push({
+      x: x + (r() - 0.5) * 18, y: y - 6, vx: (r() - 0.5) * 10, vy: -20 - r() * 14,
+      r: 3 + r() * 3, cresce: 10 + r() * 8, vida: 0.6 + r() * 0.3, max: 0.9, tom: 50 + Math.round(r() * 20),
+    });
+  }
+  if (r() < dt * 2.5) faiscas(ef, x + (r() - 0.5) * 16, y, '#ffb347', 2, 90);
 }
 
 // Enquanto o chefão cai: explosões pipocando pelo corpo dele.
@@ -249,7 +323,37 @@ export function deslocamentoDoTremor(ef) {
   return { x: (ef.rand() - 0.5) * f, y: (ef.rand() - 0.5) * f };
 }
 
+// Imagens prontas (feitas uma vez só, no navegador): fogo, luz de cada cor e fumaça de cada tom.
+const imagens = new Map();
+function imagem(chave, paradas) {
+  let c = imagens.get(chave);
+  if (!c) {
+    c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 64;
+    const gc = c.getContext('2d');
+    const gr = gc.createRadialGradient(32, 32, 0, 32, 32, 32);
+    for (const [k, cor] of paradas) gr.addColorStop(k, cor);
+    gc.fillStyle = gr;
+    gc.fillRect(0, 0, 64, 64);
+    imagens.set(chave, c);
+  }
+  return c;
+}
+const FOGO = [[0, 'rgba(255,255,240,1)'], [0.22, 'rgba(255,232,150,.95)'], [0.45, 'rgba(255,150,60,.75)'], [0.75, 'rgba(215,60,30,.3)'], [1, 'rgba(120,20,10,0)']];
+const luz = (rgb) => [[0, 'rgba(255,255,255,1)'], [0.3, `rgba(${rgb},.8)`], [1, `rgba(${rgb},0)`]];
+const nuvem = (t) => [[0, `rgba(${t},${t},${t + 10},.85)`], [0.55, `rgba(${t},${t},${t + 10},.4)`], [1, `rgba(${t},${t},${t + 10},0)`]];
+
 export function desenharEfeitos(g, ef) {
+  // fumaça (por baixo do resto, sem brilho)
+  for (const f of ef.fumaca) {
+    const k = Math.max(0, f.vida / f.max);
+    const tom = Math.round(f.tom / 10) * 10;
+    const raio = f.r + f.cresce * (1 - k);
+    g.globalAlpha = Math.min(1, k * 1.4) * 0.55;
+    g.drawImage(imagem(`f${tom}`, nuvem(tom)), f.x - raio, f.y - raio, raio * 2, raio * 2);
+  }
+  g.globalAlpha = 1;
   // pedaços (sem brilho, por cima do fundo)
   for (const p of ef.pedacos) {
     const k = Math.max(0, p.vida / p.max);
@@ -278,9 +382,33 @@ export function desenharEfeitos(g, ef) {
     g.arc(o.x, o.y, 6 + o.raio * k, 0, TAU);
     g.stroke();
   }
+  // bolas de fogo e clarões: crescem rápido e somem
+  for (const b of ef.bolas) {
+    const k = b.t / b.dur;
+    const raio = b.raio * (0.35 + 0.65 * (1 - (1 - k) * (1 - k)));
+    const img = b.luz ? imagem(`l${b.luz}`, luz(b.luz)) : imagem('fogo', FOGO);
+    if (!b.luz && b.raio >= 40) {
+      // a luz das explosões grandes clareia em volta
+      g.globalAlpha = 0.16 * (1 - k);
+      g.drawImage(img, b.x - raio * 2.6, b.y - raio * 2.6, raio * 5.2, raio * 5.2);
+    }
+    g.globalAlpha = Math.max(0, 1 - k * k);
+    g.drawImage(img, b.x - raio, b.y - raio, raio * 2, raio * 2);
+  }
+  g.lineCap = 'round';
   for (const p of ef.particulas) {
     const k = p.vida / p.max;
     g.globalAlpha = Math.max(0, Math.min(1, k * 1.2));
+    if (p.rastro) {
+      // faísca com rastro: um risco na direção em que voa
+      g.strokeStyle = p.cor;
+      g.lineWidth = p.r * (0.5 + k * 0.6);
+      g.beginPath();
+      g.moveTo(p.x - p.vx * 0.04, p.y - p.vy * 0.04);
+      g.lineTo(p.x, p.y);
+      g.stroke();
+      continue;
+    }
     g.fillStyle = p.cor;
     g.beginPath();
     g.arc(p.x, p.y, p.r * (0.5 + k * 0.7), 0, TAU);
