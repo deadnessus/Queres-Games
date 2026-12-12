@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>A Cidade Escondida</title>
+<link rel="stylesheet" href="estilo.css">
+</head>
+<body>
+<div id="jogo">
+  <canvas id="tela"></canvas>
+  <!-- efeito de filme antigo: granulado, riscos e bordas escuras -->
+  <canvas id="filme" width="160" height="90"></canvas>
+  <div id="vinheta"></div>
+  <!-- binóculo: dois círculos de vidro, o resto escuro -->
+  <svg id="binoculos" class="escondido" aria-hidden="true">
+    <defs>
+      <mask id="mascara-binoculos">
+        <rect x="-10%" y="-10%" width="120%" height="120%" fill="white"/>
+        <circle cx="38%" cy="50%" r="27%" fill="black"/>
+        <circle cx="62%" cy="50%" r="27%" fill="black"/>
+      </mask>
+      <filter id="borda-suave" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="10"/></filter>
+    </defs>
+    <rect x="-10%" y="-10%" width="120%" height="120%" fill="#050403" mask="url(#mascara-binoculos)" filter="url(#borda-suave)"/>
+    <line x1="47%" y1="50%" x2="53%" y2="50%" stroke="rgba(255,255,255,0.5)" stroke-width="1.5"/>
+    <line x1="50%" y1="45%" x2="50%" y2="55%" stroke="rgba(255,255,255,0.5)" stroke-width="1.5"/>
+  </svg>
+  <div id="dano"></div>
+  <div id="mira"></div>
+
+  <div id="hud" class="escondido">
+    <div class="hud-bloco" id="hud-vida">
+      <span class="hud-rotulo">Vida</span>
+      <div class="barra"><div id="barra-vida"></div></div>
+      <span id="vida-num">100/100</span>
+    </div>
+    <div class="hud-bloco" id="hud-nivel">
+      <span id="nivel-texto" class="hud-rotulo">Nv 1</span>
+      <div class="barra barra-xp"><div id="barra-xp"></div></div>
+    </div>
+    <div class="hud-bloco" id="hud-arma">
+      <span id="nome-arma">Adaga</span>
+      <span id="municao"></span>
+    </div>
+    <div class="hud-bloco" id="hud-artefatos">
+      <span id="artefatos">🏺 0/3</span>
+      <span id="dinheiro">💰 $0</span>
+      <span id="chave" class="escondido">🗝️</span>
+    </div>
+  </div>
+
+  <canvas id="mapa" width="160" height="160" class="escondido"></canvas>
+  <div id="aviso"></div>
+  <div id="xp-ganho"></div>
+  <button id="btn-procurar" type="button" class="escondido">🔍 Procurar <small>(R)</small></button>
+  <div id="procura" class="escondido"><span id="procura-texto">Procurando...</span><div class="barra"><div id="barra-procura"></div></div></div>
+
+  <div id="toque" class="escondido">
+    <div id="joy-base"><div id="joy-pino"></div></div>
+    <button id="btn-atacar" type="button" aria-label="Atacar">⚔️</button>
+    <button id="btn-trocar-arma" type="button" aria-label="Trocar arma">🔄</button>
+    <button id="btn-mirar" type="button" aria-label="Mirar">🎯</button>
+    <button id="btn-pular" type="button" aria-label="Pular">⤴️</button>
+  </div>
+  <div id="botoes-topo" class="escondido">
+    <button id="btn-binoculos" type="button" aria-label="Binóculo">🔭</button>
+    <button id="btn-lanterna" type="button" aria-label="Lanterna">🔦</button>
+    <button id="btn-mapa-tesouro" class="escondido" type="button" aria-label="Mapa do tesouro">📜</button>
+    <button id="btn-mapa" type="button" aria-label="Mapa">🗺️</button>
+    <button id="btn-pausar" type="button" aria-label="Pausar">⏸️</button>
+  </div>
+
+  <!-- Telas -->
+  <section id="tela-inicio" class="painel">
+    <div class="cartao">
+      <h1>A Cidade<br>Escondida</h1>
+      <p class="sub">Uma cidade perdida no meio da selva guarda uma pirâmide cheia de tesouros… e de esqueletos e múmias!</p>
+      <button id="btn-continuar-jogo" class="grande escondido" type="button">Continuar ▶</button>
+      <p id="info-save" class="dica escondido"></p>
+      <button id="btn-jogar" class="grande" type="button">Jogar</button>
+      <button id="btn-como-jogar" type="button">Como jogar</button>
+      <p id="dica-girar" class="dica">Dica: deite o celular para ver melhor.</p>
+    </div>
+  </section>
+
+  <section id="tela-como-jogar" class="painel escondido">
+    <div class="cartao">
+      <h2>Como jogar</h2>
+      <div class="colunas">
+        <div>
+          <h3>💻 Computador</h3>
+          <p><b>W A S D</b> ou <b>setas</b>: andar<br>
+          <b>Mouse</b>: olhar para os lados, para cima e para baixo (clique na tela)<br>
+          <b>Clique</b> ou <b>J</b>: atacar<br>
+          <b>Espaço</b>: pular<br>
+          <b>1 2 3 4</b> ou <b>Q</b>: trocar arma<br>
+          <b>Botão direito</b> ou <b>E</b>: mirar 🎯<br>
+          <b>F</b>: lanterna 🔦 &nbsp; <b>B</b>: binóculo 🔭 &nbsp; <b>T</b>: mapa do tesouro 📜<br>
+          <b>M</b>: mapa &nbsp; <b>P</b>: pausar</p>
+        </div>
+        <div>
+          <h3>📱 Celular</h3>
+          <p><b>Lado esquerdo</b>: arraste para andar (para frente, para trás e para os lados)<br>
+          <b>Lado direito</b>: arraste para olhar (também para cima e para baixo)<br>
+          <b>⚔️</b>: atacar &nbsp; <b>⤴️</b>: pular &nbsp; <b>🔄</b>: trocar arma &nbsp; <b>🎯</b>: mirar &nbsp; <b>🔦</b>: lanterna &nbsp; <b>🔭</b>: binóculo</p>
+        </div>
+      </div>
+      <p>Encontrou uma <b>Pedra das Perguntas</b> 🗿? Chegue perto e responda: quem acerta abre <b>passagens secretas</b> e ganha prêmios. Quem erra acorda os guardiões!</p>
+      <p>Cuidado com as <b>armadilhas</b>: espinhos saem do chão (passe quando descerem) e placas no chão disparam dardos das paredes. Os monstros saem dos <b>sarcófagos</b>. Na pirâmide, puxe as <b>alavancas</b> na ordem que o mural mostra.</p>
+      <p>🤫 Dizem que uma casa perto do portão da cidade guarda um segredo... leia o que está escrito nas paredes!</p>
+      <p>Derrote monstros para ganhar <b>XP</b> e <b>subir de nível</b>. A cada nível você escolhe um poder: mais força, mais vida ou uma habilidade especial.</p>
+      <p>Quando aparecer o botão <b>🔍 Procurar</b> (nos destroços do avião e em algumas ruínas), fique parado 5 segundos: você pode achar uma caixa amarela com dinheiro. A dos destroços do avião também tem um <b>mapa do tesouro</b> 📜. Os artefatos também valem dinheiro!</p>
+      <p>💾 O jogo <b>salva sozinho</b> neste aparelho. Na próxima vez, toque em <b>Continuar</b> para voltar de onde parou.</p>
+      <p>Abra os <b>baús</b> para ganhar balas, flechas e vida. Quando escurecer, ligue a <b>lanterna</b>.</p>
+      <p>Pegue <b>armas</b>: pistola, arco e o Cajado do Sol. Pegue <b>artefatos</b> 🏺 e chegue ao <b>portal azul</b>. As portas abrem sozinhas quando você chega perto.</p>
+      <button id="btn-voltar-inicio" type="button">Voltar</button>
+    </div>
+  </section>
+
+  <section id="tela-video" class="escondido">
+    <canvas id="video" class="escondido"></canvas>
+    <p id="video-legenda"></p>
+    <button id="btn-pular-video" type="button">Pular ⏭</button>
+  </section>
+
+  <section id="tela-fase" class="painel escondido">
+    <div class="cartao">
+      <p class="sub" id="fase-numero">Fase 1</p>
+      <h2 id="fase-nome">A Cidade Escondida</h2>
+      <p id="fase-objetivo"></p>
+      <button id="btn-comecar-fase" class="grande" type="button">Começar</button>
+    </div>
+  </section>
+
+  <section id="tela-mapa-tesouro" class="painel escondido">
+    <div class="cartao cartao-mapa">
+      <p id="mapa-tesouro-titulo" class="sub">📜 Dentro da caixa amarela tinha um mapa velho!</p>
+      <canvas id="mapa-tesouro" width="640" height="560"></canvas>
+      <p id="mapa-tesouro-texto" class="dica"></p>
+      <button id="btn-guardar-mapa" class="grande" type="button">Guardar o mapa</button>
+    </div>
+  </section>
+
+  <section id="tela-quiz" class="painel escondido">
+    <div class="cartao">
+      <p class="sub">🗿 Pedra das Perguntas</p>
+      <p id="quiz-contagem" class="dica"></p>
+      <p id="quiz-pergunta"></p>
+      <div id="quiz-respostas">
+        <button id="btn-resposta-1" class="resposta" type="button"></button>
+        <button id="btn-resposta-2" class="resposta" type="button"></button>
+        <button id="btn-resposta-3" class="resposta" type="button"></button>
+      </div>
+      <p id="quiz-resultado" class="escondido"></p>
+      <button id="btn-quiz-continuar" class="grande escondido" type="button">Continuar</button>
+      <p id="quiz-dica" class="dica">Acerte para ganhar um prêmio. Se errar, os guardiões acordam!</p>
+    </div>
+  </section>
+
+  <section id="tela-nivel" class="painel escondido">
+    <div class="cartao">
+      <h2 id="nivel-titulo">⭐ Nível 2!</h2>
+      <p class="sub">Você derrotou monstros e subiu de nível. Escolha <b>um</b> poder:</p>
+      <button id="btn-poder-forca" class="poder" type="button"><span class="poder-nome">💪 Força</span><span id="poder-forca-desc" class="poder-desc"></span></button>
+      <button id="btn-poder-vida" class="poder" type="button"><span class="poder-nome">❤️ Vida</span><span id="poder-vida-desc" class="poder-desc"></span></button>
+      <button id="btn-poder-habilidade" class="poder" type="button"><span id="poder-especial-nome" class="poder-nome">✨</span><span id="poder-especial-desc" class="poder-desc"></span></button>
+    </div>
+  </section>
+
+  <section id="tela-pausa" class="painel escondido">
+    <div class="cartao">
+      <h2>Pausado</h2>
+      <button id="btn-continuar" class="grande" type="button">Continuar</button>
+      <button id="btn-som" type="button">Som: ligado</button>
+      <button id="btn-graficos" type="button">Gráficos: Realista</button>
+      <button id="btn-imagem" type="button">Imagem: Normal</button>
+      <button id="btn-salvar" type="button">💾 Salvar jogo</button>
+      <button id="btn-recomecar-fase" type="button">Recomeçar fase</button>
+      <button id="btn-menu" type="button">Menu inicial</button>
+    </div>
+  </section>
+
+  <section id="tela-derrota" class="painel escondido">
+    <div class="cartao">
+      <h2>Você caiu!</h2>
+      <p>Os monstros do templo foram mais fortes desta vez.</p>
+      <button id="btn-tentar-de-novo" class="grande" type="button">Tentar de novo</button>
+      <button id="btn-menu-derrota" type="button">Menu inicial</button>
+    </div>
+  </section>
+
+  <section id="tela-vitoria" class="painel escondido">
+    <div class="cartao">
+      <h2>Você venceu! 👑</h2>
+      <p>Você encontrou todos os tesouros, derrotou o Faraó Múmia, vendeu tudo, virou <b>bilionário</b> e comprou uma mansão!</p>
+      <p id="estatisticas"></p>
+      <button id="btn-jogar-de-novo" class="grande" type="button">Jogar de novo</button>
+    </div>
+  </section>
+</div>
+<script src="vendor/three.min.js"></script>
+<script src="niveis.js"></script>
+<script src="perguntas.js"></script>
+<script src="mundo3d.js"></script>
+<script src="abertura.js"></script>
+<script src="jogo.js"></script>
+</body>
+</html>
