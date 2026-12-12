@@ -1,7 +1,7 @@
 // Música feita no próprio jogo (Web Audio), sem arquivos de fora: baixo, arpejo, acordes e bateria tocados por um
 // sequenciador que agenda as notas um pouquinho à frente. Três climas: menu (calmo), partida (fica mais intensa nas
 // ondas difíceis) e chefão (outra música, mais rápida). A música liga e desliga separada dos efeitos (som.js).
-import { audio, musicaLigada } from './som.js?v=11';
+import { audio, musicaLigada } from './som.js?v=14';
 
 const nota = (m) => 440 * Math.pow(2, (m - 69) / 12); // número MIDI -> Hz
 

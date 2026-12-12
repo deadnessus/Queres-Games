@@ -1,10 +1,10 @@
 // Desenho do duelo frente a frente (Etapa 4): a minha nave embaixo, a do adversário em cima (de cabeça para baixo),
 // asteroides no meio para se esconder, alienígenas que cruzam e as paredes que fecham se a rodada demora.
-import * as L from './logica.js?v=11';
-import { pintarFundo, desenharLaser, desenharCapsula, desenharEscudoJogador, textoEsp } from './desenho.js?v=11';
-import { desenharJogador, desenharOutraNave, desenharInimigo, TIPOS } from './naves.js?v=11';
-import { desenharEfeitos, deslocamentoDoTremor, CORES_CAPSULA, NOMES_CAPSULA } from './efeitos.js?v=11';
-import { Y_EU, Y_ELE, Y_MEIO, CONTAGEM, VIDAS, asteroides, aliens, parede, posicaoDele, ORDEM_NAVES, ORDEM_CORES } from './duelo.js?v=11';
+import * as L from './logica.js?v=14';
+import { pintarFundo, desenharLaser, desenharCapsula, desenharEscudoJogador, textoEsp } from './desenho.js?v=14';
+import { desenharJogador, desenharOutraNave, desenharInimigo, TIPOS } from './naves.js?v=14';
+import { desenharEfeitos, deslocamentoDoTremor, CORES_CAPSULA, NOMES_CAPSULA } from './efeitos.js?v=14';
+import { Y_EU, Y_ELE, Y_MEIO, CONTAGEM, VIDAS, asteroides, aliens, parede, posicaoDele, ORDEM_NAVES, ORDEM_CORES } from './duelo.js?v=14';
 
 const TAU = Math.PI * 2;
 const FONTE = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';

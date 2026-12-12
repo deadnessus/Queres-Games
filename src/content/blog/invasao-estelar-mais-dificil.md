@@ -21,3 +21,7 @@ Sim. Abra o jogo e toque em **Jogar**. Se aparecer a versão antiga, recarregue 
 ## O que vem a seguir
 
 Cada novidade da Invasão Estelar vai ser contada aqui no blog.
+
+## Atualização de 12 de dezembro
+
+O jogo ficou ainda mais difícil: agora a nave extra aparece a cada **75.000 pontos**. Veja [Invasão Estelar: mais difícil e um Teste 3D](/blog/invasao-estelar-3d/).

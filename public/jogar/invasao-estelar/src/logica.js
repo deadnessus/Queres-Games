@@ -1,7 +1,7 @@
 // Regras do jogo, sem tela nem canvas. Testadas com `node --test`.
 // Os números que contam pontos estão também no servidor (servidor/functions/_lib/invasao-estelar.js).
 // Se mudar um número aqui, mude lá também. A dificuldade (naves, velocidade, energia, tiros) fica em dados.js.
-import { DIFICULDADE, INIMIGOS, COMBO, BONUS, METEOROS_MAX, PONTOS_CHEFE, ondaDaFase, especieDaFase } from './dados.js?v=11';
+import { DIFICULDADE, INIMIGOS, COMBO, BONUS, METEOROS_MAX, PONTOS_CHEFE, ondaDaFase, especieDaFase } from './dados.js?v=14';
 
 export const PASSO = 1 / 60; // o jogo anda sempre em passos iguais de 1/60 s: a mesma semente dá a mesma partida
 export const LARGURA = 360;
@@ -17,7 +17,7 @@ export const MULT_MAX = 10; // a pontuação por nave para de subir na onda 10
 export const NAVES_MAX_FASE = DIFICULDADE.navesNoMaximo;
 export const NAVES_MIN_FASE = DIFICULDADE.navesNoComeco;
 export const VIDAS_INICIAIS = 3;
-export const VIDA_EXTRA_CADA = 30000; // nave extra: bem rara, para o jogo ser difícil
+export const VIDA_EXTRA_CADA = 75000; // nave extra: bem rara (com o combo, 30.000 dava 5 naves extras por partida)
 export const VIDAS_MAX = 6;
 export const ENERGIA_MAX_SEG = 60; // teto da energia de uma onda: o servidor usa este número para conferir o bônus
 export const ENERGIA_MIN_SEG = DIFICULDADE.energiaMinima;

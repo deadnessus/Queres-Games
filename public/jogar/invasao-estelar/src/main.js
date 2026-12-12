@@ -1,32 +1,39 @@
 // Invasão Estelar: telas, entrada (toque e teclado), laço do jogo e fluxo de conta/ranking.
-import * as L from './logica.js?v=11';
-import { novaPartida, avancar, resultado, estatisticas } from './motor.js?v=11';
-import { desenharPartida, pintarFundo, definirQualidade, iniciarSalto, definirMenosTremor } from './desenho.js?v=11';
+import * as L from './logica.js?v=14';
+import { novaPartida, avancar, resultado, estatisticas } from './motor.js?v=14';
+import { desenharPartida, pintarFundo, definirQualidade, iniciarSalto, definirMenosTremor } from './desenho.js?v=14';
 import {
   desenharJogador, desenharInimigo, definirResolucao, TIPOS, CORES_NAVE, definirCorDaNave, corAtualDaNave,
   definirNaveDoJogador, naveAtualDoJogador,
-} from './naves.js?v=11';
-import { novosEfeitos, reagir, atualizarEfeitos, rastroDoMotor, chefeExplodindo } from './efeitos.js?v=11';
+} from './naves.js?v=14';
+import { novosEfeitos, reagir, atualizarEfeitos, rastroDoMotor, chefeExplodindo, fumacaDeDano, deslocamentoDoTremor } from './efeitos.js?v=14';
+import { INIMIGOS } from './dados.js?v=14';
 import {
   temSite, eu, iniciarPartida, enviarPartida, ranking, progresso, escolherNaveECor, desafio, iniciarDesafio, enviarDesafio,
   amigoEnviar,
-} from './conta-ponte.js?v=11';
-import { iniciarAmigos } from './amigos.js?v=11';
+} from './conta-ponte.js?v=14';
+import { iniciarAmigos } from './amigos.js?v=14';
 import {
   montarPatente, montarMissoes, montarMedalhas, montarProgressoDoFim, linhaDeRanking, textoDoMeuLugar, iconeNave, faltamPontos,
-} from './piloto.js?v=11';
-import { NAVES, textoDoRequisito, resumoDoProgresso, progressoNovo } from './progresso.js?v=11';
-import { liberarSom, tocar, vibrar, alternarEfeitos, alternarMusica, efeitosLigados, musicaLigada } from './som.js?v=11';
-import { tocarMusica, pararMusica, intensidadeDaOnda } from './musica.js?v=11';
-import { explodirCruzadorAoFundo, limparAcontecimentos } from './cenario.js?v=11';
-import { NIVEIS, novoMedidor, contarQuadro, nivelInicial } from './qualidade.js?v=11';
+} from './piloto.js?v=14';
+import { NAVES, textoDoRequisito, resumoDoProgresso, progressoNovo } from './progresso.js?v=14';
+import { liberarSom, tocar, vibrar, alternarEfeitos, alternarMusica, efeitosLigados, musicaLigada } from './som.js?v=14';
+import { tocarMusica, pararMusica, intensidadeDaOnda } from './musica.js?v=14';
+import { explodirCruzadorAoFundo, limparAcontecimentos } from './cenario.js?v=14';
+import { NIVEIS, novoMedidor, contarQuadro, nivelInicial } from './qualidade.js?v=14';
+import { novaMedida, contarQuadro3d, resumoDaMedida, textoDaMedida } from './3d/medida.js?v=14';
 
 const $ = (id) => document.getElementById(id);
 // Aviso anônimo para a medição do queres.games (nunca dá erro; sem o site, não faz nada). Ver CLAUDE.md.
-const evento = (nome, dados) => { try { if (window.QG && window.QG.evento) window.QG.evento(nome, dados); } catch (e) { /* medição nunca atrapalha o jogo */ } };
+// O Teste 3D (só Vespas e Aranhas) fica fora dos números do jogo; o site já conta os toques no botão "Teste 3D".
+const evento = (nome, dados) => {
+  if (modo3d) return;
+  try { if (window.QG && window.QG.evento) window.QG.evento(nome, dados); } catch (e) { /* medição nunca atrapalha o jogo */ }
+};
 const LS_RECORDE = 'invasao_estelar_recorde';
 const recordeDo = (modo) => (modo === 'recruta' ? `${LS_RECORDE}_recruta` : LS_RECORDE);
 const LS_QUALIDADE = 'invasao_estelar_qualidade';
+const LS_QUALIDADE_3D = 'invasao_estelar_qualidade_3d'; // o Teste 3D tem a própria (não estraga a do jogo 2D)
 const LS_COR = 'invasao_estelar_cor';
 const LS_NAVE = 'invasao_estelar_nave';
 const LS_TREMOR = 'invasao_estelar_menos_tremor';
@@ -61,6 +68,12 @@ let progressoConta = null; // patente, medalhas, missões e naves da conta (do s
 let desafioAtual = null; // { dia, semente, oficial } quando a partida é o desafio do dia (ou o treino dele)
 let codigoAtual = null; // { codigo, partida } quando a partida é um desafio por código (de um amigo)
 let online = null; // partida online (duelo ou esquadrão) rodando: { tocarPausa }
+// Teste 3D (etapa A do plano 3D, issue #31): só no link de teste, fora do site. O Three.js só é carregado aqui.
+let camada3d = null; // a camada 3D (src/3d/tres.js), criada no 1º Teste 3D
+let modo3d = false; // a partida atual é o Teste 3D
+let medida3d = null; // quadros por segundo do Teste 3D
+const TIPOS_DO_TESTE_3D = ['vespa', 'aranha'].map((id) => INIMIGOS.findIndex((i) => i.id === id));
+const temWebGL2 = () => typeof window.WebGL2RenderingContext !== 'undefined';
 let desafioDoDia = null; // a situação do desafio de hoje (do servidor)
 let escopoDesafio = 'dia';
 let escopoRanking = 'geral';
@@ -97,14 +110,17 @@ function aplicarTremor() {
 }
 
 /* ---------- qualidade automática (qualidade.js) ---------- */
-function lerQualidade() {
-  try { return localStorage.getItem(LS_QUALIDADE); } catch (e) { return null; }
+function lerQualidade(chave = LS_QUALIDADE) {
+  try { return localStorage.getItem(chave); } catch (e) { return null; }
 }
 function guardarQualidade(nivel) {
-  try { localStorage.setItem(LS_QUALIDADE, String(nivel)); } catch (e) { /* sem armazenamento */ }
+  try { localStorage.setItem(modo3d ? LS_QUALIDADE_3D : LS_QUALIDADE, String(nivel)); } catch (e) { /* sem armazenamento */ }
 }
 // Começa um nível melhor que o guardado: se o celular só estava ocupado, o jogo volta a ficar bonito.
-const medidor = novoMedidor(nivelInicial(lerQualidade()));
+// O Teste 3D mede à parte (medidor3d); `medidor` é o da partida que está rodando.
+const medidor2d = novoMedidor(nivelInicial(lerQualidade()));
+let medidor3d = null;
+let medidor = medidor2d;
 function aplicarQualidade() {
   const q = NIVEIS[medidor.nivel];
   definirQualidade(q);
@@ -150,6 +166,7 @@ function ajustarTela(tela, contexto, densidadeMax) {
 function ajustarCanvas() {
   medirVista();
   definirResolucao(ajustarTela(canvas, g, NIVEIS[medidor.nivel].densidade));
+  if (modo3d && camada3d) camada3d.ajustar(vista, medidor.nivel);
 }
 
 function ajustarFundo() {
@@ -282,6 +299,7 @@ function tratarEventos(t) {
   };
   for (const ev of partida.eventos.splice(0)) {
     parada = Math.max(parada, reagir(efeitos, ev));
+    if (modo3d && camada3d) camada3d.reagir(ev);
     if (SONS[ev.tipo]) som(SONS[ev.tipo]);
     if (ev.tipo === 'disparo') som('disparo', ev.tiro);
     if (ev.tipo === 'capsula') som('capsula', ev.capsula);
@@ -318,14 +336,25 @@ function quadro(t) {
     const c = partida.chefe;
     if (c && !c.vivo && c.morrendo > 0) chefeExplodindo(efeitos, c.x, c.y, c.id === 'nave-mae' ? 240 : 110, dtVisual);
     if (partida.estado === 'jogando') rastroDoMotor(efeitos, L.entre(partida.jxAntes, partida.jx, alfa), L.Y_JOGADOR, dtVisual);
+    // inimigo ferido (aguenta 2 tiros e já levou 1) solta fumaça
+    for (const n of partida.naves) if (n.vivo && !n.filhote && n.vida < INIMIGOS[n.tipo].vida) fumacaDeDano(efeitos, n.x, n.y, dtVisual);
     if (contarQuadro(medidor, dt)) {
       guardarQualidade(medidor.nivel);
       aplicarQualidade();
       ajustarCanvas();
       evento('qualidade_reduzida', { nivel: medidor.nivel });
     }
+    if (modo3d) contarQuadro3d(medida3d, dt);
   }
-  desenharPartida(g, partida, efeitos, t / 1000, vista, alfa);
+  if (modo3d) {
+    // o cenário, os monstros e a nave em 3D (atrás); os tiros, os efeitos e o painel no canvas 2D, por cima
+    const tremor = deslocamentoDoTremor(efeitos);
+    camada3d.desenhar(partida, t / 1000, alfa, tremor);
+    desenharPartida(g, partida, efeitos, t / 1000, vista, alfa, { por3d: true, tremor });
+    desenharQps();
+  } else {
+    desenharPartida(g, partida, efeitos, t / 1000, vista, alfa);
+  }
   if (partida.estado === 'fim') {
     terminar();
     return;
@@ -346,13 +375,33 @@ function alternarPausa() {
   ultimoQuadro = 0; // não cobra o tempo da pausa (a sobra fica: o desenho não pula ao pausar)
 }
 
-function comecarPartida({ semente, rotulo = '' } = {}) {
-  partida = novaPartida({ modo: modoAtual, nave: naveAtualDoJogador(), semente, rotulo });
+// Quadros por segundo no canto de baixo, só no Teste 3D.
+function desenharQps() {
+  if (!medida3d.ultimo) return;
+  g.save();
+  g.font = '700 10px system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+  g.textAlign = 'right';
+  g.fillStyle = 'rgba(160,190,255,.8)';
+  g.fillText(`${Math.round(medida3d.ultimo)} quadros/s`, L.LARGURA - 8, L.ALTURA + vista.ey - 10);
+  g.restore();
+}
+
+// `teste3d`: a partida do Teste 3D (só Vespas e Aranhas, desenhadas pela camada 3D). As outras partidas são 2D.
+function comecarPartida({ semente, rotulo = '', teste3d = false } = {}) {
+  modo3d = teste3d && Boolean(camada3d);
+  medidor = modo3d ? medidor3d : medidor2d;
+  $('campo3d').hidden = !modo3d;
+  partida = novaPartida({ modo: modoAtual, nave: naveAtualDoJogador(), semente, rotulo, tipos: modo3d ? TIPOS_DO_TESTE_3D : null });
   const modo = codigoAtual ? 'amigo' : desafioAtual ? (desafioAtual.oficial ? 'desafio' : 'treino') : modoAtual;
   const comConta = partidaServidor || codigoAtual || (desafioAtual && desafioAtual.oficial);
   evento('partida_iniciada', { modo, conta: comConta ? 'sim' : 'nao' });
   parada = 0;
   efeitos = novosEfeitos();
+  efeitos.pedacos3d = modo3d;
+  if (modo3d) {
+    camada3d.comecar(corAtualDaNave());
+    medida3d = novaMedida();
+  }
   aplicarQualidade();
   aplicarTremor();
   limparAcontecimentos();
@@ -387,10 +436,13 @@ async function terminar() {
   if (est.meteoros) partes.push(`${est.meteoros} ${est.meteoros === 1 ? 'meteoro desviado' : 'meteoros desviados'}`);
   if (est.capsulas) partes.push(`${est.capsulas} ${est.capsulas === 1 ? 'cápsula' : 'cápsulas'}`);
   $('fim-detalhe').textContent = partes.join(' · ');
+  $('fim-3d').hidden = !modo3d;
+  if (modo3d) $('fim-3d').textContent = `${textoDaMedida(resumoDaMedida(medida3d), medidor.nivel)}${temSite() ? '' : ' Conte se o celular esquentou.'}`;
   const recorde = lerRecorde(modoAtual);
-  const novoRecorde = res.pontos > recorde && res.pontos > 0;
+  const novoRecorde = !modo3d && res.pontos > recorde && res.pontos > 0; // o Teste 3D (só Vespas e Aranhas) não vale recorde
   if (novoRecorde) guardarRecorde(modoAtual, res.pontos);
-  $('fim-recorde').textContent = `${modoAtual === 'recruta' ? 'Recorde do Recruta' : 'Recorde'} neste aparelho: ${Math.max(recorde, res.pontos)}`;
+  $('fim-recorde').textContent = modo3d ? 'O Teste 3D não vale recorde nem ranking.'
+    : `${modoAtual === 'recruta' ? 'Recorde do Recruta' : 'Recorde'} neste aparelho: ${Math.max(recorde, res.pontos)}`;
   mostrarEstatisticas(res, est, novoRecorde);
 
   const aviso = $('fim-ranking');
@@ -512,6 +564,8 @@ async function entrarDepoisDaPartida() {
 }
 
 function abrirInicio() {
+  modo3d = false; // saiu do Teste 3D: o resto (eventos, qualidade) volta a ser do jogo normal
+  medidor = medidor2d;
   mostrar('tela-inicio');
   ajustarMenu();
   ligarMenu();
@@ -819,6 +873,35 @@ async function jogar(modo = modoAtual) {
   comecarPartida();
 }
 
+// Teste 3D: carrega o Three.js e a camada 3D na 1ª vez (o jogo 2D não carrega nada disso).
+async function jogarTeste3d() {
+  liberarSom();
+  modoAtual = 'normal';
+  desafioAtual = null;
+  codigoAtual = null;
+  partidaServidor = null;
+  semRanking = 'teste-3d';
+  if (!camada3d) {
+    const aviso = $('aviso-inicio');
+    aviso.textContent = 'Carregando o 3D...';
+    try {
+      const m = await import('./3d/tres.js?v=14');
+      medidor3d = novoMedidor(nivelInicial(lerQualidade(LS_QUALIDADE_3D)));
+      camada3d = m.criarCamada3d($('campo3d'), { nivel: medidor3d.nivel });
+      if (camada3d) await camada3d.preparar(corAtualDaNave());
+    } catch (erro) {
+      aviso.textContent = 'Não consegui abrir o 3D neste aparelho.';
+      throw erro; // o erro continua aparecendo (e é registrado)
+    }
+    if (!camada3d) {
+      aviso.textContent = 'Este aparelho não consegue mostrar o 3D.';
+      return;
+    }
+    aviso.textContent = '';
+  }
+  comecarPartida({ rotulo: '3D', teste3d: true });
+}
+
 function sairParaInicio() {
   if (partida && rodando) evento('saiu_da_partida', { onda: partida.fase });
   rodando = false;
@@ -862,6 +945,9 @@ const amigos = iniciarAmigos({
     pausado = false;
     partida = null;
     online = ganchos;
+    modo3d = false;
+    medidor = medidor2d;
+    $('campo3d').hidden = true;
     $('pausa').hidden = true;
     desligarMenu();
     aplicarQualidade();
@@ -922,8 +1008,10 @@ function ligarBotoes() {
   $('btn-de-novo').addEventListener('click', () => {
     if (codigoAtual) amigos.jogarCodigo(codigoAtual.codigo);
     else if (desafioAtual) treinarDesafio();
+    else if (modo3d) jogarTeste3d();
     else jogar(modoAtual);
   });
+  $('btn-teste-3d').addEventListener('click', jogarTeste3d);
   $('btn-amigos').addEventListener('click', () => amigos.abrir());
   $('btn-placar-codigo').addEventListener('click', () => codigoAtual && amigos.abrirCodigo(codigoAtual.codigo));
   $('btn-desafio').addEventListener('click', () => abrirDesafio('dia'));
@@ -946,6 +1034,8 @@ async function iniciar() {
   ligarBotoes();
   montarHangar();
   ajustarFundo();
+  // Teste 3D só no link de teste (fora do site) e em aparelho com WebGL 2
+  $('btn-teste-3d').hidden = !temWebGL2(); // desde 12/12/2026 também no site (o dono gostou do 3D)
   abrirInicio();
   estadoConta = await eu();
   atualizarBotoesDeConta();
