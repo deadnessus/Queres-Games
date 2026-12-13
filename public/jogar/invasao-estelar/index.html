@@ -8,7 +8,7 @@
 <meta name="description" content="Pilote sua nave, derrube ondas de naves alienígenas e entre no ranking.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=18">
+<link rel="stylesheet" href="style.css?v=19">
 <!-- login do queres.games: só existe quando o jogo está no site; sem ele, os botões de conta somem -->
 <script src="/conta.js?v=2"></script>
 </head>
@@ -181,6 +181,12 @@
   <section id="tela-jogo" class="tela tela-jogo" hidden>
     <canvas id="campo3d" aria-hidden="true" hidden></canvas>
     <canvas id="campo" aria-label="Partida"></canvas>
+    <div id="oficina" class="sobre oficina" hidden>
+      <p class="kicker">Oficina</p>
+      <h2 class="titulo-oficina">Escolha uma melhoria</h2>
+      <p class="ajuda">Ela fica na nave até o fim da partida.</p>
+      <div id="oficina-cartoes" class="cartoes-oficina"></div>
+    </div>
     <div id="pausa" class="sobre" hidden>
       <h2>Pausado</h2>
       <button id="btn-continuar" class="btn principal" type="button">Continuar</button>
@@ -200,6 +206,7 @@
     <p class="placar"><span id="fim-pontos">0</span> pontos</p>
     <div id="fim-stats" class="numeros"></div>
     <div id="fim-inimigos" class="inimigos-fim" hidden></div>
+    <div id="fim-oficina" class="melhorias-fim" hidden></div>
     <p id="fim-detalhe" class="ajuda"></p>
     <p id="fim-3d" class="ajuda aviso-3d" hidden></p>
     <p id="fim-recorde" class="ajuda"></p>
@@ -217,6 +224,6 @@
   </section>
 
 </main>
-<script type="module" src="src/main.js?v=18"></script>
+<script type="module" src="src/main.js?v=19"></script>
 </body>
 </html>

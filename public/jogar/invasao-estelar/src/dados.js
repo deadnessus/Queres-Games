@@ -244,6 +244,45 @@ export const CAPSULAS = [
   { id: 'bomba', nome: 'Bomba', segundos: 0, peso: 14 }, // apaga os tiros inimigos da tela
 ];
 
+// Oficina (etapa E do plano 3D, issue #35): depois de cada chefão derrotado, a nave para na oficina e o piloto escolhe
+// 1 de 3 melhorias, que valem até o fim da partida (o que cada uma faz está em oficina.js e motor.js). As 3 opções saem
+// da semente da partida e do número da volta, não do jeito de jogar: no desafio do dia e no desafio por código, todo
+// mundo recebe as mesmas. Uma melhoria que já está no máximo (ou a nave extra com as naves cheias) dá lugar à próxima
+// do sorteio. Só com 1 piloto (o jogo, o Recruta e os desafios): o esquadrão e o duelo não têm oficina.
+// Nenhuma melhoria muda o que o servidor confere: os pontos de cada inimigo, o combo máximo, a energia de cada onda
+// e as cápsulas continuam com os mesmos limites.
+//   max: quantas vezes dá para escolher (0 = sem limite) · peso: chance de aparecer no sorteio
+//   textos: o que o cartão diz em cada nível (o 1º é a primeira vez)
+export const MELHORIAS = [
+  { id: 'drone', nome: 'Drone ajudante', max: 2, peso: 10, textos: ['Um drone voa ao lado da nave e atira junto.', 'Mais um drone, do outro lado da nave.'] },
+  { id: 'largo', nome: 'Laser largo', max: 2, peso: 10, textos: ['O laser fica mais grosso e acerta com mais facilidade.', 'O laser fica ainda mais grosso.'] },
+  { id: 'veloz', nome: 'Laser veloz', max: 2, peso: 10, textos: ['O laser sobe mais rápido, e a nave atira mais vezes.', 'O laser fica ainda mais rápido.'] },
+  { id: 'ima', nome: 'Ímã de cápsulas', max: 2, peso: 9, textos: ['As cápsulas que caem perto vêm até a nave.', 'O ímã puxa as cápsulas de mais longe.'] },
+  { id: 'escudo', nome: 'Escudo extra', max: 2, peso: 8, textos: ['Ganhe um escudo agora e outro a cada 4 ondas.', 'Agora o escudo volta a cada 3 ondas.'] },
+  { id: 'turbo', nome: 'Cápsulas turbinadas', max: 2, peso: 8, textos: ['Caem mais cápsulas, e o tiro duplo, o leque e a câmera lenta duram mais.', 'Ainda mais cápsulas, que duram ainda mais.'] },
+  { id: 'combo', nome: 'Combo longo', max: 2, peso: 8, textos: ['Mais tempo para emendar o combo e fazer mais pontos.', 'Ainda mais tempo para o combo.'] },
+  { id: 'nave', nome: 'Mais uma nave', max: 0, peso: 9, textos: ['Ganhe mais uma nave agora.'] },
+];
+// Os números de cada melhoria.
+//   drone: distância do lado da nave, altura (px acima da linha da nave), segundos entre um laser e o próximo,
+//          velocidade do laser (vezes a do laser da nave) e quanto mais rápido que a nave ele consegue andar para segui-la
+//   largo: px a mais de cada lado do laser, por nível · veloz: velocidade do laser a mais, por nível
+//   ima: a partir de que altura puxa, e o alcance e a velocidade de lado de cada nível
+//   escudo: a cada quantas ondas novas a nave ganha um escudo, em cada nível
+//   turbo: por nível, quanto a mais caem cápsulas e quanto a mais duram as que têm tempo (tiro duplo, leque, câmera
+//          lenta); cada inimigo continua soltando no máximo uma cápsula, como o servidor confere
+//   combo: segundos a mais para emendar, por nível
+export const MELHORIA = {
+  opcoes: 3,
+  drone: { distancia: 40, altura: -4, cadencia: 1.6, velTiro: 0.9, seguir: 1.5 },
+  largo: { px: 8 },
+  veloz: { porNivel: 0.3 },
+  ima: { desde: [250, 150], alcance: [150, 260], vel: [110, 190] },
+  escudo: { aCada: [4, 3] },
+  turbo: { chance: 1.0, porNivel: 0.5 },
+  combo: { porNivel: 1.0 },
+};
+
 // Posições da volta com ondas de inimigos (normal e bônus); a chuva de meteoros e o chefão não contam.
 const POSICOES_COM_INIMIGOS = Array.from({ length: DIFICULDADE.ondasPorVolta }, (_, k) => k + 1)
   .filter((pos) => !ESPECIAIS[pos] || ESPECIAIS[pos] === 'bonus');

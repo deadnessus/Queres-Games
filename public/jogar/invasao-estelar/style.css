@@ -316,9 +316,53 @@ h1 span + span { font-size: 0.8em; letter-spacing: 0.16em; }
 .piloto .pontos-piloto { font-weight: 900; font-variant-numeric: tabular-nums; color: var(--ouro); }
 #fim-online-placar { font-size: 34px; font-weight: 900; color: var(--ouro); font-variant-numeric: tabular-nums; text-shadow: 0 0 16px rgba(255, 212, 94, 0.4); }
 
+/* oficina (etapa E): depois do chefão, 3 cartões para escolher uma melhoria */
+.oficina { gap: 10px; padding: calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px); }
+.oficina .kicker { color: var(--ouro); }
+.titulo-oficina { margin: 0; font-size: 22px; letter-spacing: 0.03em; }
+.cartoes-oficina { display: flex; flex-direction: column; gap: 10px; width: min(100%, 340px); margin-top: 4px; }
+.cartao-melhoria {
+  --cor: var(--ciano);
+  --brilho: rgba(94, 242, 255, 0.3);
+  position: relative;
+  display: grid;
+  grid-template-columns: 64px 1fr;
+  align-items: center;
+  gap: 2px 12px;
+  min-height: 92px;
+  padding: 10px 14px 10px 10px;
+  border-radius: 16px;
+  border: 2px solid var(--cor);
+  background: linear-gradient(180deg, rgba(14, 20, 54, 0.96), rgba(8, 12, 36, 0.9));
+  box-shadow: 0 0 20px var(--brilho), inset 0 1px 0 rgba(255, 255, 255, 0.1);
+  color: var(--texto);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+  animation: cartao-entra 0.35s ease-out both;
+}
+.cartao-melhoria canvas { width: 64px; height: 64px; grid-row: span 2; }
+.cartao-melhoria b { font-size: 18px; font-weight: 900; color: var(--cor); padding-right: 52px; }
+.cartao-melhoria small { font-size: 14px; line-height: 1.3; color: var(--suave); }
+.cartao-nivel {
+  position: absolute; top: 8px; right: 10px; padding: 2px 8px; border-radius: 999px;
+  border: 1px solid var(--cor); color: var(--cor); font-size: 11px; font-weight: 900; letter-spacing: 0.08em; text-transform: uppercase;
+}
+.cartao-nivel:empty { display: none; }
+.cartao-melhoria:disabled { opacity: 0.55; cursor: default; }
+.cartao-melhoria:not(:disabled):active { transform: scale(0.97); }
+.cartao-melhoria:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+@keyframes cartao-entra { from { opacity: 0; transform: translateY(18px) scale(0.96); } to { opacity: 1; transform: none; } }
+/* tela do fim: as melhorias que a nave teve */
+.melhorias-fim { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; width: min(100%, 340px); }
+.melhoria-fim { display: flex; align-items: center; gap: 4px; font-weight: 800; font-size: 13px; color: var(--suave); }
+.melhoria-fim canvas { width: 30px; height: 30px; }
+
 @media (prefers-reduced-motion: reduce) {
   .btn:active { transform: none; }
   .selo { animation: none; }
+  .cartao-melhoria { animation: none; }
 }
 
 /* aviso do fim da partida quando o 3D ficou pesado no aparelho */

@@ -11,12 +11,12 @@
 //   - explosões: os monstros quebram em pedaços de verdade (do próprio modelo), que giram, caem e queimam, e uma onda
 //     de choque deitada no chão da batalha.
 import * as THREE from '../../vendor/three-r170/three.module.min.js';
-import * as L from '../logica.js?v=18';
-import { CORES_CAPSULA } from '../efeitos.js?v=18';
-import { iconeCapsula } from '../desenho.js?v=18';
-import { paraMundo, INCLINACAO } from './espaco.js?v=18';
-import { texturaDeCanvas, texturaDeBrilho, materialDoCorpo, juntar, mat, bola, partirEmPedacos } from './modelos.js?v=18';
-import { materialDeEscudo } from './monstros.js?v=18';
+import * as L from '../logica.js?v=19';
+import { CORES_CAPSULA } from '../efeitos.js?v=19';
+import { iconeCapsula } from '../desenho.js?v=19';
+import { paraMundo, INCLINACAO } from './espaco.js?v=19';
+import { texturaDeCanvas, texturaDeBrilho, materialDoCorpo, juntar, mat, bola, partirEmPedacos } from './modelos.js?v=19';
+import { materialDeEscudo } from './monstros.js?v=19';
 
 const PI = Math.PI;
 const SEN = Math.sin(INCLINACAO);
@@ -220,6 +220,8 @@ const COR = {
   teia: new THREE.Color('#f0f0ff'),
   guiado: new THREE.Color('#ff5fd2'),
   agulha: new THREE.Color('#ff3355'), // o tiro do atirador (etapa D)
+  drone: new THREE.Color('#7dff9a'), // o laser do drone da oficina (etapa E)
+  droneMiolo: new THREE.Color('#eaffee'),
   fogo: new THREE.Color('#ff8a3a'),
   fogoClaro: new THREE.Color('#ffd27a'),
 };
@@ -266,20 +268,26 @@ export function criarTiros3d(cena, brilhos, rastros) {
     }
   }
 
-  // um laser: o miolo e o rastro comprido para trás (`desce`: o do rival no duelo, que vem de cima)
-  function laser(x, y, vx, desce, cor, miolo) {
+  // um laser: o miolo e o rastro comprido para trás (`desce`: o do rival no duelo, que vem de cima). `grosso`: quanto
+  // mais largo (o laser largo da oficina) ou mais fino (o laser do drone) que o de sempre.
+  function laser(x, y, vx, desce, cor, miolo, grosso = 1) {
     const ang = vx ? (desce ? 1 : -1) * Math.atan2(vx, L.VEL_TIRO) : 0;
     const atras = desce ? -1 : 1;
-    feixes.por(x + Math.sin(ang) * 26 * atras, y + 26 * atras, ALTURA_TIROS, 9, 66, ang, cor, 0.55);
-    feixes.por(x, y, ALTURA_TIROS, 6.5, 26, ang, miolo, 1.25);
-    brilhos.por(x, y - 4 * atras, 30, cor, 0.55);
+    const comp = grosso < 1 ? 0.7 : 1;
+    feixes.por(x + Math.sin(ang) * 26 * atras * comp, y + 26 * atras * comp, ALTURA_TIROS, 9 * grosso, 66 * comp, ang, cor, 0.55);
+    feixes.por(x, y, ALTURA_TIROS, 6.5 * grosso, 26, ang, miolo, 1.25);
+    brilhos.por(x, y - 4 * atras, 30 * Math.sqrt(grosso), cor, 0.55);
   }
 
   function desenhar(p, t, alfa, nivel) {
     for (const x of todos) x.comecar();
     const comRastro = nivel <= 2;
     // lasers do jogador (e dos colegas do esquadrão): miolo branco, brilho azul e o rastro comprido
-    for (const tiro of p.tiros) laser(L.entre(tiro.xa, tiro.x, alfa), L.entre(tiro.ya, tiro.y, alfa), tiro.vx, false, COR.laser, COR.laserMiolo);
+    for (const tiro of p.tiros) {
+      laser(L.entre(tiro.xa, tiro.x, alfa), L.entre(tiro.ya, tiro.y, alfa), tiro.vx, false, COR.laser, COR.laserMiolo, 1 + (tiro.largo || 0) * 0.08);
+    }
+    // os lasers dos drones da oficina: verdes e mais finos
+    if (p.tirosDrone) for (const tiro of p.tirosDrone) laser(L.entre(tiro.xa, tiro.x, alfa), L.entre(tiro.ya, tiro.y, alfa), 0, false, COR.drone, COR.droneMiolo, 0.7);
     if (p.aliados) {
       for (const a of p.aliados) {
         if (a.caido) continue;

@@ -1,15 +1,16 @@
 // Desenho da partida no canvas. O campo do jogo é 360 x 640; em celulares compridos a tela mostra
 // também um pedaço acima e abaixo dele (o cenário cobre essa sobra e o painel sobe para o topo).
-import * as L from './logica.js?v=18';
-import { INIMIGOS, COMBO, CHEFES, multDaAmeaca } from './dados.js?v=18';
-import { TIPOS, desenharInimigo, desenharJogador, desenharOutraNave, resolucao, CORES_NAVE } from './naves.js?v=18';
-import { desenharChefe, desenharBarraDoChefe } from './desenho-chefes.js?v=18';
-import { desenharEfeitos, deslocamentoDoTremor, aproximacaoDoChefe, CORES_CAPSULA } from './efeitos.js?v=18';
-import { CENARIOS, desenharCenario, TOPO, BASE } from './cenario.js?v=18';
-import { capsulaPorId } from './capsulas.js?v=18';
+import * as L from './logica.js?v=19';
+import { INIMIGOS, COMBO, CHEFES, multDaAmeaca } from './dados.js?v=19';
+import { TIPOS, desenharInimigo, desenharJogador, desenharOutraNave, resolucao, CORES_NAVE } from './naves.js?v=19';
+import { desenharChefe, desenharBarraDoChefe } from './desenho-chefes.js?v=19';
+import { desenharEfeitos, deslocamentoDoTremor, aproximacaoDoChefe, CORES_CAPSULA } from './efeitos.js?v=19';
+import { CENARIOS, desenharCenario, TOPO, BASE } from './cenario.js?v=19';
+import { capsulaPorId } from './capsulas.js?v=19';
 import {
   desenharLinhasDosEspertos, desenharMarcasDosEspertos, desenharBarraDoMini, desenharLinhaDoRaio, dicasDaOnda, COR_ESPERTO,
-} from './desenho-espertos.js?v=18';
+} from './desenho-espertos.js?v=19';
+import { desenharIconeMelhoria, desenharDroneIcone, CORES_MELHORIA } from './desenho-oficina.js?v=19';
 
 const TAU = Math.PI * 2;
 const ESCURO = '#02030c';
@@ -138,34 +139,101 @@ function pintarFundoDaOnda(g, t, vista, fase) {
 
 // Laser da nave. No duelo, o do adversário desce (`paraBaixo`) e tem outra cor (`cor`: [rastro, halo] em "r,g,b").
 const COR_LASER = ['110,235,255', '140,245,255'];
-export function desenharLaser(g, x, y, vx, { paraBaixo = false, cor = COR_LASER } = {}) {
+const COR_LASER_DRONE = ['125,255,154', '170,255,190'];
+// `largo`: os px a mais de cada lado do laser largo da oficina (o laser fica mais grosso); `fino`: o laser do drone.
+export function desenharLaser(g, x, y, vx, { paraBaixo = false, cor = COR_LASER, largo = 0, fino = false } = {}) {
+  const k = fino ? 0.72 : 1 + largo * 0.08; // grossura
   g.save();
   g.translate(x, y);
   if (paraBaixo) g.rotate(Math.PI);
   if (vx) g.rotate(Math.atan2(paraBaixo ? -vx : vx, L.VEL_TIRO));
   if (Q.halos) {
     g.globalCompositeOperation = 'lighter';
-    const rastro = g.createLinearGradient(0, 0, 0, 54);
+    const comp = fino ? 34 : 54;
+    const rastro = g.createLinearGradient(0, 0, 0, comp);
     rastro.addColorStop(0, `rgba(${cor[0]},.8)`);
     rastro.addColorStop(1, `rgba(${cor[0]},0)`);
     g.fillStyle = rastro;
-    g.fillRect(-2.2, 0, 4.4, 54);
-    const halo = g.createRadialGradient(0, 0, 0, 0, 0, 15);
+    g.fillRect(-2.2 * k, 0, 4.4 * k, comp);
+    const raio = 15 * Math.sqrt(k);
+    const halo = g.createRadialGradient(0, 0, 0, 0, 0, raio);
     halo.addColorStop(0, `rgba(${cor[1]},.7)`);
     halo.addColorStop(1, `rgba(${cor[1]},0)`);
     g.fillStyle = halo;
-    g.beginPath(); g.arc(0, 0, 15, 0, TAU); g.fill();
+    g.beginPath(); g.arc(0, 0, raio, 0, TAU); g.fill();
     g.globalCompositeOperation = 'source-over';
   } else {
     // versão leve: rastro reto, sem degradê nem halo
     g.fillStyle = `rgba(${cor[0]},.45)`;
-    g.fillRect(-1.6, 0, 3.2, 30);
+    g.fillRect(-1.6 * k, 0, 3.2 * k, 30);
+  }
+  if (largo) {
+    // o laser largo: as bordas na cor do laser em volta do miolo branco
+    g.fillStyle = `rgba(${cor[1]},.9)`;
+    g.beginPath();
+    g.roundRect ? g.roundRect(-1.8 * k - 1.4, -11, 3.6 * k + 2.8, 22, 2.6) : g.rect(-1.8 * k - 1.4, -11, 3.6 * k + 2.8, 22);
+    g.fill();
   }
   g.fillStyle = '#ffffff';
   g.beginPath();
-  g.roundRect ? g.roundRect(-1.8, -10, 3.6, 20, 1.8) : g.rect(-1.8, -10, 3.6, 20);
+  g.roundRect ? g.roundRect(-1.8 * k, -10, 3.6 * k, 20, 1.8 * k) : g.rect(-1.8 * k, -10, 3.6 * k, 20);
   g.fill();
   g.restore();
+}
+
+// O drone da oficina no desenho 2D: o ícone, inclinado para o lado em que anda, com o brilho verde embaixo.
+function desenharDrone(g, x, y, t, vx) {
+  g.save();
+  g.translate(x, y + Math.sin(t * 3 + x * 0.05) * 1.5);
+  if (Q.halos) brilhoRedondo(g, 0, 0, 22, CORES_MELHORIA.drone, 0.5);
+  g.rotate(L.clamp(vx / L.VEL_MAX_JOGADOR, -1, 1) * 0.25);
+  g.scale(0.85, 0.85);
+  desenharDroneIcone(g, t);
+  g.restore();
+}
+
+// O ímã da oficina puxando uma cápsula: uma linha tracejada da cápsula até a nave.
+function desenharIma(g, p, t, alfa) {
+  const jx = L.entre(p.jxAntes, p.jx, alfa);
+  g.save();
+  g.strokeStyle = 'rgba(255,95,109,.55)';
+  g.lineWidth = 1.6;
+  g.setLineDash([4, 5]);
+  g.lineDashOffset = -t * 40;
+  for (const c of p.capsulas) {
+    if (!c.puxada) continue;
+    const x = L.entre(c.xa, c.x, alfa);
+    const y = L.entre(c.ya, c.y, alfa);
+    g.beginPath();
+    g.moveTo(x, y);
+    g.quadraticCurveTo((x + jx) / 2, (y + L.Y_JOGADOR) / 2 + 18, jx, L.Y_JOGADOR - 14);
+    g.stroke();
+  }
+  g.restore();
+}
+
+// Embaixo, à esquerda: as melhorias que a nave já tem (o ícone e o nível). A nave extra não aparece (ela já está
+// nas naves do painel).
+function desenharMelhoriasNoPainel(g, p, t) {
+  if (!p.melhorias) return;
+  let x = 16;
+  const y = L.ALTURA - 16;
+  for (const id of Object.keys(p.melhorias)) {
+    const n = p.melhorias[id];
+    if (!n || id === 'nave') continue;
+    g.save();
+    g.translate(x, y);
+    g.globalAlpha = 0.9;
+    desenharIconeMelhoria(g, id, t, 20, { fundo: true });
+    if (n > 1) {
+      g.fillStyle = CORES_MELHORIA[id];
+      g.font = `900 9px ${FONTE}`;
+      g.textAlign = 'center';
+      g.fillText(String(n), 10, -6);
+    }
+    g.restore();
+    x += 24;
+  }
 }
 
 /* ---------- tiros dos inimigos (cada tipo com uma forma, não só uma cor) ---------- */
@@ -761,9 +829,10 @@ function desenharAmeaca(g, p) {
 function desenharPoderes(g, p, t) {
   const pod = p.poderes;
   const itens = [];
-  if (pod.arma) itens.push([pod.arma, pod.armaT / capsulaPorId(pod.arma).segundos]);
+  // (com as cápsulas turbinadas da oficina, o tempo cheio é maior: armaMax e lentoMax)
+  if (pod.arma) itens.push([pod.arma, pod.armaT / (pod.armaMax || capsulaPorId(pod.arma).segundos)]);
   if (pod.escudo) itens.push(['escudo', 1]);
-  if (pod.lento > 0) itens.push(['lento', pod.lento / capsulaPorId('lento').segundos]);
+  if (pod.lento > 0) itens.push(['lento', pod.lento / (pod.lentoMax || capsulaPorId('lento').segundos)]);
   if (pod.teia > 0) itens.push(['teia', pod.teia / L.TEIA_SEG]);
   let x = 22;
   for (const [tipo, frac] of itens) {
@@ -792,8 +861,9 @@ function desenharPoderes(g, p, t) {
 // À direita, abaixo do painel: o combo e o tempo que falta para ele acabar.
 function desenharCombo(g, p) {
   const c = p.combo;
-  if (c.mult < 2 || c.desde > COMBO.janela) return;
-  const frac = 1 - c.desde / COMBO.janela;
+  const janela = c.janela || COMBO.janela; // a oficina (combo longo) dá mais tempo
+  if (c.mult < 2 || c.desde > janela) return;
+  const frac = 1 - c.desde / janela;
   g.save();
   g.textAlign = 'right';
   g.font = `900 17px ${FONTE}`;
@@ -995,8 +1065,10 @@ export function desenharPartida(g, p, ef, t, vista = VISTA_PADRAO, alfa = 1, { p
   for (const m of p.meteoros) desenharMeteoro(g, m, ...entre(m), t, por3d);
   if (!por3d) {
     for (const s of p.disparos) desenharTiroInimigo(g, s, ...entre(s), t);
-    for (const tiro of p.tiros) desenharLaser(g, ...entre(tiro), tiro.vx);
+    for (const tiro of p.tiros) desenharLaser(g, ...entre(tiro), tiro.vx, { largo: tiro.largo || 0 });
+    if (p.tirosDrone) for (const tiro of p.tirosDrone) desenharLaser(g, ...entre(tiro), 0, { cor: COR_LASER_DRONE, fino: true });
   }
+  if (p.capsulas.length && p.melhorias && p.melhorias.ima) desenharIma(g, p, t, alfa);
   if (p.resgates && p.resgates.length) desenharResgates(g, p, t, por3d);
   if (p.aliados && p.aliados.length) desenharColegas(g, p, t, alfa, por3d);
 
@@ -1007,6 +1079,8 @@ export function desenharPartida(g, p, ef, t, vista = VISTA_PADRAO, alfa = 1, { p
     if (p.poderes.teia > 0) desenharTeiaNaNave(g, jx, L.Y_JOGADOR, p.poderes.teia);
   }
   if (p.poderes.escudo && !p.caido && !por3d) desenharEscudoJogador(g, jx, L.Y_JOGADOR, t);
+  // os drones da oficina (no 3D, a camada 3D desenha)
+  if (!por3d && p.drones && p.estado === 'jogando') for (const dr of p.drones) desenharDrone(g, L.entre(dr.xa, dr.x, alfa), dr.y, t, dr.vx);
   desenharMarcasDosEspertos(g, p, t, alfa); // etapa D: escudos, marcas dos papéis, raiva, desvio e a mira por cima
 
   desenharEfeitos(g, ef);
@@ -1030,5 +1104,6 @@ export function desenharPartida(g, p, ef, t, vista = VISTA_PADRAO, alfa = 1, { p
   desenharBarraDoMini(g, p, t);
   g.restore();
   if (p.esquadrao) desenharPlacarDoEsquadrao(g, p, vista);
+  desenharMelhoriasNoPainel(g, p, t);
   if (p.abertura > 0) desenharFaixa(g, p);
 }
