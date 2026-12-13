@@ -3,7 +3,7 @@
 // clarões de batalhas ao longe. Tem a própria câmera, com perspectiva (para ter profundidade); a batalha é desenhada
 // por cima, com a câmera sem perspectiva (tres.js).
 import * as THREE from '../../vendor/three-r170/three.module.min.js';
-import { texturaDeBrilho } from './modelos.js?v=14';
+import { texturaDeBrilho } from './modelos.js?v=15';
 
 // Sorteio só do cenário (não é o da partida: o cenário não muda nada no jogo).
 function sorteio(semente) {

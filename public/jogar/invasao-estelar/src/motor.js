@@ -1,13 +1,13 @@
 // Motor da partida: estado e atualização a cada passo. Não desenha nada (quem desenha é desenho.js).
 // Repetível: com a mesma semente e as mesmas entradas (esquerda/direita a cada passo), a partida sai igual.
 // Cada passo guarda também as posições de antes (jxAntes, xa, ya), só para o desenho ficar entre dois passos.
-import * as L from './logica.js?v=14';
-import { INIMIGOS, COMBO, NAVES_JOGADOR, CAPSULAS, ondaDaFase, navesDaOnda } from './dados.js?v=14';
-import { novaNave, raioDaNave, vivosFrac, posicionarNaves, decidirAtaques, atualizarAtaques, soltarFilhotes } from './inimigos.js?v=14';
-import { moverTiros, tiroNaNave } from './tiros.js?v=14';
-import { talvezSoltarCapsula, soltarCapsula, sortearCapsula, moverCapsulas, aplicarCapsula, atualizarPoderes } from './capsulas.js?v=14';
-import { comecarMeteoros, atualizarMeteoros } from './especiais.js?v=14';
-import { criarChefe, atualizarChefe, laserNoChefe, danoNoChefe } from './chefes.js?v=14';
+import * as L from './logica.js?v=15';
+import { INIMIGOS, COMBO, NAVES_JOGADOR, CAPSULAS, SEQUENCIA_INIMIGOS, ondaDaFase, navesDaOnda, indiceComInimigos } from './dados.js?v=15';
+import { novaNave, raioDaNave, vivosFrac, posicionarNaves, decidirAtaques, atualizarAtaques, soltarFilhotes } from './inimigos.js?v=15';
+import { moverTiros, tiroNaNave } from './tiros.js?v=15';
+import { talvezSoltarCapsula, soltarCapsula, sortearCapsula, moverCapsulas, aplicarCapsula, atualizarPoderes } from './capsulas.js?v=15';
+import { comecarMeteoros, atualizarMeteoros } from './especiais.js?v=15';
+import { criarChefe, atualizarChefe, laserNoChefe, danoNoChefe } from './chefes.js?v=15';
 
 // `semente`: número do sorteio (sem ela, uma nova é sorteada). `rand`: troca o sorteio inteiro (usado nos testes).
 // `modo`: 'normal' ou 'recruta' (mais calmo, sem ranking). `nave`: a do hangar (cada uma com um traço leve).
@@ -15,7 +15,9 @@ import { criarChefe, atualizarChefe, laserNoChefe, danoNoChefe } from './chefes.
 // Esquadrão (Etapa 4): `pilotos` (2 a 4) deixa as ondas maiores; `idPiloto` é o número de quem roda as ondas na sala.
 // Os colegas ficam em `p.aliados` (esquadrao.js). Com 1 piloto, nada disso muda a partida.
 // `tipos`: só esses monstros, um tipo por onda em rodízio, e só ondas normais (o Teste 3D da etapa A, issue #31).
-export function novaPartida({ semente, rand, modo = 'normal', nave = 'padrao', rotulo = '', pilotos = 1, idPiloto = 0, tipos = null } = {}) {
+// `semChefe`: o jogo de sempre, mas a onda do chefão vira uma onda normal (o Teste 3D da etapa B, issue #32: os
+// chefões em 3D ficam para a etapa C).
+export function novaPartida({ semente, rand, modo = 'normal', nave = 'padrao', rotulo = '', pilotos = 1, idPiloto = 0, tipos = null, semChefe = false } = {}) {
   const s = semente ?? L.sementeAleatoria();
   const idNave = NAVES_JOGADOR[nave] ? nave : 'padrao';
   const p = {
@@ -85,6 +87,7 @@ export function novaPartida({ semente, rand, modo = 'normal', nave = 'padrao', r
     porPiloto: pilotos > 1 ? {} : null, // pontos de cada piloto (os inimigos que cada um derrubou)
     quem: idPiloto, // quem atirou o laser que está sendo conferido agora
     tipos, // Teste 3D: só esses tipos de monstro (null = todos)
+    semChefe, // Teste 3D: a onda do chefão vira uma onda normal
   };
   if (p.traco.escudo) p.poderes.escudo = true; // a Guardiã começa com escudo
   comecarFase(p);
@@ -96,6 +99,7 @@ function comecarFase(p, mudancas = null) {
   let o = { ...ondaDaFase(p.fase, p.modo), ...mudancas };
   if (mudancas && mudancas.tipo !== undefined && mudancas.vel === undefined) o.vel = o.acel * INIMIGOS[o.tipo].rapidez;
   if (p.tipos && !mudancas) o = ondaSoComTipos(p, o);
+  else if (p.semChefe && !mudancas && o.especie === 'chefe') o = ondaNoLugarDoChefe(p, o);
   if (p.pilotos > 1) {
     // esquadrão: mais inimigos (e mais tiros na tela) para cada piloto a mais
     o.naves = Math.min(16, Math.round(o.naves * (1 + 0.25 * (p.pilotos - 1))));
@@ -134,6 +138,17 @@ function ondaSoComTipos(p, o) {
   return {
     ...base, tipo, especie: 'normal', chefe: null, atira: true, pontosMult: 1,
     naves: navesDaOnda(p.fase, tipo), vel: base.acel * INIMIGOS[tipo].rapidez,
+  };
+}
+
+// Teste 3D (etapa B): a onda do chefão vira uma onda normal, com os números da onda de antes. O monstro é o da
+// sequência 3 lugares à frente (na 1ª volta, o Olho), para não repetir o da onda seguinte.
+function ondaNoLugarDoChefe(p, o) {
+  const base = ondaDaFase(p.fase - 1, p.modo);
+  const tipo = SEQUENCIA_INIMIGOS[(indiceComInimigos(p.fase) + 3) % SEQUENCIA_INIMIGOS.length];
+  return {
+    ...base, fase: p.fase, posicao: o.posicao, tipo, especie: 'normal', chefe: null, atira: true, pontosMult: 1,
+    naves: navesDaOnda(p.fase - 1, tipo), vel: base.acel * INIMIGOS[tipo].rapidez,
   };
 }
 

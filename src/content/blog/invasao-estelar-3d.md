@@ -44,3 +44,7 @@ Sim! Abra o jogo e toque em **Jogar** para a batalha mais difícil, ou em **Test
 ## O que vem a seguir
 
 O plano é passar o jogo inteiro para 3D, aos poucos: primeiro todos os monstros e as naves, depois os chefões e os cenários. Depois vêm monstros mais espertos, uma oficina com melhorias para a nave e uma campanha com planetas. Cada parte vai ganhar um post aqui.
+
+## Atualização de 13 de dezembro
+
+Agora o Teste 3D tem todos os monstros, as 5 naves do hangar, os tiros e as cápsulas em 3D. Veja [Invasão Estelar: todos os monstros em 3D](/blog/invasao-estelar-monstros-3d/).

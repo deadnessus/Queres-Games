@@ -1,8 +1,16 @@
-// Modelos 3D montados no código (etapa A do plano 3D, issue #31): a nave do jogador (Falcão), a Vespa e a Aranha.
+// Modelos 3D montados no código: as ajudas de montar (este arquivo), a Vespa e a Aranha (etapa A do plano 3D, issue
+// #31). Os outros 8 monstros estão em monstros.js e as 5 naves do hangar em naves3d.js (etapa B, issue #32).
 // Sem arquivos de modelo: cada um é feito de esferas, cones e cilindros, como no Caçador de Monstros.
 // As partes que não se mexem são juntadas numa forma só, com a cor em cada ponto (uma chamada de desenho só);
 // as que se mexem (asas, pernas, ferrão) ficam separadas, cada uma no seu eixo.
 // Medidas em px do campo: a Vespa tem uns 60 px de asa a asa, do tamanho do desenho 2D de antes.
+//
+// Cada monstro é um objeto { raiz, materiais, u, animar(n, t, k, c), brilhar(n, t, k, B) }:
+//   - `animar` mexe as partes a cada quadro (n: a nave do motor; k: quanto do aviso de ataque já passou, 0 a 1, ou -1;
+//     c: { jx (onde está a nave do jogador), x, y, dt });
+//   - `brilhar` acende os brilhos daquele quadro (B.em: num ponto do modelo; B.campo: perto do monstro, em px);
+//   - `u`: as luzes da forma (uBrilho: o que fica sempre aceso; uAviso: o que acende no aviso; uDano: o que acende
+//     ferido) e o balanço dos tentáculos (uTempo, uOnda).
 import * as THREE from '../../vendor/three-r170/three.module.min.js';
 
 /* ---------- ajudantes ---------- */
@@ -10,12 +18,17 @@ import * as THREE from '../../vendor/three-r170/three.module.min.js';
 const cor = (hex) => new THREE.Color(hex);
 
 // Junta várias formas (cada uma com a sua cor) numa só, com a cor guardada em cada ponto.
-// `partes`: [{ geo, cor, mat }] onde `mat` (opcional) é a posição/giro/tamanho da parte.
+// `partes`: [{ geo, cor, mat, luz, onda }] onde `mat` (opcional) é a posição/giro/tamanho da parte;
+// `luz` (opcional): [sempre, no aviso, ferido], quanto a parte acende (na cor dela) com materialDoCorpo;
+// `onda` (opcional): [quanto, fase] — a parte balança (tentáculos); `quanto` pode ser uma função da posição
+// (de 0 na raiz até 1 na ponta).
 export function juntar(partes) {
   const pos = [];
   const nor = [];
   const cores = [];
-  for (const { geo, cor: c, mat } of partes) {
+  const luzes = [];
+  const ondas = [];
+  for (const { geo, cor: c, mat, luz = null, onda = null } of partes) {
     const g = geo.index ? geo.toNonIndexed() : geo.clone();
     if (mat) g.applyMatrix4(mat);
     if (!g.attributes.normal) g.computeVertexNormals();
@@ -35,15 +48,94 @@ export function juntar(partes) {
       pos.push(p[i]);
       nor.push(n[i]);
     }
-    for (let i = 0; i < p.length / 3; i++) cores.push(k.r, k.g, k.b);
+    const [l0, l1, l2] = luz || [0, 0, 0];
+    for (let i = 0; i < p.length / 3; i++) {
+      cores.push(k.r, k.g, k.b);
+      luzes.push(l0, l1 || 0, l2 || 0);
+      if (!onda) ondas.push(0, 0);
+      else ondas.push(typeof onda[0] === 'function' ? onda[0](p[i * 3], p[i * 3 + 1], p[i * 3 + 2]) : onda[0], onda[1] || 0);
+    }
     g.dispose();
   }
   const saida = new THREE.BufferGeometry();
   saida.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
   saida.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
   saida.setAttribute('color', new THREE.Float32BufferAttribute(cores, 3));
+  saida.setAttribute('aLuz', new THREE.Float32BufferAttribute(luzes, 3));
+  saida.setAttribute('aOnda', new THREE.Float32BufferAttribute(ondas, 2));
   saida.computeBoundingSphere();
   return saida;
+}
+
+// Material das formas juntadas: metal ou casca, com a cor de cada ponto, mais as partes que acendem (olhos, bordas,
+// canhões: o atributo aLuz) e os tentáculos que balançam (aOnda). Um programa só da placa de vídeo para todos os
+// monstros; cada monstro tem o seu material (para piscar branco e acender sem mexer nos outros).
+export function materialDoCorpo({ metalness = 0.6, roughness = 0.3, envMapIntensity = 1.2, ...resto } = {}) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness, roughness, envMapIntensity, ...resto });
+  const u = { uBrilho: { value: 1 }, uAviso: { value: 0 }, uDano: { value: 0 }, uTempo: { value: 0 }, uOnda: { value: 0 } };
+  m.userData.u = u;
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <color_pars_vertex>', `#include <color_pars_vertex>
+attribute vec3 aLuz;
+attribute vec2 aOnda;
+uniform float uTempo;
+uniform float uOnda;
+varying vec3 vLuz;`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+float ondaK = aOnda.x * uOnda;
+transformed.x += sin(uTempo * 3.1 + aOnda.y) * ondaK;
+transformed.y += cos(uTempo * 2.3 + aOnda.y * 1.7) * ondaK * 0.7;
+vLuz = aLuz;`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <color_pars_fragment>', `#include <color_pars_fragment>
+uniform float uBrilho;
+uniform float uAviso;
+uniform float uDano;
+varying vec3 vLuz;`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+totalEmissiveRadiance += vColor * (vLuz.x * uBrilho + vLuz.y * uAviso + vLuz.z * uDano);`);
+  };
+  m.customProgramCacheKey = () => 'ie-corpo-1';
+  return m;
+}
+
+// Quebra uma forma juntada em pedaços (fatias em volta do meio, em cima e embaixo), para a explosão: cada pedaço
+// vem com o próprio meio (`centro`), já no lugar certo para girar em volta dele.
+export function partirEmPedacos(geo, setores = 4, camadas = 2) {
+  const pos = geo.attributes.position.array;
+  geo.computeBoundingBox();
+  const c = geo.boundingBox.getCenter(new THREE.Vector3());
+  const grupos = new Map();
+  for (let t = 0; t < pos.length / 9; t++) {
+    const x = (pos[t * 9] + pos[t * 9 + 3] + pos[t * 9 + 6]) / 3 - c.x;
+    const y = (pos[t * 9 + 1] + pos[t * 9 + 4] + pos[t * 9 + 7]) / 3 - c.y;
+    const z = (pos[t * 9 + 2] + pos[t * 9 + 5] + pos[t * 9 + 8]) / 3 - c.z;
+    const setor = Math.floor(((Math.atan2(z, x) + Math.PI) / (Math.PI * 2)) * setores) % setores;
+    const chave = setor * camadas + (camadas > 1 && y > 0 ? 1 : 0);
+    if (!grupos.has(chave)) grupos.set(chave, []);
+    grupos.get(chave).push(t);
+  }
+  const nomes = Object.keys(geo.attributes);
+  const pedacos = [];
+  for (const tris of grupos.values()) {
+    if (tris.length < 8) continue;
+    const g = new THREE.BufferGeometry();
+    for (const nome of nomes) {
+      const a = geo.attributes[nome];
+      const tam = a.itemSize;
+      const dados = new Float32Array(tris.length * 3 * tam);
+      tris.forEach((t, i) => dados.set(a.array.subarray(t * 3 * tam, (t + 1) * 3 * tam), i * 3 * tam));
+      g.setAttribute(nome, new THREE.BufferAttribute(dados, tam));
+    }
+    g.computeBoundingBox();
+    const centro = g.boundingBox.getCenter(new THREE.Vector3());
+    g.translate(-centro.x, -centro.y, -centro.z);
+    g.computeBoundingSphere();
+    pedacos.push({ geo: g, centro });
+  }
+  return pedacos;
 }
 
 // Matriz de posição, giro (x, y, z) e tamanho (número ou [x, y, z]).
@@ -55,7 +147,7 @@ export function mat(px = 0, py = 0, pz = 0, rx = 0, ry = 0, rz = 0, tam = 1) {
 }
 
 // Cilindro de `a` até `b` (pernas, antenas). `raioFim`: mais fino na ponta.
-function osso(a, b, raio, raioFim = raio, lados = 7) {
+export function osso(a, b, raio, raioFim = raio, lados = 7) {
   const va = new THREE.Vector3(...a);
   const vb = new THREE.Vector3(...b);
   const d = vb.clone().sub(va);
@@ -69,11 +161,62 @@ function osso(a, b, raio, raioFim = raio, lados = 7) {
   return g;
 }
 
-function bola(raio, lados = 14, aneis = 10) {
+export function bola(raio, lados = 14, aneis = 10) {
   return new THREE.SphereGeometry(raio, lados, aneis);
 }
 
-function texturaDeCanvas(larg, alt, pintar, { srgb = true } = {}) {
+export const cone = (raio, alto, lados = 8) => new THREE.ConeGeometry(raio, alto, lados);
+export const caixa = (l, a, p) => new THREE.BoxGeometry(l, a, p);
+
+// Tubo curvo passando pelos pontos (chifres, tentáculos). `raioFim`: mais fino na ponta.
+export function tubo(pontos, raio, raioFim = raio, lados = 7, partes = 12) {
+  const curva = new THREE.CatmullRomCurve3(pontos.map((p) => new THREE.Vector3(...p)));
+  const g = new THREE.TubeGeometry(curva, partes, raio, lados, false);
+  if (raioFim !== raio) {
+    // afina do começo para a ponta: cada anel do tubo fica mais perto da curva
+    const pos = g.attributes.position;
+    const v = new THREE.Vector3();
+    const centro = new THREE.Vector3();
+    for (let i = 0; i <= partes; i++) {
+      const u = i / partes;
+      curva.getPointAt(u, centro);
+      const k = (raio + (raioFim - raio) * u) / raio;
+      for (let j = 0; j <= lados; j++) {
+        const idx = i * (lados + 1) + j;
+        v.fromBufferAttribute(pos, idx).sub(centro).multiplyScalar(k).add(centro);
+        pos.setXYZ(idx, v.x, v.y, v.z);
+      }
+    }
+    g.computeVertexNormals();
+  }
+  return g;
+}
+
+// Placa com o contorno `pontos` ([x, z], vista de cima), com `espessura` na altura (asas, lâminas, portas).
+export function placa(pontos, espessura = 1.6, chanfro = 0.5) {
+  const f = new THREE.Shape();
+  pontos.forEach(([x, z], i) => (i ? f.lineTo(x, -z) : f.moveTo(x, -z)));
+  f.closePath();
+  const g = new THREE.ExtrudeGeometry(f, {
+    depth: Math.max(0.1, espessura - 2 * chanfro), bevelEnabled: chanfro > 0, bevelSize: chanfro, bevelThickness: chanfro,
+    bevelSegments: 1, curveSegments: 4,
+  });
+  g.translate(0, 0, -Math.max(0.1, espessura - 2 * chanfro) / 2);
+  g.rotateX(-Math.PI / 2); // o contorno fica deitado (y do desenho vira -z, e volta a ser z)
+  return g;
+}
+
+// Quanto cada ponto balança ao longo de um tentáculo de `a` até `b`: nada na raiz, tudo na ponta.
+export function ondaAoLongo(a, b, forca = 1, fase = 0) {
+  const d = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+  const l2 = d[0] * d[0] + d[1] * d[1] + d[2] * d[2] || 1;
+  return [(x, y, z) => {
+    const u = Math.max(0, Math.min(1, ((x - a[0]) * d[0] + (y - a[1]) * d[1] + (z - a[2]) * d[2]) / l2));
+    return u * u * forca;
+  }, fase];
+}
+
+export function texturaDeCanvas(larg, alt, pintar, { srgb = true } = {}) {
   const c = document.createElement('canvas');
   c.width = larg;
   c.height = alt;
@@ -185,7 +328,7 @@ function materiaisDaVespa() {
 // Cada Vespa tem o próprio material do corpo, dos olhos e do ferrão (para piscar branco e acender sem mexer nas outras).
 export function criarVespa() {
   const f = formasDaVespa();
-  const m = materiaisDaVespa();
+  const mv = materiaisDaVespa();
   const raiz = new THREE.Group();
   const corpoMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.7, roughness: 0.26, envMapIntensity: 1.2 });
   const olhosMat = new THREE.MeshStandardMaterial({ color: '#ff2a10', emissive: '#ff1000', emissiveIntensity: 2.4, roughness: 0.15 });
@@ -195,7 +338,7 @@ export function criarVespa() {
   // o abdômen gira na cintura
   const cintura = new THREE.Group();
   cintura.position.set(0, 0.5, -8.5);
-  const abdomen = new THREE.Mesh(f.abdomen, m.abdomen);
+  const abdomen = new THREE.Mesh(f.abdomen, mv.abdomen);
   const ferrao = new THREE.Mesh(f.ferrao, ferraoMat);
   abdomen.position.z = 8.5; // as formas foram feitas a partir do centro do tórax
   ferrao.position.set(0, -0.5, 8.5);
@@ -203,15 +346,35 @@ export function criarVespa() {
   const asas = [-1, 1].map((s) => {
     const eixo = new THREE.Group();
     eixo.position.set(s * 4, 8.5, 0);
-    const a = new THREE.Mesh(f.asas, m.asas);
+    const a = new THREE.Mesh(f.asas, mv.asas);
     if (s < 0) a.scale.x = -1;
     a.renderOrder = 2;
     eixo.add(a);
     return eixo;
   });
   raiz.add(corpo, olhos, cintura, ...asas);
-  return { raiz, cintura, asas, materiais: { corpo: corpoMat, olhos: olhosMat, ferrao: ferraoMat }, olhoBase: 2.4 };
+  const m = { raiz, cintura, asas, materiais: { corpo: corpoMat, olhos: olhosMat, ferrao: ferraoMat }, olhoBase: 2.4 };
+  m.formaDosPedacos = f.corpo;
+  m.extrasDosPedacos = [pedacoDoAbdomen(f.abdomen, '#e8920a')];
+  // asas batendo rápido; antes de atacar, o ferrão vem para a frente e acende, e os olhos ficam mais fortes
+  m.animar = (n, t, k) => {
+    const fase = t + n.i * 1.37;
+    for (let s = 0; s < 2; s++) asas[s].rotation.z = (s ? 1 : -1) * (0.3 + Math.sin(fase * 46) * 0.55);
+    const v = n.investida;
+    let curva = 0;
+    if (k >= 0) curva = k * 0.95;
+    if (v) curva = v.atirou ? 0.95 * (1 - v.u) * 2 : 0.95;
+    cintura.rotation.x = -Math.min(0.95, curva) + Math.sin(fase * 3) * 0.06;
+    raiz.rotation.x = v ? Math.sin(v.u * Math.PI) * 0.45 : 0;
+    ferraoMat.emissiveIntensity = k >= 0 ? k * 3.2 : v && !v.atirou ? 3.2 : 0;
+    olhosMat.emissiveIntensity = m.olhoBase + (k >= 0 ? k * 3.4 * (0.7 + 0.3 * Math.sin(t * 40)) : 0);
+  };
+  m.brilhar = (n, t, k, B) => {
+    if (B.nivel <= 1) B.campo(0, 7, 26, COR_OLHO_VESPA, olhosMat.emissiveIntensity / 6);
+  };
+  return m;
 }
+const COR_OLHO_VESPA = new THREE.Color('#ff3a14');
 
 /* ---------- Aranha ---------- */
 // Oito pernas em arco (sobem até o joelho e descem até a ponta), seis olhos vermelhos e a marca de ampulheta acesa
@@ -313,12 +476,12 @@ function materiaisDaAranha() {
 
 export function criarAranha() {
   const f = formasDaAranha();
-  const m = materiaisDaAranha();
+  const ma = materiaisDaAranha();
   const raiz = new THREE.Group();
   const corpoMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.6, roughness: 0.26, envMapIntensity: 1.3 });
   const olhosMat = new THREE.MeshStandardMaterial({ color: '#ff2a3a', emissive: '#ff1030', emissiveIntensity: 3, roughness: 0.15 });
   const abdomenMat = new THREE.MeshStandardMaterial({
-    color: '#3a2260', metalness: 0.5, roughness: 0.24, emissive: '#ff2240', emissiveMap: m.marca, emissiveIntensity: 2.2, envMapIntensity: 1.3,
+    color: '#3a2260', metalness: 0.5, roughness: 0.24, emissive: '#ff2240', emissiveMap: ma.marca, emissiveIntensity: 2.2, envMapIntensity: 1.3,
   });
   const corpo = new THREE.Mesh(f.corpo, corpoMat);
   const olhos = new THREE.Mesh(f.olhos, olhosMat);
@@ -331,85 +494,46 @@ export function criarAranha() {
     return eixo;
   });
   raiz.add(corpo, olhos, abdomen, ...grupos, ...frente);
-  return { raiz, grupos, frente, materiais: { corpo: corpoMat, olhos: olhosMat, abdomen: abdomenMat }, olhoBase: 3 };
+  const m = { raiz, grupos, frente, materiais: { corpo: corpoMat, olhos: olhosMat, abdomen: abdomenMat }, olhoBase: 3 };
+  m.formaDosPedacos = f.corpo;
+  m.extrasDosPedacos = [pedacoDoAbdomen(f.abdomen, '#3a2260'), f.grupos[0]];
+  // as pernas andam em dois grupos alternados; antes de cuspir a teia, levanta as duas da frente
+  m.animar = (n, t, k) => {
+    const fase = t * 10 + n.i * 1.9;
+    const passo = Math.sin(fase);
+    grupos[0].position.y = passo * 1.3;
+    grupos[1].position.y = -passo * 1.3;
+    grupos[0].rotation.y = passo * 0.05;
+    grupos[1].rotation.y = -passo * 0.05;
+    const sobe = k >= 0 ? k * 1.05 : 0;
+    for (let s = 0; s < 2; s++) frente[s].quaternion.setFromAxisAngle(EIXOS_FRENTE[s], sobe + Math.sin(fase + 1 + s * 3) * 0.1);
+    olhosMat.emissiveIntensity = m.olhoBase + (k >= 0 ? k * 4 : 0);
+    abdomenMat.emissiveIntensity = 2 + Math.sin(t * 3 + n.i) * 0.3 + (k >= 0 ? k * 3 : 0);
+  };
+  m.brilhar = (n, t, k, B) => {
+    if (B.nivel <= 1) B.campo(0, 6.5, 24, COR_OLHO_ARANHA, olhosMat.emissiveIntensity / 6);
+  };
+  return m;
 }
+const COR_OLHO_ARANHA = new THREE.Color('#ff2a3a');
 
 // Eixo para levantar a perna da frente (perpendicular a ela, na horizontal): girar nele sobe a ponta.
-export function eixoDaPernaDaFrente(s) {
+function eixoDaPernaDaFrente(s) {
   const a = ANGULOS_PERNAS[0];
   const v = new THREE.Vector3(s * Math.cos(a), 0, Math.sin(a));
   return new THREE.Vector3(-v.z, 0, v.x).normalize();
 }
-
-/* ---------- monstro de reserva ---------- */
-// Os outros 8 monstros ainda são 2D (etapa B): no teste 3D eles não aparecem, mas se aparecerem, viram um disco
-// na cor deles, em vez de sumir.
-export function criarReserva(corHex) {
-  const raiz = new THREE.Group();
-  const corpoMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.6, roughness: 0.3 });
-  const geo = juntar([
-    { geo: bola(16, 18, 8), cor: '#2a2d40', mat: mat(0, 0, 0, 0, 0, 0, [1, 0.35, 1]) },
-    { geo: bola(8, 14, 8), cor: corHex, mat: mat(0, 4, 0, 0, 0, 0, [1, 0.6, 1]) },
-  ]);
-  const olhosMat = new THREE.MeshStandardMaterial({ color: corHex, emissive: corHex, emissiveIntensity: 1.5 });
-  raiz.add(new THREE.Mesh(geo, corpoMat));
-  const olho = new THREE.Mesh(bola(3, 8, 6), olhosMat);
-  olho.position.set(0, 4, 8);
-  raiz.add(olho);
-  return { raiz, materiais: { corpo: corpoMat, olhos: olhosMat }, olhoBase: 1.5 };
-}
-
-/* ---------- nave do jogador (Falcão) ---------- */
-// Bico para cima da tela (-Z). Cores da nave escolhida no hangar (CORES_NAVE, em naves.js).
-
-const clarear = (hex, k) => cor(hex).lerp(new THREE.Color('#ffffff'), k);
-
-export function criarFalcao(cores) {
-  const casco = clarear(cores.casco, 0.35);
-  const asa = cor(cores.asa[1]);
-  const asaEscura = cor(cores.asa[2]);
-  const faixa = cor(cores.faixa);
-  const perfil = [[0, -30], [2.6, -27], [5.8, -16], [7.6, -2], [7.4, 10], [6, 19], [0.5, 22]].map(([r, z]) => new THREE.Vector2(r, z));
-  const partes = [
-    { geo: new THREE.LatheGeometry(perfil, 18), cor: casco, mat: mat(0, 0, 0, Math.PI / 2, 0, 0, [1, 1, 0.72]) },
-    { geo: new THREE.BoxGeometry(2.6, 1, 28), cor: faixa, mat: mat(0, 5.1, 3) },
-  ];
-  for (const s of [-1, 1]) {
-    const f = new THREE.Shape();
-    f.moveTo(0, -6); f.lineTo(26, 12); f.lineTo(28.5, 20); f.lineTo(17, 20); f.lineTo(0, 14);
-    f.closePath();
-    const g = new THREE.ExtrudeGeometry(f, { depth: 2, bevelEnabled: true, bevelSize: 0.7, bevelThickness: 0.7, bevelSegments: 1, curveSegments: 1 });
-    partes.push({ geo: g, cor: asa, mat: mat(s * 5, 1.6, 0, Math.PI / 2, 0, 0, [s, 1, 1]) });
-    // detalhe escuro na asa e a ponta com a cor da faixa
-    partes.push({ geo: new THREE.BoxGeometry(14, 0.6, 3), cor: asaEscura, mat: mat(s * 16, 2.2, 11, 0, s * -0.6, 0) });
-    partes.push({ geo: new THREE.BoxGeometry(2.4, 2.4, 11), cor: faixa, mat: mat(s * 31.5, 1, 15.5) });
-    partes.push({ geo: new THREE.CylinderGeometry(3, 3.6, 10, 12), cor: asaEscura, mat: mat(s * 6.5, 0, 21, Math.PI / 2, 0, 0) });
-    partes.push({ geo: new THREE.CylinderGeometry(2.2, 2.2, 1, 12), cor: '#ffcf8a', mat: mat(s * 6.5, 0, 26.2, Math.PI / 2, 0, 0) });
-    // canhão na asa
-    partes.push({ geo: new THREE.CylinderGeometry(0.8, 0.8, 9, 6), cor: '#d8deea', mat: mat(s * 12, 2.6, -4, Math.PI / 2, 0, 0) });
-  }
-  const raiz = new THREE.Group();
-  const corpoMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.5, roughness: 0.28, envMapIntensity: 1.1 });
-  const corpo = new THREE.Mesh(juntar(partes), corpoMat);
-  const cabine = new THREE.Mesh(
-    bola(5, 18, 12),
-    new THREE.MeshStandardMaterial({ color: '#59d8ff', emissive: '#0a5a7a', emissiveIntensity: 1.1, metalness: 0.2, roughness: 0.06, envMapIntensity: 1.5 }),
-  );
-  cabine.scale.set(0.85, 0.68, 1.7);
-  cabine.position.set(0, 4.3, -10);
-  // chamas dos motores (aditivas: clareiam o que está atrás)
-  const chamaGeo = juntar([-1, 1].map((s) => ({ geo: new THREE.ConeGeometry(2.8, 16, 10, 1, true), cor: '#ffffff', mat: mat(s * 6.5, 0, 34, Math.PI / 2, 0, 0) })));
-  chamaGeo.translate(0, 0, -26);
-  const chamas = new THREE.Mesh(chamaGeo, new THREE.MeshBasicMaterial({
-    color: '#ffb347', vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false,
-    side: THREE.DoubleSide,
-  }));
-  chamas.position.z = 26;
-  raiz.add(corpo, cabine, chamas);
-  return { raiz, chamas, materiais: { corpo: corpoMat }, luzes: cores.luzes };
-}
+const EIXOS_FRENTE = [eixoDaPernaDaFrente(-1), eixoDaPernaDaFrente(1)];
 
 /* ---------- pedaços das explosões ---------- */
+
+// O abdômen (com textura) vira um pedaço de uma cor só na explosão.
+const abdomens = new Map();
+function pedacoDoAbdomen(geo, corHex) {
+  if (!abdomens.has(geo)) abdomens.set(geo, juntar([{ geo, cor: corHex }]));
+  return abdomens.get(geo);
+}
+
 export function formaDoPedaco() {
   const g = new THREE.TetrahedronGeometry(1, 0);
   g.scale(1, 0.55, 1.4);
@@ -418,6 +542,14 @@ export function formaDoPedaco() {
 
 // Cores dos pedaços de cada monstro (pela posição em INIMIGOS).
 export const CORES_PEDACOS = {
+  0: ['#3c4262', '#7a82a2', '#14172a', '#ff4d5e', '#3c4262'],
   1: ['#1c1910', '#f2a20c', '#1c1910', '#f2a20c', '#eadbb0'],
+  2: ['#2a3250', '#8a9cc4', '#38e8ff', '#141a30', '#9ff8ff'],
+  3: ['#7a3aa8', '#3a1660', '#f4ead6', '#ff3040', '#b866e6'],
+  4: ['#6e7686', '#3a404e', '#ffb02e', '#20242e', '#ffd04a'],
   5: ['#2c1a46', '#6a4aa8', '#1e1330', '#ff2240', '#4e3480'],
+  6: ['#5a6284', '#2a3048', '#ff5a3c', '#14172a', '#ff9a4c'],
+  7: ['#ff7aa4', '#a3345e', '#ffd1e0', '#5a1030', '#ff5a8a'],
+  8: ['#e8dcc0', '#a89878', '#5a4e3a', '#ff6a20', '#fff4dc'],
+  9: ['#3c4a24', '#f0f0e0', '#b0e01c', '#8a2a4a', '#1c2410'],
 };

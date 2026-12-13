@@ -4,7 +4,7 @@
 //
 // O mundo 3D: X para a direita, Y para cima (altura acima do plano da batalha), Z para baixo na tela (para perto da
 // nave do jogador). A câmera fica atrás da nave, no alto, olhando para o campo.
-import * as L from '../logica.js?v=14';
+import * as L from '../logica.js?v=15';
 
 export const INCLINACAO = (55 * Math.PI) / 180; // 90° seria bem de cima; 0°, de lado
 const SEN = Math.sin(INCLINACAO);

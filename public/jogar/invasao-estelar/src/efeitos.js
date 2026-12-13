@@ -1,7 +1,7 @@
 // Efeitos visuais (só desenho): faíscas, pedaços de nave, ondas de choque, pontos subindo, tremor de tela e
 // rastro do motor. Ficam separados do motor da partida: o motor diz o que aconteceu (eventos), aqui se decide
 // como mostrar. Nada daqui muda a partida.
-import { TIPOS } from './naves.js?v=14';
+import { TIPOS } from './naves.js?v=15';
 
 const TAU = Math.PI * 2;
 const FONTE = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -29,7 +29,7 @@ export function novosEfeitos(rand = Math.random) {
   return {
     rand, particulas: [], pedacos: [], ondas: [], textos: [], bolas: [], fumaca: [],
     tremor: 0, clarao: 0, corClarao: '255,120,60', fator: 1, tremorMax: 1,
-    pedacos3d: false, // Teste 3D: os pedaços das naves que explodem são da camada 3D (não são desenhados aqui)
+    pedacos3d: false, // Teste 3D: os pedaços das naves (e do escudo da lâmina) são da camada 3D (não são desenhados aqui)
   };
 }
 
@@ -135,7 +135,7 @@ export function reagir(ef, ev) {
       bola(ef, ev.x, ev.y + 10, 11, 0.12);
       return 0;
     case 'escudo_quebrou':
-      quebrar(ef, ev.x, ev.y + 14, '#7fe9ff', 8, 0.8);
+      if (!ef.pedacos3d) quebrar(ef, ev.x, ev.y + 14, '#7fe9ff', 8, 0.8);
       ef.ondas.push({ x: ev.x, y: ev.y + 12, t: 0, dur: 0.3, raio: 40, cor: '#7fe9ff' });
       return 0.03;
     case 'furia':

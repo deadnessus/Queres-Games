@@ -1,12 +1,12 @@
 // Desenho da partida no canvas. O campo do jogo é 360 x 640; em celulares compridos a tela mostra
 // também um pedaço acima e abaixo dele (o cenário cobre essa sobra e o painel sobe para o topo).
-import * as L from './logica.js?v=14';
-import { INIMIGOS, COMBO, CHEFES } from './dados.js?v=14';
-import { TIPOS, desenharInimigo, desenharJogador, desenharOutraNave, resolucao, CORES_NAVE } from './naves.js?v=14';
-import { desenharChefe, desenharBarraDoChefe } from './desenho-chefes.js?v=14';
-import { desenharEfeitos, deslocamentoDoTremor, CORES_CAPSULA } from './efeitos.js?v=14';
-import { CENARIOS, desenharCenario, TOPO, BASE } from './cenario.js?v=14';
-import { capsulaPorId } from './capsulas.js?v=14';
+import * as L from './logica.js?v=15';
+import { INIMIGOS, COMBO, CHEFES } from './dados.js?v=15';
+import { TIPOS, desenharInimigo, desenharJogador, desenharOutraNave, resolucao, CORES_NAVE } from './naves.js?v=15';
+import { desenharChefe, desenharBarraDoChefe } from './desenho-chefes.js?v=15';
+import { desenharEfeitos, deslocamentoDoTremor, CORES_CAPSULA } from './efeitos.js?v=15';
+import { CENARIOS, desenharCenario, TOPO, BASE } from './cenario.js?v=15';
+import { capsulaPorId } from './capsulas.js?v=15';
 
 const TAU = Math.PI * 2;
 const ESCURO = '#02030c';
@@ -433,7 +433,7 @@ function desenharAvisos(g, p, t, alfa, vista) {
 
 /* ---------- cápsulas e meteoros ---------- */
 
-function iconeCapsula(g, tipo, cor) {
+export function iconeCapsula(g, tipo, cor) {
   g.fillStyle = cor;
   g.strokeStyle = cor;
   g.lineWidth = 2;
@@ -498,7 +498,7 @@ export function desenharCapsula(g, c, x, y, t) {
   g.restore();
 }
 
-function desenharMeteoro(g, m, x, y, t) {
+function desenharMeteoro(g, m, x, y, t, soAviso = false) {
   if (m.aviso > 0) {
     // o lugar onde o meteoro vai entrar pisca antes
     if (Math.floor(t * 10) % 2 === 0) {
@@ -513,6 +513,7 @@ function desenharMeteoro(g, m, x, y, t) {
     }
     return;
   }
+  if (soAviso) return; // no 3D, a pedra e a cauda são da camada 3D
   // cauda de fogo para trás do movimento, afinando na ponta
   {
     const comp = m.r * 3.6;
@@ -884,9 +885,10 @@ function desenharPlacarDoEsquadrao(g, p, vista) {
 /* ---------- partida inteira ---------- */
 
 // `alfa` (0 a 1): quanto do próximo passo já passou. O desenho fica entre o passo anterior e o atual (L.entre).
-// `por3d` (Teste 3D, etapa A do plano 3D): o cenário, os monstros e a nave do jogador são desenhados pela camada 3D,
-// atrás deste canvas; aqui ficam os tiros, os efeitos, os avisos de ataque e o painel, por cima. `tremor`: o mesmo
-// deslocamento da tela que a camada 3D usou neste quadro.
+// `por3d` (Teste 3D, etapas A e B do plano 3D): o cenário, os monstros, a nave do jogador, os tiros, as cápsulas, os
+// meteoros e o escudo são desenhados pela camada 3D, atrás deste canvas; aqui ficam os efeitos, o raio da sentinela,
+// o aviso dos meteoros, a teia na nave e o painel, por cima. `tremor`: o mesmo deslocamento da tela que a camada 3D
+// usou neste quadro.
 export function desenharPartida(g, p, ef, t, vista = VISTA_PADRAO, alfa = 1, { por3d = false, tremor = null } = {}) {
   if (por3d) {
     g.save();
@@ -911,10 +913,12 @@ export function desenharPartida(g, p, ef, t, vista = VISTA_PADRAO, alfa = 1, { p
   desenharChefe(g, p, t, alfa, vista, resolucao(), Q.halos);
   if (por3d) desenharAvisos(g, p, t, alfa, vista);
   else desenharInimigos(g, p, t, alfa, vista);
-  for (const c of p.capsulas) desenharCapsula(g, c, ...entre(c), t);
-  for (const m of p.meteoros) desenharMeteoro(g, m, ...entre(m), t);
-  for (const s of p.disparos) desenharTiroInimigo(g, s, ...entre(s), t);
-  for (const tiro of p.tiros) desenharLaser(g, ...entre(tiro), tiro.vx);
+  if (!por3d) for (const c of p.capsulas) desenharCapsula(g, c, ...entre(c), t);
+  for (const m of p.meteoros) desenharMeteoro(g, m, ...entre(m), t, por3d);
+  if (!por3d) {
+    for (const s of p.disparos) desenharTiroInimigo(g, s, ...entre(s), t);
+    for (const tiro of p.tiros) desenharLaser(g, ...entre(tiro), tiro.vx);
+  }
   if (p.resgates && p.resgates.length) desenharResgates(g, p, t);
   if (p.aliados && p.aliados.length) desenharColegas(g, p, t, alfa);
 
@@ -924,7 +928,7 @@ export function desenharPartida(g, p, ef, t, vista = VISTA_PADRAO, alfa = 1, { p
     if (!por3d) desenharJogador(g, jx, L.Y_JOGADOR, t, p.vx);
     if (p.poderes.teia > 0) desenharTeiaNaNave(g, jx, L.Y_JOGADOR, p.poderes.teia);
   }
-  if (p.poderes.escudo && !p.caido) desenharEscudoJogador(g, jx, L.Y_JOGADOR, t);
+  if (p.poderes.escudo && !p.caido && !por3d) desenharEscudoJogador(g, jx, L.Y_JOGADOR, t);
 
   desenharEfeitos(g, ef);
   g.restore();
