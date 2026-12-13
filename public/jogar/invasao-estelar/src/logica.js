@@ -1,7 +1,10 @@
 // Regras do jogo, sem tela nem canvas. Testadas com `node --test`.
 // Os números que contam pontos estão também no servidor (servidor/functions/_lib/invasao-estelar.js).
 // Se mudar um número aqui, mude lá também. A dificuldade (naves, velocidade, energia, tiros) fica em dados.js.
-import { DIFICULDADE, INIMIGOS, COMBO, BONUS, METEOROS_MAX, PONTOS_CHEFE, AMEACA, ondaDaFase, especieDaFase, multDaAmeaca } from './dados.js?v=17';
+import {
+  DIFICULDADE, INIMIGOS, COMBO, BONUS, METEOROS_MAX, PONTOS_CHEFE, AMEACA, ESPERTOS, ondaDaFase, especieDaFase, multDaAmeaca,
+  espertosDaFase,
+} from './dados.js?v=18';
 
 export const PASSO = 1 / 60; // o jogo anda sempre em passos iguais de 1/60 s: a mesma semente dá a mesma partida
 export const LARGURA = 360;
@@ -162,7 +165,8 @@ export function posicaoPadrao(padrao, nave, tm, ctx) {
       const duracao = 2.8 / k; // ...e cada mergulho dura mais que isso, então são no máximo 2 ao mesmo tempo
       const ciclo = n * intervalo;
       const desde = tm - PAUSA_MERGULHO - i * intervalo;
-      if (desde < 0 || desde % ciclo >= duracao) return { x: fx, y: fy + Math.sin(tm * 2 + i) * 3 };
+      // quem tem papel (etapa D: atirador, escudeiro, batedor) não mergulha: fica no grupo fazendo o seu trabalho
+      if (desde < 0 || desde % ciclo >= duracao || nave.papel) return { x: fx, y: fy + Math.sin(tm * 2 + i) * 3 };
       const u = (desde % ciclo) / duracao;
       const fundo = Math.sin(Math.PI * u);
       const lado = i % 2 ? 1 : -1;
@@ -214,6 +218,8 @@ export function posicaoNave(padrao, nave, t, tm, ctx) {
 // - cada chuva de meteoros tem no máximo METEOROS_MAX meteoros;
 // - cada chefão dá no máximo os canhões que caem mais o chefão derrotado (a luta não recomeça);
 // - o bônus de energia de cada onda é de no máximo ENERGIA_MAX_SEG segundos;
+// - etapa D: a elite (a partir da 2ª volta, menos na onda do mini-chefão) e o mini-chefão (posição 5) valem mais
+//   naves; cada um cai no máximo uma vez em cada onda (derrubado, não volta quando a onda recomeça);
 // - tudo pode valer até o multiplicador da ameaça (multMaximoDaAmeaca).
 // Quando a energia acaba a onda recomeça, então as naves derrubadas se acumulam: por isso o limite é por total de naves.
 export function pontosMaximos(fase, naves) {
@@ -224,6 +230,9 @@ export function pontosMaximos(fase, naves) {
     if (especie === 'bonus') extra += 3 * NAVES_MAX_FASE * pontosPorNave(k) * COMBO.maximo * (BONUS.multiplicador - 1);
     if (especie === 'meteoros') extra += METEOROS_MAX * pontosMeteoro(k);
     if (especie === 'chefe') extra += (PONTOS_CHEFE.partesMax * PONTOS_CHEFE.parte + PONTOS_CHEFE.derrotado) * pontosPorNave(k);
+    const e = espertosDaFase(k);
+    if (e.elite) extra += (ESPERTOS.elite.pontos - 1) * pontosPorNave(k) * COMBO.maximo;
+    if (e.mini) extra += (ESPERTOS.mini.pontos - 1) * pontosPorNave(k) * COMBO.maximo;
   }
   return (naves * pontosPorNave(fase) * COMBO.maximo + extra) * multMaximoDaAmeaca(fase);
 }

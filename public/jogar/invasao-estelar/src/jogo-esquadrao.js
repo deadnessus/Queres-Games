@@ -2,21 +2,21 @@
 // foto do jogo umas 15 vezes por segundo. Os outros ("convidados") movem a própria nave na hora, desenham a foto e
 // avisam quando são atingidos. As regras ficam em esquadrao.js e motor.js; aqui ficam o tempo, as mensagens e o desenho
 // (em 3D quando o visual 3D está ligado, #33: a mesma camada 3D da partida normal, com as naves dos colegas).
-import * as L from './logica.js?v=17';
-import { novaPartida, avancar } from './motor.js?v=17';
-import { desenharPartida, iniciarSalto } from './desenho.js?v=17';
+import * as L from './logica.js?v=18';
+import { novaPartida, avancar } from './motor.js?v=18';
+import { desenharPartida, iniciarSalto } from './desenho.js?v=18';
 import {
   novosEfeitos, reagir, atualizarEfeitos, rastroDoMotor, chefeExplodindo, fumacaDeDano, deslocamentoDoTremor, aproximacaoDoChefe,
-} from './efeitos.js?v=17';
-import { INIMIGOS } from './dados.js?v=17';
-import { tocar, vibrar } from './som.js?v=17';
-import { tocarMusica, intensidadeDaOnda } from './musica.js?v=17';
-import { explodirCruzadorAoFundo } from './cenario.js?v=17';
+} from './efeitos.js?v=18';
+import { INIMIGOS } from './dados.js?v=18';
+import { tocar, vibrar } from './som.js?v=18';
+import { tocarMusica, intensidadeDaOnda } from './musica.js?v=18';
+import { explodirCruzadorAoFundo } from './cenario.js?v=18';
 import {
   novoColega, colegaSaiu, atualizarColega, colegaAtingido, fotoDoEsquadrao, lerFoto, novoConvidado, passoConvidado,
   conferirAtingido, aplicarFotoNoConvidado, mensagemDoConvidado, vistaDoConvidado, FOTOS_POR_SEGUNDO,
-} from './esquadrao.js?v=17';
-import { ORDEM_NAVES, ORDEM_CORES } from './duelo.js?v=17';
+} from './esquadrao.js?v=18';
+import { ORDEM_NAVES, ORDEM_CORES } from './duelo.js?v=18';
 
 const FOTO_MS = 1000 / FOTOS_POR_SEGUNDO;
 const FIM_MS = 2600; // as últimas explosões antes do placar

@@ -55,6 +55,65 @@ export const AMEACA = {
 // Multiplicador dos pontos para um nível de ameaça (1 no nível 0).
 export const multDaAmeaca = (nivel) => 1 + AMEACA.pontosPorNivel * nivel;
 
+// Etapa D (issue #34): monstros mais espertos. Só no modo normal com 1 piloto (o jogo, o desafio do dia e o desafio
+// por código): o Recruta, o esquadrão e o duelo ficam como estão. Cada novidade começa numa onda (`desde`, o número da
+// onda na partida) e todo ataque novo avisa antes, como os de sempre. O que cada um faz está em espertos.js.
+//   espera: segundos entre uma vez e a próxima (sorteados entre os dois números), contados no tempo dos inimigos
+export const ESPERTOS = {
+  // atirador: fica no fundo do grupo (não mergulha), mira com uma linha que segue a nave, trava e dá um tiro rápido
+  //   espera e vel: na 1ª volta e depois (na 1ª volta ele é mais calmo: é a primeira novidade que aparece)
+  atirador: { desde: 2, espera: [[8.0, 11.0], [6.5, 9.0]], mira: 1.0, trava: 0.45, vel: [1.15, 1.3], recuo: 18 },
+  // escudeiro: não atira; carrega e dá um escudo (aguenta 1 laser) ao vizinho mais perto; derrubado, os escudos somem
+  //   protegidos: quantos ao mesmo tempo, na 1ª volta e depois
+  escudeiro: { desde: 5, espera: [6.0, 8.0], carga: 0.6, alcance: 125, protegidos: [1, 2] },
+  // batedor: avisa, desce até a altura mais baixa de ataque, na frente da nave (para onde ela vai), dá 1 tiro e volta
+  batedor: { desde: 7, espera: [6.0, 8.5], aviso: 0.45, desce: 0.8, fica: 2.2, sobe: 0.9, altura: 385, frente: 60 },
+  // ataque em dupla: dois monstros, um de cada lado da nave, avisam juntos e atiram cruzado: um onde a nave está e o
+  // outro para onde ela vai (parada, para o lado com mais espaço)
+  dupla: { desde: 7, espera: [5.0, 7.5], aviso: 0.65, separacao: 120, adiante: 0.6, parada: 48 },
+  // reações
+  raiva: { desde: 5, seg: 3, chance: 1.7, alcance: 85 }, // o vizinho caiu: ataca mais por uns segundos
+  recuo: { desde: 3, seg: 1.1, altura: 38 }, // ferido (levou tiro e não caiu): recua e não ataca por um instante
+  desvio: { voltaMin: 1, chance: 0.15, chancePorVolta: 0.1, chanceMax: 0.55, espera: 2.5, distancia: 34, perto: [32, 105] },
+  // elite: a partir da 2ª volta, 1 por onda normal, de armadura dourada: mais vida, ataca um pouco mais, vale mais
+  elite: { voltaMin: 1, vidaExtra: 1, chance: 1.25, pontos: 3 },
+  // mini-chefão: no meio da volta (posição 5), um monstro grande da espécie da onda, com 2 ataques próprios, que se
+  // revezam: um leque de 5 tiros e dois raios (as linhas piscam antes no lugar exato de cada raio). Vem com uma
+  // escolta pequena (no máximo `escolta` monstros comuns, sem batedor, dupla nem elite: espertosDaFase) e, quando vai
+  // atacar, os outros esperam o ataque dele começar (assim o ataque dele não se soma a uma chuva de tiros)
+  mini: {
+    posicao: 5, vida: 10, vidaPorVolta: 1, pontos: 10, escolta: 5, raio: 40, espera: [3.4, 4.6], folga: 4,
+    leque: { aviso: 0.75, tiros: 5, abertura: 55 },
+    raios: { aviso: 1.0, dur: 0.4, distancia: 76 },
+  },
+};
+
+// O que a Etapa D põe numa onda (só no modo normal com 1 piloto; motor.js). Ondas bônus, de meteoros e de chefão
+// ficam como estão. `pontos` (dados.js) é usado também pelo servidor para o limite da pontuação.
+export function espertosDaFase(fase) {
+  const E = ESPERTOS;
+  const volta = Math.floor((fase - 1) / DIFICULDADE.ondasPorVolta);
+  const posicao = ((fase - 1) % DIFICULDADE.ondasPorVolta) + 1;
+  const nada = { atiradores: 0, escudeiros: 0, batedores: 0, duplas: false, raiva: false, recuo: false, desvio: 0, elite: false, mini: false };
+  if (especieDaFase(fase) !== 'normal') return nada;
+  const desvio = volta >= E.desvio.voltaMin
+    ? Math.min(E.desvio.chanceMax, E.desvio.chance + E.desvio.chancePorVolta * (volta - E.desvio.voltaMin))
+    : 0;
+  const mini = posicao === E.mini.posicao;
+  const simples = mini; // a escolta do mini-chefão é simples: sem batedor, dupla nem elite (o servidor sabe disso)
+  return {
+    atiradores: fase >= E.atirador.desde ? (volta >= 2 ? 2 : 1) : 0,
+    escudeiros: fase >= E.escudeiro.desde ? 1 : 0,
+    batedores: fase >= E.batedor.desde && !simples ? (volta >= 2 ? 2 : 1) : 0,
+    duplas: fase >= E.dupla.desde && !simples,
+    raiva: fase >= E.raiva.desde,
+    recuo: fase >= E.recuo.desde,
+    desvio,
+    elite: volta >= E.elite.voltaMin && !simples,
+    mini,
+  };
+}
+
 // A onda com a ameaça aplicada (no nível 0, a mesma onda).
 export function ondaComAmeaca(o, nivel) {
   if (!nivel) return o;

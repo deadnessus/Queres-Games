@@ -4,10 +4,10 @@
 // 2ª fase (Etapa C): com metade da vida (a Nave-mãe, quando o último canhão cai), o chefão ruge, muda de cor, fica
 // mais rápido e ganha um ataque novo, que também avisa antes: a rajada da Nave-mãe, as ferroadas da Rainha e as
 // lágrimas do Olho.
-import * as L from './logica.js?v=17';
-import { CHEFES, MINIONS_MAX, PONTOS_CHEFE, AMEACA, forcaDoChefe } from './dados.js?v=17';
-import { novoTiro } from './tiros.js?v=17';
-import { novaNave } from './inimigos.js?v=17';
+import * as L from './logica.js?v=18';
+import { CHEFES, MINIONS_MAX, PONTOS_CHEFE, AMEACA, forcaDoChefe } from './dados.js?v=18';
+import { novoTiro } from './tiros.js?v=18';
+import { novaNave } from './inimigos.js?v=18';
 
 export const Y_CHEFE = 182; // altura onde o chefão fica depois de entrar (abaixo da barra de vida)
 const ENTRADA = 2.2; // segundos descendo do alto

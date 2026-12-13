@@ -1,15 +1,19 @@
 // Desenho da partida no canvas. O campo do jogo é 360 x 640; em celulares compridos a tela mostra
 // também um pedaço acima e abaixo dele (o cenário cobre essa sobra e o painel sobe para o topo).
-import * as L from './logica.js?v=17';
-import { INIMIGOS, COMBO, CHEFES, multDaAmeaca } from './dados.js?v=17';
-import { TIPOS, desenharInimigo, desenharJogador, desenharOutraNave, resolucao, CORES_NAVE } from './naves.js?v=17';
-import { desenharChefe, desenharBarraDoChefe } from './desenho-chefes.js?v=17';
-import { desenharEfeitos, deslocamentoDoTremor, aproximacaoDoChefe, CORES_CAPSULA } from './efeitos.js?v=17';
-import { CENARIOS, desenharCenario, TOPO, BASE } from './cenario.js?v=17';
-import { capsulaPorId } from './capsulas.js?v=17';
+import * as L from './logica.js?v=18';
+import { INIMIGOS, COMBO, CHEFES, multDaAmeaca } from './dados.js?v=18';
+import { TIPOS, desenharInimigo, desenharJogador, desenharOutraNave, resolucao, CORES_NAVE } from './naves.js?v=18';
+import { desenharChefe, desenharBarraDoChefe } from './desenho-chefes.js?v=18';
+import { desenharEfeitos, deslocamentoDoTremor, aproximacaoDoChefe, CORES_CAPSULA } from './efeitos.js?v=18';
+import { CENARIOS, desenharCenario, TOPO, BASE } from './cenario.js?v=18';
+import { capsulaPorId } from './capsulas.js?v=18';
+import {
+  desenharLinhasDosEspertos, desenharMarcasDosEspertos, desenharBarraDoMini, desenharLinhaDoRaio, dicasDaOnda, COR_ESPERTO,
+} from './desenho-espertos.js?v=18';
 
 const TAU = Math.PI * 2;
 const ESCURO = '#02030c';
+const ESCALA_MINI = 2.1; // o mini-chefão é o monstro da onda, bem maior (o raio de acerto dele é 40)
 const FONTE = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
 
 // Nível de qualidade (qualidade.js): main.js troca quando o celular pede menos enfeites.
@@ -299,33 +303,24 @@ function desenharTiroInimigo(g, s, x, y, t) {
 
 export const COR_AVISO = { reto: '#9dff3c', duplo: '#ff6070', ferrao: '#d4ff3c', bomba: '#ffb02e', teia: '#f0f0ff', raio: '#ff3b3b', leque: '#ffe9c8', guiado: '#ff5fd2' };
 
+// Quanto do aviso já passou (0 a 1). Os ataques da etapa D guardam a duração do aviso deles (`total`).
+export function andamentoDoAviso(n) {
+  const a = n.ataque;
+  const total = a.total || (n.filhote ? 0.35 : INIMIGOS[n.tipo].aviso);
+  return L.clamp(1 - a.t / total, 0, 1);
+}
+// A cor do brilho do aviso: a do tiro do monstro, ou a da novidade (dupla e batedor).
+const corDoAviso = (a, tiro) => (a.esperto === 'dupla' ? COR_ESPERTO.dupla : a.esperto === 'batedor' ? COR_ESPERTO.batedor : COR_AVISO[tiro] || '#ffffff');
+// A sentinela mostra a linha do raio dela (os raios do mini-chefão ficam em desenho-espertos.js).
+const avisaRaio = (n, a, tiro) => tiro === 'raio' && !a.esperto && !n.filhote;
+
 // Antes de atacar, a nave avisa: um brilho cresce embaixo dela (e a sentinela mostra a linha do raio).
 function desenharAviso(g, n, x, y, tiro, t) {
   const a = n.ataque;
-  const total = n.filhote ? 0.35 : INIMIGOS[n.tipo].aviso;
-  const k = L.clamp(1 - a.t / total, 0, 1);
-  const cor = COR_AVISO[tiro] || '#ffffff';
-  if (tiro === 'raio') {
-    // linha piscando no lugar exato do raio, mais forte quanto mais perto de disparar, e uma marca na altura da nave
-    const forte = Math.floor(t * (10 + 14 * k)) % 2 === 0;
-    g.save();
-    g.strokeStyle = cor;
-    g.globalAlpha = forte ? 1 : 0.45;
-    g.lineWidth = 2.5 + 1.5 * k;
-    g.setLineDash([10, 6]);
-    g.beginPath(); g.moveTo(a.x, y + 22); g.lineTo(a.x, L.ALTURA + 400); g.stroke();
-    g.setLineDash([]);
-    g.fillStyle = cor;
-    for (const lado of [-1, 1]) {
-      g.beginPath();
-      g.moveTo(a.x + lado * 9, L.Y_JOGADOR - 52);
-      g.lineTo(a.x + lado * 20, L.Y_JOGADOR - 60);
-      g.lineTo(a.x + lado * 20, L.Y_JOGADOR - 44);
-      g.closePath();
-      g.fill();
-    }
-    g.restore();
-  }
+  const k = andamentoDoAviso(n);
+  const cor = corDoAviso(a, tiro);
+  // linha piscando no lugar exato do raio, mais forte quanto mais perto de disparar, e uma marca na altura da nave
+  if (avisaRaio(n, a, tiro)) desenharLinhaDoRaio(g, a.x, y + 22, k, t, cor);
   g.save();
   g.globalCompositeOperation = 'lighter';
   g.globalAlpha = 0.65 + 0.35 * Math.sin(t * 32);
@@ -389,6 +384,7 @@ function aura(cor) {
 
 function desenharInimigos(g, p, t, alfa, vista) {
   const bonus = p.onda.especie === 'bonus';
+  desenharLinhasDosEspertos(g, p, t, alfa, Q); // etapa D: mira, escudo carregando, dupla, batedor e mini-chefão
   for (const n of p.naves) {
     if (!n.vivo) continue;
     let x = L.entre(n.xa, n.x, alfa);
@@ -402,32 +398,46 @@ function desenharInimigos(g, p, t, alfa, vista) {
       brilhoRedondo(g, x, y, 34, '#ffd45e', 0.45 + 0.15 * Math.sin(t * 5 + n.i));
       g.restore();
     }
-    if (a && a.fase === 'aviso') desenharAviso(g, n, x, y, tiro, t);
-    if (a && a.fase === 'raio') desenharRaio(g, a.x, y + 18, t, vista);
-    if (Q.auras) {
-      // brilho pulsando em volta do inimigo (mais forte e vermelho quando está furioso)
-      const r = n.filhote ? 20 : 38;
+    if (a && a.fase === 'aviso' && !n.mini) desenharAviso(g, n, x, y, tiro, t);
+    if (a && a.fase === 'raio') {
+      desenharRaio(g, a.x, y + 18, t, vista);
+      if (a.x2 !== undefined) desenharRaio(g, a.x2, y + 18, t, vista); // o 2º raio do mini-chefão
+    }
+    const brava = n.furia || n.raiva > 0;
+    if (Q.auras || n.elite || n.mini) {
+      // brilho pulsando em volta do inimigo (vermelho quando está furioso ou com raiva, dourado na elite)
+      const r = n.mini ? 84 : n.filhote ? 20 : n.elite ? 46 : 38;
       g.save();
       g.globalCompositeOperation = 'lighter';
-      g.globalAlpha = 0.5 + 0.2 * Math.sin(t * 3 + n.i * 1.7);
-      g.drawImage(aura(n.furia ? '#ff3b3b' : TIPOS[n.tipo].cor), x - r, y - r, r * 2, r * 2);
+      g.globalAlpha = (n.elite ? 0.75 : 0.5) + 0.2 * Math.sin(t * (brava ? 9 : 3) + n.i * 1.7);
+      g.drawImage(aura(brava ? '#ff3b3b' : n.elite ? COR_ESPERTO.ouro : TIPOS[n.tipo].cor), x - r, y - r, r * 2, r * 2);
       g.restore();
     }
     g.save();
     g.translate(x, y);
     g.rotate(n.inclina);
-    const variante = n.flash > 0 ? 'branco' : n.furia ? 'furia' : '';
-    desenharInimigo(g, n.tipo, Math.floor(t * (n.furia ? 9 : 5) + n.i) % 2, n.filhote ? 0.55 : 1, variante);
+    const variante = n.flash > 0 ? 'branco' : n.furia ? 'furia' : n.elite ? 'ouro' : '';
+    const escala = n.filhote ? 0.55 : n.mini ? ESCALA_MINI : 1;
+    desenharInimigo(g, n.tipo, Math.floor(t * (brava ? 9 : 5) + n.i) % 2, escala, variante, n.mini ? 2 : 1);
     g.restore();
     if (n.escudo) desenharEscudoInimigo(g, x, y, t);
   }
 }
 
-// No 3D, os monstros e o brilho do aviso de ataque são da camada 3D: aqui fica só o raio da sentinela.
+// No 3D, os monstros e o brilho do aviso de ataque são da camada 3D: aqui ficam as linhas dos avisos (a do raio da
+// sentinela e as da etapa D) e os raios passando.
 function desenharAvisos(g, p, t, alfa, vista) {
+  desenharLinhasDosEspertos(g, p, t, alfa, Q);
   for (const n of p.naves) {
     const a = n.ataque;
-    if (n.vivo && a && a.fase === 'raio') desenharRaio(g, a.x, L.entre(n.ya, n.y, alfa) + 18, t, vista);
+    if (!n.vivo || !a) continue;
+    const y = L.entre(n.ya, n.y, alfa);
+    const tiro = n.filhote ? 'reto' : INIMIGOS[n.tipo].tiro;
+    if (a.fase === 'aviso' && avisaRaio(n, a, tiro)) desenharLinhaDoRaio(g, a.x, y + 22, andamentoDoAviso(n), t, COR_AVISO.raio);
+    if (a.fase === 'raio') {
+      desenharRaio(g, a.x, y + 18, t, vista);
+      if (a.x2 !== undefined) desenharRaio(g, a.x2, y + 18, t, vista);
+    }
   }
 }
 
@@ -811,15 +821,17 @@ function desenharFaixa(g, p) {
   const alfa = Math.min(1, p.abertura / 0.5, (total - p.abertura) / 0.35);
   if (alfa <= 0) return;
   const [titulo, cor, sub] = (FAIXAS[p.onda.especie] || FAIXAS.normal)(p);
+  const extras = (p.ameaca > 0 ? 1 : 0) + dicasDaOnda(p).length;
+  const fim = 410 + Math.max(0, extras - 1) * 15;
   g.save();
   g.globalAlpha = alfa;
-  const fundo = g.createLinearGradient(0, 255, 0, 410);
+  const fundo = g.createLinearGradient(0, 255, 0, fim);
   fundo.addColorStop(0, 'rgba(4,6,26,0)');
   fundo.addColorStop(0.25, 'rgba(4,6,26,.78)');
   fundo.addColorStop(0.75, 'rgba(4,6,26,.78)');
   fundo.addColorStop(1, 'rgba(4,6,26,0)');
   g.fillStyle = fundo;
-  g.fillRect(0, 255, L.LARGURA, 155);
+  g.fillRect(0, 255, L.LARGURA, fim - 255);
   g.textAlign = 'center';
   g.shadowColor = '#ffd45e';
   g.shadowBlur = Q.brilhoPainel ? 16 : 0;
@@ -835,11 +847,20 @@ function desenharFaixa(g, p) {
   g.fillStyle = 'rgba(225,232,255,.8)';
   g.font = `700 11px ${FONTE}`;
   textoEsp(g, sub, L.LARGURA / 2, 374, sub.length > 24 ? 0.8 : 2.2, 'center');
+  let yLinha = 394;
   if (p.ameaca > 0) {
     // a ameaça que vale nesta onda (issue #37)
     g.fillStyle = '#ff7a84';
     g.font = `800 10px ${FONTE}`;
-    textoEsp(g, `AMEAÇA ${p.ameaca} · PONTOS ×${textoDoMult(p.ameaca)}`, L.LARGURA / 2, 394, 1.6, 'center');
+    textoEsp(g, `AMEAÇA ${p.ameaca} · PONTOS ×${textoDoMult(p.ameaca)}`, L.LARGURA / 2, yLinha, 1.6, 'center');
+    yLinha += 15;
+  }
+  // etapa D: o que tem de novo nesta onda
+  for (const d of dicasDaOnda(p)) {
+    g.fillStyle = d.cor;
+    g.font = `800 10px ${FONTE}`;
+    textoEsp(g, d.texto, L.LARGURA / 2, yLinha, d.texto.length > 34 ? 0.4 : 1, 'center');
+    yLinha += 15;
   }
   g.restore();
 }
@@ -986,6 +1007,7 @@ export function desenharPartida(g, p, ef, t, vista = VISTA_PADRAO, alfa = 1, { p
     if (p.poderes.teia > 0) desenharTeiaNaNave(g, jx, L.Y_JOGADOR, p.poderes.teia);
   }
   if (p.poderes.escudo && !p.caido && !por3d) desenharEscudoJogador(g, jx, L.Y_JOGADOR, t);
+  desenharMarcasDosEspertos(g, p, t, alfa); // etapa D: escudos, marcas dos papéis, raiva, desvio e a mira por cima
 
   desenharEfeitos(g, ef);
   g.restore();
@@ -1005,6 +1027,7 @@ export function desenharPartida(g, p, ef, t, vista = VISTA_PADRAO, alfa = 1, { p
   g.translate(0, -vista.ey + vista.topo);
   desenharHud(g, p, t, vista.topo);
   desenharBarraDoChefe(g, p, t);
+  desenharBarraDoMini(g, p, t);
   g.restore();
   if (p.esquadrao) desenharPlacarDoEsquadrao(g, p, vista);
   if (p.abertura > 0) desenharFaixa(g, p);

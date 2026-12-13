@@ -5,9 +5,9 @@
 // com o cenário novo; no salto (depois do chefão), a troca acontece no meio do clarão. A batalha é desenhada por
 // cima, com a câmera sem perspectiva (tres.js). Só desenho: nada daqui muda a partida.
 import * as THREE from '../../vendor/three-r170/three.module.min.js';
-import { texturaDeBrilho, materialDoCorpo } from './modelos.js?v=17';
-import { sorteio, CAMERA, ALVO, FOV, pontoDaTela, criarBrilhosDoFundo, cruzador3d, formaDoDestroco } from './fundo.js?v=17';
-import { criarOrbitaEmChamas, criarFrotas, criarCemiterio, criarLuaPartida } from './cenarios3d.js?v=17';
+import { texturaDeBrilho, materialDoCorpo } from './modelos.js?v=18';
+import { sorteio, CAMERA, ALVO, FOV, pontoDaTela, criarBrilhosDoFundo, cruzador3d, formaDoDestroco } from './fundo.js?v=18';
+import { criarOrbitaEmChamas, criarFrotas, criarCemiterio, criarLuaPartida } from './cenarios3d.js?v=18';
 
 const PI = Math.PI;
 export const DURACAO_TROCA = 1.4; // como no 2D (desenho.js)

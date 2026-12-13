@@ -1,7 +1,7 @@
 // Desenho das naves (canvas): 10 tipos de inimigo, cada um com 2 quadros de animação, e a nave do jogador.
 // Os inimigos são naves de guerra e criaturas alienígenas: escuros, com garras, presas e olhos acesos.
 // Os sprites são desenhados uma vez e guardados; o tamanho acompanha a resolução da tela.
-import { clamp } from './logica.js?v=17';
+import { clamp } from './logica.js?v=18';
 
 const TAU = Math.PI * 2;
 const LARG_INIMIGO = 60;
@@ -491,20 +491,31 @@ export const TIPOS = [
   { nome: 'Olhos', cor: '#c8f03c', desenhar: olhoVigia },
 ];
 
-// Variantes do desenho, guardadas como os outros sprites: 'branco' (pisca ao levar tiro) e 'furia' (vermelho).
+// Variantes do desenho, guardadas como os outros sprites: 'branco' (pisca ao levar tiro), 'furia' (vermelho) e
+// 'ouro' (a armadura dourada da elite, etapa D: um dourado com brilho em cima e sombra embaixo).
 const TINTAS = { branco: 'rgba(255,255,255,.88)', furia: 'rgba(255,24,36,.45)' };
+function tintaDeOuro(g, alt) {
+  const gr = g.createLinearGradient(0, 0, 0, alt);
+  gr.addColorStop(0, 'rgba(255,246,190,.78)');
+  gr.addColorStop(0.45, 'rgba(255,196,48,.62)');
+  gr.addColorStop(1, 'rgba(150,84,0,.7)');
+  return gr;
+}
 
-function spriteInimigo(tipo, quadro, variante = '') {
-  const chave = `${tipo}|${quadro}|${variante}`;
+// `res`: o sprite feito com mais pixels (o mini-chefão é desenhado bem maior).
+function spriteInimigo(tipo, quadro, variante = '', res = 1) {
+  const chave = `${tipo}|${quadro}|${variante}|${res}`;
   let c = cacheInimigos.get(chave);
   if (!c) {
-    const nova = novoCanvas(LARG_INIMIGO + FOLGA * 2, ALT_INIMIGO + FOLGA * 2);
+    const nova = novoCanvas((LARG_INIMIGO + FOLGA * 2) * res, (ALT_INIMIGO + FOLGA * 2) * res);
+    nova.g.scale(res, res);
     nova.g.translate(FOLGA, FOLGA);
     TIPOS[tipo].desenhar(nova.g, quadro);
-    if (TINTAS[variante]) {
+    const tinta = variante === 'ouro' ? tintaDeOuro(nova.g, nova.c.height) : TINTAS[variante];
+    if (tinta) {
       nova.g.setTransform(1, 0, 0, 1, 0, 0);
       nova.g.globalCompositeOperation = 'source-atop';
-      nova.g.fillStyle = TINTAS[variante];
+      nova.g.fillStyle = tinta;
       nova.g.fillRect(0, 0, nova.c.width, nova.c.height);
     }
     c = nova.c;
@@ -514,10 +525,10 @@ function spriteInimigo(tipo, quadro, variante = '') {
 }
 
 // Desenha o inimigo com o centro na origem (quem chama já posicionou e girou o canvas).
-export function desenharInimigo(g, tipo, quadro, escala = 1, variante = '') {
+export function desenharInimigo(g, tipo, quadro, escala = 1, variante = '', res = 1) {
   const l = (LARG_INIMIGO + FOLGA * 2) * escala;
   const a = (ALT_INIMIGO + FOLGA * 2) * escala;
-  g.drawImage(spriteInimigo(tipo, quadro, variante), -l / 2, -a / 2, l, a);
+  g.drawImage(spriteInimigo(tipo, quadro, variante, res), -l / 2, -a / 2, l, a);
 }
 
 /* ---------- nave do jogador (56 x 64, centro em 28,32, de frente para cima) ---------- */

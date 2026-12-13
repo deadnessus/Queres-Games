@@ -21,6 +21,12 @@ const METEOROS_MAX = Math.ceil(15 / 0.35) + 1; // duração da chuva / menor int
 const AMEACA_MAX = 10;
 const AMEACA_AQUECIMENTO = 2;
 const AMEACA_PONTOS = 0.1;
+// Etapa D (issue #34): a elite (1 por onda normal a partir da 2ª volta, menos na onda do mini-chefão) e o mini-chefão
+// (a onda da posição 5 de cada volta) valem mais naves da onda. Cada um cai no máximo uma vez em cada onda.
+const ELITE_NAVES = 3;
+const ELITE_VOLTA_MIN = 1;
+const MINI_NAVES = 10;
+const MINI_POSICAO = 5;
 
 // Limites que o servidor confere.
 export const MAX_FASE = 200;
@@ -109,7 +115,8 @@ const especieDaFase = (fase) => ESPECIAIS[((fase - 1) % ONDAS_POR_VOLTA) + 1] ||
 // cada nave vale no máximo o multiplicador da onda mais alta vezes o combo máximo; cada onda bônus pode dar o
 // dobro para as naves dela (contando filhotes, até 3 vezes as naves da onda); cada chuva de meteoros tem no
 // máximo METEOROS_MAX meteoros (meia nave cada); cada chefão dá no máximo os canhões e ele derrotado; e o bônus de
-// energia de cada onda é de no máximo ENERGIA_MAX_SEG. Tudo pode valer até o multiplicador da ameaça: na onda
+// energia de cada onda é de no máximo ENERGIA_MAX_SEG; a elite e o mini-chefão (etapa D) valem mais naves, uma vez
+// por onda. Tudo pode valer até o multiplicador da ameaça: na onda
 // `fase`, o nível é no máximo fase - 1 - AMEACA_AQUECIMENTO (e até AMEACA_MAX).
 // Quando a energia acaba a onda recomeça, então as naves se acumulam entre as fases.
 export function pontosMaximos(fase, naves) {
@@ -120,6 +127,12 @@ export function pontosMaximos(fase, naves) {
     if (especie === 'bonus') extra += 3 * NAVES_MAX_FASE * pontosPorNave(k) * COMBO_MAX * (BONUS_MULT - 1);
     if (especie === 'meteoros') extra += METEOROS_MAX * (pontosPorNave(k) / 2);
     if (especie === 'chefe') extra += CHEFE_NAVES * pontosPorNave(k);
+    if (especie === 'normal') {
+      const volta = Math.floor((k - 1) / ONDAS_POR_VOLTA);
+      const posicao = ((k - 1) % ONDAS_POR_VOLTA) + 1;
+      if (volta >= ELITE_VOLTA_MIN && posicao !== MINI_POSICAO) extra += (ELITE_NAVES - 1) * pontosPorNave(k) * COMBO_MAX;
+      if (posicao === MINI_POSICAO) extra += (MINI_NAVES - 1) * pontosPorNave(k) * COMBO_MAX;
+    }
   }
   return (naves * pontosPorNave(fase) * COMBO_MAX + extra) * multMaximoDaAmeaca(fase);
 }

@@ -1,27 +1,27 @@
 // Invasão Estelar: telas, entrada (toque e teclado), laço do jogo e fluxo de conta/ranking.
-import * as L from './logica.js?v=17';
-import { novaPartida, avancar, resultado, estatisticas } from './motor.js?v=17';
-import { desenharPartida, pintarFundo, definirQualidade, iniciarSalto, definirMenosTremor } from './desenho.js?v=17';
+import * as L from './logica.js?v=18';
+import { novaPartida, avancar, resultado, estatisticas } from './motor.js?v=18';
+import { desenharPartida, pintarFundo, definirQualidade, iniciarSalto, definirMenosTremor } from './desenho.js?v=18';
 import {
   desenharJogador, desenharInimigo, definirResolucao, TIPOS, CORES_NAVE, definirCorDaNave, corAtualDaNave,
   definirNaveDoJogador, naveAtualDoJogador,
-} from './naves.js?v=17';
-import { novosEfeitos, reagir, atualizarEfeitos, rastroDoMotor, chefeExplodindo, fumacaDeDano, deslocamentoDoTremor, aproximacaoDoChefe } from './efeitos.js?v=17';
-import { INIMIGOS, multDaAmeaca } from './dados.js?v=17';
+} from './naves.js?v=18';
+import { novosEfeitos, reagir, atualizarEfeitos, rastroDoMotor, chefeExplodindo, fumacaDeDano, deslocamentoDoTremor, aproximacaoDoChefe } from './efeitos.js?v=18';
+import { INIMIGOS, multDaAmeaca } from './dados.js?v=18';
 import {
   temSite, eu, iniciarPartida, enviarPartida, ranking, progresso, escolherNaveECor, desafio, iniciarDesafio, enviarDesafio,
   amigoEnviar,
-} from './conta-ponte.js?v=17';
-import { iniciarAmigos } from './amigos.js?v=17';
+} from './conta-ponte.js?v=18';
+import { iniciarAmigos } from './amigos.js?v=18';
 import {
   montarPatente, montarMissoes, montarMedalhas, montarProgressoDoFim, linhaDeRanking, textoDoMeuLugar, iconeNave, faltamPontos,
-} from './piloto.js?v=17';
-import { NAVES, textoDoRequisito, resumoDoProgresso, progressoNovo } from './progresso.js?v=17';
-import { liberarSom, tocar, vibrar, alternarEfeitos, alternarMusica, efeitosLigados, musicaLigada } from './som.js?v=17';
-import { tocarMusica, pararMusica, intensidadeDaOnda } from './musica.js?v=17';
-import { explodirCruzadorAoFundo, limparAcontecimentos } from './cenario.js?v=17';
-import { NIVEIS, novoMedidor, contarQuadro, nivelInicial } from './qualidade.js?v=17';
-import { novaMedida, contarQuadro3d, resumoDaMedida, textoDaMedida, pesadoDemais } from './3d/medida.js?v=17';
+} from './piloto.js?v=18';
+import { NAVES, textoDoRequisito, resumoDoProgresso, progressoNovo } from './progresso.js?v=18';
+import { liberarSom, tocar, vibrar, alternarEfeitos, alternarMusica, efeitosLigados, musicaLigada } from './som.js?v=18';
+import { tocarMusica, pararMusica, intensidadeDaOnda } from './musica.js?v=18';
+import { explodirCruzadorAoFundo, limparAcontecimentos } from './cenario.js?v=18';
+import { NIVEIS, novoMedidor, contarQuadro, nivelInicial } from './qualidade.js?v=18';
+import { novaMedida, contarQuadro3d, resumoDaMedida, textoDaMedida, pesadoDemais } from './3d/medida.js?v=18';
 
 const $ = (id) => document.getElementById(id);
 // Aviso anônimo para a medição do queres.games (nunca dá erro; sem o site, não faz nada). Ver CLAUDE.md.
@@ -285,6 +285,9 @@ const SONS = {
   raio: 'raio', teia: 'teia', meteoro_passou: 'ponto', meteoro_quebrou: 'explosao', bomba_jogador: 'bombaJogador',
   fugiram: 'fugiram', casco: 'casco', parte_caiu: 'parte', chefe_derrotado: 'chefeCaiu', salto: 'salto',
   chefe_fase2: 'rugido', ameaca: 'ameaca',
+  // etapa D
+  mira: 'mira', travou: 'trava', carga: 'carga', protecao: 'protecao', protecao_quebrou: 'vidro', protecao_some: 'vidro',
+  batedor: 'mergulho', dupla: 'dupla', raiva: 'furia', esquiva: 'esquiva', mini: 'miniChega',
 };
 
 // Música da partida: a do chefão na onda dele; nas outras, mais intensa conforme a onda.
@@ -308,6 +311,9 @@ function tratarEventos(t) {
     if (ev.tipo === 'disparo') som('disparo', ev.tiro);
     if (ev.tipo === 'capsula') som('capsula', ev.capsula);
     if (ev.tipo === 'aviso' && ev.tiro === 'raio') som('carregando');
+    if (ev.tipo === 'mini_aviso') som('carregando');
+    if (ev.tipo === 'explosao' && ev.mini) som('parte'); // o mini-chefão caiu
+    if (ev.tipo === 'dano' && ev.elite) som('casco'); // a armadura da elite segurou
     if (ev.tipo === 'fase') {
       explodirCruzadorAoFundo(t); // ao fundo, um cruzador explode quando a onda acaba
       atualizarMusica();
@@ -402,7 +408,7 @@ function carregar3d() {
   if (!carregando3d) {
     carregando3d = (async () => {
       try {
-        const m = await import('./3d/tres.js?v=17');
+        const m = await import('./3d/tres.js?v=18');
         medidor3d = novoMedidor(nivelInicial(lerQualidade(LS_QUALIDADE_3D)));
         camada3d = m.criarCamada3d($('campo3d'), { nivel: medidor3d.nivel });
         if (camada3d) {
