@@ -275,6 +275,32 @@
       "chao": false,
       "reacao": 1,
       "abaixa": 0.2
+    },
+    {
+      "nome": "sentado_banco",
+      "rotulo": "Sentado no banco",
+      "vida": {
+        "respira": 1,
+        "balanca": 0.3,
+        "olha": 1
+      },
+      "chao": false,
+      "reacao": 0.8,
+      "abaixa": 0.25,
+      "contexto": true
+    },
+    {
+      "nome": "encostado",
+      "rotulo": "Encostado",
+      "vida": {
+        "respira": 1,
+        "balanca": 0.2,
+        "olha": 1
+      },
+      "chao": false,
+      "reacao": 1,
+      "abaixa": 0,
+      "contexto": true
     }
   ],
   "molas": [
@@ -534,6 +560,14 @@
     [
       "encolhido",
       "de_brucos"
+    ],
+    [
+      "em_pe",
+      "sentado_banco"
+    ],
+    [
+      "em_pe",
+      "encostado"
     ]
   ],
   "solas": {

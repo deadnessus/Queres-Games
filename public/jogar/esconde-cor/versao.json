@@ -1,15 +1,19 @@
 {
-  "commit": "e89fa47",
-  "data_do_commit": "2026-12-13T12:28:23+00:00",
+  "commit": "5dce71d",
+  "data_do_commit": "2026-12-13T22:41:59+00:00",
   "branch": "main",
   "origem": "deadnessus/esconde-esconde",
-  "gravado_em": "2026-12-13T12:39:26.433Z",
+  "gravado_em": "2026-12-13T23:02:42.050Z",
   "eventos": [
     "primeira_pintura",
     "primeiro_giro",
     "primeira_mistura",
     "pintou",
     "toque_perdido",
-    "desafio_fim"
+    "desafio_fim",
+    "zona_visitada",
+    "pose_contexto",
+    "nota_parque",
+    "desempenho"
   ]
 }

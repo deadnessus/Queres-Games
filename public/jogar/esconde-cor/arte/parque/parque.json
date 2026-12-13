@@ -478,8 +478,8 @@
         "pecas": 136
       },
       "madeira": {
-        "pontos": 9330,
-        "indices": 33228,
+        "pontos": 9450,
+        "indices": 33888,
         "pecas": 58
       },
       "toldo": {
@@ -613,7 +613,7 @@
           ]
         },
         "triangulos": {
-          "perto": 1828,
+          "perto": 2048,
           "longe": 132
         }
       },
