@@ -24,3 +24,14 @@ Sim, é só jogar: nada muda na tela. Se aparecer a versão antiga, recarregue a
 ## O que vem a seguir
 
 Vamos testar com crianças, cada uma no seu celular, para ver se dá para entender os controles sozinho em até 1 minuto, se em 40 segundos dá para fazer a base e um detalhe, e se a câmera atrapalha. Os números ajudam a decidir o que melhorar.
+
+## Atualização de 13/12/2026
+
+O Esconde Cor está ganhando um parque, onde o boneco anda e se esconde. Ele ainda está em construção e só abre para os testes. No parque, o jogo avisa ao site mais 4 acontecimentos, do mesmo jeito, sem saber quem joga:
+
+- **Zona visitada:** que partes do parque foram visitadas: o gramado, o bosque, as barracas, a lanchonete, o palco ou os jardins.
+- **Esconderijo:** que tipo de esconderijo foi usado, por exemplo sentado no banco, embaixo da mesa ou atrás do balcão.
+- **Nota no parque:** em que parte do parque o boneco estava e se a nota do Pronto! foi alta, média ou baixa.
+- **Desempenho:** se o parque rodou liso no aparelho, com os quadros por segundo em faixas, e em que qualidade.
+
+Também não vai nome, apelido, conta, texto, pontos nem o tempo exato.

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Esconde Cor</title>
-  <script type="module" crossorigin src="./assets/index-D0fhRtmp.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-BnRM4OnT.css">
+  <script type="module" crossorigin src="./assets/index-BCkLhww6.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CbJNepZ7.css">
 </head>
 <body>
 <main id="app">
@@ -56,6 +56,8 @@
   <div id="andar" hidden>
     <div id="joystick" aria-hidden="true"><i></i></div>
     <button id="btn-mapa" type="button" aria-expanded="false" aria-controls="mapa-fundo" title="Mapa do parque (M)">Mapa</button>
+    <button id="btn-sortear-gulal" type="button" title="Sortear gulal: as manchas de pó mudam de lugar (G)" hidden><span id="gulal-numero"></span><span>Sortear gulal</span></button>
+    <div id="andar-relogio" role="timer" aria-label="O tempo que falta no desafio" hidden><span id="andar-relogio-texto"></span><span id="andar-relogio-barra" aria-hidden="true"><i></i></span></div>
     <div id="andar-botoes" role="group" aria-label="Andar">
       <button id="btn-contexto" type="button" hidden></button>
       <button id="btn-pular" type="button" title="Pular (Espaço)">Pular</button>
@@ -84,7 +86,7 @@
       </div>
       <figure id="nota-figura">
         <canvas id="nota-foto" width="160" height="90" role="img" aria-label="O boneco visto de longe, do olhar de pegador"></canvas>
-        <figcaption>O que o pegador vê, de longe</figcaption>
+        <figcaption id="nota-legenda">O que o pegador vê, de longe</figcaption>
       </figure>
       <p id="nota-texto"></p>
       <p id="nota-desafio" hidden></p>
