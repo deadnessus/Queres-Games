@@ -10,19 +10,20 @@
 //      monstro também avisa, em 3D), as linhas de aviso e os raios dos chefões, o raio da sentinela e o painel.
 // O Three.js fica guardado no jogo (vendor/three-r170/) e só é carregado quando a partida é em 3D.
 import * as THREE from '../../vendor/three-r170/three.module.min.js';
-import * as L from '../logica.js?v=18';
-import { INIMIGOS, CHEFES } from '../dados.js?v=18';
-import { DURACAO_MORTE, RUGIDO } from '../chefes.js?v=18';
-import { TIPOS, CORES_NAVE } from '../naves.js?v=18';
-import { paraMundo, paraTela, camera as cameraDaVista, DENSIDADE_3D } from './espaco.js?v=18';
-import { texturaDeBrilho, formaDoPedaco, CORES_PEDACOS } from './modelos.js?v=18';
-import { criarMonstro, TAMANHO_MONSTRO, tamanhoDoFilhote } from './monstros.js?v=18';
-import { criarNave3d } from './naves3d.js?v=18';
-import { criarChefe3d } from './chefes3d.js?v=18';
+import * as L from '../logica.js?v=19';
+import { INIMIGOS, CHEFES } from '../dados.js?v=19';
+import { DURACAO_MORTE, RUGIDO } from '../chefes.js?v=19';
+import { TIPOS, CORES_NAVE } from '../naves.js?v=19';
+import { paraMundo, paraTela, camera as cameraDaVista, DENSIDADE_3D } from './espaco.js?v=19';
+import { texturaDeBrilho, formaDoPedaco, CORES_PEDACOS } from './modelos.js?v=19';
+import { criarMonstro, TAMANHO_MONSTRO, tamanhoDoFilhote } from './monstros.js?v=19';
+import { criarNave3d, criarDrone3d } from './naves3d.js?v=19';
+import { criarChefe3d } from './chefes3d.js?v=19';
+import { CORES_MELHORIA } from '../desenho-oficina.js?v=19';
 import {
   criarSprites, criarBrilhos, criarTiros3d, criarCapsulas3d, criarMeteoros3d, criarBolha, criarPortais, criarOndas, criarDestrocos,
-} from './efeitos3d.js?v=18';
-import { criarOrbita } from './orbita.js?v=18';
+} from './efeitos3d.js?v=19';
+import { criarOrbita } from './orbita.js?v=19';
 
 const ALTURA_INIMIGO = 12; // altura acima do plano da batalha (não muda onde aparecem na tela)
 const ALTURA_NAVE = 6;
@@ -321,6 +322,8 @@ export function criarCamada3d(canvas, { nivel: nivelInicial = 0 } = {}) {
     for (let i = 0; i < 8; i++) guardar.push(pegarModelo(7, true));
     for (let i = 0; i < 3; i++) guardar.push(pegarModelo(0, true), pegarModelo(5, true)); // filhotes dos chefões
     for (const m of guardar) m.raiz.visible = true;
+    prepararDrones(); // os drones da oficina (etapa E)
+    for (const d of drones3d) d.raiz.visible = true;
     // os 3 chefões, com todas as partes à mostra (as rachaduras, os tocos dos canhões...)
     const escondidos = [];
     for (const def of CHEFES) {
@@ -345,6 +348,7 @@ export function criarCamada3d(canvas, { nivel: nivelInicial = 0 } = {}) {
     }
     orbita.mostrarTudo(false);
     for (const m of guardar) devolverModelo(m);
+    for (const d of drones3d) d.raiz.visible = false;
     for (const o of escondidos) o.visible = false;
     for (const m of chefes3d.values()) m.raiz.visible = false;
     desenharCoisas(amostraVazia(), 0, 1);
@@ -365,6 +369,7 @@ export function criarCamada3d(canvas, { nivel: nivelInicial = 0 } = {}) {
       o.bolha.esconder();
     }
     bolha.esconder();
+    for (const d of drones3d) d.raiz.visible = false;
     orbita.reiniciar(); // o cenário da 1ª onda aparece na hora, sem escurecer
   }
 
@@ -480,6 +485,13 @@ export function criarCamada3d(canvas, { nivel: nivelInicial = 0 } = {}) {
       orbita.explodir(); // um cruzador explode ao fundo quando a onda acaba
     } else if (ev.tipo === 'salto') {
       orbita.saltar(); // depois do chefão: o túnel do hiperespaço
+    } else if (ev.tipo === 'oficina') {
+      prepararDrones(); // enquanto o piloto escolhe (a partida está parada), os modelos dos drones ficam prontos
+    } else if (ev.tipo === 'melhoria') {
+      ondas.soltar(ev.x, ev.y, 130, CORES_MELHORIA[ev.melhoria] || '#ffffff', 0.7);
+      acenderLuz(ev.x, ev.y, 1400, 0.6);
+    } else if (ev.tipo === 'escudo_novo') {
+      ondas.soltar(ev.x, ev.y, 60, '#8fa8ff', 0.4);
     }
   }
 
@@ -768,6 +780,45 @@ export function criarCamada3d(canvas, { nivel: nivelInicial = 0 } = {}) {
     m.pontas.forEach(([px, py, pz], i) => B.em(r, px, py, pz, 19, m.luzes[i], (i === 0) === acesa ? 1 : 0.35));
   }
 
+  // os drones da oficina (etapa E): até 2, voando ao lado da nave, inclinados para o lado em que andam
+  const drones3d = [];
+  const COR_DRONE = new THREE.Color('#3dff7a');
+  const COR_LUZ_DRONE = new THREE.Color('#b8ffd0');
+  function prepararDrones() {
+    while (drones3d.length < 2) {
+      const m = criarDrone3d();
+      m.raiz.visible = false;
+      cena.add(m.raiz);
+      drones3d.push(m);
+    }
+  }
+  function desenharDrones(p, t, alfa) {
+    const lista = p.drones && p.estado === 'jogando' ? p.drones : [];
+    if (lista.length) prepararDrones();
+    for (let i = 0; i < drones3d.length; i++) {
+      const m = drones3d[i];
+      const dr = lista[i];
+      m.raiz.visible = Boolean(dr);
+      if (!dr) continue;
+      const r = m.raiz;
+      const x = L.entre(dr.xa, dr.x, alfa);
+      r.scale.setScalar(TAMANHO_NAVE * 1.15);
+      paraMundo(x, dr.y, ALTURA_NAVE + 3 + Math.sin(t * 3 + i * 2.1) * 1.4, w);
+      r.position.set(w[0], w[1], w[2]);
+      const lado = L.clamp((dr.vx || 0) / L.VEL_MAX_JOGADOR, -1, 1);
+      r.rotation.set(0.12, -lado * 0.1, -lado * 0.45);
+      r.updateMatrixWorld(true);
+      escalaAtual = TAMANHO_NAVE * 1.15;
+      brilhos.por(x, dr.y, 62, COR_DRONE, 0.3);
+      // as luzinhas do anel giram, e o olho brilha
+      for (let k = 0; k < 3; k++) {
+        const a = t * 3 + (k * Math.PI * 2) / 3;
+        B.em(r, Math.cos(a) * m.raioDoAnel, 0, Math.sin(a) * m.raioDoAnel, 7, COR_LUZ_DRONE, 0.9);
+      }
+      B.em(r, 0, 4, -2.2, 12, COR_DRONE, 0.7);
+    }
+  }
+
   function desenharNave(p, t, alfa) {
     const r = nave.raiz;
     const pisca = p.invulneravel > 0 && Math.floor(p.invulneravel * 14) % 2 === 0;
@@ -856,6 +907,7 @@ export function criarCamada3d(canvas, { nivel: nivelInicial = 0 } = {}) {
     desenharChefe(p, t, alfa, dt);
     desenharBolasDeFogo(dt);
     desenharNave(p, t, alfa);
+    desenharDrones(p, t, alfa);
     desenharOutras(p, t, alfa, dt);
     desenharCoisas(p, t, alfa, dt);
     pedacos.atualizar(dt);

@@ -1,7 +1,7 @@
 // Telas do piloto (Etapa 3): insígnias das patentes, medalhas, missões da semana, o progresso no fim da partida e as
 // linhas do ranking com patente e nave. As regras ficam em progresso.js; aqui só se monta o que aparece.
-import { PATENTES, MEDALHAS, MISSOES, NAVES } from './progresso.js?v=18';
-import { desenharNaveDoHangar, CORES_NAVE } from './naves.js?v=18';
+import { PATENTES, MEDALHAS, MISSOES, NAVES } from './progresso.js?v=19';
+import { desenharNaveDoHangar, CORES_NAVE } from './naves.js?v=19';
 
 const TAU = Math.PI * 2;
 

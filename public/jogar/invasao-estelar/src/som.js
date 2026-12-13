@@ -151,6 +151,11 @@ const SONS = {
   dupla: () => { tom('square', 700, 700, 0.06, 0.04); tom('square', 940, 940, 0.06, 0.04, 0.1); },
   esquiva: () => chiado(0.14, 2600, 0.07, 'highpass'),
   miniChega: () => { tom('sawtooth', 140, 55, 0.8, 0.12); chiado(0.7, 500, 0.15); tom('square', 220, 110, 0.5, 0.05, 0.2); },
+  // oficina (etapa E)
+  oficina: () => { tom('triangle', 392, 392, 0.12, 0.08); tom('triangle', 523, 523, 0.12, 0.08, 0.1); tom('triangle', 659, 659, 0.12, 0.08, 0.2); tom('sine', 1046, 1046, 0.4, 0.06, 0.3); }, // a oficina abriu
+  melhoria: () => { arpejo([523, 784, 1046, 1568], 'square', 0.08, 0.05); tom('sine', 200, 1200, 0.5, 0.08); chiado(0.4, 2400, 0.08, 'highpass'); }, // a melhoria chegou na nave
+  tiroDrone: () => tom('square', 1500, 500, 0.06, 0.025), // o drone atirou (baixinho)
+  escudoNovo: () => { tom('sine', 660, 1320, 0.22, 0.08); tom('triangle', 1980, 1980, 0.1, 0.04, 0.12); }, // o escudo extra voltou
 };
 
 export function tocar(nome, arg) {

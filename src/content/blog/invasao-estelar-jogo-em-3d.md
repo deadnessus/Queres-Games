@@ -61,3 +61,5 @@ O plano agora é deixar os monstros mais espertos, com ataques em dupla e um min
 ## Atualização de 13 de dezembro
 
 Os monstros mais espertos já chegaram, com ataques em dupla, a elite dourada e o mini-chefão: veja [Invasão Estelar: monstros mais espertos](/blog/invasao-estelar-monstros-espertos/).
+
+A oficina de melhorias também já chegou: veja [Invasão Estelar: a oficina de melhorias](/blog/invasao-estelar-oficina/).

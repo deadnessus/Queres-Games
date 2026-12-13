@@ -5,8 +5,8 @@
 // Cada celular cuida da própria nave e dos próprios tiros e manda a posição umas 20 vezes por segundo. Quem decide se
 // um tiro acertou é o celular de quem foi atingido (desviar no último instante sempre vale). O servidor só repassa
 // números, conta as rodadas e decide quem derrubou cada alienígena do meio.
-import * as L from './logica.js?v=18';
-import { NAVES_JOGADOR } from './dados.js?v=18';
+import * as L from './logica.js?v=19';
+import { NAVES_JOGADOR } from './dados.js?v=19';
 
 export const Y_EU = 560; // a minha nave, embaixo
 export const Y_ELE = 120; // a nave do outro, em cima

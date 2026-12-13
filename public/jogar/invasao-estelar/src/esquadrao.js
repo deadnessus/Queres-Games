@@ -8,13 +8,13 @@
 //  - quem decide se a nave foi atingida é o celular do dono da nave (como no duelo: desviar no último instante vale).
 //    O convidado avisa o anfitrião ("e"), que apaga o tiro, o meteoro ou a nave que bateu;
 //  - quem perde todas as naves deixa uma cápsula de resgate no chão; um colega que passa por cima traz de volta.
-import * as L from './logica.js?v=18';
-import { NAVES_JOGADOR, CAPSULAS, CHEFES, COMBO } from './dados.js?v=18';
-import { tiroNaNave } from './tiros.js?v=18';
-import { raioDaNave } from './inimigos.js?v=18';
-import { laserNoChefe, raioDoChefeEm, CANHOES } from './chefes.js?v=18';
-import { colegaCaiu, AVISO } from './motor.js?v=18';
-import { ORDEM_NAVES, ORDEM_CORES } from './duelo.js?v=18';
+import * as L from './logica.js?v=19';
+import { NAVES_JOGADOR, CAPSULAS, CHEFES, COMBO } from './dados.js?v=19';
+import { tiroNaNave } from './tiros.js?v=19';
+import { raioDaNave } from './inimigos.js?v=19';
+import { laserNoChefe, raioDoChefeEm, CANHOES } from './chefes.js?v=19';
+import { colegaCaiu, AVISO } from './motor.js?v=19';
+import { ORDEM_NAVES, ORDEM_CORES } from './duelo.js?v=19';
 
 export const FOTOS_POR_SEGUNDO = 15;
 export const TIROS = ['reto', 'ferrao', 'bomba', 'estilhaco', 'teia', 'guiado'];

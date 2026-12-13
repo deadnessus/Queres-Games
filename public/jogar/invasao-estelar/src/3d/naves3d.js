@@ -3,7 +3,7 @@
 // (asas para a frente e dois canhões grandes nas pontas) e Cometa (asa em delta com aletas).
 // O bico fica para cima da tela (-Z) e os motores para baixo (+Z). Medidas em px do campo (como os monstros).
 import * as THREE from '../../vendor/three-r170/three.module.min.js';
-import { juntar, mat, bola, caixa, placa, materialDoCorpo } from './modelos.js?v=18';
+import { juntar, mat, bola, caixa, placa, materialDoCorpo } from './modelos.js?v=19';
 
 const PI = Math.PI;
 const cor = (hex) => new THREE.Color(hex);
@@ -118,6 +118,26 @@ const DESENHOS = {
 };
 
 export const IDS_DAS_NAVES = Object.keys(DESENHOS);
+
+// O drone da oficina (etapa E, issue #35): um disco escuro com o anel verde aceso em volta, o canhão para a frente,
+// as aletas dos lados e o olho verde em cima. `pontas`: onde ficam as luzinhas do anel (giram no desenho).
+export function criarDrone3d() {
+  const partes = [
+    { geo: bola(7.6, 16, 10), cor: '#1d263c', mat: mat(0, 0, 0, 0, 0, 0, [1, 0.6, 1]) },
+    { geo: new THREE.TorusGeometry(9.6, 1.4, 8, 30), cor: '#1fd25a', mat: mat(0, 0, 0, PI / 2), luz: [0.85] },
+    { geo: cil(1.5, 10, 8), cor: '#33405c', mat: mat(0, 0.6, -9, PI / 2) },
+    { geo: cil(2, 1.4, 8), cor: '#7dff9a', mat: mat(0, 0.6, -14, PI / 2), luz: [1] },
+    { geo: bola(2, 10, 8), cor: '#3dff7a', mat: mat(0, 4, -2.2), luz: [1.1] },
+    { geo: cil(3.4, 1.8, 10), cor: '#33405c', mat: mat(0, -4, 0) },
+  ];
+  for (const s of [-1, 1]) {
+    partes.push({ geo: placa([[0, -3], [7, 3], [7, 7], [0, 5]], 1.3, 0.3), cor: '#2c7a4a', mat: mat(s * 10, 0, 1, 0, 0, 0, [s, 1, 1]) });
+  }
+  const raiz = new THREE.Group();
+  const forma = juntar(partes);
+  raiz.add(new THREE.Mesh(forma, materialDoCorpo({ metalness: 0.55, roughness: 0.3, envMapIntensity: 1.1 })));
+  return { raiz, formaDosPedacos: forma, raioDoAnel: 9.6 };
+}
 
 // Nave `id` do hangar com as cores `cores` (uma linha de CORES_NAVE).
 export function criarNave3d(id, cores) {

@@ -1,14 +1,18 @@
 // Motor da partida: estado e atualização a cada passo. Não desenha nada (quem desenha é desenho.js).
 // Repetível: com a mesma semente e as mesmas entradas (esquerda/direita a cada passo), a partida sai igual.
 // Cada passo guarda também as posições de antes (jxAntes, xa, ya), só para o desenho ficar entre dois passos.
-import * as L from './logica.js?v=18';
-import { INIMIGOS, COMBO, NAVES_JOGADOR, CAPSULAS, AMEACA, ondaDaFase, ondaComAmeaca, multDaAmeaca } from './dados.js?v=18';
-import { novaNave, raioDaNave, vivosFrac, posicionarNaves, decidirAtaques, atualizarAtaques, soltarFilhotes } from './inimigos.js?v=18';
-import { moverTiros, tiroNaNave } from './tiros.js?v=18';
-import { talvezSoltarCapsula, soltarCapsula, sortearCapsula, moverCapsulas, aplicarCapsula, atualizarPoderes } from './capsulas.js?v=18';
-import { comecarMeteoros, atualizarMeteoros } from './especiais.js?v=18';
-import { criarChefe, atualizarChefe, laserNoChefe, danoNoChefe } from './chefes.js?v=18';
-import { ajustarOnda, prepararEspertos, desviarDosLasers, protecaoSegurou, aoFerir, aoMorrer, valorDaNave } from './espertos.js?v=18';
+import * as L from './logica.js?v=19';
+import { INIMIGOS, COMBO, NAVES_JOGADOR, CAPSULAS, AMEACA, MELHORIA, ondaDaFase, ondaComAmeaca, multDaAmeaca } from './dados.js?v=19';
+import { novaNave, raioDaNave, vivosFrac, posicionarNaves, decidirAtaques, atualizarAtaques, soltarFilhotes } from './inimigos.js?v=19';
+import { moverTiros, tiroNaNave } from './tiros.js?v=19';
+import { talvezSoltarCapsula, soltarCapsula, sortearCapsula, moverCapsulas, aplicarCapsula, atualizarPoderes } from './capsulas.js?v=19';
+import { comecarMeteoros, atualizarMeteoros } from './especiais.js?v=19';
+import { criarChefe, atualizarChefe, laserNoChefe, danoNoChefe } from './chefes.js?v=19';
+import { ajustarOnda, prepararEspertos, desviarDosLasers, protecaoSegurou, aoFerir, aoMorrer, valorDaNave } from './espertos.js?v=19';
+import {
+  oficinaLigada, novasMelhorias, abrirOficina, escolherMelhoria, larguraExtra, velocidadeExtra, contarOndaDoEscudo, moverDrones,
+  dispararDrones,
+} from './oficina.js?v=19';
 
 // `semente`: número do sorteio (sem ela, uma nova é sorteada). `rand`: troca o sorteio inteiro (usado nos testes).
 // `modo`: 'normal' ou 'recruta' (mais calmo, sem ranking). `nave`: a do hangar (cada uma com um traço leve).
@@ -59,7 +63,16 @@ export function novaPartida({ semente, rand, modo = 'normal', nave = 'padrao', r
     chefe: null, // o chefão da onda (chefes.js), só nas ondas de chefão
     ameaca: 0, // nível de ameaça (issue #37): só sobe, com as ondas perfeitas; deixa tudo mais difícil e dá mais pontos
     desempenho: null, // como o piloto está indo na onda (novoDesempenho), para a ameaça
-    combo: { mult: 1, desde: COMBO.janela + 1 }, // `desde`: segundos desde o último inimigo derrubado
+    // `desde`: segundos desde o último inimigo derrubado; `janela`: até quantos segundos dá para emendar (a oficina aumenta)
+    combo: { mult: 1, desde: COMBO.janela + 1, janela: COMBO.janela },
+    // oficina (etapa E, issue #35): o nível de cada melhoria, a oficina aberta (a partida para até a escolha), as
+    // escolhas feitas ([passo, opção], para repetir a partida), os drones e os lasers deles
+    melhorias: novasMelhorias(),
+    oficina: null,
+    escolhas: [],
+    ondasDoEscudo: 0, // ondas novas desde o último escudo do "Escudo extra"
+    drones: [],
+    tirosDrone: [],
     // arma: 'duplo' | 'leque' | null (por armaT segundos); escudo aguenta 1 tiro; lento = câmera lenta; teia = nave lenta
     poderes: { arma: null, armaT: 0, escudo: false, lento: 0, teia: 0 },
     stats: {
@@ -152,6 +165,7 @@ function comecarFase(p, mudancas = null) {
   p.energiaMax = o.energia;
   p.energia = p.energiaMax;
   p.tiros = [];
+  p.tirosDrone = [];
   p.disparos = [];
   p.meteoros = [];
   p.chefe = null;
@@ -170,7 +184,8 @@ export function comecarOndaCom(p, mudancas) {
 // Posições antes do passo: o desenho fica entre elas e as novas. Não muda nada no jogo.
 function guardarPosicoes(p) {
   p.jxAntes = p.jx;
-  for (const lista of [p.naves, p.tiros, p.disparos, p.capsulas, p.meteoros]) {
+  for (const d of p.drones) d.xa = d.x;
+  for (const lista of [p.naves, p.tiros, p.tirosDrone, p.disparos, p.capsulas, p.meteoros]) {
     for (const o of lista) {
       o.xa = o.x;
       o.ya = o.y;
@@ -208,7 +223,7 @@ export const AVISO = { capsula: 1, energia: 2, resgate: 3, vida: 4 };
 
 function zerarCombo(p) {
   p.combo.mult = 1;
-  p.combo.desde = COMBO.janela + 1;
+  p.combo.desde = p.combo.janela + 1;
 }
 
 // Derrubou um inimigo com laser: combo, pontos, filhotes do parasita e, às vezes, uma cápsula.
@@ -218,7 +233,7 @@ function abater(p, nave) {
   p.abates++;
   p.stats.porTipo[nave.tipo]++;
   const c = p.combo;
-  c.mult = c.desde <= COMBO.janela ? Math.min(COMBO.maximo, c.mult + 1) : 1;
+  c.mult = c.desde <= c.janela ? Math.min(COMBO.maximo, c.mult + 1) : 1;
   c.desde = 0;
   p.stats.maiorCombo = Math.max(p.stats.maiorCombo, c.mult);
   p.desempenho.combo = Math.max(p.desempenho.combo, c.mult);
@@ -337,13 +352,22 @@ function esquadrao(p) {
 function proximaFase(p, comBonusDeEnergia) {
   if (comBonusDeEnergia) ganharPontos(p, comAmeaca(p, L.bonusDeFase(p.fase, p.energia)));
   if (p.onda.especie === 'meteoros' && !p.danoNaChuva) p.stats.chuvasSemDano++;
+  const venceuChefe = p.onda.especie === 'chefe';
   p.eventos.push({ tipo: 'fase', x: L.LARGURA / 2, y: 300, especie: p.onda.especie });
   avaliarOnda(p);
   p.fase++;
   novoDesempenho(p);
   comecarFase(p);
+  contarOndaDoEscudo(p); // oficina: "Escudo extra"
+  // depois do chefão, a oficina (etapa E): a partida para até a escolha, e o salto vem depois dela (oficina.js)
+  if (venceuChefe && oficinaLigada(p) && abrirOficina(p)) return;
   // começo de uma volta nova: salto no hiperespaço (só desenho e som)
   if (p.onda.posicao === 1) p.eventos.push({ tipo: 'salto', x: L.LARGURA / 2, y: 300 });
+}
+
+// A escolha do piloto na oficina (a tela fica em main.js). Devolve o id da melhoria, ou null se não deu.
+export function escolherNaOficina(p, indice) {
+  return escolherMelhoria(p, indice);
 }
 
 /* ---------- lasers do jogador ---------- */
@@ -355,7 +379,8 @@ function dispararLasers(p, d) {
   const y = L.Y_JOGADOR - 26;
   const arma = p.poderes.arma;
   const rajada = arma === 'duplo' ? [[-7, 0], [7, 0]] : arma === 'leque' ? [[-4, -L.VEL_LEQUE], [0, 0], [4, L.VEL_LEQUE]] : [[0, 0]];
-  for (const [dx, vx] of rajada) p.tiros.push({ x: p.jx + dx, y, xa: p.jx + dx, ya: y, vx });
+  const largo = larguraExtra(p); // oficina: "Laser largo"
+  for (const [dx, vx] of rajada) p.tiros.push({ x: p.jx + dx, y, xa: p.jx + dx, ya: y, vx, largo });
   p.stats.tiros += rajada.length;
   p.cooldown = p.traco.cadencia || 0.14;
   p.eventos.push({ tipo: 'tiro', x: p.jx, y, arma });
@@ -363,8 +388,13 @@ function dispararLasers(p, d) {
 
 function moverLasers(p, d) {
   p.quem = p.idPiloto;
-  const vel = L.VEL_TIRO * (p.traco.velTiro || 1);
+  const vel = L.VEL_TIRO * (p.traco.velTiro || 1) * velocidadeExtra(p); // oficina: "Laser veloz"
   p.tiros = p.tiros.filter((t) => laserAnda(p, t, d, vel));
+  // oficina: os lasers dos drones
+  if (p.tirosDrone.length) {
+    const velDrone = L.VEL_TIRO * MELHORIA.drone.velTiro;
+    p.tirosDrone = p.tirosDrone.filter((t) => laserAnda(p, t, d, velDrone));
+  }
   // esquadrão: os lasers dos colegas (cada celular atira e manda; aqui se confere quem acertou o quê)
   for (const a of p.aliados) {
     p.quem = a.id;
@@ -384,9 +414,10 @@ function laserAnda(p, t, d, vel) {
   t.x += (t.vx || 0) * d;
   if (t.y < -20 || t.x < -20 || t.x > L.LARGURA + 20) return false;
   // chefão: acerta uma parte, ou bate no casco, no escudo do núcleo ou no olho fechado
-  const noChefe = p.chefe ? laserNoChefe(p.chefe, t.x, t.y, yAntes) : null;
+  // (`t.largo`: o laser largo da oficina; `t.drone`: laser de um drone, que não entra na pontaria da nave)
+  const noChefe = p.chefe ? laserNoChefe(p.chefe, t.x, t.y, yAntes, t.largo || 0) : null;
   if (noChefe) {
-    p.stats.acertos++;
+    if (!t.drone) p.stats.acertos++;
     if (noChefe.absorvido) {
       p.eventos.push({ tipo: 'casco', x: t.x, y: t.y });
     } else {
@@ -404,13 +435,14 @@ function laserAnda(p, t, d, vel) {
   }
   // confere o trecho percorrido neste passo (o laser é rápido e poderia "pular" uma nave); acerta a mais baixa
   let alvo = null;
+  const folga = 3 + (t.largo || 0);
   for (const n of p.naves) {
     if (!n.vivo) continue;
     const r = raioDaNave(n);
-    if (Math.abs(n.x - t.x) < r + 3 && n.y > t.y - r && n.y < yAntes + r && (!alvo || n.y > alvo.y)) alvo = n;
+    if (Math.abs(n.x - t.x) < r + folga && n.y > t.y - r && n.y < yAntes + r && (!alvo || n.y > alvo.y)) alvo = n;
   }
   if (!alvo) return true;
-  p.stats.acertos++;
+  if (!t.drone) p.stats.acertos++;
   acertar(p, alvo);
   t.acertou = true;
   return false;
@@ -432,7 +464,7 @@ function moverColegas(p, d) {
 
 // Avança a partida em `dt` segundos (no jogo, sempre L.PASSO). `dirEntrada` é -1 (esquerda), 0 (parado) ou 1 (direita).
 export function atualizar(p, dt, dirEntrada) {
-  if (p.estado !== 'jogando') return;
+  if (p.estado !== 'jogando' || p.oficina) return; // com a oficina aberta, a partida espera a escolha
   const d = Math.min(Math.max(dt, 0), 0.05);
   guardarPosicoes(p);
   p.tempo += d;
@@ -452,9 +484,10 @@ export function atualizar(p, dt, dirEntrada) {
   if (p.jx < L.MARGEM_JOGADOR) { p.jx = L.MARGEM_JOGADOR; p.vx = Math.max(0, p.vx); }
   if (p.jx > L.LARGURA - L.MARGEM_JOGADOR) { p.jx = L.LARGURA - L.MARGEM_JOGADOR; p.vx = Math.min(0, p.vx); }
   p.invulneravel = Math.max(0, p.invulneravel - d);
+  if (p.drones.length) moverDrones(p, d); // oficina: os drones seguem a nave
   atualizarPoderes(p, d);
   p.combo.desde += d;
-  if (p.combo.desde > COMBO.janela) p.combo.mult = 1;
+  if (p.combo.desde > p.combo.janela) p.combo.mult = 1;
 
   // inimigos e tiros deles andam a meia velocidade na câmera lenta
   const de = pod.lento > 0 ? d * L.CAMERA_LENTA : d;
@@ -490,6 +523,7 @@ export function atualizar(p, dt, dirEntrada) {
   }
 
   dispararLasers(p, d);
+  if (p.drones.length && !p.caido) dispararDrones(p, d);
   if (p.onda.atira) desviarDosLasers(p); // etapa D: nas voltas mais altas, alguns monstros saltam de lado
   moverLasers(p, d);
 
@@ -622,11 +656,19 @@ export function estatisticas(p) {
 
 // Repete uma partida a partir da semente e das entradas gravadas, passo a passo (L.PASSO).
 // Para depois de `quadros` passos ou quando a partida acaba. Serve para testes e, no futuro, para conferir partidas.
-export function repetirPartida({ semente, entradas, quadros, modo = 'normal', nave = 'padrao' }) {
+// `escolhas`: as escolhas da oficina ([passo, opção], como em p.escolhas), feitas na ordem em que a oficina abre.
+export function repetirPartida({ semente, entradas, quadros, modo = 'normal', nave = 'padrao', escolhas = [] }) {
   const p = novaPartida({ semente, modo, nave });
   let i = 0;
+  let j = 0;
   let dir = 0;
   while (p.estado === 'jogando' && p.quadro < quadros) {
+    if (p.oficina) {
+      if (j >= escolhas.length || !escolherMelhoria(p, escolhas[j][1])) break;
+      j++;
+      p.eventos.length = 0;
+      continue;
+    }
     const proximo = p.quadro + 1;
     while (i < entradas.length && entradas[i][0] === proximo) {
       dir = entradas[i][1];

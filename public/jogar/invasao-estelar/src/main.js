@@ -1,27 +1,29 @@
 // Invasão Estelar: telas, entrada (toque e teclado), laço do jogo e fluxo de conta/ranking.
-import * as L from './logica.js?v=18';
-import { novaPartida, avancar, resultado, estatisticas } from './motor.js?v=18';
-import { desenharPartida, pintarFundo, definirQualidade, iniciarSalto, definirMenosTremor } from './desenho.js?v=18';
+import * as L from './logica.js?v=19';
+import { novaPartida, avancar, resultado, estatisticas, escolherNaOficina } from './motor.js?v=19';
+import { melhoriaPorId } from './oficina.js?v=19';
+import { desenharIconeMelhoria, CORES_MELHORIA } from './desenho-oficina.js?v=19';
+import { desenharPartida, pintarFundo, definirQualidade, iniciarSalto, definirMenosTremor } from './desenho.js?v=19';
 import {
   desenharJogador, desenharInimigo, definirResolucao, TIPOS, CORES_NAVE, definirCorDaNave, corAtualDaNave,
   definirNaveDoJogador, naveAtualDoJogador,
-} from './naves.js?v=18';
-import { novosEfeitos, reagir, atualizarEfeitos, rastroDoMotor, chefeExplodindo, fumacaDeDano, deslocamentoDoTremor, aproximacaoDoChefe } from './efeitos.js?v=18';
-import { INIMIGOS, multDaAmeaca } from './dados.js?v=18';
+} from './naves.js?v=19';
+import { novosEfeitos, reagir, atualizarEfeitos, rastroDoMotor, chefeExplodindo, fumacaDeDano, deslocamentoDoTremor, aproximacaoDoChefe } from './efeitos.js?v=19';
+import { INIMIGOS, multDaAmeaca } from './dados.js?v=19';
 import {
   temSite, eu, iniciarPartida, enviarPartida, ranking, progresso, escolherNaveECor, desafio, iniciarDesafio, enviarDesafio,
   amigoEnviar,
-} from './conta-ponte.js?v=18';
-import { iniciarAmigos } from './amigos.js?v=18';
+} from './conta-ponte.js?v=19';
+import { iniciarAmigos } from './amigos.js?v=19';
 import {
   montarPatente, montarMissoes, montarMedalhas, montarProgressoDoFim, linhaDeRanking, textoDoMeuLugar, iconeNave, faltamPontos,
-} from './piloto.js?v=18';
-import { NAVES, textoDoRequisito, resumoDoProgresso, progressoNovo } from './progresso.js?v=18';
-import { liberarSom, tocar, vibrar, alternarEfeitos, alternarMusica, efeitosLigados, musicaLigada } from './som.js?v=18';
-import { tocarMusica, pararMusica, intensidadeDaOnda } from './musica.js?v=18';
-import { explodirCruzadorAoFundo, limparAcontecimentos } from './cenario.js?v=18';
-import { NIVEIS, novoMedidor, contarQuadro, nivelInicial } from './qualidade.js?v=18';
-import { novaMedida, contarQuadro3d, resumoDaMedida, textoDaMedida, pesadoDemais } from './3d/medida.js?v=18';
+} from './piloto.js?v=19';
+import { NAVES, textoDoRequisito, resumoDoProgresso, progressoNovo } from './progresso.js?v=19';
+import { liberarSom, tocar, vibrar, alternarEfeitos, alternarMusica, efeitosLigados, musicaLigada } from './som.js?v=19';
+import { tocarMusica, pararMusica, intensidadeDaOnda } from './musica.js?v=19';
+import { explodirCruzadorAoFundo, limparAcontecimentos } from './cenario.js?v=19';
+import { NIVEIS, novoMedidor, contarQuadro, nivelInicial } from './qualidade.js?v=19';
+import { novaMedida, contarQuadro3d, resumoDaMedida, textoDaMedida, pesadoDemais } from './3d/medida.js?v=19';
 
 const $ = (id) => document.getElementById(id);
 // Aviso anônimo para a medição do queres.games (nunca dá erro; sem o site, não faz nada). Ver CLAUDE.md.
@@ -263,6 +265,12 @@ window.addEventListener('keydown', (e) => {
     if (online) online.tocarPausa();
     else alternarPausa();
   }
+  // na oficina, as teclas 1, 2 e 3 escolhem o cartão
+  const opcao = Math.max(['Digit1', 'Digit2', 'Digit3'].indexOf(e.code), ['Numpad1', 'Numpad2', 'Numpad3'].indexOf(e.code));
+  if (opcao >= 0 && oficinaAberta && !pausado) {
+    const b = $('oficina-cartoes').children[opcao];
+    if (b && !b.disabled) b.click();
+  }
 });
 window.addEventListener('keyup', (e) => {
   if (TECLAS_ESQ.includes(e.code)) teclas.esq = false;
@@ -288,6 +296,8 @@ const SONS = {
   // etapa D
   mira: 'mira', travou: 'trava', carga: 'carga', protecao: 'protecao', protecao_quebrou: 'vidro', protecao_some: 'vidro',
   batedor: 'mergulho', dupla: 'dupla', raiva: 'furia', esquiva: 'esquiva', mini: 'miniChega',
+  // etapa E (oficina)
+  oficina: 'oficina', melhoria: 'melhoria', tiro_drone: 'tiroDrone', escudo_novo: 'escudoNovo',
 };
 
 // Música da partida: a do chefão na onda dele; nas outras, mais intensa conforme a onda.
@@ -319,6 +329,8 @@ function tratarEventos(t) {
       atualizarMusica();
     }
     if (ev.tipo === 'salto') iniciarSalto(t);
+    if (ev.tipo === 'oficina') abrirOficinaNaTela();
+    if (ev.tipo === 'melhoria') vibrar(50);
     if (ev.tipo === 'chefe_fase2') {
       atualizarMusica();
       vibrar(60);
@@ -360,6 +372,10 @@ function quadro(t) {
       evento('qualidade_reduzida', { nivel: medidor.nivel });
     }
     if (modo3d) contarQuadro3d(medida3d, dt);
+  }
+  if (partida.oficina) {
+    alfa = 1; // a partida está parada esperando a escolha: o desenho fica na posição de agora
+    animarCartoes(t / 1000);
   }
   if (modo3d) {
     // o cenário, os monstros e a nave em 3D (atrás); os tiros, os efeitos e o painel no canvas 2D, por cima
@@ -408,7 +424,7 @@ function carregar3d() {
   if (!carregando3d) {
     carregando3d = (async () => {
       try {
-        const m = await import('./3d/tres.js?v=18');
+        const m = await import('./3d/tres.js?v=19');
         medidor3d = novoMedidor(nivelInicial(lerQualidade(LS_QUALIDADE_3D)));
         camada3d = m.criarCamada3d($('campo3d'), { nivel: medidor3d.nivel });
         if (camada3d) {
@@ -480,10 +496,85 @@ async function comecarPartida({ semente, rotulo = '' } = {}) {
   rodando = true;
   pausado = false;
   $('pausa').hidden = true;
+  fecharOficina();
   ultimoQuadro = 0;
   relogio.sobra = 0;
   toques.clear();
   requestAnimationFrame(quadro);
+}
+
+/* ---------- oficina (etapa E, issue #35) ---------- */
+// Depois do chefão, a partida para (motor.js) e aparecem 3 cartões: cada um com o desenho, o nome, o que faz e o
+// nível. Os cartões ficam travados por um instante, para quem estava segurando a tela (movendo a nave) não escolher
+// sem querer. O nome de cada cartão para a medição do site é `data-melhoria` (sem dado de ninguém).
+let oficinaAberta = false;
+let cartoesTravados = null;
+const TRAVA_DOS_CARTOES_MS = 700;
+
+function cartaoDeMelhoria(id, i) {
+  const m = melhoriaPorId(id);
+  const nivel = (partida.melhorias[id] || 0) + 1;
+  const tela = document.createElement('canvas');
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  tela.width = Math.round(64 * dpr);
+  tela.height = Math.round(64 * dpr);
+  tela.setAttribute('aria-hidden', 'true');
+  const texto = m.textos[Math.min(nivel, m.textos.length) - 1];
+  const selo = m.max === 0 ? '' : nivel > 1 ? `Nível ${nivel}` : 'Nova';
+  const b = elemento('button', { type: 'button', class: 'cartao-melhoria', 'data-melhoria': id },
+    tela, elemento('b', { text: m.nome }), elemento('small', { text: texto }), elemento('span', { class: 'cartao-nivel', text: selo }));
+  const cor = CORES_MELHORIA[id] || '#5ef2ff';
+  b.style.setProperty('--cor', cor);
+  b.style.setProperty('--brilho', `rgba(${parseInt(cor.slice(1, 3), 16)},${parseInt(cor.slice(3, 5), 16)},${parseInt(cor.slice(5, 7), 16)},.32)`);
+  b.style.animationDelay = `${i * 0.08}s`;
+  b.disabled = true;
+  b.addEventListener('click', () => escolherNaTela(i));
+  return b;
+}
+
+function animarCartoes(t) {
+  if (!oficinaAberta) return;
+  for (const b of $('oficina-cartoes').children) {
+    const tela = b.querySelector('canvas');
+    const gi = tela.getContext('2d');
+    const k = tela.width / 64;
+    gi.setTransform(k, 0, 0, k, 0, 0);
+    gi.clearRect(0, 0, 64, 64);
+    gi.translate(32, 32);
+    desenharIconeMelhoria(gi, b.dataset.melhoria, t, 56);
+  }
+}
+
+function abrirOficinaNaTela() {
+  if (!partida || !partida.oficina) return;
+  oficinaAberta = true;
+  toques.clear(); // quem estava segurando a tela solta a nave
+  teclas.esq = false;
+  teclas.dir = false;
+  const caixa = $('oficina-cartoes');
+  caixa.replaceChildren(...partida.oficina.opcoes.map((id, i) => cartaoDeMelhoria(id, i)));
+  $('oficina').hidden = false;
+  animarCartoes(performance.now() / 1000);
+  clearTimeout(cartoesTravados);
+  cartoesTravados = setTimeout(() => {
+    for (const b of caixa.children) b.disabled = false;
+    const primeiro = caixa.children[0];
+    if (primeiro && document.activeElement === document.body) primeiro.focus({ preventScroll: true });
+  }, TRAVA_DOS_CARTOES_MS);
+}
+
+function fecharOficina() {
+  oficinaAberta = false;
+  clearTimeout(cartoesTravados);
+  $('oficina').hidden = true;
+  $('oficina-cartoes').replaceChildren();
+}
+
+function escolherNaTela(i) {
+  if (!oficinaAberta || !partida || !partida.oficina || pausado) return;
+  if (!escolherNaOficina(partida, i)) return;
+  fecharOficina(); // a melhoria e o salto aparecem no próximo quadro (eventos do motor)
+  ultimoQuadro = 0;
 }
 
 async function terminar() {
@@ -494,6 +585,8 @@ async function terminar() {
   const res = resultado(partida);
   const est = estatisticas(partida);
   const ameaca = partida.ameaca || 0; // a ameaça só sobe: a do fim é a maior da partida
+  const melhorias = { ...(partida.melhorias || {}) };
+  fecharOficina();
   evento('partida_terminada', { onda: res.fase });
   if (partida.onda.especie === 'chefe') evento('chefe', { numero: partida.onda.chefe + 1, resultado: 'perdeu' });
   pararMusica();
@@ -517,6 +610,7 @@ async function terminar() {
   if (novoRecorde) guardarRecorde(modoAtual, res.pontos);
   $('fim-recorde').textContent = `${modoAtual === 'recruta' ? 'Recorde do Recruta' : 'Recorde'} neste aparelho: ${Math.max(recorde, res.pontos)}`;
   mostrarEstatisticas(res, est, novoRecorde);
+  mostrarMelhorias(melhorias);
 
   const aviso = $('fim-ranking');
   $('fim-progresso').hidden = true;
@@ -573,6 +667,25 @@ async function terminar() {
   } else {
     aviso.textContent = '';
   }
+}
+
+// Tela do fim: as melhorias da oficina que a nave teve (com o nível, ou quantas naves extras).
+function mostrarMelhorias(melhorias) {
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  const itens = Object.entries(melhorias).filter(([, n]) => n > 0).map(([id, n]) => {
+    const tela = document.createElement('canvas');
+    tela.width = Math.round(30 * dpr);
+    tela.height = Math.round(30 * dpr);
+    const gi = tela.getContext('2d');
+    gi.scale(dpr, dpr);
+    gi.translate(15, 15);
+    desenharIconeMelhoria(gi, id, 0, 28, { halo: false });
+    const m = melhoriaPorId(id);
+    const quanto = m.max === 0 ? (n > 1 ? ` ×${n}` : '') : n > 1 ? ` ${n}` : '';
+    return elemento('div', { class: 'melhoria-fim', title: m.nome }, tela, elemento('span', { text: `${m.nome}${quanto}` }));
+  });
+  $('fim-oficina').replaceChildren(...itens);
+  $('fim-oficina').hidden = itens.length === 0;
 }
 
 // Experiência, patente, medalhas novas e missões que completaram nesta partida.
@@ -955,6 +1068,7 @@ function sairParaInicio() {
   partida = null;
   partidaServidor = null;
   $('pausa').hidden = true;
+  fecharOficina();
   abrirInicio();
 }
 

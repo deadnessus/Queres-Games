@@ -1,10 +1,11 @@
 // Efeitos visuais (só desenho): faíscas, pedaços de nave, ondas de choque, pontos subindo, tremor de tela e
 // rastro do motor. Ficam separados do motor da partida: o motor diz o que aconteceu (eventos), aqui se decide
 // como mostrar. Nada daqui muda a partida.
-import * as L from './logica.js?v=18';
-import { TIPOS } from './naves.js?v=18';
-import { RUGIDO } from './chefes.js?v=18';
-import { AMEACA } from './dados.js?v=18';
+import * as L from './logica.js?v=19';
+import { TIPOS } from './naves.js?v=19';
+import { RUGIDO } from './chefes.js?v=19';
+import { AMEACA } from './dados.js?v=19';
+import { CORES_MELHORIA, nomeDaMelhoria } from './desenho-oficina.js?v=19';
 
 const TAU = Math.PI * 2;
 const FONTE = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -279,6 +280,26 @@ export function reagir(ef, ev) {
     case 'vida':
       ef.ondas.push({ x: ev.x, y: ev.y, t: 0, dur: 0.7, raio: 90, cor: '#7dff9a' });
       texto(ef, ev.x, ev.y - 44, '+1 NAVE', '#7dff9a', 13, 1.1);
+      return 0;
+    // oficina (etapa E): a melhoria escolhida chega na nave; o escudo extra volta; o drone atira
+    case 'melhoria': {
+      const cor = CORES_MELHORIA[ev.melhoria] || '#ffffff';
+      ef.ondas.push({ x: ev.x, y: ev.y, t: 0, dur: 0.9, raio: 150, cor });
+      ef.ondas.push({ x: ev.x, y: ev.y, t: 0, dur: 0.55, raio: 70, cor: '#ffffff' });
+      faiscas(ef, ev.x, ev.y, cor, 26, 220);
+      const nome = nomeDaMelhoria(ev.melhoria).toUpperCase();
+      texto(ef, ev.x, ev.y - 56, ev.nivel > 1 ? `${nome} ${ev.nivel}` : nome, cor, 14, 1.6);
+      ef.clarao = 0.2;
+      ef.corClarao = '255,255,255';
+      return 0;
+    }
+    case 'escudo_novo':
+      ef.ondas.push({ x: ev.x, y: ev.y, t: 0, dur: 0.6, raio: 60, cor: '#8fa8ff' });
+      faiscas(ef, ev.x, ev.y, '#a9bcff', 10, 120);
+      texto(ef, ev.x, ev.y - 44, 'ESCUDO EXTRA', '#a9bcff', 11, 1.1);
+      return 0;
+    case 'tiro_drone':
+      bola(ef, ev.x, ev.y + 2, 7, 0.07, '125,255,154');
       return 0;
     // esquadrão (Etapa 4)
     case 'resgate':

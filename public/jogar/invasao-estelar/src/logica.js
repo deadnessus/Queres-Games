@@ -4,7 +4,7 @@
 import {
   DIFICULDADE, INIMIGOS, COMBO, BONUS, METEOROS_MAX, PONTOS_CHEFE, AMEACA, ESPERTOS, ondaDaFase, especieDaFase, multDaAmeaca,
   espertosDaFase,
-} from './dados.js?v=18';
+} from './dados.js?v=19';
 
 export const PASSO = 1 / 60; // o jogo anda sempre em passos iguais de 1/60 s: a mesma semente dá a mesma partida
 export const LARGURA = 360;

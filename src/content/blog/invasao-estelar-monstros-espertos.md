@@ -39,3 +39,7 @@ Sim! Abra o jogo e toque em **Jogar**. O primeiro mini-chefão chega na onda 5. 
 ## O que vem a seguir
 
 O próximo passo do plano é uma **oficina**: depois de cada chefão, escolher uma melhoria para a nave. Depois vem uma campanha com planetas. Cada parte vai ganhar um post aqui.
+
+## Atualização de 13 de dezembro
+
+A oficina já chegou: veja [Invasão Estelar: a oficina de melhorias](/blog/invasao-estelar-oficina/).

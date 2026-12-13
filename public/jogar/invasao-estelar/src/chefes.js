@@ -4,10 +4,10 @@
 // 2ª fase (Etapa C): com metade da vida (a Nave-mãe, quando o último canhão cai), o chefão ruge, muda de cor, fica
 // mais rápido e ganha um ataque novo, que também avisa antes: a rajada da Nave-mãe, as ferroadas da Rainha e as
 // lágrimas do Olho.
-import * as L from './logica.js?v=18';
-import { CHEFES, MINIONS_MAX, PONTOS_CHEFE, AMEACA, forcaDoChefe } from './dados.js?v=18';
-import { novoTiro } from './tiros.js?v=18';
-import { novaNave } from './inimigos.js?v=18';
+import * as L from './logica.js?v=19';
+import { CHEFES, MINIONS_MAX, PONTOS_CHEFE, AMEACA, forcaDoChefe } from './dados.js?v=19';
+import { novoTiro } from './tiros.js?v=19';
+import { novaNave } from './inimigos.js?v=19';
 
 export const Y_CHEFE = 182; // altura onde o chefão fica depois de entrar (abaixo da barra de vida)
 const ENTRADA = 2.2; // segundos descendo do alto
@@ -85,14 +85,15 @@ const protegida = (c, pt) => (pt.tipo === 'nucleo' && c.partes.some((q) => q.tip
 
 // O laser em (x, y), que neste passo veio de yAntes, acertou o chefão? Devolve null (passou), { parte, absorvido }.
 // `absorvido`: bateu no casco, no escudo do núcleo ou no olho fechado (sem dano).
-export function laserNoChefe(c, x, y, yAntes) {
+// `largo`: px a mais de cada lado (o laser largo da oficina, etapa E).
+export function laserNoChefe(c, x, y, yAntes, largo = 0) {
   if (!c || !c.vivo || c.y < 0) return null;
   let melhor = null;
   for (const pt of c.partes) {
     if (!pt.viva) continue;
     const px = c.x + pt.dx;
     const py = c.y + pt.dy;
-    if (Math.abs(x - px) < pt.r + 3 && py > y - pt.r && py < yAntes + pt.r && (!melhor || py > c.y + melhor.dy)) melhor = pt;
+    if (Math.abs(x - px) < pt.r + 3 + largo && py > y - pt.r && py < yAntes + pt.r && (!melhor || py > c.y + melhor.dy)) melhor = pt;
   }
   if (melhor) return { parte: melhor, absorvido: protegida(c, melhor) };
   if (c.id === 'nave-mae') {

@@ -3,9 +3,9 @@
 // Sem tela nem canvas (testado com node --test). Os números ficam em dados.js (ESPERTOS, espertosDaFase).
 // Só vale no modo normal com 1 piloto (espertosLigados): o Recruta, o esquadrão e o duelo ficam como estão, com o
 // mesmo sorteio de antes. Todo ataque novo avisa antes, como os de sempre.
-import * as L from './logica.js?v=18';
-import { ESPERTOS, AMEACA, espertosDaFase } from './dados.js?v=18';
-import { novoTiro } from './tiros.js?v=18';
+import * as L from './logica.js?v=19';
+import { ESPERTOS, AMEACA, espertosDaFase } from './dados.js?v=19';
+import { novoTiro } from './tiros.js?v=19';
 
 const E = ESPERTOS;
 export const RAIO_MINI = E.mini.raio;

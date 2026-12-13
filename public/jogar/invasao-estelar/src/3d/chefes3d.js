@@ -12,12 +12,12 @@
 // Na 2ª fase (furioso, `c.fase2`), cada um muda de cor (dados.js, cor2): a Nave-mãe racha e pega fogo, a Rainha
 // fica vermelha com a marca dourada e o Olho fica com as veias acesas.
 import * as THREE from '../../vendor/three-r170/three.module.min.js';
-import * as L from '../logica.js?v=18';
-import { CHEFES } from '../dados.js?v=18';
-import { CANHOES, RUGIDO, AVISO_CHEFE } from '../chefes.js?v=18';
-import { INCLINACAO } from './espaco.js?v=18';
-import { juntar, materialDoCorpo, mat, osso, bola, caixa, tubo, placa, ondaAoLongo, texturaDeCanvas, dividirTriangulos } from './modelos.js?v=18';
-import { conePara, bolaEnrugada, materialDeChama, formaDasChamas, materialDeEscudo } from './monstros.js?v=18';
+import * as L from '../logica.js?v=19';
+import { CHEFES } from '../dados.js?v=19';
+import { CANHOES, RUGIDO, AVISO_CHEFE } from '../chefes.js?v=19';
+import { INCLINACAO } from './espaco.js?v=19';
+import { juntar, materialDoCorpo, mat, osso, bola, caixa, tubo, placa, ondaAoLongo, texturaDeCanvas, dividirTriangulos } from './modelos.js?v=19';
+import { conePara, bolaEnrugada, materialDeChama, formaDasChamas, materialDeEscudo } from './monstros.js?v=19';
 
 const PI = Math.PI;
 const SEN = Math.sin(INCLINACAO);

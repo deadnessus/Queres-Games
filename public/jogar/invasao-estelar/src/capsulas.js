@@ -1,7 +1,8 @@
 // Cápsulas: caem às vezes de inimigos derrubados e a nave pega encostando nelas (combina com "só esquerda e
 // direita"). Somem se ninguém pegar. Sem tela nem canvas (testado com node --test).
-import * as L from './logica.js?v=18';
-import { CAPSULA, CAPSULAS } from './dados.js?v=18';
+import * as L from './logica.js?v=19';
+import { CAPSULA, CAPSULAS } from './dados.js?v=19';
+import { puxarCapsula, duracaoExtra, chanceExtra, capsulasNaTela } from './oficina.js?v=19';
 
 export const capsulaPorId = (id) => CAPSULAS.find((c) => c.id === id);
 
@@ -23,18 +24,21 @@ export function soltarCapsula(p, x, y, tipo) {
 }
 
 // Um inimigo caiu: às vezes ele solta uma cápsula (no máximo CAPSULA.maxNaTela caindo ao mesmo tempo).
+// Com as cápsulas turbinadas da oficina, a chance é maior (mas continua no máximo uma por inimigo).
 export function talvezSoltarCapsula(p, x, y) {
-  if (p.capsulas.length >= CAPSULA.maxNaTela) return;
-  if (p.rand() >= CAPSULA.chance) return;
+  if (p.capsulas.length >= capsulasNaTela(p)) return;
+  if (p.rand() >= CAPSULA.chance * chanceExtra(p)) return;
   soltarCapsula(p, x, y, sortearCapsula(p));
 }
 
 // As cápsulas caem em tempo normal (mesmo na câmera lenta). Devolve as que a nave pegou neste passo.
+// Com o ímã da oficina, as que já desceram bastante vêm de lado até a nave (`c.puxada`, para o desenho).
 export function moverCapsulas(p, d) {
   const pegas = [];
   p.capsulas = p.capsulas.filter((c) => {
     c.y += CAPSULA.vel * d;
     c.t += d;
+    c.puxada = puxarCapsula(p, c, d);
     if (!p.caido && Math.abs(c.x - p.jx) < 26 && Math.abs(c.y - L.Y_JOGADOR) < 28) {
       pegas.push(c);
       return false;
@@ -58,7 +62,8 @@ export function aplicarCapsula(p, c) {
     case 'duplo':
     case 'leque':
       pod.arma = c.tipo; // uma arma por vez: a nova troca a anterior
-      pod.armaT = def.segundos;
+      pod.armaT = def.segundos * duracaoExtra(p); // oficina: "Cápsulas turbinadas" duram mais
+      pod.armaMax = pod.armaT;
       break;
     case 'escudo':
       pod.escudo = true;
@@ -68,7 +73,8 @@ export function aplicarCapsula(p, c) {
       if (p.onda.especie !== 'meteoros') p.energia = Math.min(p.energiaMax, p.energia + def.segundos);
       break;
     case 'lento':
-      pod.lento = def.segundos;
+      pod.lento = def.segundos * duracaoExtra(p);
+      pod.lentoMax = pod.lento;
       break;
     case 'bomba':
       // apaga os tiros inimigos da tela e corta os raios que estão disparando

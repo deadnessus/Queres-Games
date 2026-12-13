@@ -11,10 +11,10 @@
 // Parados, eles "respiram": asas, pernas e tentáculos mexem, os olhos piscam e procuram a nave.
 // O motor não muda: tudo aqui é só desenho (o aviso de cada ataque dura o mesmo que no 2D).
 import * as THREE from '../../vendor/three-r170/three.module.min.js';
-import * as L from '../logica.js?v=18';
+import * as L from '../logica.js?v=19';
 import {
   juntar, mat, osso, bola, cone, caixa, tubo, placa, ondaAoLongo, materialDoCorpo, texturaDeCanvas, criarVespa, criarAranha,
-} from './modelos.js?v=18';
+} from './modelos.js?v=19';
 
 const PI = Math.PI;
 const cil = (r, comp, lados = 12, rFim = r) => new THREE.CylinderGeometry(rFim, r, comp, lados); // em pé (eixo Y)
