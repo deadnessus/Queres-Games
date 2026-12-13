@@ -1,7 +1,7 @@
 // Música feita no próprio jogo (Web Audio), sem arquivos de fora: baixo, arpejo, acordes e bateria tocados por um
-// sequenciador que agenda as notas um pouquinho à frente. Três climas: menu (calmo), partida (fica mais intensa nas
-// ondas difíceis) e chefão (outra música, mais rápida). A música liga e desliga separada dos efeitos (som.js).
-import { audio, musicaLigada } from './som.js?v=15';
+// sequenciador que agenda as notas um pouquinho à frente. Climas: menu (calmo), partida (fica mais intensa nas
+// ondas difíceis), chefão (outra música, mais rápida) e fúria (a do chefão na 2ª fase, ainda mais rápida). A música liga e desliga separada dos efeitos (som.js).
+import { audio, musicaLigada } from './som.js?v=17';
 
 const nota = (m) => 440 * Math.pow(2, (m - 69) / 12); // número MIDI -> Hz
 
@@ -13,6 +13,8 @@ const CLIMAS = {
   partida: { bpm: 124, acordes: [[57, 60, 64], [53, 57, 60], [60, 64, 67], [55, 59, 62]], baixo: [45, 41, 36, 43] },
   // Ré menor, tenso: Dm, Bb, Gm, A
   chefe: { bpm: 140, acordes: [[50, 53, 57], [46, 50, 53], [43, 46, 50], [45, 49, 52]], baixo: [38, 34, 31, 33] },
+  // 2ª fase do chefão: a mesma música, meio tom acima e mais rápida
+  furia: { bpm: 158, acordes: [[51, 54, 58], [47, 51, 54], [44, 47, 51], [46, 50, 53]], baixo: [39, 35, 32, 34] },
 };
 
 const PASSOS = 64; // 4 compassos de 16 semicolcheias
@@ -91,7 +93,7 @@ function passo(a, c, n, p, t0, dur) {
   // acorde longo no começo do compasso
   if (s === 0) for (const m of acorde) voz(a, 'triangle', nota(m), t0, dur * 12, 0.025);
   // bateria
-  const chefe = c === CLIMAS.chefe;
+  const chefe = c === CLIMAS.chefe || c === CLIMAS.furia;
   if (s % (chefe ? 4 : 8) === 0) bumbo(a, t0, 0.32);
   if (n >= 2 && (s === 4 || s === 12)) chiadoMusical(a, t0, 0.12, 0.12, 'bandpass', 1800);
   if (n >= 2 && s % 2 === 0) chiadoMusical(a, t0, 0.04, 0.05, 'highpass', 7000);

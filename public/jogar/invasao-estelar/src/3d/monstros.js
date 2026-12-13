@@ -11,10 +11,10 @@
 // Parados, eles "respiram": asas, pernas e tentáculos mexem, os olhos piscam e procuram a nave.
 // O motor não muda: tudo aqui é só desenho (o aviso de cada ataque dura o mesmo que no 2D).
 import * as THREE from '../../vendor/three-r170/three.module.min.js';
-import * as L from '../logica.js?v=15';
+import * as L from '../logica.js?v=17';
 import {
   juntar, mat, osso, bola, cone, caixa, tubo, placa, ondaAoLongo, materialDoCorpo, texturaDeCanvas, criarVespa, criarAranha,
-} from './modelos.js?v=15';
+} from './modelos.js?v=17';
 
 const PI = Math.PI;
 const cil = (r, comp, lados = 12, rFim = r) => new THREE.CylinderGeometry(rFim, r, comp, lados); // em pé (eixo Y)
@@ -22,7 +22,7 @@ const suave = (k) => k * k * (3 - 2 * k);
 const entre01 = (a, b, k) => L.clamp((k - a) / (b - a), 0, 1);
 
 // Cone que sai de `base` e aponta para `ponta` (dentes, espinhos, garras).
-function conePara(base, ponta, raio, lados = 7) {
+export function conePara(base, ponta, raio, lados = 7) {
   const a = new THREE.Vector3(...base);
   const b = new THREE.Vector3(...ponta);
   const d = b.clone().sub(a);
@@ -44,7 +44,7 @@ function arco(raio, grossura, angulo, lados = 7, partes = 18) {
 }
 
 // Esfera enrugada (cérebro do parasita, pedras): cada ponto anda para fora ou para dentro conforme o lugar.
-function bolaEnrugada(raio, quanto, lados = 22, aneis = 16, f = (x, y, z) => Math.sin(x * 1.7) * Math.cos(y * 2.1) * Math.sin(z * 1.9)) {
+export function bolaEnrugada(raio, quanto, lados = 22, aneis = 16, f = (x, y, z) => Math.sin(x * 1.7) * Math.cos(y * 2.1) * Math.sin(z * 1.9)) {
   const g = new THREE.SphereGeometry(raio, lados, aneis);
   const p = g.attributes.position;
   const v = new THREE.Vector3();
@@ -59,7 +59,7 @@ function bolaEnrugada(raio, quanto, lados = 22, aneis = 16, f = (x, y, z) => Mat
 
 // Chamas (dos motores, dos olhos do crânio): somam luz, sem sombra, e tremem a cada quadro.
 const materiaisDeChama = new Map();
-function materialDeChama(corHex) {
+export function materialDeChama(corHex) {
   if (!materiaisDeChama.has(corHex)) {
     materiaisDeChama.set(corHex, new THREE.MeshBasicMaterial({
       color: corHex, vertexColors: true, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false,
@@ -70,7 +70,7 @@ function materialDeChama(corHex) {
 }
 
 // Chamas de motor apontando para trás (-Z): `bocais` = [[x, y, z]...], com a base no bocal (para tremer no lugar).
-function formaDasChamas(bocais, raio, comp) {
+export function formaDasChamas(bocais, raio, comp) {
   return juntar(bocais.map(([x, y, z]) => ({
     geo: new THREE.ConeGeometry(raio, comp, 10, 1, true), cor: '#ffffff', mat: mat(x, y, z - comp / 2, -PI / 2, 0, 0),
   })));
@@ -1020,12 +1020,16 @@ export function criarOlho() {
 
 const FABRICAS = [criarCaca, criarVespa, criarLamina, criarDevorador, criarBombardeiro, criarAranha, criarSentinela, criarParasita, criarCranio, criarOlho];
 
-// Modelo do monstro `tipo` (posição em INIMIGOS); `filhote`: o filhote do parasita.
+// Modelo do monstro `tipo` (posição em INIMIGOS); `filhote`: o filhote do parasita. Os filhotes dos chefões (os
+// caças da Nave-mãe e as aranhas da Rainha) usam o modelo do monstro deles, menor (tamanhoDoFilhote).
 export function criarMonstro(tipo, filhote = false) {
-  if (filhote) return criarFilhote();
+  if (filhote && tipo === PARASITA) return criarFilhote();
   return (FABRICAS[tipo] || criarCaca)();
 }
+const PARASITA = 7;
 
 // Tamanho de cada monstro na tela (os modelos são feitos em px do campo; o desenho 2D tinha uns 50 px de largura).
 export const TAMANHO_MONSTRO = [0.86, 0.88, 0.8, 1.25, 1.08, 0.8, 0.86, 1.25, 1.42, 1.32];
 export const TAMANHO_FILHOTE = 1.3;
+// tamanho de um filhote na tela: o do parasita, ou o monstro do chefão (caça ou aranha) com 60% do tamanho
+export const tamanhoDoFilhote = (tipo) => (tipo === PARASITA ? TAMANHO_FILHOTE : (TAMANHO_MONSTRO[tipo] || 1) * 0.6);

@@ -102,18 +102,21 @@ totalEmissiveRadiance += vColor * (vLuz.x * uBrilho + vLuz.y * uAviso + vLuz.z *
 }
 
 // Quebra uma forma juntada em pedaços (fatias em volta do meio, em cima e embaixo), para a explosão: cada pedaço
-// vem com o próprio meio (`centro`), já no lugar certo para girar em volta dele.
-export function partirEmPedacos(geo, setores = 4, camadas = 2) {
+// vem com o próprio meio (`centro`), já no lugar certo para girar em volta dele. `aneis`: as fatias também são
+// cortadas do meio para a borda (para os chefões, que são largos).
+export function partirEmPedacos(geo, setores = 4, camadas = 2, aneis = 1) {
   const pos = geo.attributes.position.array;
   geo.computeBoundingBox();
   const c = geo.boundingBox.getCenter(new THREE.Vector3());
+  const raio = Math.hypot(geo.boundingBox.max.x - c.x, geo.boundingBox.max.z - c.z) || 1;
   const grupos = new Map();
   for (let t = 0; t < pos.length / 9; t++) {
     const x = (pos[t * 9] + pos[t * 9 + 3] + pos[t * 9 + 6]) / 3 - c.x;
     const y = (pos[t * 9 + 1] + pos[t * 9 + 4] + pos[t * 9 + 7]) / 3 - c.y;
     const z = (pos[t * 9 + 2] + pos[t * 9 + 5] + pos[t * 9 + 8]) / 3 - c.z;
     const setor = Math.floor(((Math.atan2(z, x) + Math.PI) / (Math.PI * 2)) * setores) % setores;
-    const chave = setor * camadas + (camadas > 1 && y > 0 ? 1 : 0);
+    const anel = Math.min(aneis - 1, Math.floor((Math.hypot(x, z) / raio) * aneis));
+    const chave = (setor * aneis + anel) * camadas + (camadas > 1 && y > 0 ? 1 : 0);
     if (!grupos.has(chave)) grupos.set(chave, []);
     grupos.get(chave).push(t);
   }
@@ -136,6 +139,45 @@ export function partirEmPedacos(geo, setores = 4, camadas = 2) {
     pedacos.push({ geo: g, centro });
   }
   return pedacos;
+}
+
+// Divide os triângulos maiores que `maxLado` (pela metade do lado maior, até ficarem pequenos), para uma forma
+// grande (o casco da Nave-mãe) quebrar em pedaços de tamanho bom. Só para os pedaços: o desenho usa a forma de sempre.
+export function dividirTriangulos(geo, maxLado) {
+  const nomes = Object.keys(geo.attributes);
+  const saida = Object.fromEntries(nomes.map((n) => [n, []]));
+  const pos = geo.attributes.position;
+  const lado = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+  // um vértice = os valores de todos os atributos dele
+  const vertice = (i) => Object.fromEntries(nomes.map((n) => {
+    const a = geo.attributes[n];
+    return [n, Array.from(a.array.subarray(i * a.itemSize, (i + 1) * a.itemSize))];
+  }));
+  const meio = (a, b) => Object.fromEntries(nomes.map((n) => [n, a[n].map((v, k) => (v + b[n][k]) / 2)]));
+  const pilha = [];
+  for (let t = 0; t < pos.count / 3; t++) pilha.push([vertice(t * 3), vertice(t * 3 + 1), vertice(t * 3 + 2)]);
+  while (pilha.length) {
+    const [a, b, c] = pilha.pop();
+    const ab = lado(a.position, b.position);
+    const bc = lado(b.position, c.position);
+    const ca = lado(c.position, a.position);
+    const maior = Math.max(ab, bc, ca);
+    if (maior <= maxLado) {
+      for (const v of [a, b, c]) for (const n of nomes) saida[n].push(...v[n]);
+    } else if (maior === ab) {
+      const m = meio(a, b);
+      pilha.push([a, m, c], [m, b, c]);
+    } else if (maior === bc) {
+      const m = meio(b, c);
+      pilha.push([a, b, m], [a, m, c]);
+    } else {
+      const m = meio(c, a);
+      pilha.push([a, b, m], [m, b, c]);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  for (const n of nomes) g.setAttribute(n, new THREE.Float32BufferAttribute(saida[n], geo.attributes[n].itemSize));
+  return g;
 }
 
 // Matriz de posição, giro (x, y, z) e tamanho (número ou [x, y, z]).

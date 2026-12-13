@@ -45,3 +45,7 @@ Sim! Abra o jogo e toque em **Teste 3D**. Se aparecer a versão antiga, recarreg
 ## O que vem a seguir
 
 A próxima parte são os **chefões em 3D**, cada um com uma segunda fase quando fica com metade da vida, os outros cenários com profundidade, o salto no hiperespaço e o duelo e o esquadrão com o visual novo. O plano é que, depois disso, o jogo inteiro passe a ser em 3D. Cada parte vai ganhar um post aqui.
+
+## Atualização de 13 de dezembro
+
+O Teste 3D virou o jogo: agora o botão **Jogar** já abre em 3D, com os chefões também em 3D. Veja [Invasão Estelar: agora em 3D, com a Ameaça](/blog/invasao-estelar-jogo-em-3d/).

@@ -48,3 +48,5 @@ O plano é passar o jogo inteiro para 3D, aos poucos: primeiro todos os monstros
 ## Atualização de 13 de dezembro
 
 Agora o Teste 3D tem todos os monstros, as 5 naves do hangar, os tiros e as cápsulas em 3D. Veja [Invasão Estelar: todos os monstros em 3D](/blog/invasao-estelar-monstros-3d/).
+
+E depois o 3D virou o jogo inteiro: veja [Invasão Estelar: agora em 3D, com a Ameaça](/blog/invasao-estelar-jogo-em-3d/).

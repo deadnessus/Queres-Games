@@ -8,18 +8,18 @@
 //  - quem decide se a nave foi atingida é o celular do dono da nave (como no duelo: desviar no último instante vale).
 //    O convidado avisa o anfitrião ("e"), que apaga o tiro, o meteoro ou a nave que bateu;
 //  - quem perde todas as naves deixa uma cápsula de resgate no chão; um colega que passa por cima traz de volta.
-import * as L from './logica.js?v=15';
-import { NAVES_JOGADOR, CAPSULAS, CHEFES, COMBO } from './dados.js?v=15';
-import { tiroNaNave } from './tiros.js?v=15';
-import { raioDaNave } from './inimigos.js?v=15';
-import { laserNoChefe, raioDoChefeEm, CANHOES } from './chefes.js?v=15';
-import { colegaCaiu, AVISO } from './motor.js?v=15';
-import { ORDEM_NAVES, ORDEM_CORES } from './duelo.js?v=15';
+import * as L from './logica.js?v=17';
+import { NAVES_JOGADOR, CAPSULAS, CHEFES, COMBO } from './dados.js?v=17';
+import { tiroNaNave } from './tiros.js?v=17';
+import { raioDaNave } from './inimigos.js?v=17';
+import { laserNoChefe, raioDoChefeEm, CANHOES } from './chefes.js?v=17';
+import { colegaCaiu, AVISO } from './motor.js?v=17';
+import { ORDEM_NAVES, ORDEM_CORES } from './duelo.js?v=17';
 
 export const FOTOS_POR_SEGUNDO = 15;
 export const TIROS = ['reto', 'ferrao', 'bomba', 'estilhaco', 'teia', 'guiado'];
 const ESPECIES = ['normal', 'meteoros', 'bonus', 'chefe'];
-const ATAQUES_CHEFE = ['canhao', 'raio', 'teias', 'varredura', 'guiados'];
+const ATAQUES_CHEFE = ['canhao', 'raio', 'teias', 'varredura', 'guiados', 'rajada', 'ferroadas', 'lagrimas']; // novos sempre no fim
 const ESTADOS_CHEFE = ['parada', 'agachada', 'atravessando'];
 const FASES_CHEFE = ['aviso', 'ativo'];
 const TIROS_AVISO = ['reto', 'duplo', 'ferrao', 'bomba', 'teia', 'raio', 'leque', 'guiado', 'ovo', 'estilhaco'];
@@ -27,8 +27,8 @@ const TIROS_AVISO = ['reto', 'duplo', 'ferrao', 'bomba', 'teia', 'raio', 'leque'
 export const EVENTOS = [
   'explosao', 'dano', 'escudo_quebrou', 'furia', 'perdeu', 'escudo_gasto', 'bomba', 'raio', 'teia', 'capsula',
   'bomba_jogador', 'meteoro_quebrou', 'meteoro_passou', 'fugiram', 'casco', 'dano_chefe', 'parte_caiu', 'parte',
-  'chefe_caiu', 'chefe_derrotado', 'salto', 'fase', 'vida', 'disparo', 'aviso', 'caiu', 'resgate',
-];
+  'chefe_caiu', 'chefe_derrotado', 'salto', 'fase', 'vida', 'disparo', 'aviso', 'caiu', 'resgate', 'chefe_fase2',
+]; // novos sempre no fim: o número de cada um vai na foto
 // o que o convidado avisa quando é atingido
 export const ATINGIDO = { disparo: 1, raio: 2, colisao: 3, meteoro: 4, teia: 5 };
 const EFEITO = { nada: 0, escudo: 1, nave: 2 };
@@ -142,7 +142,7 @@ export function fotoDoEsquadrao(p, seq, eventos, pilotos) {
   const c = p.chefe;
   if (c) {
     const a = c.ataque;
-    chefe.push(c.indice, d1(c.x), d1(c.y), c.vivo ? 1 : 0, d3(c.morrendo), idx(ESTADOS_CHEFE, c.estado), c.fechado ? 1 : 0, d3(c.chocando || 0),
+    chefe.push(c.indice, d1(c.x), d1(c.y), c.vivo ? 1 : 0, d3(c.morrendo), idx(ESTADOS_CHEFE, c.estado), (c.fechado ? 1 : 0) | (c.fase2 ? 2 : 0), d3(c.chocando || 0),
       a ? ATAQUES_CHEFE.indexOf(a.tipo) : -1, a ? idx(FASES_CHEFE, a.fase) : 0, a ? d3(a.t) : 0, a && a.x !== undefined ? d1(a.x) : 0,
       a && a.de !== undefined ? d3(a.de) : 0, a && a.ate !== undefined ? d3(a.ate) : 0, a && a.ang !== undefined ? d3(a.ang) : 0,
       a && a.parte !== undefined ? a.parte : -1);
@@ -187,7 +187,7 @@ export function fotoDoEsquadrao(p, seq, eventos, pilotos) {
       a = idx(TIROS_AVISO, ev.tiro);
     } else if (ev.tipo === 'parte' || ev.tipo === 'chefe_caiu') {
       b = ev.pontos || 0;
-    } else if (ev.tipo === 'chefe_derrotado') {
+    } else if (ev.tipo === 'chefe_derrotado' || ev.tipo === 'chefe_fase2') {
       a = ev.chefe || 0;
     } else if (ev.tipo === 'dano' || ev.tipo === 'escudo_quebrou' || ev.tipo === 'furia') {
       a = ev.nave || 0;
@@ -258,7 +258,7 @@ export function lerFoto(f, anterior = null, agora = 0) {
     const antC = anterior && anterior.chefe;
     const c = {
       indice: B[0], id: def.id, x: B[1] / 10, y: B[2] / 10, vivo: B[3] === 1, morrendo: B[4] / 1000, estado: ESTADOS_CHEFE[B[5]] || 'parada',
-      fechado: B[6] === 1, chocando: B[7] / 1000, ataque, partes: [],
+      fechado: (B[6] & 1) === 1, fase2: (B[6] & 2) === 2, chocando: B[7] / 1000, ataque, partes: [],
     };
     c.xa = antC ? antC.x : c.x;
     c.ya = antC ? antC.y : c.y;
@@ -296,7 +296,7 @@ export function lerFoto(f, anterior = null, agora = 0) {
     else if (tipo === 'capsula') ev.capsula = (CAPSULAS[a] || CAPSULAS[0]).id;
     else if (tipo === 'disparo' || tipo === 'aviso') ev.tiro = TIROS_AVISO[a];
     else if (tipo === 'parte' || tipo === 'chefe_caiu') ev.pontos = b;
-    else if (tipo === 'chefe_derrotado') ev.chefe = a;
+    else if (tipo === 'chefe_derrotado' || tipo === 'chefe_fase2') ev.chefe = a;
     else if (tipo === 'dano' || tipo === 'escudo_quebrou' || tipo === 'furia') ev.nave = a;
     else if (tipo === 'meteoro_quebrou') ev.r = a;
     q.eventos.push(ev);
@@ -513,6 +513,7 @@ export function vistaDoConvidado(q, cv, u, alfa, nomes) {
     ...(nomes.get(pl.id) || { nome: 'Piloto', cor: 'azul' }), eu: pl.id === cv.id,
   }));
   return {
+    foto: true, estado: q.fim ? 'fim' : 'jogando', // para a camada 3D (as naves da foto são refeitas a cada quadro)
     fase: q.fase, tipo: q.tipo, onda: { especie: q.especie, chefe: q.chefeIdx >= 0 ? q.chefeIdx : null }, abertura: q.abertura,
     energia: q.energia, energiaMax: q.energiaMax, pontos: q.pontos, vidas: cv.vidas, rotulo: 'ESQUADRÃO', modo: 'normal',
     poderes: { arma: cv.arma, armaT: cv.armaT, escudo: cv.escudo, lento: q.lento, teia: cv.teia },

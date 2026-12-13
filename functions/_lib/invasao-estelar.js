@@ -17,6 +17,10 @@ const ONDAS_POR_VOLTA = 8;
 const ESPECIAIS = { 4: 'meteoros', 6: 'bonus', 8: 'chefe' }; // posição da onda na volta
 const CHEFE_NAVES = 4 * 5 + 25; // canhões (5 naves cada) e o chefão derrotado (25 naves), em pontos de nave da onda
 const METEOROS_MAX = Math.ceil(15 / 0.35) + 1; // duração da chuva / menor intervalo entre meteoros
+// Ameaça (issue #37): sobe no máximo 1 por onda depois das 2 de aquecimento, até 10, e cada nível dá +10% de pontos.
+const AMEACA_MAX = 10;
+const AMEACA_AQUECIMENTO = 2;
+const AMEACA_PONTOS = 0.1;
 
 // Limites que o servidor confere.
 export const MAX_FASE = 200;
@@ -105,7 +109,8 @@ const especieDaFase = (fase) => ESPECIAIS[((fase - 1) % ONDAS_POR_VOLTA) + 1] ||
 // cada nave vale no máximo o multiplicador da onda mais alta vezes o combo máximo; cada onda bônus pode dar o
 // dobro para as naves dela (contando filhotes, até 3 vezes as naves da onda); cada chuva de meteoros tem no
 // máximo METEOROS_MAX meteoros (meia nave cada); cada chefão dá no máximo os canhões e ele derrotado; e o bônus de
-// energia de cada onda é de no máximo ENERGIA_MAX_SEG.
+// energia de cada onda é de no máximo ENERGIA_MAX_SEG. Tudo pode valer até o multiplicador da ameaça: na onda
+// `fase`, o nível é no máximo fase - 1 - AMEACA_AQUECIMENTO (e até AMEACA_MAX).
 // Quando a energia acaba a onda recomeça, então as naves se acumulam entre as fases.
 export function pontosMaximos(fase, naves) {
   let extra = 0;
@@ -116,8 +121,10 @@ export function pontosMaximos(fase, naves) {
     if (especie === 'meteoros') extra += METEOROS_MAX * (pontosPorNave(k) / 2);
     if (especie === 'chefe') extra += CHEFE_NAVES * pontosPorNave(k);
   }
-  return naves * pontosPorNave(fase) * COMBO_MAX + extra;
+  return (naves * pontosPorNave(fase) * COMBO_MAX + extra) * multMaximoDaAmeaca(fase);
 }
+
+const multMaximoDaAmeaca = (fase) => 1 + AMEACA_PONTOS * Math.min(AMEACA_MAX, Math.max(0, fase - 1 - AMEACA_AQUECIMENTO));
 
 // Confere o envio. Devolve null se estiver tudo certo, ou o motivo da recusa.
 // `decorridoMs` é o tempo desde o início da partida, medido aqui. O tempo do jogo não pode passar dele.

@@ -4,7 +4,7 @@
 //
 // O mundo 3D: X para a direita, Y para cima (altura acima do plano da batalha), Z para baixo na tela (para perto da
 // nave do jogador). A câmera fica atrás da nave, no alto, olhando para o campo.
-import * as L from '../logica.js?v=15';
+import * as L from '../logica.js?v=17';
 
 export const INCLINACAO = (55 * Math.PI) / 180; // 90° seria bem de cima; 0°, de lado
 const SEN = Math.sin(INCLINACAO);
@@ -26,17 +26,21 @@ export function paraTela(X, Y, Z) {
 }
 
 // Lugar da câmera e os limites da imagem para a vista atual (`ex`, `ey`: o que a tela mostra a mais dos lados e
-// em cima e embaixo). `tremor` é o deslocamento da tela nos impactos (em px): a câmera anda ao contrário.
+// em cima e embaixo). `tremor` é o deslocamento da tela nos impactos (em px): a câmera anda ao contrário. Se tiver
+// `zoom` (a câmera chegando perto quando o chefão entra), tudo cresce em volta do ponto (meio da tela, `zy`), como no
+// canvas 2D (desenho.js), para os avisos desenhados no 2D continuarem em cima dos monstros.
 export function camera(vista, tremor = null) {
   const tx = tremor ? tremor.x : 0;
   const ty = tremor ? tremor.y : 0;
+  const z = tremor && tremor.zoom ? tremor.zoom : 1;
+  const v0 = L.ALTURA / 2 - (tremor && tremor.zy != null ? tremor.zy : L.ALTURA / 2); // o ponto fixo, na vertical da câmera
   return {
     posicao: [-tx, DISTANCIA * SEN + ty * COS, DISTANCIA * COS - ty * SEN],
     giroX: -INCLINACAO, // a câmera olha para baixo, inclinada
-    esquerda: -(L.LARGURA / 2 + vista.ex),
-    direita: L.LARGURA / 2 + vista.ex,
-    topo: L.ALTURA / 2 + vista.ey,
-    base: -(L.ALTURA / 2 + vista.ey),
+    esquerda: -(L.LARGURA / 2 + vista.ex) / z,
+    direita: (L.LARGURA / 2 + vista.ex) / z,
+    topo: v0 + (L.ALTURA / 2 + vista.ey - v0) / z,
+    base: v0 + (-(L.ALTURA / 2 + vista.ey) - v0) / z,
     perto: 10,
     longe: DISTANCIA * 2.5,
   };

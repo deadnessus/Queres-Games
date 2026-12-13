@@ -1,13 +1,13 @@
 // Laço do duelo frente a frente (Etapa 4, #24). A regra fica em duelo.js; aqui ficam o tempo, a troca de mensagens
-// com a sala (umas 20 por segundo), os sons, os efeitos e o desenho.
-import * as L from './logica.js?v=15';
+// com a sala (umas 20 por segundo), os sons, os efeitos e o desenho (em 3D quando o visual 3D está ligado, #33).
+import * as L from './logica.js?v=17';
 import {
   novoDuelo, passoDuelo, mensagemDuelo, receberDuelo, meuTiroAcertou, alienDerrubado, posicaoDele, Y_EU, Y_ELE,
-} from './duelo.js?v=15';
-import { desenharDuelo } from './desenho-duelo.js?v=15';
-import { novosEfeitos, reagir, atualizarEfeitos, rastroDoMotor } from './efeitos.js?v=15';
-import { tocar, vibrar } from './som.js?v=15';
-import { tocarMusica } from './musica.js?v=15';
+} from './duelo.js?v=17';
+import { desenharDuelo, cenaDoDuelo3d } from './desenho-duelo.js?v=17';
+import { novosEfeitos, reagir, atualizarEfeitos, rastroDoMotor, deslocamentoDoTremor } from './efeitos.js?v=17';
+import { tocar, vibrar } from './som.js?v=17';
+import { tocarMusica } from './musica.js?v=17';
 
 const ENVIO_MS = 50; // 20 mensagens por segundo
 const ENTRE_RODADAS_MS = 2400; // tempo mostrando quem ganhou a rodada
@@ -23,8 +23,10 @@ export function iniciarDuelo(ctx, sessao, inicio, aoTerminar) {
   const primeiro = inicio.ordem[0] === sessao.meuId;
   const novo = (semente, rodada) => novoDuelo({ semente, rodada, primeiro, nave: ctx.naveAtual() });
   let d = novo(inicio.semente, inicio.rodada);
+  const camada = ctx.camada3d ? ctx.camada3d() : null; // o visual 3D (null: tudo em 2D)
   const ef = novosEfeitos();
   ef.tremorMax = ctx.menosTremor() ? 0 : 1;
+  ef.pedacos3d = Boolean(camada);
   const placar = { minhas: 0, dele: 0 };
   let aviso = null; // texto grande no meio
   let proxima = null; // a rodada seguinte, depois do aviso
@@ -38,6 +40,7 @@ export function iniciarDuelo(ctx, sessao, inicio, aoTerminar) {
     const tocados = new Set();
     for (const ev of d.eventos.splice(0)) {
       reagir(ef, ev);
+      if (camada) camada.reagir(ev);
       const som = SONS[ev.tipo];
       if (som && !tocados.has(som)) { tocados.add(som); tocar(som); }
       if (ev.tipo === 'capsula') tocar('capsula', ev.capsula);
@@ -85,7 +88,15 @@ export function iniciarDuelo(ctx, sessao, inicio, aoTerminar) {
     atualizarEfeitos(ef, dtv);
     if (!d.perdeu) rastroDoMotor(ef, d.eu.x, Y_EU, dtv);
     const alfa = L.clamp(relogio.sobra / L.PASSO, 0, 1);
-    desenharDuelo(ctx.g, d, ef, tms / 1000, ctx.vista, alfa, agora, { nomeDele, minhas: placar.minhas, dele: placar.dele, aviso });
+    if (ctx.medirQuadro) ctx.medirQuadro(dt); // aparelho lento: a qualidade baixa sozinha, como na partida normal
+    const info = { nomeDele, minhas: placar.minhas, dele: placar.dele, aviso };
+    if (camada) {
+      const tremor = deslocamentoDoTremor(ef);
+      camada.desenhar(cenaDoDuelo3d(d, tms / 1000, agora), tms / 1000, alfa, tremor);
+      desenharDuelo(ctx.g, d, ef, tms / 1000, ctx.vista, alfa, agora, info, { por3d: true, tremor });
+    } else {
+      desenharDuelo(ctx.g, d, ef, tms / 1000, ctx.vista, alfa, agora, info);
+    }
     requestAnimationFrame(quadro);
   }
 
@@ -104,6 +115,8 @@ export function iniciarDuelo(ctx, sessao, inicio, aoTerminar) {
       const x = posicaoDele(d, agora);
       if (m.d[2] === 1) reagir(ef, { tipo: 'escudo_gasto', x, y: Y_ELE });
       else reagir(ef, { tipo: 'parte_caiu', x, y: Y_ELE });
+      // em 3D: o escudo dele estoura, ou a nave dele solta pedaços
+      if (camada) camada.reagir({ tipo: m.d[2] === 1 ? 'escudo_gasto' : 'perdeu', x, y: Y_ELE, piloto: 'rival' });
       tocar(m.d[2] === 1 ? 'escudo' : 'parte');
     } else if (m.t === 'alien' && m.r === d.rodada) {
       alienDerrubado(d, m.i, m.por === sessao.meuId);

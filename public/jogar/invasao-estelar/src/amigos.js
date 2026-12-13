@@ -1,13 +1,13 @@
 // Jogar com amigos (Etapa 4): a tela "Jogar com amigos", a sala de espera do online, o desafio por código e a tela
 // de resultado do online. Só com conta (o nome é o apelido); sem chat; só números passam pelo servidor.
-import { onlineNoAr, codigoDeSala, conectar, CODIGO_RE } from './online.js?v=15';
-import { amigoCriar, amigo, amigoIniciar } from './conta-ponte.js?v=15';
-import { iniciarDuelo } from './jogo-duelo.js?v=15';
-import { iniciarEsquadrao } from './jogo-esquadrao.js?v=15';
-import { ORDEM_NAVES, ORDEM_CORES } from './duelo.js?v=15';
-import { linhaDeRanking, iconeNave } from './piloto.js?v=15';
-import { tocar, liberarSom } from './som.js?v=15';
-import { tocarMusica, pararMusica } from './musica.js?v=15';
+import { onlineNoAr, codigoDeSala, conectar, CODIGO_RE } from './online.js?v=17';
+import { amigoCriar, amigo, amigoIniciar } from './conta-ponte.js?v=17';
+import { iniciarDuelo } from './jogo-duelo.js?v=17';
+import { iniciarEsquadrao } from './jogo-esquadrao.js?v=17';
+import { ORDEM_NAVES, ORDEM_CORES } from './duelo.js?v=17';
+import { linhaDeRanking, iconeNave } from './piloto.js?v=17';
+import { tocar, liberarSom } from './som.js?v=17';
+import { tocarMusica, pararMusica } from './musica.js?v=17';
 
 const NOMES_JOGO = { duelo: 'Duelo', esquadrao: 'Esquadrão' };
 const MIN_JOGO = { duelo: 2, esquadrao: 2 };

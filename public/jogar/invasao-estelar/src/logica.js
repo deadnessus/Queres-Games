@@ -1,7 +1,7 @@
 // Regras do jogo, sem tela nem canvas. Testadas com `node --test`.
 // Os números que contam pontos estão também no servidor (servidor/functions/_lib/invasao-estelar.js).
 // Se mudar um número aqui, mude lá também. A dificuldade (naves, velocidade, energia, tiros) fica em dados.js.
-import { DIFICULDADE, INIMIGOS, COMBO, BONUS, METEOROS_MAX, PONTOS_CHEFE, ondaDaFase, especieDaFase } from './dados.js?v=15';
+import { DIFICULDADE, INIMIGOS, COMBO, BONUS, METEOROS_MAX, PONTOS_CHEFE, AMEACA, ondaDaFase, especieDaFase, multDaAmeaca } from './dados.js?v=17';
 
 export const PASSO = 1 / 60; // o jogo anda sempre em passos iguais de 1/60 s: a mesma semente dá a mesma partida
 export const LARGURA = 360;
@@ -213,7 +213,8 @@ export function posicaoNave(padrao, nave, t, tm, ctx) {
 // - cada onda bônus pode dar o dobro para as naves dela, contando filhotes (até 3 vezes as naves da onda);
 // - cada chuva de meteoros tem no máximo METEOROS_MAX meteoros;
 // - cada chefão dá no máximo os canhões que caem mais o chefão derrotado (a luta não recomeça);
-// - o bônus de energia de cada onda é de no máximo ENERGIA_MAX_SEG segundos.
+// - o bônus de energia de cada onda é de no máximo ENERGIA_MAX_SEG segundos;
+// - tudo pode valer até o multiplicador da ameaça (multMaximoDaAmeaca).
 // Quando a energia acaba a onda recomeça, então as naves derrubadas se acumulam: por isso o limite é por total de naves.
 export function pontosMaximos(fase, naves) {
   let extra = 0;
@@ -224,5 +225,11 @@ export function pontosMaximos(fase, naves) {
     if (especie === 'meteoros') extra += METEOROS_MAX * pontosMeteoro(k);
     if (especie === 'chefe') extra += (PONTOS_CHEFE.partesMax * PONTOS_CHEFE.parte + PONTOS_CHEFE.derrotado) * pontosPorNave(k);
   }
-  return naves * pontosPorNave(fase) * COMBO.maximo + extra;
+  return (naves * pontosPorNave(fase) * COMBO.maximo + extra) * multMaximoDaAmeaca(fase);
+}
+
+// Ameaça (issue #37): ela só sobe no fim das ondas depois do aquecimento, uma por onda, até o máximo. Na onda `fase`,
+// o nível é no máximo fase - 1 - ondasDeAquecimento, e os pontos valem até esse multiplicador (o servidor usa isto).
+export function multMaximoDaAmeaca(fase) {
+  return multDaAmeaca(Math.min(AMEACA.max, Math.max(0, fase - 1 - AMEACA.ondasDeAquecimento)));
 }

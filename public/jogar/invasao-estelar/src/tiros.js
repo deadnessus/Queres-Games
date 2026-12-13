@@ -1,6 +1,6 @@
 // Tiros dos inimigos: tipos, movimento e acerto na nave do jogador. Sem tela nem canvas (testado com node --test).
 // O que acontece quando um tiro acerta (perder vida, ficar lento) é decidido em motor.js.
-import * as L from './logica.js?v=15';
+import * as L from './logica.js?v=17';
 
 // Área de acerto de cada tipo de tiro na nave: meia largura e meia altura.
 //   reto: plasma comum · ferrao: da vespa, rápido · bomba: estoura em 3 estilhaços perto do chão
