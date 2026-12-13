@@ -3,7 +3,7 @@
 // (asas para a frente e dois canhões grandes nas pontas) e Cometa (asa em delta com aletas).
 // O bico fica para cima da tela (-Z) e os motores para baixo (+Z). Medidas em px do campo (como os monstros).
 import * as THREE from '../../vendor/three-r170/three.module.min.js';
-import { juntar, mat, bola, caixa, placa, materialDoCorpo } from './modelos.js?v=17';
+import { juntar, mat, bola, caixa, placa, materialDoCorpo } from './modelos.js?v=18';
 
 const PI = Math.PI;
 const cor = (hex) => new THREE.Color(hex);

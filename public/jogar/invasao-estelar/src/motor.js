@@ -1,13 +1,14 @@
 // Motor da partida: estado e atualização a cada passo. Não desenha nada (quem desenha é desenho.js).
 // Repetível: com a mesma semente e as mesmas entradas (esquerda/direita a cada passo), a partida sai igual.
 // Cada passo guarda também as posições de antes (jxAntes, xa, ya), só para o desenho ficar entre dois passos.
-import * as L from './logica.js?v=17';
-import { INIMIGOS, COMBO, NAVES_JOGADOR, CAPSULAS, AMEACA, ondaDaFase, ondaComAmeaca, multDaAmeaca } from './dados.js?v=17';
-import { novaNave, raioDaNave, vivosFrac, posicionarNaves, decidirAtaques, atualizarAtaques, soltarFilhotes } from './inimigos.js?v=17';
-import { moverTiros, tiroNaNave } from './tiros.js?v=17';
-import { talvezSoltarCapsula, soltarCapsula, sortearCapsula, moverCapsulas, aplicarCapsula, atualizarPoderes } from './capsulas.js?v=17';
-import { comecarMeteoros, atualizarMeteoros } from './especiais.js?v=17';
-import { criarChefe, atualizarChefe, laserNoChefe, danoNoChefe } from './chefes.js?v=17';
+import * as L from './logica.js?v=18';
+import { INIMIGOS, COMBO, NAVES_JOGADOR, CAPSULAS, AMEACA, ondaDaFase, ondaComAmeaca, multDaAmeaca } from './dados.js?v=18';
+import { novaNave, raioDaNave, vivosFrac, posicionarNaves, decidirAtaques, atualizarAtaques, soltarFilhotes } from './inimigos.js?v=18';
+import { moverTiros, tiroNaNave } from './tiros.js?v=18';
+import { talvezSoltarCapsula, soltarCapsula, sortearCapsula, moverCapsulas, aplicarCapsula, atualizarPoderes } from './capsulas.js?v=18';
+import { comecarMeteoros, atualizarMeteoros } from './especiais.js?v=18';
+import { criarChefe, atualizarChefe, laserNoChefe, danoNoChefe } from './chefes.js?v=18';
+import { ajustarOnda, prepararEspertos, desviarDosLasers, protecaoSegurou, aoFerir, aoMorrer, valorDaNave } from './espertos.js?v=18';
 
 // `semente`: número do sorteio (sem ela, uma nova é sorteada). `rand`: troca o sorteio inteiro (usado nos testes).
 // `modo`: 'normal' ou 'recruta' (mais calmo, sem ranking). `nave`: a do hangar (cada uma com um traço leve).
@@ -133,6 +134,7 @@ function comecarFase(p, mudancas = null) {
     o.naves = Math.min(16, Math.round(o.naves * (1 + 0.25 * (p.pilotos - 1))));
     o.maxDisparos = Math.round(o.maxDisparos * (1 + 0.2 * (p.pilotos - 1)));
   }
+  ajustarOnda(p, o); // etapa D: monstros mais espertos (só no modo normal com 1 piloto)
   p.onda = o;
   p.tipo = o.tipo;
   p.padrao = o.padrao;
@@ -154,6 +156,7 @@ function comecarFase(p, mudancas = null) {
   p.meteoros = [];
   p.chefe = null;
   p.danoNaChuva = false;
+  prepararEspertos(p, novaNave);
   if (o.especie === 'meteoros') comecarMeteoros(p);
   if (o.especie === 'chefe') criarChefe(p);
   posicionarNaves(p, 0);
@@ -219,19 +222,25 @@ function abater(p, nave) {
   c.desde = 0;
   p.stats.maiorCombo = Math.max(p.stats.maiorCombo, c.mult);
   p.desempenho.combo = Math.max(p.desempenho.combo, c.mult);
-  const pontos = comAmeaca(p, L.pontosPorNave(p.fase) * c.mult * p.onda.pontosMult);
+  const pontos = comAmeaca(p, L.pontosPorNave(p.fase) * c.mult * p.onda.pontosMult * valorDaNave(nave));
   ganharPontos(p, pontos, true);
-  const grande = INIMIGOS[nave.tipo].vida > 1;
-  p.eventos.push({ tipo: 'explosao', x: nave.x, y: nave.y, nave: nave.tipo, pontos, mult: c.mult, grande, filhote: nave.filhote });
+  const grande = INIMIGOS[nave.tipo].vida > 1 || Boolean(nave.elite || nave.mini);
+  p.eventos.push({
+    tipo: 'explosao', x: nave.x, y: nave.y, nave: nave.tipo, pontos, mult: c.mult, grande, filhote: nave.filhote,
+    elite: Boolean(nave.elite), mini: Boolean(nave.mini),
+  });
+  aoMorrer(p, nave, true); // etapa D: os escudos do escudeiro somem e os vizinhos ficam com raiva
   if (INIMIGOS[nave.tipo].especial === 'filhotes' && !nave.filhote) soltarFilhotes(p, nave);
   talvezSoltarCapsula(p, nave.x, nave.y);
 }
 
 // Um laser acertou: tira 1 de vida. O 1º tiro quebra o escudo da lâmina e deixa o devorador furioso.
 function acertar(p, nave) {
+  if (protecaoSegurou(p, nave)) return; // etapa D: o escudo que o escudeiro deu segura o laser
   nave.vida -= 1;
   nave.flash = 0.09;
   if (nave.vida > 0) {
+    aoFerir(p, nave); // etapa D: ferido, recua
     let tipo = 'dano';
     if (nave.escudo) {
       nave.escudo = false;
@@ -240,7 +249,7 @@ function acertar(p, nave) {
       nave.furia = true;
       tipo = 'furia';
     }
-    p.eventos.push({ tipo, x: nave.x, y: nave.y, nave: nave.tipo });
+    p.eventos.push({ tipo, x: nave.x, y: nave.y, nave: nave.tipo, elite: Boolean(nave.elite), mini: Boolean(nave.mini) });
     return;
   }
   abater(p, nave);
@@ -481,6 +490,7 @@ export function atualizar(p, dt, dirEntrada) {
   }
 
   dispararLasers(p, d);
+  if (p.onda.atira) desviarDosLasers(p); // etapa D: nas voltas mais altas, alguns monstros saltam de lado
   moverLasers(p, d);
 
   // ataques dos inimigos (na onda bônus eles não atiram)
@@ -508,7 +518,8 @@ export function atualizar(p, dt, dirEntrada) {
     if (!p.caido && n.vivo && n.y > L.Y_JOGADOR - 44 && Math.abs(n.x - p.jx) < 32) {
       n.vivo = false;
       n.ataque = null;
-      p.eventos.push({ tipo: 'explosao', x: n.x, y: n.y, nave: n.tipo, pontos: 0, mult: 1 });
+      p.eventos.push({ tipo: 'explosao', x: n.x, y: n.y, nave: n.tipo, pontos: 0, mult: 1, elite: Boolean(n.elite) });
+      aoMorrer(p, n, false);
       perderVida(p, 'colisao');
     }
   }

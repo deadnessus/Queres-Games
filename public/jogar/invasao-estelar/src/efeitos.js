@@ -1,9 +1,10 @@
 // Efeitos visuais (só desenho): faíscas, pedaços de nave, ondas de choque, pontos subindo, tremor de tela e
 // rastro do motor. Ficam separados do motor da partida: o motor diz o que aconteceu (eventos), aqui se decide
 // como mostrar. Nada daqui muda a partida.
-import { TIPOS } from './naves.js?v=17';
-import { RUGIDO } from './chefes.js?v=17';
-import { AMEACA } from './dados.js?v=17';
+import * as L from './logica.js?v=18';
+import { TIPOS } from './naves.js?v=18';
+import { RUGIDO } from './chefes.js?v=18';
+import { AMEACA } from './dados.js?v=18';
 
 const TAU = Math.PI * 2;
 const FONTE = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -123,8 +124,16 @@ export function reagir(ef, ev) {
     case 'explosao': {
       const cor = TIPOS[ev.nave].cor;
       const tam = ev.filhote ? 0.6 : 1;
-      explosao(ef, ev.x, ev.y, cor, ev.filhote ? 10 : 18, ev.filhote ? 130 : 190);
-      if (!ef.pedacos3d) quebrar(ef, ev.x, ev.y, cor, ev.grande ? 10 : 7, tam);
+      explosao(ef, ev.x, ev.y, ev.elite ? '#ffd45e' : cor, ev.filhote ? 10 : ev.mini ? 40 : 18, ev.filhote ? 130 : ev.mini ? 300 : 190);
+      if (ev.mini) {
+        // o mini-chefão estoura grande, como um pedaço de chefão
+        bola(ef, ev.x, ev.y, 70, 0.5);
+        fumaca(ef, ev.x, ev.y, 8, 30);
+        ef.ondas.push({ x: ev.x, y: ev.y, t: 0, dur: 0.8, raio: 220, cor: '#ffd45e' });
+        texto(ef, ev.x, ev.y + 40, 'MINI-CHEFÃO DERROTADO!', '#ffd45e', 14, 1.6);
+        tremer(ef, 0.4);
+      }
+      if (!ef.pedacos3d) quebrar(ef, ev.x, ev.y, cor, ev.mini ? 16 : ev.grande ? 10 : 7, ev.mini ? 2 : tam);
       if (ev.pontos) texto(ef, ev.x, ev.y - 6, ev.mult > 1 ? `+${ev.pontos} ×${ev.mult}` : `+${ev.pontos}`, ev.mult > 1 ? '#ffd45e' : '#ffffff', ev.mult > 1 ? 14 : 12);
       if (ev.grande) {
         tremer(ef, 0.18);
@@ -133,8 +142,29 @@ export function reagir(ef, ev) {
       return 0;
     }
     case 'dano':
-      faiscas(ef, ev.x, ev.y + 10, '#ffffff', 6, 120);
-      bola(ef, ev.x, ev.y + 10, 11, 0.12);
+      faiscas(ef, ev.x, ev.y + 10, ev.elite ? '#ffd45e' : '#ffffff', ev.elite ? 9 : 6, 120);
+      bola(ef, ev.x, ev.y + 10, ev.mini ? 22 : 11, 0.12);
+      return 0;
+    // etapa D: monstros mais espertos
+    case 'protecao':
+      ef.ondas.push({ x: ev.x, y: ev.y, t: 0, dur: 0.35, raio: 34, cor: '#5ff2ff' });
+      return 0;
+    case 'protecao_quebrou':
+    case 'protecao_some':
+      if (!ef.pedacos3d) quebrar(ef, ev.x, ev.y, '#5ff2ff', 6, 0.7);
+      faiscas(ef, ev.x, ev.y, '#bff9ff', 8, 130);
+      ef.ondas.push({ x: ev.x, y: ev.y, t: 0, dur: 0.3, raio: 36, cor: '#5ff2ff' });
+      if (ev.tipo === 'protecao_quebrou') texto(ef, ev.x, ev.y - 26, 'ESCUDO!', '#5ff2ff', 10, 0.6);
+      return 0;
+    case 'raiva':
+      ef.ondas.push({ x: ev.x, y: ev.y, t: 0, dur: 0.4, raio: 85, cor: '#ff3b3b' });
+      return 0;
+    case 'travou':
+      ef.ondas.push({ x: ev.alvo, y: L.Y_JOGADOR, t: 0, dur: 0.25, raio: 22, cor: '#ff3355' });
+      return 0;
+    case 'mini':
+      texto(ef, L.LARGURA / 2, 205, 'MINI-CHEFÃO!', '#ffd45e', 18, 1.6);
+      tremer(ef, 0.25);
       return 0;
     case 'escudo_quebrou':
       if (!ef.pedacos3d) quebrar(ef, ev.x, ev.y + 14, '#7fe9ff', 8, 0.8);

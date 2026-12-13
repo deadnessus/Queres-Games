@@ -10,19 +10,19 @@
 //      monstro também avisa, em 3D), as linhas de aviso e os raios dos chefões, o raio da sentinela e o painel.
 // O Three.js fica guardado no jogo (vendor/three-r170/) e só é carregado quando a partida é em 3D.
 import * as THREE from '../../vendor/three-r170/three.module.min.js';
-import * as L from '../logica.js?v=17';
-import { INIMIGOS, CHEFES } from '../dados.js?v=17';
-import { DURACAO_MORTE, RUGIDO } from '../chefes.js?v=17';
-import { TIPOS, CORES_NAVE } from '../naves.js?v=17';
-import { paraMundo, paraTela, camera as cameraDaVista, DENSIDADE_3D } from './espaco.js?v=17';
-import { texturaDeBrilho, formaDoPedaco, CORES_PEDACOS } from './modelos.js?v=17';
-import { criarMonstro, TAMANHO_MONSTRO, tamanhoDoFilhote } from './monstros.js?v=17';
-import { criarNave3d } from './naves3d.js?v=17';
-import { criarChefe3d } from './chefes3d.js?v=17';
+import * as L from '../logica.js?v=18';
+import { INIMIGOS, CHEFES } from '../dados.js?v=18';
+import { DURACAO_MORTE, RUGIDO } from '../chefes.js?v=18';
+import { TIPOS, CORES_NAVE } from '../naves.js?v=18';
+import { paraMundo, paraTela, camera as cameraDaVista, DENSIDADE_3D } from './espaco.js?v=18';
+import { texturaDeBrilho, formaDoPedaco, CORES_PEDACOS } from './modelos.js?v=18';
+import { criarMonstro, TAMANHO_MONSTRO, tamanhoDoFilhote } from './monstros.js?v=18';
+import { criarNave3d } from './naves3d.js?v=18';
+import { criarChefe3d } from './chefes3d.js?v=18';
 import {
   criarSprites, criarBrilhos, criarTiros3d, criarCapsulas3d, criarMeteoros3d, criarBolha, criarPortais, criarOndas, criarDestrocos,
-} from './efeitos3d.js?v=17';
-import { criarOrbita } from './orbita.js?v=17';
+} from './efeitos3d.js?v=18';
+import { criarOrbita } from './orbita.js?v=18';
 
 const ALTURA_INIMIGO = 12; // altura acima do plano da batalha (não muda onde aparecem na tela)
 const ALTURA_NAVE = 6;
@@ -402,7 +402,13 @@ export function criarCamada3d(canvas, { nivel: nivelInicial = 0 } = {}) {
   function reagir(ev) {
     const f = fator();
     if (ev.tipo === 'explosao') {
-      const cores = CORES_PEDACOS[ev.nave] || [TIPOS[ev.nave].cor, '#2a2236'];
+      const cores = ev.elite ? CORES_ELITE : CORES_PEDACOS[ev.nave] || [TIPOS[ev.nave].cor, '#2a2236'];
+      if (ev.mini) {
+        // o mini-chefão estoura grande (etapa D)
+        bolaDeFogo(ev.x, ev.y, 120, 0.6);
+        ondas.soltar(ev.x, ev.y, 170, '#ffd45e', 0.7);
+        acenderLuz(ev.x, ev.y, 1600, 0.6);
+      }
       const m = modeloEm(ev.x, ev.y, ev.nave, false);
       if (m) {
         const quantos = Math.round(PEDACOS_GRANDES[nivel] * (ev.filhote ? 0.5 : ev.grande ? 1.3 : 1));
@@ -441,6 +447,14 @@ export function criarCamada3d(canvas, { nivel: nivelInicial = 0 } = {}) {
       // o tiro acertou o chefão: ele é empurrado um pouco e soltam lascas
       batidaDoChefe = 0.2;
       pedacos.soltar(ev.x, ev.y, ALTURA_CHEFE + 6, coresDoChefe(), Math.round(3 * f), 80, 0.45, rand, 60);
+    } else if (ev.tipo === 'protecao_quebrou' || ev.tipo === 'protecao_some') {
+      // etapa D: o escudo do escudeiro estourou
+      pedacos.soltar(ev.x, ev.y, ALTURA_INIMIGO + 6, ['#5ff2ff', '#c9f6ff', '#3ab8e0'], Math.round(6 * f), 110, 0.5, rand, 60);
+      ondas.soltar(ev.x, ev.y, 40, '#5ff2ff', 0.3);
+    } else if (ev.tipo === 'protecao') {
+      ondas.soltar(ev.x, ev.y, 34, '#5ff2ff', 0.3);
+    } else if (ev.tipo === 'raiva') {
+      ondas.soltar(ev.x, ev.y, 85, '#ff3b3b', 0.4);
     } else if (ev.tipo === 'casco') {
       ondas.soltar(ev.x, ev.y, 16, '#ffb02e', 0.18); // bateu na blindagem e voltou
     } else if (ev.tipo === 'parte_caiu') {
@@ -479,6 +493,10 @@ export function criarCamada3d(canvas, { nivel: nivelInicial = 0 } = {}) {
   const BRANCO = new THREE.Color('#ffffff');
   const VERMELHO = new THREE.Color('#ff2020');
   const PRETO = new THREE.Color('#000000');
+  // etapa D: a armadura dourada da elite (o corpo fica dourado e mais metálico) e o tamanho do mini-chefão
+  const EMISSAO_ELITE = new THREE.Color('#8a5a00');
+  const ESCALA_MINI = 2.1;
+  const CORES_ELITE = ['#ffd45e', '#ffb02e', '#fff2b0', '#8a5a10'];
 
   // brilhos pedidos pelos modelos: num ponto do modelo (B.em) ou perto do monstro, em px do campo (B.campo)
   let escalaAtual = 1;
@@ -498,21 +516,36 @@ export function criarCamada3d(canvas, { nivel: nivelInicial = 0 } = {}) {
   };
 
   // quanto do aviso de ataque já passou (0 a 1), ou -1 se não está avisando
+  // (a mira do atirador também conta como aviso; os ataques da etapa D guardam a duração do aviso em `total`)
   function aviso(n) {
     const a = n.ataque;
-    if (!a || a.fase !== 'aviso') return -1;
-    const total = n.filhote ? 0.35 : INIMIGOS[n.tipo].aviso;
+    if (!a || (a.fase !== 'aviso' && a.fase !== 'mira')) return -1;
+    const total = a.total || (n.filhote ? 0.35 : INIMIGOS[n.tipo].aviso);
     return L.clamp(1 - a.t / total, 0, 1);
   }
 
-  function pintarCorpo(m, n) {
+  function pintarCorpo(m, n, t) {
     const mat = m.materiais.corpo;
+    const elite = Boolean(n.elite);
+    if (m.elite !== elite) {
+      // o mesmo modelo volta para a reserva e é usado de novo: guarda o brilho de antes para voltar a ele
+      if (!m.metalOriginal) m.metalOriginal = { metal: mat.metalness, aspereza: mat.roughness };
+      m.elite = elite;
+      mat.userData.u.uOuro.value = elite ? 1 : 0;
+      mat.metalness = elite ? 0.9 : m.metalOriginal.metal;
+      mat.roughness = elite ? 0.24 : m.metalOriginal.aspereza;
+      // o que cobre o corpo também fica dourado (a pele do Parasita, o abdômen da Vespa e da Aranha)
+      for (const parte of m.partesDeOuro || []) parte(elite);
+    }
     if (n.flash > 0) {
       mat.emissive.copy(BRANCO);
       mat.emissiveIntensity = 1.6 * Math.min(1, n.flash / 0.08);
-    } else if (n.furia) {
+    } else if (n.furia || n.raiva > 0) {
       mat.emissive.copy(VERMELHO);
-      mat.emissiveIntensity = 0.4;
+      mat.emissiveIntensity = n.furia ? 0.4 : 0.3 + 0.15 * Math.sin(t * 14);
+    } else if (elite) {
+      mat.emissive.copy(EMISSAO_ELITE);
+      mat.emissiveIntensity = 0.3;
     } else {
       mat.emissive.copy(PRETO);
       mat.emissiveIntensity = 0;
@@ -553,14 +586,15 @@ export function criarCamada3d(canvas, { nivel: nivelInicial = 0 } = {}) {
       // na entrada da onda, cresce saindo do portal
       const entrada = (p.tempoFase - n.i * L.ATRASO_ENTRADA) / L.DURACAO_ENTRADA;
       const cresce = entrada < 1 ? L.clamp((y + 10) / 60, 0, 1) : 1;
-      const escala = (n.filhote ? tamanhoDoFilhote(n.tipo) : TAMANHO_MONSTRO[n.tipo]) * (0.15 + 0.85 * cresce * cresce * (3 - 2 * cresce));
+      const tamanho = n.filhote ? tamanhoDoFilhote(n.tipo) : TAMANHO_MONSTRO[n.tipo] * (n.mini ? ESCALA_MINI : 1);
+      const escala = tamanho * (0.15 + 0.85 * cresce * cresce * (3 - 2 * cresce));
       paraMundo(x, y, ALTURA_INIMIGO + Math.sin(t * 3 + n.i) * 2.2, w);
       const r = m.raiz;
       r.position.set(w[0], w[1], w[2]);
       r.rotation.set(0, n.inclina * 0.5, -n.inclina * 1.3 + (b > 0 ? Math.sin(t * 55) * 0.35 * b * m.lado : 0));
       r.scale.setScalar(escala);
       r.visible = true;
-      pintarCorpo(m, n);
+      pintarCorpo(m, n, t);
       m.animar(n, t, k, { jx, x, y, dt });
       r.updateMatrixWorld(true);
       escalaAtual = escala;
@@ -568,9 +602,12 @@ export function criarCamada3d(canvas, { nivel: nivelInicial = 0 } = {}) {
       yAtual = y;
       if (m.brilhar) m.brilhar(n, t, k, B);
       if (n.furia) brilhos.por(x, y, 70, COR_FURIA, 0.2 + 0.08 * Math.sin(t * 9));
-      // aura atrás do monstro: ouro na onda bônus, a cor dele nas outras (só nas qualidades mais altas)
+      else if (n.raiva > 0) brilhos.por(x, y, 64, COR_FURIA, 0.18 + 0.1 * Math.sin(t * 14 + n.i)); // etapa D: raiva
+      // aura atrás do monstro: ouro na onda bônus e na elite, a cor dele nas outras (só nas qualidades mais altas)
       if (bonus) atras.por(x, y, -20, 96, 96, 0, COR_OURO, 0.55 + 0.15 * Math.sin(t * 6 + n.i));
       else if (n.aura) atras.por(x, y, -20, 96, 96, 0, n.aura, 0.4 + 0.12 * Math.sin(t * 6 + n.i)); // duelo: a cor da cápsula
+      else if (n.elite) atras.por(x, y, -20, 112, 112, 0, COR_OURO, 0.42 + 0.14 * Math.sin(t * 5 + n.i));
+      else if (n.mini) atras.por(x, y, -20, 190, 190, 0, coresDosTipos[n.tipo], 0.3 + 0.08 * Math.sin(t * 3));
       else if (nivel <= 1) atras.por(x, y, -20, 76, 76, 0, n.filhote ? COR_FILHOTE : coresDosTipos[n.tipo], 0.13);
       if (cresce < 1) brilhos.por(x, y, 60 * (1 - cresce), BRANCO, (1 - cresce) * 0.8);
     }

@@ -67,12 +67,34 @@ export function juntar(partes) {
   return saida;
 }
 
+// A armadura dourada da elite (etapa D): mistura a cor do monstro com dourado (uOuro 0 = a cor dele, 1 = dourado),
+// guardando o claro e o escuro do desenho para os detalhes continuarem aparecendo.
+const MISTURA_DE_OURO = `float ouroL = dot(diffuseColor.rgb, vec3(0.299, 0.587, 0.114));
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.74, 0.24) * (0.55 + 1.1 * ouroL), uOuro);`;
+
+// A mesma armadura nos materiais simples (o corpo da Vespa e da Aranha, que não usam materialDoCorpo).
+function comArmaduraDeOuro(m) {
+  const u = { uOuro: { value: 0 } };
+  m.userData.u = u;
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uOuro = u.uOuro;
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <color_pars_fragment>', `#include <color_pars_fragment>
+uniform float uOuro;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+${MISTURA_DE_OURO}`);
+  };
+  m.customProgramCacheKey = () => 'ie-ouro-1';
+  return m;
+}
+
 // Material das formas juntadas: metal ou casca, com a cor de cada ponto, mais as partes que acendem (olhos, bordas,
 // canhões: o atributo aLuz) e os tentáculos que balançam (aOnda). Um programa só da placa de vídeo para todos os
 // monstros; cada monstro tem o seu material (para piscar branco e acender sem mexer nos outros).
 export function materialDoCorpo({ metalness = 0.6, roughness = 0.3, envMapIntensity = 1.2, ...resto } = {}) {
   const m = new THREE.MeshStandardMaterial({ vertexColors: true, metalness, roughness, envMapIntensity, ...resto });
-  const u = { uBrilho: { value: 1 }, uAviso: { value: 0 }, uDano: { value: 0 }, uTempo: { value: 0 }, uOnda: { value: 0 } };
+  // uOuro: a armadura dourada da elite (etapa D), de 0 (a cor do monstro) a 1 (dourado, com os detalhes do desenho)
+  const u = { uBrilho: { value: 1 }, uAviso: { value: 0 }, uDano: { value: 0 }, uTempo: { value: 0 }, uOnda: { value: 0 }, uOuro: { value: 0 } };
   m.userData.u = u;
   m.onBeforeCompile = (sh) => {
     Object.assign(sh.uniforms, u);
@@ -93,11 +115,14 @@ vLuz = aLuz;`);
 uniform float uBrilho;
 uniform float uAviso;
 uniform float uDano;
+uniform float uOuro;
 varying vec3 vLuz;`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+${MISTURA_DE_OURO}`)
       .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
 totalEmissiveRadiance += vColor * (vLuz.x * uBrilho + vLuz.y * uAviso + vLuz.z * uDano);`);
   };
-  m.customProgramCacheKey = () => 'ie-corpo-1';
+  m.customProgramCacheKey = () => 'ie-corpo-2';
   return m;
 }
 
@@ -359,11 +384,13 @@ function materiaisDaVespa() {
   });
   materiaisVespa = {
     abdomen: new THREE.MeshStandardMaterial({ map: listras, metalness: 0.25, roughness: 0.32, envMapIntensity: 0.8 }),
+    abdomenOuro: comArmaduraDeOuro(new THREE.MeshStandardMaterial({ map: listras, metalness: 0.85, roughness: 0.24, envMapIntensity: 1.2 })),
     asas: new THREE.MeshStandardMaterial({
       color: '#e8dcb0', emissive: '#4a3a10', emissiveIntensity: 0.5, transparent: true, opacity: 0.36,
       side: THREE.DoubleSide, depthWrite: false, metalness: 0.1, roughness: 0.08,
     }),
   };
+  materiaisVespa.abdomenOuro.userData.u.uOuro.value = 1; // a elite (etapa D): listras douradas
   return materiaisVespa;
 }
 
@@ -372,7 +399,7 @@ export function criarVespa() {
   const f = formasDaVespa();
   const mv = materiaisDaVespa();
   const raiz = new THREE.Group();
-  const corpoMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.7, roughness: 0.26, envMapIntensity: 1.2 });
+  const corpoMat = comArmaduraDeOuro(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.7, roughness: 0.26, envMapIntensity: 1.2 }));
   const olhosMat = new THREE.MeshStandardMaterial({ color: '#ff2a10', emissive: '#ff1000', emissiveIntensity: 2.4, roughness: 0.15 });
   const ferraoMat = new THREE.MeshStandardMaterial({ color: '#e8e0c8', emissive: '#d4ff3c', emissiveIntensity: 0, metalness: 0.45, roughness: 0.3 });
   const corpo = new THREE.Mesh(f.corpo, corpoMat);
@@ -396,6 +423,7 @@ export function criarVespa() {
   });
   raiz.add(corpo, olhos, cintura, ...asas);
   const m = { raiz, cintura, asas, materiais: { corpo: corpoMat, olhos: olhosMat, ferrao: ferraoMat }, olhoBase: 2.4 };
+  m.partesDeOuro = [(elite) => { abdomen.material = elite ? mv.abdomenOuro : mv.abdomen; }];
   m.formaDosPedacos = f.corpo;
   m.extrasDosPedacos = [pedacoDoAbdomen(f.abdomen, '#e8920a')];
   // asas batendo rápido; antes de atacar, o ferrão vem para a frente e acende, e os olhos ficam mais fortes
@@ -520,7 +548,7 @@ export function criarAranha() {
   const f = formasDaAranha();
   const ma = materiaisDaAranha();
   const raiz = new THREE.Group();
-  const corpoMat = new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.6, roughness: 0.26, envMapIntensity: 1.3 });
+  const corpoMat = comArmaduraDeOuro(new THREE.MeshStandardMaterial({ vertexColors: true, metalness: 0.6, roughness: 0.26, envMapIntensity: 1.3 }));
   const olhosMat = new THREE.MeshStandardMaterial({ color: '#ff2a3a', emissive: '#ff1030', emissiveIntensity: 3, roughness: 0.15 });
   const abdomenMat = new THREE.MeshStandardMaterial({
     color: '#3a2260', metalness: 0.5, roughness: 0.24, emissive: '#ff2240', emissiveMap: ma.marca, emissiveIntensity: 2.2, envMapIntensity: 1.3,
@@ -537,6 +565,7 @@ export function criarAranha() {
   });
   raiz.add(corpo, olhos, abdomen, ...grupos, ...frente);
   const m = { raiz, grupos, frente, materiais: { corpo: corpoMat, olhos: olhosMat, abdomen: abdomenMat }, olhoBase: 3 };
+  m.partesDeOuro = [(elite) => { abdomenMat.color.set(elite ? '#b8841e' : '#3a2260'); }];
   m.formaDosPedacos = f.corpo;
   m.extrasDosPedacos = [pedacoDoAbdomen(f.abdomen, '#3a2260'), f.grupos[0]];
   // as pernas andam em dois grupos alternados; antes de cuspir a teia, levanta as duas da frente

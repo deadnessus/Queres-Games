@@ -142,6 +142,15 @@ const SONS = {
   rugido: () => { tom('sawtooth', 95, 42, 1.1, 0.15); tom('square', 150, 58, 0.9, 0.06, 0.06); chiado(1.0, 420, 0.2); }, // 2ª fase do chefão
   chefeCaiu: () => { chiado(1.2, 600, 0.35); tom('sawtooth', 160, 40, 1.2, 0.14); tom('sine', 90, 30, 1.4, 0.2, 0.1); },
   salto: () => { tom('sine', 120, 1600, 1.2, 0.12); chiado(1.3, 3000, 0.08, 'highpass'); },
+  // etapa D: monstros mais espertos
+  mira: () => tom('sine', 600, 1500, 0.4, 0.035), // o atirador começa a mirar
+  trava: () => { tom('square', 1760, 1760, 0.04, 0.035); tom('square', 1760, 1760, 0.04, 0.035, 0.07); }, // a mira travou
+  carga: () => tom('triangle', 420, 980, 0.5, 0.03), // o escudeiro carregando
+  protecao: () => { tom('sine', 880, 1320, 0.18, 0.05); tom('sine', 1320, 1760, 0.14, 0.03, 0.08); }, // ganhou o escudo
+  mergulho: () => tom('sawtooth', 900, 260, 0.45, 0.045), // o batedor desce
+  dupla: () => { tom('square', 700, 700, 0.06, 0.04); tom('square', 940, 940, 0.06, 0.04, 0.1); },
+  esquiva: () => chiado(0.14, 2600, 0.07, 'highpass'),
+  miniChega: () => { tom('sawtooth', 140, 55, 0.8, 0.12); chiado(0.7, 500, 0.15); tom('square', 220, 110, 0.5, 0.05, 0.2); },
 };
 
 export function tocar(nome, arg) {

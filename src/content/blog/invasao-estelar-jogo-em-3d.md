@@ -57,3 +57,7 @@ Sim! Abra o jogo e toque em **Jogar**. Tente fazer ondas perfeitas para subir a 
 ## O que vem a seguir
 
 O plano agora é deixar os monstros mais espertos, com ataques em dupla e um mini-chefão no meio das ondas. Depois vêm uma oficina com melhorias para a nave e uma campanha com planetas. Cada parte vai ganhar um post aqui.
+
+## Atualização de 13 de dezembro
+
+Os monstros mais espertos já chegaram, com ataques em dupla, a elite dourada e o mini-chefão: veja [Invasão Estelar: monstros mais espertos](/blog/invasao-estelar-monstros-espertos/).

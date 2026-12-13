@@ -11,10 +11,10 @@
 // Parados, eles "respiram": asas, pernas e tentáculos mexem, os olhos piscam e procuram a nave.
 // O motor não muda: tudo aqui é só desenho (o aviso de cada ataque dura o mesmo que no 2D).
 import * as THREE from '../../vendor/three-r170/three.module.min.js';
-import * as L from '../logica.js?v=17';
+import * as L from '../logica.js?v=18';
 import {
   juntar, mat, osso, bola, cone, caixa, tubo, placa, ondaAoLongo, materialDoCorpo, texturaDeCanvas, criarVespa, criarAranha,
-} from './modelos.js?v=17';
+} from './modelos.js?v=18';
 
 const PI = Math.PI;
 const cil = (r, comp, lados = 12, rFim = r) => new THREE.CylinderGeometry(rFim, r, comp, lados); // em pé (eixo Y)
@@ -737,6 +737,11 @@ export function criarParasita() {
   bolha.add(new THREE.Mesh(f.veias, corpoMat), membrana, borda);
   raiz.add(bolha);
   const m = { raiz, materiais: { corpo: corpoMat, membrana: membranaMat }, u, formaDosPedacos: f.corpo };
+  // a elite (etapa D): a pele que cobre o corpo também fica dourada
+  m.partesDeOuro = [(elite) => {
+    membranaMat.color.set(elite ? '#ffc94a' : '#ff7aa4');
+    membranaMat.emissive.set(elite ? '#ff9a1a' : '#ff3a7a');
+  }];
   m.animar = (n, t, k) => {
     const fase = t + n.i * 1.21;
     const a = k >= 0 ? k : 0;

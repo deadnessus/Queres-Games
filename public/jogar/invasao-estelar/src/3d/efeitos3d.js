@@ -11,12 +11,12 @@
 //   - explosões: os monstros quebram em pedaços de verdade (do próprio modelo), que giram, caem e queimam, e uma onda
 //     de choque deitada no chão da batalha.
 import * as THREE from '../../vendor/three-r170/three.module.min.js';
-import * as L from '../logica.js?v=17';
-import { CORES_CAPSULA } from '../efeitos.js?v=17';
-import { iconeCapsula } from '../desenho.js?v=17';
-import { paraMundo, INCLINACAO } from './espaco.js?v=17';
-import { texturaDeCanvas, texturaDeBrilho, materialDoCorpo, juntar, mat, bola, partirEmPedacos } from './modelos.js?v=17';
-import { materialDeEscudo } from './monstros.js?v=17';
+import * as L from '../logica.js?v=18';
+import { CORES_CAPSULA } from '../efeitos.js?v=18';
+import { iconeCapsula } from '../desenho.js?v=18';
+import { paraMundo, INCLINACAO } from './espaco.js?v=18';
+import { texturaDeCanvas, texturaDeBrilho, materialDoCorpo, juntar, mat, bola, partirEmPedacos } from './modelos.js?v=18';
+import { materialDeEscudo } from './monstros.js?v=18';
 
 const PI = Math.PI;
 const SEN = Math.sin(INCLINACAO);
@@ -219,6 +219,7 @@ const COR = {
   estilhaco: new THREE.Color('#ff9a3c'),
   teia: new THREE.Color('#f0f0ff'),
   guiado: new THREE.Color('#ff5fd2'),
+  agulha: new THREE.Color('#ff3355'), // o tiro do atirador (etapa D)
   fogo: new THREE.Color('#ff8a3a'),
   fogoClaro: new THREE.Color('#ffd27a'),
 };
@@ -242,7 +243,11 @@ export function criarTiros3d(cena, brilhos, rastros) {
   guiadoGeo.scale(1, 1.3, 1);
   const guiados = repetidas(cena, guiadoGeo, brilhoBasico('#ff8ae0'), 16);
   const aneisGuiados = repetidas(cena, new THREE.TorusGeometry(1, 0.08, 5, 24), brilhoBasico('#ffd1f2'), 16);
-  const todos = [feixes, teias, orbes, dardos, bombas, estilhacos, guiados, aneisGuiados];
+  // agulha do atirador (etapa D): fina, comprida e vermelha, com um rastro longo (é o tiro mais rápido)
+  const agulhaGeo = new THREE.OctahedronGeometry(1, 0);
+  agulhaGeo.scale(0.32, 0.32, 3.4);
+  const agulhas = repetidas(cena, agulhaGeo, brilhoBasico('#ffe0e6'), 12);
+  const todos = [feixes, teias, orbes, dardos, bombas, estilhacos, guiados, aneisGuiados, agulhas];
 
   const q = new THREE.Quaternion();
   const q2 = new THREE.Quaternion();
@@ -317,6 +322,14 @@ export function criarTiros3d(cena, brilhos, rastros) {
         case 'teia': {
           teias.por(x, y, ALTURA_TIROS, 26 * (0.75 + 0.25 * Math.cos(t * 3)), 26, t * 1.5, COR.teia, 0.95);
           brilhos.por(x, y, 30, COR.teia, 0.25);
+          break;
+        }
+        case 'agulha': {
+          dir.set(s.vx, 0, s.vy / SEN).normalize();
+          q.setFromUnitVectors(FRENTE, dir);
+          agulhas.por(x, y, ALTURA_TIROS, q, 5);
+          brilhos.por(x, y, 30, COR.agulha, 0.9);
+          if (comRastro) rastro(x, y, s.vx, s.vy, COR.agulha, 11, 5, 7, 0.7);
           break;
         }
         case 'guiado': {
