@@ -1,19 +1,19 @@
 // Laço do esquadrão (Etapa 4, #25). Quem criou a sala ("anfitrião") roda as ondas no motor, com os colegas, e manda a
 // foto do jogo umas 15 vezes por segundo. Os outros ("convidados") movem a própria nave na hora, desenham a foto e
 // avisam quando são atingidos. As regras ficam em esquadrao.js e motor.js; aqui ficam o tempo, as mensagens e o desenho.
-import * as L from './logica.js?v=14';
-import { novaPartida, avancar } from './motor.js?v=14';
-import { desenharPartida, iniciarSalto } from './desenho.js?v=14';
-import { novosEfeitos, reagir, atualizarEfeitos, rastroDoMotor, chefeExplodindo, fumacaDeDano } from './efeitos.js?v=14';
-import { INIMIGOS } from './dados.js?v=14';
-import { tocar, vibrar } from './som.js?v=14';
-import { tocarMusica, intensidadeDaOnda } from './musica.js?v=14';
-import { explodirCruzadorAoFundo } from './cenario.js?v=14';
+import * as L from './logica.js?v=15';
+import { novaPartida, avancar } from './motor.js?v=15';
+import { desenharPartida, iniciarSalto } from './desenho.js?v=15';
+import { novosEfeitos, reagir, atualizarEfeitos, rastroDoMotor, chefeExplodindo, fumacaDeDano } from './efeitos.js?v=15';
+import { INIMIGOS } from './dados.js?v=15';
+import { tocar, vibrar } from './som.js?v=15';
+import { tocarMusica, intensidadeDaOnda } from './musica.js?v=15';
+import { explodirCruzadorAoFundo } from './cenario.js?v=15';
 import {
   novoColega, colegaSaiu, atualizarColega, colegaAtingido, fotoDoEsquadrao, lerFoto, novoConvidado, passoConvidado,
   conferirAtingido, aplicarFotoNoConvidado, mensagemDoConvidado, vistaDoConvidado, FOTOS_POR_SEGUNDO,
-} from './esquadrao.js?v=14';
-import { ORDEM_NAVES, ORDEM_CORES } from './duelo.js?v=14';
+} from './esquadrao.js?v=15';
+import { ORDEM_NAVES, ORDEM_CORES } from './duelo.js?v=15';
 
 const FOTO_MS = 1000 / FOTOS_POR_SEGUNDO;
 const FIM_MS = 2600; // as últimas explosões antes do placar
