@@ -1,7 +1,7 @@
 ---
 titulo: Invasão Estelar
-descricao: "Jogo de nave para celular. Derrube ondas de alienígenas e chefões, faça o desafio do dia e jogue com amigos: duelo ou esquadrão."
-genero: "jogo de nave contra alienígenas"
+descricao: "Jogo de nave em 3D para celular. Derrube ondas de monstros alienígenas e chefões, faça o desafio do dia e jogue com amigos: duelo ou esquadrão."
+genero: "jogo de nave em 3D contra alienígenas"
 status: jogavel
 autores: [jojo, bento]
 ordem: 11

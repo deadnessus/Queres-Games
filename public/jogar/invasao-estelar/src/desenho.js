@@ -1,12 +1,12 @@
 // Desenho da partida no canvas. O campo do jogo é 360 x 640; em celulares compridos a tela mostra
 // também um pedaço acima e abaixo dele (o cenário cobre essa sobra e o painel sobe para o topo).
-import * as L from './logica.js?v=15';
-import { INIMIGOS, COMBO, CHEFES } from './dados.js?v=15';
-import { TIPOS, desenharInimigo, desenharJogador, desenharOutraNave, resolucao, CORES_NAVE } from './naves.js?v=15';
-import { desenharChefe, desenharBarraDoChefe } from './desenho-chefes.js?v=15';
-import { desenharEfeitos, deslocamentoDoTremor, CORES_CAPSULA } from './efeitos.js?v=15';
-import { CENARIOS, desenharCenario, TOPO, BASE } from './cenario.js?v=15';
-import { capsulaPorId } from './capsulas.js?v=15';
+import * as L from './logica.js?v=17';
+import { INIMIGOS, COMBO, CHEFES, multDaAmeaca } from './dados.js?v=17';
+import { TIPOS, desenharInimigo, desenharJogador, desenharOutraNave, resolucao, CORES_NAVE } from './naves.js?v=17';
+import { desenharChefe, desenharBarraDoChefe } from './desenho-chefes.js?v=17';
+import { desenharEfeitos, deslocamentoDoTremor, aproximacaoDoChefe, CORES_CAPSULA } from './efeitos.js?v=17';
+import { CENARIOS, desenharCenario, TOPO, BASE } from './cenario.js?v=17';
+import { capsulaPorId } from './capsulas.js?v=17';
 
 const TAU = Math.PI * 2;
 const ESCURO = '#02030c';
@@ -706,6 +706,45 @@ function desenharHud(g, p, t, acima) {
 
   desenharPoderes(g, p, t);
   desenharCombo(g, p);
+  desenharAmeaca(g, p);
+}
+
+// O multiplicador dos pontos da ameaça, do jeito que aparece na tela ("1,3").
+const textoDoMult = (nivel) => multDaAmeaca(nivel).toFixed(1).replace('.', ',');
+
+// Logo abaixo do painel, no meio: o nível de ameaça e quanto os pontos estão valendo (issue #37), em duas linhas
+// curtas, para caber entre os poderes (à esquerda) e o combo (à direita). Só aparece depois da primeira onda
+// perfeita. Fica mais vermelho conforme sobe.
+function desenharAmeaca(g, p) {
+  const n = p.ameaca || 0;
+  if (n <= 0) return;
+  const linha1 = `AMEAÇA ${n}`;
+  const linha2 = `PONTOS ×${textoDoMult(n)}`;
+  const esp = 1;
+  const largura = (txt) => [...txt].reduce((s, ch) => s + g.measureText(ch).width + esp, -esp);
+  g.save();
+  g.font = `800 9px ${FONTE}`;
+  const l1 = largura(linha1);
+  g.font = `800 8px ${FONTE}`;
+  const larg = Math.max(l1, largura(linha2)) + 18;
+  const x = L.LARGURA / 2 - larg / 2;
+  const y = 80;
+  const alt = 25;
+  const forca = Math.min(1, 0.35 + n / 10);
+  g.fillStyle = `rgba(${Math.round(40 + 50 * forca)},6,24,.82)`;
+  g.strokeStyle = `rgba(255,95,109,${0.45 + 0.5 * forca})`;
+  g.lineWidth = 1.2;
+  g.shadowColor = '#ff3b4f';
+  g.shadowBlur = Q.brilhoPainel ? 6 + 6 * forca : 0;
+  g.beginPath(); g.roundRect ? g.roundRect(x, y, larg, alt, 8) : g.rect(x, y, larg, alt); g.fill(); g.stroke();
+  g.shadowBlur = 0;
+  g.font = `800 9px ${FONTE}`;
+  g.fillStyle = '#ffc2c8';
+  textoEsp(g, linha1, L.LARGURA / 2, y + 10.6, esp, 'center');
+  g.font = `800 8px ${FONTE}`;
+  g.fillStyle = '#ffd45e';
+  textoEsp(g, linha2, L.LARGURA / 2, y + 20.4, esp, 'center');
+  g.restore();
 }
 
 // Logo abaixo do painel, à esquerda: o que a nave tem agora (arma, escudo, câmera lenta, teia).
@@ -796,6 +835,12 @@ function desenharFaixa(g, p) {
   g.fillStyle = 'rgba(225,232,255,.8)';
   g.font = `700 11px ${FONTE}`;
   textoEsp(g, sub, L.LARGURA / 2, 374, sub.length > 24 ? 0.8 : 2.2, 'center');
+  if (p.ameaca > 0) {
+    // a ameaça que vale nesta onda (issue #37)
+    g.fillStyle = '#ff7a84';
+    g.font = `800 10px ${FONTE}`;
+    textoEsp(g, `AMEAÇA ${p.ameaca} · PONTOS ×${textoDoMult(p.ameaca)}`, L.LARGURA / 2, 394, 1.6, 'center');
+  }
   g.restore();
 }
 
@@ -804,13 +849,16 @@ function desenharFaixa(g, p) {
 const corDaNave = (id) => CORES_NAVE.find((c) => c.id === id) || CORES_NAVE[0];
 const infoDoPiloto = (p, id) => (p.esquadrao && p.esquadrao.nomes.get(id)) || { nome: 'Piloto', cor: 'azul', nave: 'padrao' };
 
-function desenharColegas(g, p, t, alfa) {
+// `por3d`: as naves, os lasers e os escudos dos colegas são da camada 3D; aqui fica só o nome de cada um.
+function desenharColegas(g, p, t, alfa, por3d) {
   for (const a of p.aliados) {
     if (a.caido) continue;
-    for (const tiro of a.tiros) desenharLaser(g, L.entre(tiro.xa, tiro.x, alfa), L.entre(tiro.ya, tiro.y, alfa), tiro.vx);
     const x = L.entre(a.xa, a.x, alfa);
-    if (!(a.invulneravel > 0 && Math.floor(t * 14) % 2 === 0)) desenharOutraNave(g, a.nave, a.cor, x, L.Y_JOGADOR, t, a.vx || 0, 1);
-    if (a.escudo) desenharEscudoJogador(g, x, L.Y_JOGADOR, t);
+    if (!por3d) {
+      for (const tiro of a.tiros) desenharLaser(g, L.entre(tiro.xa, tiro.x, alfa), L.entre(tiro.ya, tiro.y, alfa), tiro.vx);
+      if (!(a.invulneravel > 0 && Math.floor(t * 14) % 2 === 0)) desenharOutraNave(g, a.nave, a.cor, x, L.Y_JOGADOR, t, a.vx || 0, 1);
+      if (a.escudo) desenharEscudoJogador(g, x, L.Y_JOGADOR, t);
+    }
     // o nome em cima, pequeno, para saber quem é quem
     g.save();
     g.font = `800 9px ${FONTE}`;
@@ -822,7 +870,8 @@ function desenharColegas(g, p, t, alfa) {
 }
 
 // Cápsula de resgate: fica no chão onde a nave caiu; um colega passa por cima e traz o piloto de volta.
-function desenharResgates(g, p, t) {
+// `por3d`: a nave pequena girando é da camada 3D; aqui ficam o círculo, a cruz e os nomes.
+function desenharResgates(g, p, t, por3d) {
   for (const r of p.resgates) {
     const info = infoDoPiloto(p, r.id);
     const cor = corDaNave(info.cor).asa[0];
@@ -831,10 +880,12 @@ function desenharResgates(g, p, t) {
     g.globalCompositeOperation = 'lighter';
     brilhoRedondo(g, r.x, L.Y_JOGADOR, 30 + 8 * pulso, cor, 0.5);
     g.restore();
-    g.save();
-    g.globalAlpha = 0.55 + 0.25 * pulso;
-    desenharOutraNave(g, info.nave, info.cor, r.x, L.Y_JOGADOR, t, 0, 0.6);
-    g.restore();
+    if (!por3d) {
+      g.save();
+      g.globalAlpha = 0.55 + 0.25 * pulso;
+      desenharOutraNave(g, info.nave, info.cor, r.x, L.Y_JOGADOR, t, 0, 0.6);
+      g.restore();
+    }
     g.save();
     g.strokeStyle = cor;
     g.lineWidth = 2.5;
@@ -885,9 +936,9 @@ function desenharPlacarDoEsquadrao(g, p, vista) {
 /* ---------- partida inteira ---------- */
 
 // `alfa` (0 a 1): quanto do próximo passo já passou. O desenho fica entre o passo anterior e o atual (L.entre).
-// `por3d` (Teste 3D, etapas A e B do plano 3D): o cenário, os monstros, a nave do jogador, os tiros, as cápsulas, os
+// `por3d` (o visual 3D, plano 3D): o cenário, os monstros, os chefões, a nave do jogador, os tiros, as cápsulas, os
 // meteoros e o escudo são desenhados pela camada 3D, atrás deste canvas; aqui ficam os efeitos, o raio da sentinela,
-// o aviso dos meteoros, a teia na nave e o painel, por cima. `tremor`: o mesmo deslocamento da tela que a camada 3D
+// as linhas de aviso e os raios dos chefões, o aviso dos meteoros, a teia na nave e o painel, por cima. `tremor`: o mesmo deslocamento da tela que a camada 3D
 // usou neste quadro.
 export function desenharPartida(g, p, ef, t, vista = VISTA_PADRAO, alfa = 1, { por3d = false, tremor = null } = {}) {
   if (por3d) {
@@ -899,7 +950,7 @@ export function desenharPartida(g, p, ef, t, vista = VISTA_PADRAO, alfa = 1, { p
     pintarFundoDaOnda(g, t, vista, p.fase);
   }
 
-  const tr = tremor || deslocamentoDoTremor(ef);
+  const tr = tremor || { ...deslocamentoDoTremor(ef), ...aproximacaoDoChefe(p, ef) };
   g.save();
   if (vista.ex > 0.5) {
     // em tela larga, nada do jogo aparece fora do campo
@@ -908,9 +959,15 @@ export function desenharPartida(g, p, ef, t, vista = VISTA_PADRAO, alfa = 1, { p
     g.clip();
   }
   g.translate(tr.x, tr.y);
+  if (tr.zoom && tr.zoom !== 1) {
+    // a câmera chegando perto quando o chefão entra (a mesma conta da câmera 3D, espaco.js)
+    g.translate(L.LARGURA / 2, tr.zy);
+    g.scale(tr.zoom, tr.zoom);
+    g.translate(-L.LARGURA / 2, -tr.zy);
+  }
 
   const entre = (o) => [L.entre(o.xa, o.x, alfa), L.entre(o.ya, o.y, alfa)];
-  desenharChefe(g, p, t, alfa, vista, resolucao(), Q.halos);
+  desenharChefe(g, p, t, alfa, vista, resolucao(), Q.halos, por3d);
   if (por3d) desenharAvisos(g, p, t, alfa, vista);
   else desenharInimigos(g, p, t, alfa, vista);
   if (!por3d) for (const c of p.capsulas) desenharCapsula(g, c, ...entre(c), t);
@@ -919,8 +976,8 @@ export function desenharPartida(g, p, ef, t, vista = VISTA_PADRAO, alfa = 1, { p
     for (const s of p.disparos) desenharTiroInimigo(g, s, ...entre(s), t);
     for (const tiro of p.tiros) desenharLaser(g, ...entre(tiro), tiro.vx);
   }
-  if (p.resgates && p.resgates.length) desenharResgates(g, p, t);
-  if (p.aliados && p.aliados.length) desenharColegas(g, p, t, alfa);
+  if (p.resgates && p.resgates.length) desenharResgates(g, p, t, por3d);
+  if (p.aliados && p.aliados.length) desenharColegas(g, p, t, alfa, por3d);
 
   // nave do jogador (pisca quando está invulnerável; no esquadrão, caída, fica só a cápsula de resgate)
   const jx = L.entre(p.jxAntes, p.jx, alfa);

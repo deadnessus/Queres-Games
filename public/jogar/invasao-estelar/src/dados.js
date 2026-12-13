@@ -30,6 +30,46 @@ export const DIFICULDADE = {
   velDisparoPorDegrau: 0.06, // +6% na velocidade dos tiros por degrau
 };
 
+// Ameaça (issue #37, pedido do dono em 13/12/2026): a dificuldade se adapta ao piloto, mas só para cima. No fim de
+// cada onda, a partir da 3ª, o jogo avalia como o piloto foi; cada onda perfeita sobe a ameaça em 1 (até 10), e ela
+// nunca desce. Onda perfeita (motor.js, ondaPerfeita): sem levar tiro, rápida (sobrou energiaMinima da energia) e
+// com boa pontaria (acertou pontariaMinima dos lasers, ou chegou ao combo máximo); no chefão, derrotá-lo sem perder
+// nave. Meteoros e bônus não contam. Cada nível deixa os alienígenas mais agressivos e dá +10% de pontos; o tempo de
+// aviso de cada ataque não muda. Só no modo normal com 1 piloto (o jogo, o desafio do dia e o desafio por código):
+// o Recruta continua calmo, e o esquadrão e o duelo ficam como estão.
+export const AMEACA = {
+  max: 10,
+  ondasDeAquecimento: 2, // as 2 primeiras ondas da partida não contam
+  energiaMinima: 0.6, // onda rápida: sobrou pelo menos 60% da energia
+  pontariaMinima: 0.5, // boa pontaria: acertou pelo menos metade dos lasers (ou chegou ao combo máximo)
+  pontosPorNivel: 0.1, // +10% de pontos por nível (nível 10 = pontos ×2; o servidor usa este número)
+  chancePorNivel: 0.06, // +6% de ataques
+  velDisparoPorNivel: 0.03, // tiros 3% mais rápidos
+  miraPorNivel: 0.03, // tiros mirando um pouco melhor
+  velPorNivel: 0.02, // movimento 2% mais rápido
+  niveisPorDisparoExtra: 3, // +1 tiro inimigo na tela a cada 3 níveis
+  vidaDoChefePorNivel: 0.05, // o chefão aguenta 5% mais
+  pressaDoChefePorNivel: 0.03, // e ataca 3% mais vezes
+};
+
+// Multiplicador dos pontos para um nível de ameaça (1 no nível 0).
+export const multDaAmeaca = (nivel) => 1 + AMEACA.pontosPorNivel * nivel;
+
+// A onda com a ameaça aplicada (no nível 0, a mesma onda).
+export function ondaComAmeaca(o, nivel) {
+  if (!nivel) return o;
+  const A = AMEACA;
+  return {
+    ...o,
+    ameaca: nivel,
+    vel: o.vel * (1 + A.velPorNivel * nivel),
+    chance: o.chance * (1 + A.chancePorNivel * nivel),
+    maxDisparos: o.maxDisparos + Math.floor(nivel / A.niveisPorDisparoExtra),
+    mira: Math.min(1, o.mira + A.miraPorNivel * nivel),
+    velDisparo: o.velDisparo * (1 + A.velDisparoPorNivel * nivel),
+  };
+}
+
 // Modos de jogo. O Recruta é mais calmo e não entra no ranking.
 //   fundoMergulho: até onde o inimigo desce no padrão Mergulho (no Recruta ele para antes de chegar na nave)
 export const MODOS = {
@@ -92,10 +132,11 @@ export const ESPECIAIS = { 4: 'meteoros', 6: 'bonus', 8: 'chefe' };
 //   rainha: muda de lado, solta teias em leque e ovos que viram aranhas pequenas.
 //   olho: pisca (fechado, os tiros batem e voltam), varre a tela com um raio avisado e solta tiros guiados.
 export const CHEFES = [
-  { id: 'nave-mae', nome: 'Nave-mãe', cor: '#ff6a4c', canhoes: 4, vidaCanhao: 4, vidaNucleo: 12, ataque: 1.8, cacas: 9, raio: 3.5 },
-  { id: 'rainha', nome: 'Rainha Aranha', cor: '#b455ff', vida: 30, parada: 4.5, travessia: 1.6, ataque: 1.9, ovos: 7 },
-  { id: 'olho', nome: 'Olho Gigante', cor: '#c8f03c', vida: 36, aberto: 5, fechado: 1.2, varredura: 4.2, guiados: 3.6 },
+  { id: 'nave-mae', nome: 'Nave-mãe', cor: '#ff6a4c', cor2: '#ff2f6d', canhoes: 4, vidaCanhao: 4, vidaNucleo: 12, ataque: 1.8, cacas: 9, raio: 3.5 },
+  { id: 'rainha', nome: 'Rainha Aranha', cor: '#b455ff', cor2: '#ff3b3b', vida: 30, parada: 4.5, travessia: 1.6, ataque: 1.9, ovos: 7 },
+  { id: 'olho', nome: 'Olho Gigante', cor: '#c8f03c', cor2: '#ff6a2a', vida: 36, aberto: 5, fechado: 1.2, varredura: 4.2, guiados: 3.6 },
 ];
+// cor2: a cor do chefão na 2ª fase (Etapa C), quando fica furioso (chefes.js)
 export const MINIONS_MAX = 3; // inimigos pequenos que o chefão pode ter soltos ao mesmo tempo
 export const forcaDoChefe = (volta, modo = 'normal') => (1 + 0.25 * volta) * (modo === 'recruta' ? 0.7 : 1);
 // Pontos do chefão, em "naves" da onda: cada parte que cai (canhão) e o chefão derrotado.

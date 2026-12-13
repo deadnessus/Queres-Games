@@ -138,6 +138,8 @@ const SONS = {
   fugiram: () => tom('triangle', 784, 392, 0.4, 0.08),
   casco: () => tom('square', 2400, 1800, 0.04, 0.025), // tiro batendo no casco do chefão
   parte: () => { chiado(0.5, 900, 0.3); tom('sawtooth', 180, 60, 0.4, 0.1); },
+  ameaca: () => { tom('square', 392, 784, 0.16, 0.05); tom('square', 523, 1046, 0.18, 0.05, 0.12); tom('triangle', 784, 1568, 0.3, 0.06, 0.24); }, // onda perfeita: a ameaça sobe
+  rugido: () => { tom('sawtooth', 95, 42, 1.1, 0.15); tom('square', 150, 58, 0.9, 0.06, 0.06); chiado(1.0, 420, 0.2); }, // 2ª fase do chefão
   chefeCaiu: () => { chiado(1.2, 600, 0.35); tom('sawtooth', 160, 40, 1.2, 0.14); tom('sine', 90, 30, 1.4, 0.2, 0.1); },
   salto: () => { tom('sine', 120, 1600, 1.2, 0.12); chiado(1.3, 3000, 0.08, 'highpass'); },
 };

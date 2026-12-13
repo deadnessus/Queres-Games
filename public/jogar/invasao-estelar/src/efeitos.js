@@ -1,7 +1,9 @@
 // Efeitos visuais (só desenho): faíscas, pedaços de nave, ondas de choque, pontos subindo, tremor de tela e
 // rastro do motor. Ficam separados do motor da partida: o motor diz o que aconteceu (eventos), aqui se decide
 // como mostrar. Nada daqui muda a partida.
-import { TIPOS } from './naves.js?v=15';
+import { TIPOS } from './naves.js?v=17';
+import { RUGIDO } from './chefes.js?v=17';
+import { AMEACA } from './dados.js?v=17';
 
 const TAU = Math.PI * 2;
 const FONTE = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -29,7 +31,7 @@ export function novosEfeitos(rand = Math.random) {
   return {
     rand, particulas: [], pedacos: [], ondas: [], textos: [], bolas: [], fumaca: [],
     tremor: 0, clarao: 0, corClarao: '255,120,60', fator: 1, tremorMax: 1,
-    pedacos3d: false, // Teste 3D: os pedaços das naves (e do escudo da lâmina) são da camada 3D (não são desenhados aqui)
+    pedacos3d: false, // visual 3D: os pedaços das naves, dos chefões e do escudo da lâmina são da camada 3D (não são desenhados aqui)
   };
 }
 
@@ -203,18 +205,36 @@ export function reagir(ef, ev) {
     case 'parte_caiu':
       explosao(ef, ev.x, ev.y, '#ff6a4c', 22, 210);
       bola(ef, ev.x, ev.y, 46, 0.45);
-      quebrar(ef, ev.x, ev.y, '#57475f', 9, 1.1);
+      if (!ef.pedacos3d) quebrar(ef, ev.x, ev.y, '#57475f', 9, 1.1);
       tremer(ef, 0.2);
       return 0.06;
     case 'parte':
     case 'chefe_caiu':
       if (ev.pontos) texto(ef, ev.x, ev.y - 16, `+${ev.pontos}`, '#ffd45e', ev.tipo === 'chefe_caiu' ? 22 : 16, 1.3);
       return 0;
+    case 'ameaca': {
+      // onda perfeita: a ameaça sobe (issue #37). O texto fica acima da faixa da próxima onda.
+      const mult = (1 + AMEACA.pontosPorNivel * ev.nivel).toFixed(1).replace('.', ',');
+      ef.ondas.push({ x: ev.x, y: ev.y, t: 0, dur: 1.1, raio: 340, cor: '#ff5f6d' });
+      texto(ef, ev.x, 228, 'ONDA PERFEITA!', '#7dff9a', 17, 2.1);
+      texto(ef, ev.x, 250, `AMEAÇA ${ev.nivel} · PONTOS ×${mult}`, '#ff7a84', 13, 2.1);
+      return 0;
+    }
+    case 'chefe_fase2':
+      // 2ª fase: o chefão ruge (onda de choque vermelha, a tela treme e o aviso)
+      ef.ondas.push({ x: ev.x, y: ev.y, t: 0, dur: 0.9, raio: 320, cor: '#ff3b3b' });
+      ef.ondas.push({ x: ev.x, y: ev.y, t: 0, dur: 0.6, raio: 150, cor: '#ffd45e' });
+      faiscas(ef, ev.x, ev.y, '#ff6a4c', 18, 260);
+      tremer(ef, 0.5);
+      ef.clarao = 0.3;
+      ef.corClarao = '255,50,50';
+      texto(ef, ev.x, ev.y + 74, 'FÚRIA!', '#ff5a5a', 22, 1.6);
+      return 0;
     case 'chefe_derrotado':
       explosao(ef, ev.x, ev.y, '#ffd45e', 60, 340);
       bola(ef, ev.x, ev.y, 120, 0.9);
       fumaca(ef, ev.x, ev.y, 14, 60);
-      quebrar(ef, ev.x, ev.y, '#57475f', 22, 1.8);
+      if (!ef.pedacos3d) quebrar(ef, ev.x, ev.y, '#57475f', 22, 1.8);
       ef.ondas.push({ x: ev.x, y: ev.y, t: 0, dur: 1.1, raio: 420, cor: '#ffffff' });
       tremer(ef, 0.6);
       ef.clarao = 0.6;
@@ -321,6 +341,22 @@ export function deslocamentoDoTremor(ef) {
   if (ef.tremor <= 0) return { x: 0, y: 0 };
   const f = Math.min(1, ef.tremor / 0.45) * 7;
   return { x: (ef.rand() - 0.5) * f, y: (ef.rand() - 0.5) * f };
+}
+
+// Quando o chefão chega (e quando ruge, ao entrar na 2ª fase), a câmera chega um pouco mais perto: tudo cresce até
+// 6% em volta de um ponto entre o chefão e a nave (y = Y_APROXIMACAO), e depois volta. Nessas horas ele não ataca.
+// Só desenho (vale para o 2D e o 3D). Com "menos tremor", não. Devolve { zoom, zy }, para juntar ao tremor.
+export const Y_APROXIMACAO = 380;
+const suaveEntre = (a, b, x) => {
+  const k = Math.max(0, Math.min(1, (x - a) / (b - a)));
+  return k * k * (3 - 2 * k);
+};
+export function aproximacaoDoChefe(p, ef) {
+  const c = p.chefe;
+  if (!c || !c.vivo || ef.tremorMax <= 0) return { zoom: 1, zy: Y_APROXIMACAO };
+  let z = 0.06 * suaveEntre(0.1, 1.3, c.t) * (1 - suaveEntre(2.3, 3.3, c.t));
+  if (c.rugido > 0) z = Math.max(z, 0.045 * Math.sin(Math.PI * (1 - c.rugido / RUGIDO)));
+  return { zoom: 1 + z, zy: Y_APROXIMACAO };
 }
 
 // Imagens prontas (feitas uma vez só, no navegador): fogo, luz de cada cor e fumaça de cada tom.

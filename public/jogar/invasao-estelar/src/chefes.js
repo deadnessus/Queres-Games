@@ -1,26 +1,34 @@
 // Chefões: no fim de cada volta (ondas 8, 16, 24...), um dos três, em rodízio: Nave-mãe, Rainha Aranha e Olho
 // Gigante. Todo ataque avisa antes (brilho, linha ou a área do raio pintada). Sem tela nem canvas (testado com
 // node --test). Quem dá os pontos e tira as vidas é motor.js; aqui só se move, se ataca e se conta a vida.
-import * as L from './logica.js?v=15';
-import { CHEFES, MINIONS_MAX, PONTOS_CHEFE, forcaDoChefe } from './dados.js?v=15';
-import { novoTiro } from './tiros.js?v=15';
-import { novaNave } from './inimigos.js?v=15';
+// 2ª fase (Etapa C): com metade da vida (a Nave-mãe, quando o último canhão cai), o chefão ruge, muda de cor, fica
+// mais rápido e ganha um ataque novo, que também avisa antes: a rajada da Nave-mãe, as ferroadas da Rainha e as
+// lágrimas do Olho.
+import * as L from './logica.js?v=17';
+import { CHEFES, MINIONS_MAX, PONTOS_CHEFE, AMEACA, forcaDoChefe } from './dados.js?v=17';
+import { novoTiro } from './tiros.js?v=17';
+import { novaNave } from './inimigos.js?v=17';
 
 export const Y_CHEFE = 182; // altura onde o chefão fica depois de entrar (abaixo da barra de vida)
 const ENTRADA = 2.2; // segundos descendo do alto
 export const DURACAO_MORTE = 1.5; // segundos de explosões antes da próxima onda
+export const RUGIDO = 1.2; // segundos de rugido ao entrar na 2ª fase: ele não anda nem ataca (e os tiros valem)
 
 // Nave-mãe: 4 canhões pendurados embaixo do casco e o núcleo no meio (protegido enquanto houver canhão).
 export const CANHOES = [[-96, 18], [-52, 30], [52, 30], [96, 18]];
 // metade da largura e alturas do casco, a partir do centro: os canhões e o núcleo ficam abaixo dele, ao alcance dos tiros
 export const CASCO_NAVE_MAE = { larg: 128, cima: 46, baixo: 2 };
+// segundos de aviso de cada ataque (o desenho usa para saber quanto falta)
+export const AVISO_CHEFE = { canhao: 0.45, raio: 1.0, rajada: 0.7, teias: 0.6, ferroadas: 0.6, varredura: 1.0, guiados: 0.6, lagrimas: 0.6 };
 
 export function criarChefe(p) {
   const o = p.onda;
   const def = CHEFES[o.chefe];
   // no esquadrão (Etapa 4) o chefão aguenta mais: +50% de vida por piloto a mais
-  const forca = forcaDoChefe(o.volta, p.modo) * (p.pilotos > 1 ? 1 + 0.5 * (p.pilotos - 1) : 1);
-  const pressa = p.modo === 'recruta' ? 1.4 : Math.max(0.6, 1 - 0.08 * o.volta); // intervalo entre ataques
+  // com a ameaça (issue #37), aguenta mais e ataca mais vezes
+  const ameaca = o.ameaca || 0;
+  const forca = forcaDoChefe(o.volta, p.modo) * (p.pilotos > 1 ? 1 + 0.5 * (p.pilotos - 1) : 1) * (1 + AMEACA.vidaDoChefePorNivel * ameaca);
+  const pressa = (p.modo === 'recruta' ? 1.4 : Math.max(0.6, 1 - 0.08 * o.volta)) / (1 + AMEACA.pressaDoChefePorNivel * ameaca); // intervalo entre ataques
   const c = {
     indice: o.chefe,
     id: def.id,
@@ -42,7 +50,10 @@ export function criarChefe(p) {
     estadoT: def.parada || def.aberto || 0,
     origemX: L.LARGURA / 2,
     destinoX: L.LARGURA / 2,
+    duracao: def.travessia || 0, // segundos da travessia que está acontecendo (rainha)
     fechado: false,
+    fase2: false,
+    rugido: 0, // segundos que faltam do rugido
   };
   if (def.id === 'nave-mae') {
     for (const [dx, dy] of CANHOES) c.partes.push(novaParte('canhao', dx, dy, 17, Math.round(def.vidaCanhao * forca)));
@@ -97,12 +108,16 @@ export function danoNoChefe(p, parte) {
   parte.vida -= 1;
   parte.flash = 0.09;
   const r = { pontos: 0, derrotado: false, parteCaiu: false };
-  if (parte.vida > 0) return r;
+  if (parte.vida > 0) {
+    conferirFase2(p, c);
+    return r;
+  }
   parte.viva = false;
   if (parte.tipo === 'canhao') {
     r.parteCaiu = true;
     r.pontos += L.pontosPorNave(p.fase) * PONTOS_CHEFE.parte;
     p.eventos.push({ tipo: 'parte_caiu', x: c.x + parte.dx, y: c.y + parte.dy });
+    conferirFase2(p, c);
     return r;
   }
   // núcleo, corpo da rainha ou olho: o chefão caiu
@@ -121,6 +136,23 @@ export function danoNoChefe(p, parte) {
   return r;
 }
 
+// Chegou a hora da 2ª fase? A Nave-mãe entra nela quando perde o último canhão (o núcleo fica sem escudo); os
+// outros, com metade da vida. O ataque que estava avisando some: o rugido é o aviso de que tudo mudou.
+export function metadeDaVida(c) {
+  if (c.id === 'nave-mae') return !c.partes.some((pt) => pt.tipo === 'canhao' && pt.viva);
+  return vidaDoChefe(c) <= 0.5;
+}
+
+function conferirFase2(p, c) {
+  if (c.fase2 || !c.vivo || !metadeDaVida(c)) return;
+  c.fase2 = true;
+  c.rugido = RUGIDO;
+  c.ataque = null;
+  c.chocando = 0;
+  c.proximo = 0.6 * c.pressa; // depois do rugido, ataca logo
+  p.eventos.push({ tipo: 'chefe_fase2', x: c.x, y: c.y, chefe: c.indice });
+}
+
 /* ---------- movimento ---------- */
 
 const suave = (k) => k * k * (3 - 2 * k);
@@ -136,7 +168,9 @@ function mover(p, c, de) {
   }
   if (def.id === 'nave-mae') {
     // balança devagar; para enquanto o núcleo mira o raio
-    if (!(c.ataque && c.ataque.tipo === 'raio')) c.x += (L.LARGURA / 2 + Math.sin(c.t * 0.45) * 36 - c.x) * Math.min(1, de * 3);
+    // na 2ª fase balança mais longe e mais depressa
+    const [vel, amp] = c.fase2 ? [0.7, 56] : [0.45, 36];
+    if (!(c.ataque && c.ataque.tipo === 'raio')) c.x += (L.LARGURA / 2 + Math.sin(c.t * vel) * amp - c.x) * Math.min(1, de * 3);
   } else if (def.id === 'rainha') {
     if (c.t < ENTRADA) return;
     c.estadoT -= de;
@@ -146,26 +180,28 @@ function mover(p, c, de) {
       p.eventos.push({ tipo: 'aviso', x: c.x, y: c.y, tiro: 'teia' });
     } else if (c.estado === 'agachada' && c.estadoT <= 0) {
       c.estado = 'atravessando';
-      c.estadoT = def.travessia;
+      c.duracao = def.travessia * (c.fase2 ? 0.8 : 1); // na 2ª fase atravessa mais depressa
+      c.estadoT = c.duracao;
       c.origemX = c.x;
       c.lado = -c.lado;
       c.destinoX = L.LARGURA / 2 + c.lado * 92;
     } else if (c.estado === 'atravessando') {
-      const k = 1 - Math.max(0, c.estadoT) / def.travessia;
+      const k = 1 - Math.max(0, c.estadoT) / c.duracao;
       c.x = c.origemX + (c.destinoX - c.origemX) * suave(k);
       if (c.estadoT <= 0) {
         c.estado = 'parada';
-        c.estadoT = def.parada;
+        c.estadoT = def.parada * (c.fase2 ? 0.7 : 1); // e fica menos tempo parada
       }
     }
   } else {
     // olho: passeia devagar e pisca (fechado, os tiros batem e voltam)
-    c.x += (L.LARGURA / 2 + Math.sin(c.t * 0.4) * 70 - c.x) * Math.min(1, de * 2);
+    const [vel, amp] = c.fase2 ? [0.6, 90] : [0.4, 70];
+    c.x += (L.LARGURA / 2 + Math.sin(c.t * vel) * amp - c.x) * Math.min(1, de * 2);
     if (c.t < ENTRADA) return;
     c.estadoT -= de;
     if (c.estadoT <= 0) {
       c.fechado = !c.fechado;
-      c.estadoT = c.fechado ? def.fechado : def.aberto;
+      c.estadoT = c.fechado ? def.fechado * (c.fase2 ? 0.75 : 1) : def.aberto * (c.fase2 ? 0.8 : 1);
       if (c.fechado) c.ataque = null;
     }
   }
@@ -206,24 +242,33 @@ function escolherAtaque(p, c) {
     const canhoes = vivos.filter((pt) => pt.tipo === 'canhao');
     if (canhoes.length) {
       const pt = canhoes[Math.floor(p.rand() * canhoes.length)];
-      return { tipo: 'canhao', parte: c.partes.indexOf(pt), fase: 'aviso', t: 0.45, espera: def.ataque };
+      return { tipo: 'canhao', parte: c.partes.indexOf(pt), fase: 'aviso', t: AVISO_CHEFE.canhao, espera: def.ataque };
     }
-    return { tipo: 'raio', fase: 'aviso', t: 1.0, x: c.x, espera: def.raio };
+    // 2ª fase: o raio ou a rajada (o núcleo acende antes e solta um leque de 5 tiros)
+    if (c.fase2 && p.rand() < 0.5) return { tipo: 'rajada', fase: 'aviso', t: AVISO_CHEFE.rajada, espera: def.raio * 0.9 };
+    return { tipo: 'raio', fase: 'aviso', t: AVISO_CHEFE.raio, x: c.x, espera: def.raio };
   }
   if (def.id === 'rainha') {
     if (c.estado !== 'parada') return null;
-    return { tipo: 'teias', fase: 'aviso', t: 0.6, espera: def.ataque };
+    // 2ª fase: metade das vezes, em vez das teias, as ferroadas (o abdômen levanta e brilha antes)
+    if (c.fase2 && p.rand() < 0.5) return { tipo: 'ferroadas', fase: 'aviso', t: AVISO_CHEFE.ferroadas, espera: def.ataque };
+    return { tipo: 'teias', fase: 'aviso', t: AVISO_CHEFE.teias, espera: def.ataque };
   }
   if (c.fechado) return null;
-  // olho: raio que varre uma fatia avisada, ou tiros guiados
-  if (p.rand() < 0.5) {
+  // olho: raio que varre uma fatia avisada, ou tiros guiados; na 2ª fase, também as lágrimas (a íris treme antes)
+  const sorte = p.rand();
+  if (c.fase2 && sorte >= 0.7) return { tipo: 'lagrimas', fase: 'aviso', t: AVISO_CHEFE.lagrimas, espera: def.guiados };
+  if (sorte < (c.fase2 ? 0.4 : 0.5)) {
     const centro = Math.atan2(L.Y_JOGADOR - c.y, L.alvoX(p) - c.x);
     const dir = p.rand() < 0.5 ? -1 : 1;
     const meia = 0.2; // meia abertura da fatia (rad): na altura da nave dá uns 85 px para cada lado
-    return { tipo: 'varredura', fase: 'aviso', t: 1.0, de: centro - dir * meia, ate: centro + dir * meia, ang: centro - dir * meia, espera: def.varredura };
+    return { tipo: 'varredura', fase: 'aviso', t: AVISO_CHEFE.varredura, de: centro - dir * meia, ate: centro + dir * meia, ang: centro - dir * meia, espera: def.varredura };
   }
-  return { tipo: 'guiados', fase: 'aviso', t: 0.6, espera: def.guiados };
+  return { tipo: 'guiados', fase: 'aviso', t: AVISO_CHEFE.guiados, espera: def.guiados };
 }
+
+// nome do tiro que vai no aviso de cada ataque (para o som e para os outros celulares do esquadrão)
+const TIRO_DO_AVISO = { teias: 'teia', guiados: 'guiado', rajada: 'leque', ferroadas: 'ferrao', lagrimas: 'estilhaco' };
 
 function executar(p, c) {
   const a = c.ataque;
@@ -242,9 +287,11 @@ function executar(p, c) {
     c.ataque = { tipo: 'raio', fase: 'ativo', t: 0.5, x: a.x };
     p.eventos.push({ tipo: 'raio', x: a.x, y: c.y + 30 });
   } else if (a.tipo === 'teias') {
-    if (cabeTiro(p, 3)) {
+    // na 2ª fase, 5 teias em vez de 3 (abertas mais longe)
+    const leque = c.fase2 ? [-120, -60, 0, 60, 120] : [-60, 0, 60];
+    if (cabeTiro(p, leque.length)) {
       const mira = L.clamp((L.alvoX(p) - c.x) * 0.35, -70, 70);
-      for (const dx of [-60, 0, 60]) p.disparos.push(novoTiro('teia', c.x, c.y + 34, mira + dx, o.velDisparo * L.VEL_TEIA));
+      for (const dx of leque) p.disparos.push(novoTiro('teia', c.x, c.y + 34, mira + dx, o.velDisparo * L.VEL_TEIA));
       p.eventos.push({ tipo: 'disparo', x: c.x, y: c.y + 34, tiro: 'teia' });
     }
     c.ataque = null;
@@ -255,6 +302,39 @@ function executar(p, c) {
     if (cabeTiro(p, 3)) {
       for (const vx of [-45, 0, 45]) p.disparos.push(novoTiro('guiado', c.x + vx * 0.3, c.y + 40, vx, L.VEL_GUIADO * o.acel));
       p.eventos.push({ tipo: 'disparo', x: c.x, y: c.y + 40, tiro: 'guiado' });
+    }
+    c.ataque = null;
+  } else if (a.tipo === 'rajada') {
+    // leque de 5 tiros saindo do núcleo, um pouco virado para a nave: dá para passar entre eles
+    if (cabeTiro(p, 5)) {
+      const y = c.y + 34;
+      const mira = L.clamp((L.alvoX(p) - c.x) * 0.3 * Math.max(0.5, o.mira), -60, 60);
+      for (let k = -2; k <= 2; k++) p.disparos.push(novoTiro('reto', c.x, y, mira + k * 65, o.velDisparo));
+      p.eventos.push({ tipo: 'disparo', x: c.x, y, tiro: 'leque' });
+    }
+    c.ataque = null;
+  } else if (a.tipo === 'ferroadas') {
+    // 3 ferrões rápidos do ferrão: um onde a nave está e um de cada lado (é preciso fugir para longe)
+    if (cabeTiro(p, 3)) {
+      const y = c.y + 30;
+      const vy = o.velDisparo * 1.15;
+      const tempo = (L.Y_JOGADOR - y) / vy;
+      const alvo = L.alvoX(p);
+      for (const dx of [-44, 0, 44]) {
+        const vx = L.clamp(((alvo + dx - c.x) / tempo) * Math.max(0.5, o.mira), -150, 150);
+        p.disparos.push(novoTiro('ferrao', c.x, y, vx, vy));
+      }
+      p.eventos.push({ tipo: 'disparo', x: c.x, y, tiro: 'ferrao' });
+    }
+    c.ataque = null;
+  } else if (a.tipo === 'lagrimas') {
+    // 4 lágrimas de fogo que caem abrindo para os lados
+    if (cabeTiro(p, 4)) {
+      const y = c.y + 40;
+      for (const [dx, vx] of [[-36, -40], [-12, -14], [12, 14], [36, 40]]) {
+        p.disparos.push(novoTiro('estilhaco', c.x + dx, y, vx, o.velDisparo * 0.9));
+      }
+      p.eventos.push({ tipo: 'disparo', x: c.x, y, tiro: 'estilhaco' });
     }
     c.ataque = null;
   } else {
@@ -281,6 +361,10 @@ export function atualizarChefe(p, de) {
     return false;
   }
   c.t += de;
+  if (c.rugido > 0) {
+    c.rugido = Math.max(0, c.rugido - de); // rugindo: fica no lugar, sem atacar nem soltar filhotes
+    return false;
+  }
   mover(p, c, de);
   if (c.t < ENTRADA) return false;
   const def = CHEFES[c.indice];
@@ -297,7 +381,7 @@ export function atualizarChefe(p, de) {
       if (c.chocando <= 0) {
         c.chocando = 0;
         soltarMinions(p, c, def.id === 'rainha' ? 5 : 0);
-        c.proximoMinion = (def.cacas || def.ovos) * c.pressa;
+        c.proximoMinion = (def.cacas || def.ovos) * c.pressa * (c.fase2 ? 0.75 : 1); // na 2ª fase, mais filhotes
       }
     }
   }
@@ -310,7 +394,7 @@ export function atualizarChefe(p, de) {
       c.ataque = escolherAtaque(p, c);
       if (c.ataque) {
         c.proximo = c.ataque.espera * c.pressa * (0.85 + p.rand() * 0.3);
-        p.eventos.push({ tipo: 'aviso', x: c.x, y: c.y, tiro: c.ataque.tipo === 'teias' ? 'teia' : c.ataque.tipo === 'guiados' ? 'guiado' : 'raio' });
+        p.eventos.push({ tipo: 'aviso', x: c.x, y: c.y, tiro: TIRO_DO_AVISO[c.ataque.tipo] || 'raio' });
       } else {
         c.proximo = 0.3;
       }

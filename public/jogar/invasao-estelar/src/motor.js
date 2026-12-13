@@ -1,23 +1,20 @@
 // Motor da partida: estado e atualização a cada passo. Não desenha nada (quem desenha é desenho.js).
 // Repetível: com a mesma semente e as mesmas entradas (esquerda/direita a cada passo), a partida sai igual.
 // Cada passo guarda também as posições de antes (jxAntes, xa, ya), só para o desenho ficar entre dois passos.
-import * as L from './logica.js?v=15';
-import { INIMIGOS, COMBO, NAVES_JOGADOR, CAPSULAS, SEQUENCIA_INIMIGOS, ondaDaFase, navesDaOnda, indiceComInimigos } from './dados.js?v=15';
-import { novaNave, raioDaNave, vivosFrac, posicionarNaves, decidirAtaques, atualizarAtaques, soltarFilhotes } from './inimigos.js?v=15';
-import { moverTiros, tiroNaNave } from './tiros.js?v=15';
-import { talvezSoltarCapsula, soltarCapsula, sortearCapsula, moverCapsulas, aplicarCapsula, atualizarPoderes } from './capsulas.js?v=15';
-import { comecarMeteoros, atualizarMeteoros } from './especiais.js?v=15';
-import { criarChefe, atualizarChefe, laserNoChefe, danoNoChefe } from './chefes.js?v=15';
+import * as L from './logica.js?v=17';
+import { INIMIGOS, COMBO, NAVES_JOGADOR, CAPSULAS, AMEACA, ondaDaFase, ondaComAmeaca, multDaAmeaca } from './dados.js?v=17';
+import { novaNave, raioDaNave, vivosFrac, posicionarNaves, decidirAtaques, atualizarAtaques, soltarFilhotes } from './inimigos.js?v=17';
+import { moverTiros, tiroNaNave } from './tiros.js?v=17';
+import { talvezSoltarCapsula, soltarCapsula, sortearCapsula, moverCapsulas, aplicarCapsula, atualizarPoderes } from './capsulas.js?v=17';
+import { comecarMeteoros, atualizarMeteoros } from './especiais.js?v=17';
+import { criarChefe, atualizarChefe, laserNoChefe, danoNoChefe } from './chefes.js?v=17';
 
 // `semente`: número do sorteio (sem ela, uma nova é sorteada). `rand`: troca o sorteio inteiro (usado nos testes).
 // `modo`: 'normal' ou 'recruta' (mais calmo, sem ranking). `nave`: a do hangar (cada uma com um traço leve).
 // `rotulo`: só para o painel (ex.: 'DESAFIO', 'TREINO').
 // Esquadrão (Etapa 4): `pilotos` (2 a 4) deixa as ondas maiores; `idPiloto` é o número de quem roda as ondas na sala.
 // Os colegas ficam em `p.aliados` (esquadrao.js). Com 1 piloto, nada disso muda a partida.
-// `tipos`: só esses monstros, um tipo por onda em rodízio, e só ondas normais (o Teste 3D da etapa A, issue #31).
-// `semChefe`: o jogo de sempre, mas a onda do chefão vira uma onda normal (o Teste 3D da etapa B, issue #32: os
-// chefões em 3D ficam para a etapa C).
-export function novaPartida({ semente, rand, modo = 'normal', nave = 'padrao', rotulo = '', pilotos = 1, idPiloto = 0, tipos = null, semChefe = false } = {}) {
+export function novaPartida({ semente, rand, modo = 'normal', nave = 'padrao', rotulo = '', pilotos = 1, idPiloto = 0 } = {}) {
   const s = semente ?? L.sementeAleatoria();
   const idNave = NAVES_JOGADOR[nave] ? nave : 'padrao';
   const p = {
@@ -59,6 +56,8 @@ export function novaPartida({ semente, rand, modo = 'normal', nave = 'padrao', r
     proximoMeteoro: 0,
     presente: 0,
     chefe: null, // o chefão da onda (chefes.js), só nas ondas de chefão
+    ameaca: 0, // nível de ameaça (issue #37): só sobe, com as ondas perfeitas; deixa tudo mais difícil e dá mais pontos
+    desempenho: null, // como o piloto está indo na onda (novoDesempenho), para a ameaça
     combo: { mult: 1, desde: COMBO.janela + 1 }, // `desde`: segundos desde o último inimigo derrubado
     // arma: 'duplo' | 'leque' | null (por armaT segundos); escudo aguenta 1 tiro; lento = câmera lenta; teia = nave lenta
     poderes: { arma: null, armaT: 0, escudo: false, lento: 0, teia: 0 },
@@ -86,20 +85,49 @@ export function novaPartida({ semente, rand, modo = 'normal', nave = 'padrao', r
     resgates: [], // cápsulas de resgate no chão: { id do piloto, x }
     porPiloto: pilotos > 1 ? {} : null, // pontos de cada piloto (os inimigos que cada um derrubou)
     quem: idPiloto, // quem atirou o laser que está sendo conferido agora
-    tipos, // Teste 3D: só esses tipos de monstro (null = todos)
-    semChefe, // Teste 3D: a onda do chefão vira uma onda normal
   };
   if (p.traco.escudo) p.poderes.escudo = true; // a Guardiã começa com escudo
+  novoDesempenho(p);
   comecarFase(p);
   return p;
 }
+
+// A ameaça só vale no modo normal com 1 piloto: o Recruta continua calmo, e o esquadrão fica como está.
+export const ameacaLigada = (p) => p.modo === 'normal' && p.pilotos === 1;
+
+// Começo de uma onda nova (não quando ela recomeça porque a energia acabou): zera o que a ameaça confere.
+function novoDesempenho(p) {
+  p.desempenho = { atingido: false, perdeu: false, tiros: p.stats.tiros, acertos: p.stats.acertos, combo: 1 };
+}
+
+// A onda que acabou foi perfeita? Sem levar tiro (nem no escudo), rápida e com boa pontaria (ou o combo máximo).
+// No chefão, basta derrotá-lo sem perder nave. Meteoros e bônus não contam.
+export function ondaPerfeita(p) {
+  const d = p.desempenho;
+  if (p.onda.especie === 'chefe') return !d.perdeu;
+  if (p.onda.especie !== 'normal') return false;
+  const tiros = p.stats.tiros - d.tiros;
+  const pontaria = tiros > 0 ? (p.stats.acertos - d.acertos) / tiros : 0;
+  return !d.atingido && p.energia >= AMEACA.energiaMinima * p.energiaMax
+    && (pontaria >= AMEACA.pontariaMinima || d.combo >= COMBO.maximo);
+}
+
+// Fim de uma onda: se foi perfeita, a ameaça sobe 1 (vale a partir da próxima onda). Nunca desce.
+function avaliarOnda(p) {
+  if (!ameacaLigada(p) || p.fase <= AMEACA.ondasDeAquecimento || p.ameaca >= AMEACA.max) return;
+  if (!ondaPerfeita(p)) return;
+  p.ameaca++;
+  p.eventos.push({ tipo: 'ameaca', x: L.LARGURA / 2, y: 300, nivel: p.ameaca });
+}
+
+// Pontos com o multiplicador da ameaça (inteiros: os pontos de base já são múltiplos de 10).
+const comAmeaca = (p, pontos) => Math.round(pontos * multDaAmeaca(p.ameaca));
 
 // `mudancas`: troca números da descrição da onda (usado nos testes para montar uma situação).
 function comecarFase(p, mudancas = null) {
   let o = { ...ondaDaFase(p.fase, p.modo), ...mudancas };
   if (mudancas && mudancas.tipo !== undefined && mudancas.vel === undefined) o.vel = o.acel * INIMIGOS[o.tipo].rapidez;
-  if (p.tipos && !mudancas) o = ondaSoComTipos(p, o);
-  else if (p.semChefe && !mudancas && o.especie === 'chefe') o = ondaNoLugarDoChefe(p, o);
+  o = ondaComAmeaca(o, p.ameaca);
   if (p.pilotos > 1) {
     // esquadrão: mais inimigos (e mais tiros na tela) para cada piloto a mais
     o.naves = Math.min(16, Math.round(o.naves * (1 + 0.25 * (p.pilotos - 1))));
@@ -131,27 +159,6 @@ function comecarFase(p, mudancas = null) {
   posicionarNaves(p, 0);
 }
 
-// Teste 3D: chuva de meteoros, onda bônus e chefão viram a onda normal de antes; o monstro é o da vez na lista.
-function ondaSoComTipos(p, o) {
-  const base = o.especie === 'normal' ? o : { ...ondaDaFase(p.fase - 1, p.modo), fase: p.fase, posicao: o.posicao };
-  const tipo = p.tipos[(p.fase - 1) % p.tipos.length];
-  return {
-    ...base, tipo, especie: 'normal', chefe: null, atira: true, pontosMult: 1,
-    naves: navesDaOnda(p.fase, tipo), vel: base.acel * INIMIGOS[tipo].rapidez,
-  };
-}
-
-// Teste 3D (etapa B): a onda do chefão vira uma onda normal, com os números da onda de antes. O monstro é o da
-// sequência 3 lugares à frente (na 1ª volta, o Olho), para não repetir o da onda seguinte.
-function ondaNoLugarDoChefe(p, o) {
-  const base = ondaDaFase(p.fase - 1, p.modo);
-  const tipo = SEQUENCIA_INIMIGOS[(indiceComInimigos(p.fase) + 3) % SEQUENCIA_INIMIGOS.length];
-  return {
-    ...base, fase: p.fase, posicao: o.posicao, tipo, especie: 'normal', chefe: null, atira: true, pontosMult: 1,
-    naves: navesDaOnda(p.fase - 1, tipo), vel: base.acel * INIMIGOS[tipo].rapidez,
-  };
-}
-
 // Recomeça a onda atual trocando números da descrição dela (testes e treinos).
 export function comecarOndaCom(p, mudancas) {
   comecarFase(p, mudancas);
@@ -165,6 +172,11 @@ function guardarPosicoes(p) {
       o.xa = o.x;
       o.ya = o.y;
     }
+  }
+  if (p.chefe) {
+    // sem isto o chefão era desenhado entre o lugar onde nasceu e o atual, e tremia para os lados em telas de 120 Hz
+    p.chefe.xa = p.chefe.x;
+    p.chefe.ya = p.chefe.y;
   }
   for (const a of p.aliados) {
     a.xa = a.x;
@@ -206,7 +218,8 @@ function abater(p, nave) {
   c.mult = c.desde <= COMBO.janela ? Math.min(COMBO.maximo, c.mult + 1) : 1;
   c.desde = 0;
   p.stats.maiorCombo = Math.max(p.stats.maiorCombo, c.mult);
-  const pontos = L.pontosPorNave(p.fase) * c.mult * p.onda.pontosMult;
+  p.desempenho.combo = Math.max(p.desempenho.combo, c.mult);
+  const pontos = comAmeaca(p, L.pontosPorNave(p.fase) * c.mult * p.onda.pontosMult);
   ganharPontos(p, pontos, true);
   const grande = INIMIGOS[nave.tipo].vida > 1;
   p.eventos.push({ tipo: 'explosao', x: nave.x, y: nave.y, nave: nave.tipo, pontos, mult: c.mult, grande, filhote: nave.filhote });
@@ -238,6 +251,7 @@ function acertar(p, nave) {
 export function perderVida(p, motivo) {
   if (p.estado !== 'jogando' || p.caido) return;
   if (motivo !== 'energia' && p.invulneravel > 0) return;
+  p.desempenho.atingido = true;
   if (motivo !== 'energia' && p.poderes.escudo) {
     p.poderes.escudo = false;
     p.invulneravel = 0.8;
@@ -245,6 +259,7 @@ export function perderVida(p, motivo) {
     return;
   }
   zerarCombo(p); // levar um tiro zera o combo
+  p.desempenho.perdeu = true;
   if (!p.stats.primeiraPerda) p.stats.primeiraPerda = p.fase;
   p.danoNaChuva = true;
   p.vidas--;
@@ -311,10 +326,12 @@ function esquadrao(p) {
 }
 
 function proximaFase(p, comBonusDeEnergia) {
-  if (comBonusDeEnergia) ganharPontos(p, L.bonusDeFase(p.fase, p.energia));
+  if (comBonusDeEnergia) ganharPontos(p, comAmeaca(p, L.bonusDeFase(p.fase, p.energia)));
   if (p.onda.especie === 'meteoros' && !p.danoNaChuva) p.stats.chuvasSemDano++;
   p.eventos.push({ tipo: 'fase', x: L.LARGURA / 2, y: 300, especie: p.onda.especie });
+  avaliarOnda(p);
   p.fase++;
+  novoDesempenho(p);
   comecarFase(p);
   // começo de uma volta nova: salto no hiperespaço (só desenho e som)
   if (p.onda.posicao === 1) p.eventos.push({ tipo: 'salto', x: L.LARGURA / 2, y: 300 });
@@ -365,6 +382,7 @@ function laserAnda(p, t, d, vel) {
       p.eventos.push({ tipo: 'casco', x: t.x, y: t.y });
     } else {
       const r = danoNoChefe(p, noChefe.parte);
+      r.pontos = comAmeaca(p, r.pontos);
       if (r.pontos) ganharPontos(p, r.pontos, true);
       if (r.derrotado) {
         p.stats.chefes++;
@@ -527,7 +545,7 @@ export function atualizar(p, dt, dirEntrada) {
 function atualizarChuva(p, d, de) {
   const r = atualizarMeteoros(p, de);
   if (r.passaram) {
-    ganharPontos(p, r.passaram * L.pontosMeteoro(p.fase));
+    ganharPontos(p, comAmeaca(p, r.passaram * L.pontosMeteoro(p.fase)));
     p.stats.meteoros += r.passaram;
   }
   if (r.atingiu) {

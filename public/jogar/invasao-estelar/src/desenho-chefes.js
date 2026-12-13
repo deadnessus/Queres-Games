@@ -1,11 +1,17 @@
 // Desenho dos chefões (canvas): Nave-mãe, Rainha Aranha e Olho Gigante, os avisos dos ataques deles e a barra de
 // vida. A lógica fica em chefes.js; aqui só se desenha.
-import * as L from './logica.js?v=15';
-import { CHEFES } from './dados.js?v=15';
-import { CASCO_NAVE_MAE, DURACAO_MORTE, vidaDoChefe } from './chefes.js?v=15';
+import * as L from './logica.js?v=17';
+import { CHEFES } from './dados.js?v=17';
+import { CASCO_NAVE_MAE, DURACAO_MORTE, RUGIDO, vidaDoChefe } from './chefes.js?v=17';
 
 const TAU = Math.PI * 2;
 const FONTE = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+
+// A cor do chefão: na 2ª fase (furioso) ela muda (dados.js, cor2).
+export function corDoChefe(c) {
+  const def = CHEFES[c.indice] || CHEFES[0];
+  return c.fase2 ? def.cor2 : def.cor;
+}
 
 function rgba(hex, a) {
   const n = parseInt(hex.slice(1), 16);
@@ -138,13 +144,100 @@ function raioVertical(g, x, yTopo, t, vista, halos) {
   g.restore();
 }
 
+// As linhas de aviso e os raios, por cima de tudo (no 3D, o corpo do chefão é da camada 3D e isto fica por cima).
+function desenharAvisosDoChefe(g, p, c, x, y, t, halos, vista) {
+  const a = c.ataque;
+  if (!a) return;
+  if (a.tipo === 'raio') {
+    if (a.fase === 'aviso') linhaDeAviso(g, a.x, y + 34, 1 - a.t / 1.0, t);
+    else raioVertical(g, a.x, y + 28, t, vista, halos);
+  } else if (a.tipo === 'varredura') {
+    // a fatia que o raio vai varrer fica pintada antes (começa na borda do olho)
+    const longe = 900;
+    const borda = 40;
+    if (a.fase === 'aviso') {
+      const forte = Math.floor(t * 12) % 2 === 0;
+      g.save();
+      g.fillStyle = `rgba(255,50,50,${forte ? 0.22 : 0.12})`;
+      g.strokeStyle = 'rgba(255,80,80,.7)';
+      g.lineWidth = 2;
+      g.setLineDash([8, 6]);
+      g.beginPath();
+      g.moveTo(x + Math.cos(a.de) * borda, y + Math.sin(a.de) * borda);
+      g.lineTo(x + Math.cos(a.de) * longe, y + Math.sin(a.de) * longe);
+      g.lineTo(x + Math.cos(a.ate) * longe, y + Math.sin(a.ate) * longe);
+      g.lineTo(x + Math.cos(a.ate) * borda, y + Math.sin(a.ate) * borda);
+      g.closePath();
+      g.fill();
+      g.stroke();
+      g.restore();
+    } else {
+      const x0 = x + Math.cos(a.ang) * borda;
+      const y0 = y + Math.sin(a.ang) * borda;
+      const fx = x + Math.cos(a.ang) * longe;
+      const fy = y + Math.sin(a.ang) * longe;
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      g.lineCap = 'round';
+      if (halos) {
+        g.strokeStyle = 'rgba(255,60,60,.45)';
+        g.lineWidth = 30;
+        g.beginPath(); g.moveTo(x0, y0); g.lineTo(fx, fy); g.stroke();
+      }
+      g.strokeStyle = 'rgba(255,130,120,.95)';
+      g.lineWidth = 12;
+      g.beginPath(); g.moveTo(x0, y0); g.lineTo(fx, fy); g.stroke();
+      g.strokeStyle = '#fff4f0';
+      g.lineWidth = 4;
+      g.beginPath(); g.moveTo(x0, y0); g.lineTo(fx, fy); g.stroke();
+      g.restore();
+    }
+  } else if (a.tipo === 'rajada' && a.fase === 'aviso') {
+    // 2ª fase da nave-mãe: as 5 direções do leque piscam antes (viradas para onde a nave está agora)
+    const o = p.onda || {};
+    const vy = o.velDisparo || 240;
+    const mira = L.clamp((p.jx - x) * 0.3 * Math.max(0.5, o.mira ?? 1), -60, 60);
+    const k = 1 - a.t / 0.7;
+    const forte = Math.floor(t * (10 + 14 * k)) % 2 === 0;
+    g.save();
+    g.strokeStyle = corDoChefe(c);
+    g.globalAlpha = forte ? 0.95 : 0.45;
+    g.lineWidth = 2.5;
+    g.setLineDash([8, 6]);
+    for (let i = -2; i <= 2; i++) {
+      const vx = mira + i * 65;
+      const n = Math.hypot(vx, vy);
+      const comp = 50 + 90 * k;
+      g.beginPath();
+      g.moveTo(x + (vx / n) * 26, y + 34 + (vy / n) * 26);
+      g.lineTo(x + (vx / n) * (26 + comp), y + 34 + (vy / n) * (26 + comp));
+      g.stroke();
+    }
+    g.restore();
+  }
+}
+
 /* ---------- nave-mãe ---------- */
 
-function desenharNaveMae(g, c, x, y, t, escala, halos, vista) {
+function desenharNaveMae(g, c, x, y, t, escala, halos) {
   const a = c.ataque;
-  if (a && a.tipo === 'raio' && a.fase === 'aviso') linhaDeAviso(g, a.x, y + 34, 1 - a.t / 1.0, t);
-  if (a && a.tipo === 'raio' && a.fase === 'ativo') raioVertical(g, a.x, y + 28, t, vista, halos);
   g.drawImage(cascoNaveMae(escala), x - 140, y - 70, 280, 110);
+  if (c.fase2) {
+    // 2ª fase: o casco racha e as rachaduras brilham na cor da fúria
+    const cor = corDoChefe(c);
+    const pulsa = 0.6 + 0.4 * Math.sin(t * 7);
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    g.strokeStyle = rgba(cor, 0.7 * pulsa);
+    g.lineWidth = 2;
+    g.beginPath();
+    for (const [x0, y0, x1, y1, x2, y2] of [[-104, -28, -84, -16, -92, -4], [-60, -40, -46, -24, -58, -8], [58, -40, 44, -26, 54, -10], [100, -30, 86, -18, 96, -6]]) {
+      g.moveTo(x + x0, y + y0); g.lineTo(x + x1, y + y1); g.lineTo(x + x2, y + y2);
+    }
+    g.stroke();
+    for (const dx of [-90, -50, 50, 90]) brilho(g, x + dx, y - 16, 22, cor, 0.5 * pulsa, halos);
+    g.restore();
+  }
   // escotilhas brilhando: vai soltar caças
   if (c.chocando) {
     g.save();
@@ -183,11 +276,13 @@ function desenharNaveMae(g, c, x, y, t, escala, halos, vista) {
     } else {
       const protegido = c.partes.some((q) => q.tipo === 'canhao' && q.viva);
       const pulsa = 0.8 + 0.2 * Math.sin(t * (protegido ? 4 : 10));
+      const rajada = a && a.tipo === 'rajada' && a.fase === 'aviso';
       g.save();
       g.globalCompositeOperation = 'lighter';
-      brilho(g, px, py, pt.r * 1.6, protegido ? '#ffb02e' : '#ff3b3b', pulsa, halos);
+      brilho(g, px, py, pt.r * 1.6, protegido ? '#ffb02e' : corDoChefe(c), pulsa, halos);
+      if (rajada) brilho(g, px, py + 8, pt.r * (1 + 1.4 * (1 - a.t / 0.7)), '#fff0c0', 0.8 + 0.2 * Math.sin(t * 40), halos);
       g.restore();
-      g.fillStyle = pt.flash > 0 ? '#ffffff' : protegido ? '#ff9a3c' : '#ff4d5e';
+      g.fillStyle = pt.flash > 0 ? '#ffffff' : protegido ? '#ff9a3c' : c.fase2 ? corDoChefe(c) : '#ff4d5e';
       g.beginPath(); g.arc(px, py, pt.r * 0.62, 0, TAU); g.fill();
       g.fillStyle = '#fff2d8';
       g.beginPath(); g.arc(px, py, pt.r * 0.25, 0, TAU); g.fill();
@@ -228,19 +323,27 @@ function pernaDeAranha(g, x, y, lado, i, t, andando, agachada) {
   g.stroke();
 }
 
+// Cores da rainha: roxa e, na 2ª fase, vermelha.
+const PELE_RAINHA = {
+  normal: { perna: '#2a1240', pernaLuz: '#7a3cb0', abd: ['#a061d8', '#5a2490', '#25103e'], cab: ['#6c3398', '#1e0c32'], marca: '#ff4d6d' },
+  furia: { perna: '#3a0a12', pernaLuz: '#d0405a', abd: ['#ff7a6a', '#a01830', '#3e0a14'], cab: ['#c03040', '#320810'], marca: '#ffd45e' },
+};
+
 function desenharRainha(g, c, x, y, t, halos) {
   const a = c.ataque;
   const agachada = c.estado === 'agachada';
   const andando = c.estado === 'atravessando';
   const pisca = agachada && Math.floor(t * 16) % 2 === 0;
+  const pele = c.fase2 ? PELE_RAINHA.furia : PELE_RAINHA.normal;
+  const ferroando = a && a.tipo === 'ferroadas' && a.fase === 'aviso';
   // pernas
   g.save();
   g.lineCap = 'round';
   g.lineJoin = 'round';
-  g.strokeStyle = pisca ? '#ff5a5a' : '#2a1240';
+  g.strokeStyle = pisca ? '#ff5a5a' : pele.perna;
   g.lineWidth = 6;
   for (const lado of [-1, 1]) for (let i = 0; i < 4; i++) pernaDeAranha(g, x, y, lado, i, t, andando, agachada);
-  g.strokeStyle = pisca ? '#ffb0b0' : '#7a3cb0';
+  g.strokeStyle = pisca ? '#ffb0b0' : pele.pernaLuz;
   g.lineWidth = 2;
   for (const lado of [-1, 1]) for (let i = 0; i < 4; i++) pernaDeAranha(g, x, y, lado, i, t, andando, agachada);
   g.restore();
@@ -252,22 +355,29 @@ function desenharRainha(g, c, x, y, t, halos) {
     brilho(g, x, y - 22, 60, '#ff5fd2', 0.5 + 0.4 * Math.sin(t * 24), halos);
     g.restore();
   }
+  if (ferroando) {
+    // vai ferroar: o abdômen brilha e o ferrão aparece por cima da cabeça
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    brilho(g, x, y - 22, 64, '#ff5a3c', 0.6 + 0.4 * Math.sin(t * 30), halos);
+    g.restore();
+  }
   const abd = g.createRadialGradient(x - 12, y - 34, 4, x, y - 22, 46);
-  abd.addColorStop(0, flash ? '#ffffff' : '#a061d8');
-  abd.addColorStop(0.6, flash ? '#ffffff' : '#5a2490');
-  abd.addColorStop(1, flash ? '#dddddd' : '#25103e');
+  abd.addColorStop(0, flash ? '#ffffff' : pele.abd[0]);
+  abd.addColorStop(0.6, flash ? '#ffffff' : pele.abd[1]);
+  abd.addColorStop(1, flash ? '#dddddd' : pele.abd[2]);
   g.fillStyle = abd;
   g.strokeStyle = '#120820';
   g.lineWidth = 2;
   g.beginPath(); g.ellipse(x, y - 22, 44, 34, 0, 0, TAU); g.fill(); g.stroke();
-  g.fillStyle = '#ff4d6d';
+  g.fillStyle = pele.marca;
   g.beginPath();
   g.moveTo(x - 9, y - 40); g.lineTo(x + 9, y - 40); g.lineTo(x + 2, y - 28); g.lineTo(x + 9, y - 16);
   g.lineTo(x - 9, y - 16); g.lineTo(x - 2, y - 28); g.closePath(); g.fill();
   // cabeça
   const cab = g.createRadialGradient(x, y + 10, 3, x, y + 18, 30);
-  cab.addColorStop(0, flash ? '#ffffff' : '#6c3398');
-  cab.addColorStop(1, flash ? '#dddddd' : '#1e0c32');
+  cab.addColorStop(0, flash ? '#ffffff' : pele.cab[0]);
+  cab.addColorStop(1, flash ? '#dddddd' : pele.cab[1]);
   g.fillStyle = cab;
   g.beginPath(); g.ellipse(x, y + 18, 30, 24, 0, 0, TAU); g.fill(); g.stroke();
   // olhos acesos
@@ -282,6 +392,21 @@ function desenharRainha(g, c, x, y, t, halos) {
   for (const s of [-1, 1]) {
     g.beginPath(); g.moveTo(x + s * 6, y + 34); g.lineTo(x + s * 11, y + 36); g.lineTo(x + s * 7, y + 48); g.closePath(); g.fill();
   }
+  if (ferroando) {
+    // o ferrão curvado, saindo do abdômen por cima da cabeça, com a ponta acesa
+    const k = 1 - a.t / 0.6;
+    g.save();
+    g.lineCap = 'round';
+    g.strokeStyle = '#1a0610';
+    g.lineWidth = 7;
+    g.beginPath(); g.moveTo(x, y - 50); g.quadraticCurveTo(x + 30, y - 4, x, y + 22 + 6 * k); g.stroke();
+    g.strokeStyle = '#ff8a6a';
+    g.lineWidth = 3;
+    g.beginPath(); g.moveTo(x, y - 50); g.quadraticCurveTo(x + 30, y - 4, x, y + 22 + 6 * k); g.stroke();
+    g.globalCompositeOperation = 'lighter';
+    brilho(g, x, y + 26 + 6 * k, 8 + 12 * k, '#ffd45e', 1, halos);
+    g.restore();
+  }
   // vai soltar teias: a boca brilha
   if (a && a.tipo === 'teias' && a.fase === 'aviso') {
     g.save();
@@ -293,46 +418,8 @@ function desenharRainha(g, c, x, y, t, halos) {
 
 /* ---------- olho gigante ---------- */
 
-function desenharOlho(g, c, x, y, t, jx, halos, vista) {
+function desenharOlho(g, c, x, y, t, jx, halos) {
   const a = c.ataque;
-  // a fatia que o raio vai varrer fica pintada antes
-  if (a && a.tipo === 'varredura') {
-    const longe = 900;
-    if (a.fase === 'aviso') {
-      const forte = Math.floor(t * 12) % 2 === 0;
-      g.save();
-      g.fillStyle = `rgba(255,50,50,${forte ? 0.22 : 0.12})`;
-      g.strokeStyle = 'rgba(255,80,80,.7)';
-      g.lineWidth = 2;
-      g.setLineDash([8, 6]);
-      g.beginPath();
-      g.moveTo(x, y);
-      g.lineTo(x + Math.cos(a.de) * longe, y + Math.sin(a.de) * longe);
-      g.lineTo(x + Math.cos(a.ate) * longe, y + Math.sin(a.ate) * longe);
-      g.closePath();
-      g.fill();
-      g.stroke();
-      g.restore();
-    } else {
-      const fx = x + Math.cos(a.ang) * longe;
-      const fy = y + Math.sin(a.ang) * longe;
-      g.save();
-      g.globalCompositeOperation = 'lighter';
-      g.lineCap = 'round';
-      if (halos) {
-        g.strokeStyle = 'rgba(255,60,60,.45)';
-        g.lineWidth = 30;
-        g.beginPath(); g.moveTo(x, y); g.lineTo(fx, fy); g.stroke();
-      }
-      g.strokeStyle = 'rgba(255,130,120,.95)';
-      g.lineWidth = 12;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(fx, fy); g.stroke();
-      g.strokeStyle = '#fff4f0';
-      g.lineWidth = 4;
-      g.beginPath(); g.moveTo(x, y); g.lineTo(fx, fy); g.stroke();
-      g.restore();
-    }
-  }
   // tentáculos
   g.save();
   g.lineCap = 'round';
@@ -341,7 +428,7 @@ function desenharOlho(g, c, x, y, t, jx, halos, vista) {
     const bx = x + Math.cos(ang) * 40;
     const by = y + Math.sin(ang) * 40;
     const onda = Math.sin(t * 3 + i * 1.3) * 10;
-    g.strokeStyle = '#5a1e34';
+    g.strokeStyle = c.fase2 ? '#7a1e1e' : '#5a1e34';
     g.lineWidth = 7 - Math.abs(i - 3);
     g.beginPath();
     g.moveTo(bx, by);
@@ -374,24 +461,27 @@ function desenharOlho(g, c, x, y, t, jx, halos, vista) {
   branco.addColorStop(1, flash ? '#eeeeee' : '#b06070');
   g.fillStyle = branco;
   g.beginPath(); g.arc(x, y, 44, 0, TAU); g.fill();
-  g.strokeStyle = 'rgba(200,40,60,.45)';
-  g.lineWidth = 1.2;
-  for (let k = 0; k < 8; k++) {
-    const ang = (k / 8) * TAU + 0.3;
+  // veias (na 2ª fase, o olho fica vermelho de raiva)
+  g.strokeStyle = c.fase2 ? 'rgba(220,30,40,.8)' : 'rgba(200,40,60,.45)';
+  g.lineWidth = c.fase2 ? 2 : 1.2;
+  for (let k = 0; k < (c.fase2 ? 12 : 8); k++) {
+    const ang = (k / (c.fase2 ? 12 : 8)) * TAU + 0.3;
     g.beginPath();
     g.moveTo(x + Math.cos(ang) * 44, y + Math.sin(ang) * 44);
     g.quadraticCurveTo(x + Math.cos(ang + 0.2) * 34, y + Math.sin(ang + 0.2) * 34, x + Math.cos(ang - 0.1) * 26, y + Math.sin(ang - 0.1) * 26);
     g.stroke();
   }
-  // íris olhando para a nave (fica vermelha antes da varredura)
+  // íris olhando para a nave (fica vermelha antes da varredura; na 2ª fase, laranja; treme antes das lágrimas)
+  const chorando = a && a.tipo === 'lagrimas' && a.fase === 'aviso';
   const dirAng = Math.atan2(L.Y_JOGADOR - y, jx - x);
-  const ix = x + Math.cos(dirAng) * 13;
+  const treme = chorando ? Math.sin(t * 80) * 2.5 : 0;
+  const ix = x + Math.cos(dirAng) * 13 + treme;
   const iy = y + Math.sin(dirAng) * 13;
   const brava = a && a.tipo === 'varredura';
   const iris = g.createRadialGradient(ix, iy, 3, ix, iy, 20);
-  iris.addColorStop(0, brava ? '#ffd0c0' : '#f4ffb0');
-  iris.addColorStop(0.6, brava ? '#ff3b3b' : '#c8f03c');
-  iris.addColorStop(1, brava ? '#6a0a10' : '#3a5a10');
+  iris.addColorStop(0, brava ? '#ffd0c0' : c.fase2 ? '#ffe0b0' : '#f4ffb0');
+  iris.addColorStop(0.6, brava ? '#ff3b3b' : c.fase2 ? '#ff6a2a' : '#c8f03c');
+  iris.addColorStop(1, brava ? '#6a0a10' : c.fase2 ? '#5a1a06' : '#3a5a10');
   g.fillStyle = iris;
   g.beginPath(); g.arc(ix, iy, 20, 0, TAU); g.fill();
   const guiando = a && a.tipo === 'guiados' && a.fase === 'aviso';
@@ -405,27 +495,45 @@ function desenharOlho(g, c, x, y, t, jx, halos, vista) {
   g.beginPath(); g.arc(ix, iy, guiando ? 11 : 8, 0, TAU); g.fill();
   g.fillStyle = 'rgba(255,255,255,.9)';
   g.beginPath(); g.arc(ix - 5, iy - 6, 3.4, 0, TAU); g.fill();
+  if (chorando) {
+    // 4 lágrimas de fogo crescendo embaixo do olho
+    const k = 1 - a.t / 0.6;
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    for (const dx of [-36, -12, 12, 36]) brilho(g, x + dx, y + 40, 6 + 10 * k, '#ffb02e', 0.7 + 0.3 * Math.sin(t * 30 + dx), halos);
+    g.restore();
+  }
 }
 
 /* ---------- chefão inteiro e barra de vida ---------- */
 
 // `escala`: pixels por unidade do jogo (para o casco guardado ficar nítido). `halos`: brilhos (qualidade).
-export function desenharChefe(g, p, t, alfa, vista, escala, halos) {
+// `soAvisos` (com o 3D): o corpo do chefão é da camada 3D; aqui ficam só as linhas de aviso e os raios, por cima.
+export function desenharChefe(g, p, t, alfa, vista, escala, halos, soAvisos = false) {
   const c = p.chefe;
   if (!c) return;
   if (!c.vivo && c.morrendo <= 0) return;
   const x = L.entre(c.xa, c.x, alfa);
   const y = L.entre(c.ya, c.y, alfa);
+  if (soAvisos) {
+    if (c.vivo) desenharAvisosDoChefe(g, p, c, x, y, t, halos, vista);
+    return;
+  }
+  if (c.vivo) desenharAvisosDoChefe(g, p, c, x, y, t, halos, vista);
   g.save();
   if (!c.vivo) {
     // explodindo: treme, pisca e vai sumindo
     const k = c.morrendo / DURACAO_MORTE;
     g.globalAlpha = Math.max(0, Math.min(1, k * 1.4));
     g.translate(Math.sin(t * 90) * 3 * k, Math.cos(t * 77) * 2 * k);
+  } else if (c.rugido > 0) {
+    // rugindo (entrou na 2ª fase): treme no lugar
+    const k = c.rugido / RUGIDO;
+    g.translate(Math.sin(t * 70) * 3.5 * k, Math.cos(t * 61) * 2.5 * k);
   }
-  if (c.id === 'nave-mae') desenharNaveMae(g, c, x, y, t, escala, halos, vista);
+  if (c.id === 'nave-mae') desenharNaveMae(g, c, x, y, t, escala, halos);
   else if (c.id === 'rainha') desenharRainha(g, c, x, y, t, halos);
-  else desenharOlho(g, c, x, y, t, p.jx, halos, vista);
+  else desenharOlho(g, c, x, y, t, p.jx, halos);
   g.restore();
 }
 
@@ -441,15 +549,16 @@ export function desenharBarraDoChefe(g, p, t) {
   g.save();
   g.textAlign = 'center';
   g.font = `900 10px ${FONTE}`;
-  g.fillStyle = def.cor;
-  g.fillText(def.nome.toUpperCase(), L.LARGURA / 2, y0 - 4);
+  const cor = corDoChefe(c);
+  g.fillStyle = cor;
+  g.fillText(c.fase2 ? `${def.nome.toUpperCase()} · FÚRIA` : def.nome.toUpperCase(), L.LARGURA / 2, y0 - 4);
   g.fillStyle = 'rgba(8,10,30,.85)';
   g.fillRect(x0 - 2, y0 - 2, larg + 4, 10);
   g.fillStyle = 'rgba(255,255,255,.12)';
   g.fillRect(x0, y0, larg, 6);
   const pulsa = frac < 0.25 ? 0.7 + 0.3 * Math.sin(t * 12) : 1;
   g.globalAlpha = pulsa;
-  g.fillStyle = def.cor;
+  g.fillStyle = cor;
   g.fillRect(x0, y0, larg * frac, 6);
   g.restore();
 }

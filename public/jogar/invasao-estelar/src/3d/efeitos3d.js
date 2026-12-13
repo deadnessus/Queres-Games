@@ -11,12 +11,12 @@
 //   - explosões: os monstros quebram em pedaços de verdade (do próprio modelo), que giram, caem e queimam, e uma onda
 //     de choque deitada no chão da batalha.
 import * as THREE from '../../vendor/three-r170/three.module.min.js';
-import * as L from '../logica.js?v=15';
-import { CORES_CAPSULA } from '../efeitos.js?v=15';
-import { iconeCapsula } from '../desenho.js?v=15';
-import { paraMundo, INCLINACAO } from './espaco.js?v=15';
-import { texturaDeCanvas, texturaDeBrilho, materialDoCorpo, juntar, mat, bola, partirEmPedacos } from './modelos.js?v=15';
-import { materialDeEscudo } from './monstros.js?v=15';
+import * as L from '../logica.js?v=17';
+import { CORES_CAPSULA } from '../efeitos.js?v=17';
+import { iconeCapsula } from '../desenho.js?v=17';
+import { paraMundo, INCLINACAO } from './espaco.js?v=17';
+import { texturaDeCanvas, texturaDeBrilho, materialDoCorpo, juntar, mat, bola, partirEmPedacos } from './modelos.js?v=17';
+import { materialDeEscudo } from './monstros.js?v=17';
 
 const PI = Math.PI;
 const SEN = Math.sin(INCLINACAO);
@@ -209,6 +209,8 @@ const brilhoBasico = (cor) => new THREE.MeshBasicMaterial({ color: cor, toneMapp
 const COR = {
   laser: new THREE.Color('#6eebff'),
   laserMiolo: new THREE.Color('#e8fdff'),
+  rival: new THREE.Color('#ff6e96'),
+  rivalMiolo: new THREE.Color('#ffe0ea'),
   plasma: new THREE.Color('#9dff3c'),
   plasmaMiolo: new THREE.Color('#f4ffd8'),
   ferrao: new THREE.Color('#d4ff3c'),
@@ -259,19 +261,28 @@ export function criarTiros3d(cena, brilhos, rastros) {
     }
   }
 
+  // um laser: o miolo e o rastro comprido para trás (`desce`: o do rival no duelo, que vem de cima)
+  function laser(x, y, vx, desce, cor, miolo) {
+    const ang = vx ? (desce ? 1 : -1) * Math.atan2(vx, L.VEL_TIRO) : 0;
+    const atras = desce ? -1 : 1;
+    feixes.por(x + Math.sin(ang) * 26 * atras, y + 26 * atras, ALTURA_TIROS, 9, 66, ang, cor, 0.55);
+    feixes.por(x, y, ALTURA_TIROS, 6.5, 26, ang, miolo, 1.25);
+    brilhos.por(x, y - 4 * atras, 30, cor, 0.55);
+  }
+
   function desenhar(p, t, alfa, nivel) {
     for (const x of todos) x.comecar();
     const comRastro = nivel <= 2;
-    // lasers do jogador: miolo branco, brilho azul e o rastro comprido
-    for (const tiro of p.tiros) {
-      const x = L.entre(tiro.xa, tiro.x, alfa);
-      const y = L.entre(tiro.ya, tiro.y, alfa);
-      const ang = tiro.vx ? -Math.atan2(tiro.vx, L.VEL_TIRO) : 0;
-      const dx = -Math.sin(ang);
-      feixes.por(x - dx * 26, y + 26, ALTURA_TIROS, 9, 66, ang, COR.laser, 0.55);
-      feixes.por(x, y, ALTURA_TIROS, 6.5, 26, ang, COR.laserMiolo, 1.25);
-      brilhos.por(x, y - 4, 30, COR.laser, 0.55);
+    // lasers do jogador (e dos colegas do esquadrão): miolo branco, brilho azul e o rastro comprido
+    for (const tiro of p.tiros) laser(L.entre(tiro.xa, tiro.x, alfa), L.entre(tiro.ya, tiro.y, alfa), tiro.vx, false, COR.laser, COR.laserMiolo);
+    if (p.aliados) {
+      for (const a of p.aliados) {
+        if (a.caido) continue;
+        for (const tiro of a.tiros) laser(L.entre(tiro.xa, tiro.x, alfa), L.entre(tiro.ya, tiro.y, alfa), tiro.vx, false, COR.laser, COR.laserMiolo);
+      }
     }
+    // duelo: os lasers do rival descem (rosa), já na posição de agora
+    if (p.tirosDoRival) for (const s of p.tirosDoRival) laser(s.x, s.y, s.vx, true, COR.rival, COR.rivalMiolo);
     // tiros dos inimigos
     for (const s of p.disparos) {
       const x = L.entre(s.xa, s.x, alfa);
@@ -469,6 +480,15 @@ export function criarMeteoros3d(cena, brilhos, rastros) {
       fogo.por(x - ux * comp * 0.3, y - uy * comp * 0.3, 14, m.r * 1.3, comp * 0.6, -ang, COR.fogoClaro, 0.8);
       brilhos.por(x, y, m.r * 3.2, COR.fogo, 0.3);
     }
+    // duelo: as pedras do meio (para se esconder), girando devagar, sem cauda de fogo
+    if (p.pedras) {
+      for (const a of p.pedras) {
+        eixo.set(0.35, 1, 0.2).normalize();
+        q.setFromAxisAngle(eixo, a.giro);
+        pedras.por(a.x, a.y, 14, q, a.r * 1.08);
+        brilhos.por(a.x, a.y, a.r * 2.4, COR.fogo, 0.1);
+      }
+    }
     pedras.terminar();
     fogo.terminar();
   }
@@ -477,6 +497,7 @@ export function criarMeteoros3d(cena, brilhos, rastros) {
 
 /* ---------- escudo da nave do jogador (bolha de energia) ---------- */
 
+// Também serve para as naves dos colegas do esquadrão e a do rival no duelo (desenharEm, uma bolha para cada).
 export function criarBolha(cena) {
   const material = materialDeEscudo('#8fa8ff', { forca: 0.9, repeticao: [14, 6] });
   const bolha = new THREE.Mesh(new THREE.SphereGeometry(33, 32, 20), material);
@@ -485,21 +506,29 @@ export function criarBolha(cena) {
   cena.add(bolha);
   let estouro = 0; // segundos que faltam da bolha estourando (o escudo segurou um tiro)
   const w = [0, 0, 0];
+  // `ativo`: a nave está com o escudo; (x, y): onde ela está no campo
+  function desenharEm(ativo, x, y, t, dt) {
+    estouro = Math.max(0, estouro - dt);
+    bolha.visible = ativo || estouro > 0;
+    if (!bolha.visible) return;
+    paraMundo(x, y, 6, w);
+    bolha.position.set(w[0], w[1], w[2]);
+    const k = estouro / 0.4;
+    bolha.scale.set(1, 0.72, 1.05).multiplyScalar(ativo ? 1 + 0.03 * Math.sin(t * 5) : 1 + (1 - k) * 0.5);
+    material.uniforms.uTempo.value = t;
+    material.uniforms.uForca.value = ativo ? 0.75 + 0.2 * Math.sin(t * 5) : 1.8 * k;
+    material.uniforms.uRacha.value = ativo ? 0 : 1 - k;
+  }
   return {
     estourar() { estouro = 0.4; },
+    desenharEm,
     desenhar(p, t, alfa, dt) {
-      estouro = Math.max(0, estouro - dt);
       const ativo = p.poderes.escudo && !p.caido && p.estado === 'jogando';
-      bolha.visible = ativo || estouro > 0;
-      if (!bolha.visible) return;
-      const jx = L.entre(p.jxAntes, p.jx, alfa);
-      paraMundo(jx, L.Y_JOGADOR, 6, w);
-      bolha.position.set(w[0], w[1], w[2]);
-      const k = estouro / 0.4;
-      bolha.scale.set(1, 0.72, 1.05).multiplyScalar(ativo ? 1 + 0.03 * Math.sin(t * 5) : 1 + (1 - k) * 0.5);
-      material.uniforms.uTempo.value = t;
-      material.uniforms.uForca.value = ativo ? 0.75 + 0.2 * Math.sin(t * 5) : 1.8 * k;
-      material.uniforms.uRacha.value = ativo ? 0 : 1 - k;
+      desenharEm(ativo, L.entre(p.jxAntes, p.jx, alfa), p.yJogador || L.Y_JOGADOR, t, dt);
+    },
+    esconder() {
+      estouro = 0;
+      bolha.visible = false;
     },
   };
 }
@@ -587,9 +616,9 @@ export function criarDestrocos(cena, brilhos, maximo = 48) {
     }
     return materiais.get(chave);
   }
-  function pedacosDoModelo(chave, modelo, setores) {
+  function pedacosDoModelo(chave, modelo, setores, aneis) {
     if (!pedacosDe.has(chave)) {
-      const lista = partirEmPedacos(modelo.formaDosPedacos, setores, 2);
+      const lista = partirEmPedacos(modelo.formaDosPedacos, setores, 2, aneis);
       for (const extra of modelo.extrasDosPedacos || []) lista.push(...partirEmPedacos(extra, 2, 1));
       pedacosDe.set(chave, lista);
     }
@@ -606,12 +635,13 @@ export function criarDestrocos(cena, brilhos, maximo = 48) {
     return m;
   }
   return {
-    // `modelo`: o monstro (ou a nave) na hora em que explodiu; `quantos`: no máximo quantos pedaços (pela qualidade)
-    soltar(chave, modelo, quantos, forca, rand) {
+    // `modelo`: o monstro (ou a nave) na hora em que explodiu; `quantos`: no máximo quantos pedaços (pela qualidade);
+    // `setores` e `aneis`: em quantas fatias o corpo é cortado (os chefões, que são grandes, em mais)
+    soltar(chave, modelo, quantos, forca, rand, setores = 4, aneis = 1) {
       if (!modelo.formaDosPedacos || quantos <= 0) return;
       const raiz = modelo.raiz;
       raiz.updateMatrixWorld(true);
-      const pedacos = pedacosDoModelo(chave, modelo, 4);
+      const pedacos = pedacosDoModelo(chave, modelo, setores, aneis);
       const passo = Math.max(1, pedacos.length / quantos);
       raiz.getWorldPosition(centro);
       for (let i = 0; i < pedacos.length; i += passo) {

@@ -8,7 +8,7 @@
 <meta name="description" content="Pilote sua nave, derrube ondas de naves alienígenas e entre no ranking.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=15">
+<link rel="stylesheet" href="style.css?v=17">
 <!-- login do queres.games: só existe quando o jogo está no site; sem ele, os botões de conta somem -->
 <script src="/conta.js?v=2"></script>
 </head>
@@ -28,7 +28,6 @@
       <button id="btn-jogar" class="btn principal" type="button">Jogar</button>
       <button id="btn-desafio" class="btn desafio" type="button" hidden>Desafio do dia</button>
       <button id="btn-amigos" class="btn amigos" type="button" hidden>Jogar com amigos</button>
-      <button id="btn-teste-3d" class="btn teste-3d" type="button" hidden>Teste 3D</button>
       <div class="linha-botoes">
         <button id="btn-recruta" class="btn" type="button">Recruta</button>
         <button id="btn-ranking" class="btn" type="button" hidden>Ranking</button>
@@ -43,7 +42,8 @@
       </div>
     </div>
     <p id="dica-conta" class="ajuda" hidden>Sem conta você joga normalmente, e o recorde fica só neste aparelho. Entre na conta para aparecer no ranking.</p>
-    <p class="ajuda">Segure a metade esquerda ou direita da tela para pilotar. A nave atira sozinha. O Recruta é mais calmo, para treinar.</p>
+    <p class="ajuda">Segure a metade esquerda ou direita da tela para pilotar. A nave atira sozinha. Onda perfeita sobe a
+      Ameaça: o jogo fica mais difícil e os pontos valem mais. O Recruta é mais calmo, para treinar.</p>
   </section>
 
   <section id="tela-ranking" class="tela" hidden>
@@ -103,9 +103,11 @@
     <div class="botoes">
       <button id="btn-musica" class="btn" type="button" aria-pressed="true">Música: ligada</button>
       <button id="btn-efeitos" class="btn" type="button" aria-pressed="true">Efeitos: ligados</button>
+      <button id="btn-visual" class="btn" type="button" aria-pressed="true" hidden>Visual: 3D</button>
       <button id="btn-tremor" class="btn" type="button" aria-pressed="false">Menos tremor: não</button>
     </div>
-    <p class="ajuda">"Menos tremor" tira o balanço da tela e os clarões fortes.</p>
+    <p class="ajuda">"Visual: 2D" é mais leve, para celular que esquenta ou trava no 3D. "Menos tremor" tira o balanço
+      da tela e os clarões fortes.</p>
     <button id="btn-voltar-opcoes" class="btn suave" type="button">Voltar</button>
   </section>
 
@@ -215,6 +217,6 @@
   </section>
 
 </main>
-<script type="module" src="src/main.js?v=15"></script>
+<script type="module" src="src/main.js?v=17"></script>
 </body>
 </html>
