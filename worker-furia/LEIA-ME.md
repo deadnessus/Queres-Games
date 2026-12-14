@@ -35,6 +35,15 @@ Este Worker também serve `queres.games/online/invasao-estelar/*`, com o código
 - Só números passam (qualquer texto derruba a mensagem); o nome é o apelido da conta; sem chat. A sala some 10 min depois que todos saem.
 - Teste local como o do Origines, abrindo o jogo com `?online=ws://localhost:8787/online/invasao-estelar`.
 
+## Também atende o Esconde Cor (a sala por código do parque)
+
+Este Worker também serve `queres.games/online/esconde-cor/*`, com o código em `src/esconde-cor.js` (Durable Object `SalaEscondeCor`, ligação `SALAS_EC`, migração `v6`; as salas não se misturam com as dos outros jogos). O arquivo vem pronto do repositório `deadnessus/esconde-esconde`: é o `servidor/esconde-cor.js`, feito lá pelo `npm run servidor` (passo a passo no `servidor/LEIA-ME.md` do jogo). Copie de lá ao atualizar e não edite aqui. Rotas: `GET /online/esconde-cor/saude`, `POST /online/esconde-cor/nova` (código, precisa de login) e o WebSocket `GET /online/esconde-cor/sala/<CODIGO>?modo=criar|entrar&v=<versão das mensagens>`.
+- Em teste (marco 13 do jogo): até 8 no mesmo parque, cada um vendo os outros andarem e se pintarem. O jogo só mostra o online com `?parque&online` no endereço.
+- O servidor só repassa números conferidos e refeitos por ele (o andar, a pintura e a lista da pintura para quem chega); qualquer texto derruba a mensagem. O nome é o apelido da conta; sem chat.
+- Guarda, só enquanto a sala existe, o número de cada conta na sala (quem cai volta com o mesmo número). A pintura não fica no servidor: quem chega recebe a lista de cada um direto do celular dele. A sala some 10 min depois que o último sai.
+- Sem o `/online/esconde-cor/saude` respondendo, a janela Amigos do jogo diz que o jogo com amigos ainda não chegou, e o parque continua.
+- Teste local: no repositório do jogo, `npm run servidor-local` (o jogo e esse servidor no mesmo endereço, com contas de teste) e `npm run robos`. Os robôs também rodam contra este Worker inteiro no `wrangler dev`: `npm run robos -- --endereco http://127.0.0.1:8787`, com o banco das contas de teste do jogo.
+
 ## O que ele faz
 
 - Só entra quem está **logado** na conta do site (cookie `qg_sessao`). O servidor lê, no mesmo banco D1 do site, as tabelas `sessoes` e `contas` (só leitura) para saber o apelido.
