@@ -3,11 +3,11 @@
 // atirador, a descida do batedor, a dupla, o leque e os raios do mini-chefão), os escudos do escudeiro, a marca de
 // cada papel, a raiva, o salto de quem desvia, o brilho da elite, a barra de vida do mini-chefão e as dicas da faixa
 // da onda. Só desenha: não muda nada da partida.
-import * as L from './logica.js?v=19';
-import { ESPERTOS as E, DIFICULDADE } from './dados.js?v=19';
-import { raioDaNave } from './inimigos.js?v=19';
-import { alvoDaDupla, tirosDoLeque } from './espertos.js?v=19';
-import { TIPOS } from './naves.js?v=19';
+import * as L from './logica.js?v=20';
+import { ESPERTOS as E, DIFICULDADE } from './dados.js?v=20';
+import { raioDaNave } from './inimigos.js?v=20';
+import { alvoDaDupla, tirosDoLeque } from './espertos.js?v=20';
+import { TIPOS } from './naves.js?v=20';
 
 const TAU = Math.PI * 2;
 const FONTE = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';

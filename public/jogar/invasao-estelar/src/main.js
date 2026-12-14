@@ -1,29 +1,30 @@
 // Invasão Estelar: telas, entrada (toque e teclado), laço do jogo e fluxo de conta/ranking.
-import * as L from './logica.js?v=19';
-import { novaPartida, avancar, resultado, estatisticas, escolherNaOficina } from './motor.js?v=19';
-import { melhoriaPorId } from './oficina.js?v=19';
-import { desenharIconeMelhoria, CORES_MELHORIA } from './desenho-oficina.js?v=19';
-import { desenharPartida, pintarFundo, definirQualidade, iniciarSalto, definirMenosTremor } from './desenho.js?v=19';
+import * as L from './logica.js?v=20';
+import { novaPartida, avancar, resultado, estatisticas, escolherNaOficina } from './motor.js?v=20';
+import { melhoriaPorId } from './oficina.js?v=20';
+import { desenharIconeMelhoria, CORES_MELHORIA } from './desenho-oficina.js?v=20';
+import { desenharPartida, pintarFundo, definirQualidade, iniciarSalto, definirMenosTremor } from './desenho.js?v=20';
 import {
   desenharJogador, desenharInimigo, definirResolucao, TIPOS, CORES_NAVE, definirCorDaNave, corAtualDaNave,
   definirNaveDoJogador, naveAtualDoJogador,
-} from './naves.js?v=19';
-import { novosEfeitos, reagir, atualizarEfeitos, rastroDoMotor, chefeExplodindo, fumacaDeDano, deslocamentoDoTremor, aproximacaoDoChefe } from './efeitos.js?v=19';
-import { INIMIGOS, multDaAmeaca } from './dados.js?v=19';
+} from './naves.js?v=20';
+import { novosEfeitos, reagir, atualizarEfeitos, rastroDoMotor, chefeExplodindo, fumacaDeDano, deslocamentoDoTremor, aproximacaoDoChefe } from './efeitos.js?v=20';
+import { INIMIGOS, multDaAmeaca } from './dados.js?v=20';
 import {
   temSite, eu, iniciarPartida, enviarPartida, ranking, progresso, escolherNaveECor, desafio, iniciarDesafio, enviarDesafio,
   amigoEnviar,
-} from './conta-ponte.js?v=19';
-import { iniciarAmigos } from './amigos.js?v=19';
+} from './conta-ponte.js?v=20';
+import { iniciarAmigos } from './amigos.js?v=20';
+import { iniciarCampanha } from './tela-campanha.js?v=20';
 import {
   montarPatente, montarMissoes, montarMedalhas, montarProgressoDoFim, linhaDeRanking, textoDoMeuLugar, iconeNave, faltamPontos,
-} from './piloto.js?v=19';
-import { NAVES, textoDoRequisito, resumoDoProgresso, progressoNovo } from './progresso.js?v=19';
-import { liberarSom, tocar, vibrar, alternarEfeitos, alternarMusica, efeitosLigados, musicaLigada } from './som.js?v=19';
-import { tocarMusica, pararMusica, intensidadeDaOnda } from './musica.js?v=19';
-import { explodirCruzadorAoFundo, limparAcontecimentos } from './cenario.js?v=19';
-import { NIVEIS, novoMedidor, contarQuadro, nivelInicial } from './qualidade.js?v=19';
-import { novaMedida, contarQuadro3d, resumoDaMedida, textoDaMedida, pesadoDemais } from './3d/medida.js?v=19';
+} from './piloto.js?v=20';
+import { NAVES, textoDoRequisito, resumoDoProgresso, progressoNovo } from './progresso.js?v=20';
+import { liberarSom, tocar, vibrar, alternarEfeitos, alternarMusica, efeitosLigados, musicaLigada } from './som.js?v=20';
+import { tocarMusica, pararMusica, intensidadeDaOnda } from './musica.js?v=20';
+import { explodirCruzadorAoFundo, limparAcontecimentos } from './cenario.js?v=20';
+import { NIVEIS, novoMedidor, contarQuadro, nivelInicial } from './qualidade.js?v=20';
+import { novaMedida, contarQuadro3d, resumoDaMedida, textoDaMedida, pesadoDemais } from './3d/medida.js?v=20';
 
 const $ = (id) => document.getElementById(id);
 // Aviso anônimo para a medição do queres.games (nunca dá erro; sem o site, não faz nada). Ver CLAUDE.md.
@@ -40,7 +41,7 @@ const LS_NAVE = 'invasao_estelar_nave';
 const LS_TREMOR = 'invasao_estelar_menos_tremor';
 const TELAS = [
   'tela-inicio', 'tela-ranking', 'tela-desafio', 'tela-piloto', 'tela-hangar', 'tela-opcoes', 'tela-jogo', 'tela-fim',
-  'tela-amigos', 'tela-sala', 'tela-codigo', 'tela-fim-online',
+  'tela-amigos', 'tela-sala', 'tela-codigo', 'tela-fim-online', 'tela-campanha', 'tela-fim-missao',
 ];
 const naveHangar = document.getElementById('nave-hangar');
 const gh = naveHangar.getContext('2d');
@@ -69,6 +70,8 @@ let progressoConta = null; // patente, medalhas, missões e naves da conta (do s
 let desafioAtual = null; // { dia, semente, oficial } quando a partida é o desafio do dia (ou o treino dele)
 let codigoAtual = null; // { codigo, partida } quando a partida é um desafio por código (de um amigo)
 let online = null; // partida online (duelo ou esquadrão) rodando: { tocarPausa }
+let missaoAtual = null; // a missão da campanha que está sendo jogada (0 a 19), ou null fora da campanha (etapa F)
+let fimDaMissaoEm = 0; // missão cumprida: quando foi (a tela das estrelas espera a última explosão)
 // Visual 3D (plano 3D, PLANO-3D.md): o padrão desde a etapa C (issue #33), em aparelho com WebGL 2. O 2D continua de
 // reserva (aparelho sem 3D, ou quem escolhe "Visual: 2D" nas Opções) e no duelo e no esquadrão, por enquanto.
 const temWebGL2 = () => typeof window.WebGL2RenderingContext !== 'undefined';
@@ -148,6 +151,7 @@ function elemento(tag, attrs = {}, ...filhos) {
 // mostra mais cenário; o que sobra dos lados (computador) fica escuro.
 const vista = { escala: 1, ex: 0, ey: 0, topo: 0 };
 const CENARIO_DO_MENU = 1;
+let cenarioDoMenu = CENARIO_DO_MENU; // na campanha, o fundo do menu mostra o planeta da missão
 
 function medirVista() {
   const larg = window.innerWidth;
@@ -196,7 +200,7 @@ function quadroMenu(t) {
   if (!menuRodando) return;
   if (!menuInicio) menuInicio = t;
   const s = (t - menuInicio) / 1000;
-  pintarFundo(gf, s, vista, CENARIO_DO_MENU, 0.5);
+  pintarFundo(gf, s, vista, cenarioDoMenu, 0.5);
   // nos menus o cenário fica mais apagado, para o texto e os botões lerem bem
   gf.fillStyle = 'rgba(2,3,12,.45)';
   gf.fillRect(-vista.ex, -vista.ey, L.LARGURA + 2 * vista.ex, L.ALTURA + 2 * vista.ey);
@@ -298,6 +302,8 @@ const SONS = {
   batedor: 'mergulho', dupla: 'dupla', raiva: 'furia', esquiva: 'esquiva', mini: 'miniChega',
   // etapa E (oficina)
   oficina: 'oficina', melhoria: 'melhoria', tiro_drone: 'tiroDrone', escudo_novo: 'escudoNovo',
+  // etapa F (o Colosso Lunar)
+  soco: 'soco', peito: 'peito',
 };
 
 // Música da partida: a do chefão na onda dele; nas outras, mais intensa conforme a onda.
@@ -321,6 +327,7 @@ function tratarEventos(t) {
     if (ev.tipo === 'disparo') som('disparo', ev.tiro);
     if (ev.tipo === 'capsula') som('capsula', ev.capsula);
     if (ev.tipo === 'aviso' && ev.tiro === 'raio') som('carregando');
+    if (ev.tipo === 'aviso' && ev.tiro === 'pedra') som('tremor'); // o Colosso vai jogar a chuva de pedras
     if (ev.tipo === 'mini_aviso') som('carregando');
     if (ev.tipo === 'explosao' && ev.mini) som('parte'); // o mini-chefão caiu
     if (ev.tipo === 'dano' && ev.elite) som('casco'); // a armadura da elite segurou
@@ -335,7 +342,13 @@ function tratarEventos(t) {
       atualizarMusica();
       vibrar(60);
     }
-    if (ev.tipo === 'chefe_derrotado') evento('chefe', { numero: ev.chefe + 1, resultado: 'venceu' });
+    if (ev.tipo === 'chefe_derrotado' && !partida.campanha) evento('chefe', { numero: ev.chefe + 1, resultado: 'venceu' });
+    if (ev.tipo === 'missao') {
+      // campanha: missão cumprida (a fanfarra no lugar da música)
+      pararMusica();
+      som('missao');
+      vibrar([40, 60, 40]);
+    }
     if (ev.tipo === 'explosao' && ev.mult >= 2) som('combo', ev.mult);
     if (ev.tipo === 'perdeu') vibrar(80);
     if (ev.tipo === 'escudo_gasto') vibrar(30);
@@ -387,6 +400,17 @@ function quadro(t) {
     desenharPartida(g, partida, efeitos, t / 1000, vista, alfa);
   }
   if (partida.estado === 'fim') {
+    // missão cumprida (campanha): a última explosão e a fanfarra antes da tela das estrelas
+    if (partida.campanha && partida.campanha.venceu) {
+      if (!fimDaMissaoEm) {
+        fimDaMissaoEm = t;
+        partida.campanha.festa = t / 1000; // a faixa "MISSÃO CUMPRIDA!" (desenho.js)
+      }
+      if (t - fimDaMissaoEm < 1400) {
+        requestAnimationFrame(quadro);
+        return;
+      }
+    }
     terminar();
     return;
   }
@@ -424,7 +448,7 @@ function carregar3d() {
   if (!carregando3d) {
     carregando3d = (async () => {
       try {
-        const m = await import('./3d/tres.js?v=19');
+        const m = await import('./3d/tres.js?v=20');
         medidor3d = novoMedidor(nivelInicial(lerQualidade(LS_QUALIDADE_3D)));
         camada3d = m.criarCamada3d($('campo3d'), { nivel: medidor3d.nivel });
         if (camada3d) {
@@ -463,7 +487,7 @@ async function prepararVisual() {
 // Começa uma partida (normal, Recruta, desafio do dia, treino ou desafio por código): em 3D, se o visual 3D estiver
 // escolhido e pronto; senão, em 2D. O motor é o mesmo nos dois: o ranking, os desafios e os recordes valem igual.
 let comecando = false; // evita duas partidas com dois toques enquanto o 3D carrega
-async function comecarPartida({ semente, rotulo = '' } = {}) {
+async function comecarPartida({ semente, rotulo = '', missao = null } = {}) {
   if (comecando) return;
   comecando = true;
   let usar3d;
@@ -475,10 +499,14 @@ async function comecarPartida({ semente, rotulo = '' } = {}) {
   modo3d = usar3d;
   medidor = modo3d ? medidor3d : medidor2d;
   $('campo3d').hidden = !modo3d;
-  partida = novaPartida({ modo: modoAtual, nave: naveAtualDoJogador(), semente, rotulo });
+  missaoAtual = missao;
+  fimDaMissaoEm = 0;
+  partida = novaPartida({ modo: modoAtual, nave: naveAtualDoJogador(), semente, rotulo, missao });
   const modo = codigoAtual ? 'amigo' : desafioAtual ? (desafioAtual.oficial ? 'desafio' : 'treino') : modoAtual;
   const comConta = partidaServidor || codigoAtual || (desafioAtual && desafioAtual.oficial);
-  evento('partida_iniciada', { modo, conta: comConta ? 'sim' : 'nao' });
+  // as partidas da campanha ficam fora destes números (a medição conta os botões do mapa)
+  if (missao === null) evento('partida_iniciada', { modo, conta: comConta ? 'sim' : 'nao' });
+  $('btn-sair').textContent = missao === null ? 'Sair para o início' : 'Sair para o mapa';
   parada = 0;
   efeitos = novosEfeitos();
   efeitos.pedacos3d = modo3d;
@@ -580,6 +608,10 @@ function escolherNaTela(i) {
 async function terminar() {
   rodando = false;
   toques.clear();
+  if (partida.campanha) {
+    terminarMissao();
+    return;
+  }
   tocar('fim');
   vibrar(200);
   const res = resultado(partida);
@@ -750,6 +782,7 @@ async function entrarDepoisDaPartida() {
 }
 
 function abrirInicio() {
+  cenarioDoMenu = CENARIO_DO_MENU;
   modo3d = false; // os menus são 2D: a qualidade volta a ser a do 2D até a próxima partida
   medidor = medidor2d;
   mostrar('tela-inicio');
@@ -1062,14 +1095,20 @@ async function jogar(modo = modoAtual) {
 }
 
 function sairParaInicio() {
-  if (partida && rodando) evento('saiu_da_partida', { onda: partida.fase });
+  if (partida && rodando && !partida.campanha) evento('saiu_da_partida', { onda: partida.fase });
   rodando = false;
   pausado = false;
   partida = null;
   partidaServidor = null;
   $('pausa').hidden = true;
   fecharOficina();
-  abrirInicio();
+  if (missaoAtual !== null) {
+    missaoAtual = null;
+    pararMusica();
+    campanha.abrirMapa(); // da missão, volta para o mapa da campanha
+  } else {
+    abrirInicio();
+  }
 }
 
 async function botaoConta() {
@@ -1143,9 +1182,53 @@ const amigos = iniciarAmigos({
   },
 });
 
+/* ---------- campanha (tela-campanha.js, etapa F): o mapa, as missões e as estrelas ---------- */
+let missaoDoFim = null; // a missão que acabou (para "Repetir" e "Próxima missão")
+const campanha = iniciarCampanha({
+  $, elemento, mostrar, ligarMenu, temSite, logado,
+  apelido: () => (estadoConta && estadoConta.apelido) || '',
+  cenarioDoMenu(i) { cenarioDoMenu = i === null || i === undefined ? CENARIO_DO_MENU : i; },
+  jogarMissao: (i) => jogarMissao(i),
+});
+
+// Uma missão da campanha: sem ranking, sem experiência do piloto e sem o servidor na partida (as estrelas vão para a
+// conta no fim, em tela-campanha.js).
+function jogarMissao(indice) {
+  liberarSom();
+  modoAtual = 'normal';
+  desafioAtual = null;
+  codigoAtual = null;
+  partidaServidor = null;
+  semRanking = 'campanha';
+  comecarPartida({ missao: indice });
+}
+
+function terminarMissao() {
+  const c = { ...partida.campanha };
+  const res = resultado(partida);
+  fecharOficina();
+  if (!c.venceu) {
+    pararMusica();
+    tocar('fim');
+    vibrar(200);
+  }
+  partida = null;
+  missaoAtual = null;
+  missaoDoFim = c.indice;
+  campanha.fimDaMissao(c, res);
+}
+
 /* ---------- ligar tudo ---------- */
 function ligarBotoes() {
   $('btn-jogar').addEventListener('click', () => jogar('normal'));
+  // campanha (etapa F)
+  $('btn-campanha').addEventListener('click', () => { liberarSom(); campanha.abrirMapa(); });
+  $('btn-voltar-campanha').addEventListener('click', abrirInicio);
+  $('btn-voltar-missao').addEventListener('click', () => campanha.mostrarMapa());
+  $('btn-jogar-missao').addEventListener('click', () => campanha.jogarEscolhida());
+  $('btn-mapa-missao').addEventListener('click', () => campanha.abrirMapa());
+  $('btn-repetir-missao').addEventListener('click', () => missaoDoFim !== null && jogarMissao(missaoDoFim));
+  $('btn-proxima-missao').addEventListener('click', () => missaoDoFim !== null && jogarMissao(missaoDoFim + 1));
   $('btn-recruta').addEventListener('click', () => jogar('recruta'));
   $('btn-ranking').addEventListener('click', () => abrirRanking('geral'));
   $('btn-conta').addEventListener('click', botaoConta);

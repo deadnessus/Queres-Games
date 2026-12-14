@@ -1,16 +1,16 @@
 // Desenho da partida no canvas. O campo do jogo é 360 x 640; em celulares compridos a tela mostra
 // também um pedaço acima e abaixo dele (o cenário cobre essa sobra e o painel sobe para o topo).
-import * as L from './logica.js?v=19';
-import { INIMIGOS, COMBO, CHEFES, multDaAmeaca } from './dados.js?v=19';
-import { TIPOS, desenharInimigo, desenharJogador, desenharOutraNave, resolucao, CORES_NAVE } from './naves.js?v=19';
-import { desenharChefe, desenharBarraDoChefe } from './desenho-chefes.js?v=19';
-import { desenharEfeitos, deslocamentoDoTremor, aproximacaoDoChefe, CORES_CAPSULA } from './efeitos.js?v=19';
-import { CENARIOS, desenharCenario, TOPO, BASE } from './cenario.js?v=19';
-import { capsulaPorId } from './capsulas.js?v=19';
+import * as L from './logica.js?v=20';
+import { INIMIGOS, COMBO, CHEFES, multDaAmeaca } from './dados.js?v=20';
+import { TIPOS, desenharInimigo, desenharJogador, desenharOutraNave, resolucao, CORES_NAVE } from './naves.js?v=20';
+import { desenharChefe, desenharBarraDoChefe } from './desenho-chefes.js?v=20';
+import { desenharEfeitos, deslocamentoDoTremor, aproximacaoDoChefe, CORES_CAPSULA } from './efeitos.js?v=20';
+import { CENARIOS, desenharCenario, TOPO, BASE } from './cenario.js?v=20';
+import { capsulaPorId } from './capsulas.js?v=20';
 import {
   desenharLinhasDosEspertos, desenharMarcasDosEspertos, desenharBarraDoMini, desenharLinhaDoRaio, dicasDaOnda, COR_ESPERTO,
-} from './desenho-espertos.js?v=19';
-import { desenharIconeMelhoria, desenharDroneIcone, CORES_MELHORIA } from './desenho-oficina.js?v=19';
+} from './desenho-espertos.js?v=20';
+import { desenharIconeMelhoria, desenharDroneIcone, CORES_MELHORIA } from './desenho-oficina.js?v=20';
 
 const TAU = Math.PI * 2;
 const ESCURO = '#02030c';
@@ -117,8 +117,8 @@ function desenharSalto(g, k, vista) {
   }
 }
 
-function pintarFundoDaOnda(g, t, vista, fase) {
-  const c = L.cenarioDaFase(fase);
+// `c`: o cenário (o da onda; na campanha, o do planeta; no duelo, o da rodada)
+function pintarFundoDaOnda(g, t, vista, c) {
   if (c !== troca.atual) {
     troca.anterior = troca.atual;
     troca.atual = c;
@@ -356,8 +356,38 @@ function desenharGuiado(g, x, y, t) {
   g.restore();
 }
 
+// Pedra da lua da chuva de pedras do Colosso Lunar (etapa F): rocha arroxeada girando, com rachaduras azuis.
+function desenharPedraLunar(g, x, y, t) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(t * 1.8 + x * 0.05);
+  g.fillStyle = 'rgba(111,224,255,.18)';
+  g.beginPath(); g.arc(0, 0, 20, 0, TAU); g.fill();
+  g.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU;
+    const r = 13 * (0.82 + 0.18 * Math.sin(i * 2.3 + 1.1));
+    if (i) g.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    else g.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+  }
+  g.closePath();
+  const gr = g.createLinearGradient(-10, -12, 8, 12);
+  gr.addColorStop(0, '#8a83a2');
+  gr.addColorStop(1, '#2e283e');
+  g.fillStyle = gr;
+  g.fill();
+  g.strokeStyle = '#120e1a';
+  g.lineWidth = 1.5;
+  g.stroke();
+  g.strokeStyle = '#6fe0ff';
+  g.lineWidth = 1.5;
+  g.beginPath(); g.moveTo(-7, -4); g.lineTo(-1, 1); g.lineTo(5, -3); g.moveTo(-1, 1); g.lineTo(1, 8); g.stroke();
+  g.restore();
+}
+
 function desenharTiroInimigo(g, s, x, y, t) {
   switch (s.tipo) {
+    case 'pedra': desenharPedraLunar(g, x, y, t); break;
     case 'ferrao': desenharFerrao(g, s, x, y); break;
     case 'bomba': desenharBomba(g, s, x, y, t); break;
     case 'estilhaco': desenharEstilhaco(g, x, y, t); break;
@@ -719,18 +749,19 @@ function desenharHud(g, p, t, acima) {
   g.fillText(String(p.pontos).padStart(5, '0'), 14, 40);
   g.restore();
 
-  // onda
+  // onda (na campanha, a missão: planeta-missão, como 2-3)
+  const missao = p.campanha;
   const rotulo = p.rotulo || (p.modo === 'recruta' ? 'RECRUTA' : '');
-  g.fillStyle = rotulo === 'DESAFIO' ? '#ff9ad2' : rotulo ? '#7dff9a' : 'rgba(160,190,255,.75)';
+  g.fillStyle = missao ? '#ffb26b' : rotulo === 'DESAFIO' ? '#ff9ad2' : rotulo ? '#7dff9a' : 'rgba(160,190,255,.75)';
   g.font = `700 9px ${FONTE}`;
-  textoEsp(g, rotulo ? `ONDA · ${rotulo}` : 'ONDA', L.LARGURA / 2, 18, 1.6, 'center');
+  textoEsp(g, missao ? 'MISSÃO' : rotulo ? `ONDA · ${rotulo}` : 'ONDA', L.LARGURA / 2, 18, 1.6, 'center');
   g.save();
   g.shadowColor = '#ffd45e';
   g.shadowBlur = Q.brilhoPainel ? 8 : 0;
   g.fillStyle = '#ffd45e';
   g.font = `800 22px ${FONTE}`;
   g.textAlign = 'center';
-  g.fillText(String(p.fase), L.LARGURA / 2, 40);
+  g.fillText(missao ? `${missao.planeta + 1}-${missao.missao + 1}` : String(p.fase), L.LARGURA / 2, 40);
   g.restore();
   g.textAlign = 'left';
 
@@ -785,6 +816,41 @@ function desenharHud(g, p, t, acima) {
   desenharPoderes(g, p, t);
   desenharCombo(g, p);
   desenharAmeaca(g, p);
+  desenharObjetivo(g, p);
+}
+
+// Campanha (etapa F): logo abaixo do painel, no meio (no lugar da ameaça, que não existe na campanha), o que falta da
+// missão: a onda (2/3) no ataque em ondas, e as elites douradas que faltam na caçada.
+function textoDoObjetivo(p) {
+  const c = p.campanha;
+  if (!c || p.estado !== 'jogando') return null;
+  if (c.id === 'ondas') return [`ONDA ${p.fase - c.primeiraFase + 1}/${c.ultimaFase - c.primeiraFase + 1}`, '#c8d2ff'];
+  if (c.id === 'elites') {
+    const elites = p.naves.filter((n) => n.vivo && n.elite).length;
+    if (elites) return [`ELITES: ${elites}`, '#ffd45e'];
+    const vivos = p.naves.filter((n) => n.vivo).length;
+    return vivos ? [`FALTAM ${vivos}`, '#c8d2ff'] : null;
+  }
+  return null;
+}
+
+function desenharObjetivo(g, p) {
+  const objetivo = textoDoObjetivo(p);
+  if (!objetivo) return;
+  const [texto, cor] = objetivo;
+  g.save();
+  g.font = `800 10px ${FONTE}`;
+  const larg = [...texto].reduce((s, ch) => s + g.measureText(ch).width + 1.2, 0) + 20;
+  const x = L.LARGURA / 2 - larg / 2;
+  const y = 80;
+  g.fillStyle = 'rgba(8,12,40,.82)';
+  g.strokeStyle = cor;
+  g.globalAlpha = 0.95;
+  g.lineWidth = 1.2;
+  g.beginPath(); g.roundRect ? g.roundRect(x, y, larg, 19, 8) : g.rect(x, y, larg, 19); g.fill(); g.stroke();
+  g.fillStyle = cor;
+  textoEsp(g, texto, L.LARGURA / 2, y + 13.2, 1.2, 'center');
+  g.restore();
 }
 
 // O multiplicador dos pontos da ameaça, do jeito que aparece na tela ("1,3").
@@ -879,18 +945,84 @@ function desenharCombo(g, p) {
   g.restore();
 }
 
+const cenarioDe = (p) => p.cenario ?? L.cenarioDaFase(p.fase || 1);
+
 const FAIXAS = {
-  normal: (p) => [TIPOS[p.tipo].nome.toUpperCase(), TIPOS[p.tipo].cor, CENARIOS[L.cenarioDaFase(p.fase)].nome.toUpperCase()],
+  normal: (p) => [TIPOS[p.tipo].nome.toUpperCase(), TIPOS[p.tipo].cor, CENARIOS[cenarioDe(p)].nome.toUpperCase()],
   meteoros: () => ['CHUVA DE METEOROS', '#ff9a3c', 'DESVIE! CADA UM QUE PASSA VALE PONTOS'],
   bonus: (p) => ['ONDA BÔNUS ×2', '#ffd45e', `${TIPOS[p.tipo].nome.toUpperCase()} QUE NÃO ATIRAM`],
   chefe: (p) => [CHEFES[p.onda.chefe].nome.toUpperCase(), CHEFES[p.onda.chefe].cor, 'CHEFÃO! DERRUBE PARA SALTAR'],
 };
 
+// Campanha (etapa F): "MISSÃO CUMPRIDA!" com as estrelas ganhas, no instante antes da tela do fim (`festa`: quando
+// começou, marcado em main.js).
+function caminhoDaEstrela(g, x, y, r) {
+  g.beginPath();
+  for (let i = 0; i < 10; i++) {
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    const raio = i % 2 ? r * 0.46 : r;
+    g.lineTo(x + Math.cos(a) * raio, y + Math.sin(a) * raio);
+  }
+  g.closePath();
+}
+
+function desenharMissaoCumprida(g, p, t) {
+  const c = p.campanha;
+  if (!c || !c.venceu || c.festa === undefined) return;
+  const k = Math.min(1, Math.max(0, (t - c.festa) / 0.4));
+  const pulo = 1 + 0.25 * Math.sin(Math.PI * k) * (1 - k); // entra crescendo e assenta
+  g.save();
+  g.globalAlpha = k;
+  const fundo = g.createLinearGradient(0, 230, 0, 400);
+  fundo.addColorStop(0, 'rgba(4,6,26,0)');
+  fundo.addColorStop(0.3, 'rgba(4,6,26,.8)');
+  fundo.addColorStop(0.7, 'rgba(4,6,26,.8)');
+  fundo.addColorStop(1, 'rgba(4,6,26,0)');
+  g.fillStyle = fundo;
+  g.fillRect(0, 230, L.LARGURA, 170);
+  g.translate(L.LARGURA / 2, 300);
+  g.scale(pulo * (0.8 + 0.2 * k), pulo * (0.8 + 0.2 * k));
+  g.shadowColor = '#ffd45e';
+  g.shadowBlur = Q.brilhoPainel ? 18 : 0;
+  g.fillStyle = '#ffd45e';
+  g.font = `900 27px ${FONTE}`;
+  textoEsp(g, 'MISSÃO CUMPRIDA!', 0, 0, 1.5, 'center');
+  for (let i = 0; i < 3; i++) {
+    const cheia = i < c.estrelas;
+    const r = i === 1 ? 19 : 15;
+    caminhoDaEstrela(g, (i - 1) * 46, 42 - (i === 1 ? 6 : 0), r);
+    if (cheia) {
+      const ouro = g.createLinearGradient(0, 20, 0, 60);
+      ouro.addColorStop(0, '#fff4b8');
+      ouro.addColorStop(0.5, '#ffcf3f');
+      ouro.addColorStop(1, '#ff9d1c');
+      g.fillStyle = ouro;
+      g.shadowBlur = Q.brilhoPainel ? 14 : 0;
+    } else {
+      g.fillStyle = 'rgba(255,255,255,.18)';
+      g.shadowBlur = 0;
+    }
+    g.fill();
+  }
+  g.restore();
+}
+
+// Na campanha (etapa F), a faixa diz o que a missão pede.
+function faixaDaMissao(p) {
+  const c = p.campanha;
+  const [titulo, cor] = (FAIXAS[p.onda.especie] || FAIXAS.normal)(p);
+  if (c.id === 'ondas') return [titulo, cor, `ONDA ${p.fase - c.primeiraFase + 1} DE ${c.ultimaFase - c.primeiraFase + 1}`];
+  if (c.id === 'meteoros') return [titulo, cor, 'DESVIE ATÉ O TEMPO ACABAR'];
+  if (c.id === 'mini') return [titulo, cor, 'DERRUBE O MINI-CHEFÃO'];
+  if (c.id === 'elites') return ['CAÇADA ÀS ELITES', '#ffd45e', `DERRUBE TODOS, COM AS ${p.naves.filter((n) => n.elite).length} ELITES`];
+  return [titulo, cor, 'DERRUBE O CHEFÃO'];
+}
+
 function desenharFaixa(g, p) {
   const total = L.ABERTURA_SEG;
   const alfa = Math.min(1, p.abertura / 0.5, (total - p.abertura) / 0.35);
   if (alfa <= 0) return;
-  const [titulo, cor, sub] = (FAIXAS[p.onda.especie] || FAIXAS.normal)(p);
+  const [titulo, cor, sub] = p.campanha ? faixaDaMissao(p) : (FAIXAS[p.onda.especie] || FAIXAS.normal)(p);
   const extras = (p.ameaca > 0 ? 1 : 0) + dicasDaOnda(p).length;
   const fim = 410 + Math.max(0, extras - 1) * 15;
   g.save();
@@ -907,7 +1039,7 @@ function desenharFaixa(g, p) {
   g.shadowBlur = Q.brilhoPainel ? 16 : 0;
   g.fillStyle = '#ffd45e';
   g.font = `900 38px ${FONTE}`;
-  textoEsp(g, `ONDA ${p.fase}`, L.LARGURA / 2, 315, 3, 'center');
+  textoEsp(g, p.campanha ? `MISSÃO ${p.campanha.planeta + 1}-${p.campanha.missao + 1}` : `ONDA ${p.fase}`, L.LARGURA / 2, 315, 3, 'center');
   g.shadowColor = cor;
   g.shadowBlur = Q.brilhoPainel ? 12 : 0;
   g.fillStyle = cor;
@@ -1038,7 +1170,7 @@ export function desenharPartida(g, p, ef, t, vista = VISTA_PADRAO, alfa = 1, { p
     g.clearRect(0, 0, g.canvas.width, g.canvas.height);
     g.restore();
   } else {
-    pintarFundoDaOnda(g, t, vista, p.fase);
+    pintarFundoDaOnda(g, t, vista, cenarioDe(p));
   }
 
   const tr = tremor || { ...deslocamentoDoTremor(ef), ...aproximacaoDoChefe(p, ef) };
@@ -1103,6 +1235,7 @@ export function desenharPartida(g, p, ef, t, vista = VISTA_PADRAO, alfa = 1, { p
   desenharBarraDoChefe(g, p, t);
   desenharBarraDoMini(g, p, t);
   g.restore();
+  desenharMissaoCumprida(g, p, t);
   if (p.esquadrao) desenharPlacarDoEsquadrao(g, p, vista);
   desenharMelhoriasNoPainel(g, p, t);
   if (p.abertura > 0) desenharFaixa(g, p);

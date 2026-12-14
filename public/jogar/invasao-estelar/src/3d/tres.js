@@ -10,20 +10,20 @@
 //      monstro também avisa, em 3D), as linhas de aviso e os raios dos chefões, o raio da sentinela e o painel.
 // O Three.js fica guardado no jogo (vendor/three-r170/) e só é carregado quando a partida é em 3D.
 import * as THREE from '../../vendor/three-r170/three.module.min.js';
-import * as L from '../logica.js?v=19';
-import { INIMIGOS, CHEFES } from '../dados.js?v=19';
-import { DURACAO_MORTE, RUGIDO } from '../chefes.js?v=19';
-import { TIPOS, CORES_NAVE } from '../naves.js?v=19';
-import { paraMundo, paraTela, camera as cameraDaVista, DENSIDADE_3D } from './espaco.js?v=19';
-import { texturaDeBrilho, formaDoPedaco, CORES_PEDACOS } from './modelos.js?v=19';
-import { criarMonstro, TAMANHO_MONSTRO, tamanhoDoFilhote } from './monstros.js?v=19';
-import { criarNave3d, criarDrone3d } from './naves3d.js?v=19';
-import { criarChefe3d } from './chefes3d.js?v=19';
-import { CORES_MELHORIA } from '../desenho-oficina.js?v=19';
+import * as L from '../logica.js?v=20';
+import { INIMIGOS, CHEFES } from '../dados.js?v=20';
+import { DURACAO_MORTE, RUGIDO } from '../chefes.js?v=20';
+import { TIPOS, CORES_NAVE } from '../naves.js?v=20';
+import { paraMundo, paraTela, camera as cameraDaVista, DENSIDADE_3D } from './espaco.js?v=20';
+import { texturaDeBrilho, formaDoPedaco, CORES_PEDACOS } from './modelos.js?v=20';
+import { criarMonstro, TAMANHO_MONSTRO, tamanhoDoFilhote } from './monstros.js?v=20';
+import { criarNave3d, criarDrone3d } from './naves3d.js?v=20';
+import { criarChefe3d } from './chefes3d.js?v=20';
+import { CORES_MELHORIA } from '../desenho-oficina.js?v=20';
 import {
   criarSprites, criarBrilhos, criarTiros3d, criarCapsulas3d, criarMeteoros3d, criarBolha, criarPortais, criarOndas, criarDestrocos,
-} from './efeitos3d.js?v=19';
-import { criarOrbita } from './orbita.js?v=19';
+} from './efeitos3d.js?v=20';
+import { criarOrbita } from './orbita.js?v=20';
 
 const ALTURA_INIMIGO = 12; // altura acima do plano da batalha (não muda onde aparecem na tela)
 const ALTURA_NAVE = 6;
@@ -41,6 +41,7 @@ const CHEFE_3D = {
   'nave-mae': { cores: ['#4b3d5c', '#a292be', '#ff6a4c', '#2a2236'], area: [118, 26, -12] },
   rainha: { cores: ['#3b1d62', '#7a48c0', '#ffd45e', '#231040'], area: [62, 34, 0] },
   olho: { cores: ['#5e1f36', '#e2d4ba', '#c8f03c', '#33242f'], area: [42, 40, 4] },
+  colosso: { cores: ['#81848f', '#a6a9b3', '#6fe0ff', '#2c2e36'], area: [60, 48, -6] },
 };
 
 // Ambiente para os metais refletirem: céu azul em cima, roxo no meio e o laranja do planeta de lava embaixo.
@@ -477,6 +478,13 @@ export function criarCamada3d(canvas, { nivel: nivelInicial = 0 } = {}) {
       ondas.soltar(ev.x, ev.y, 110, '#ffd45e', 0.5);
       pedacos.soltar(ev.x, ev.y, ALTURA_CHEFE + 10, coresDoChefe(), Math.round(14 * f), 220, 0.8, rand);
       acenderLuz(ev.x, ev.y, 1600, 0.7);
+    } else if (ev.tipo === 'soco') {
+      // o punho do Colosso bateu no chão: anel de choque, pedrinhas da lua e um clarão azul
+      ondas.soltar(ev.x, ev.y, 80, '#9fe8ff', 0.45);
+      pedacos.soltar(ev.x, ev.y, 10, ['#5e5674', '#77708f', '#6fe0ff'], Math.round(10 * f), 170, 0.8, rand);
+      acenderLuz(ev.x, ev.y, 900, 0.35);
+    } else if (ev.tipo === 'peito') {
+      ondas.soltar(ev.x, ev.y, 70, '#6fe0ff', 0.4); // as placas do peito do Colosso abriram
     } else if (ev.tipo === 'chefe_derrotado') {
       ondas.soltar(ev.x, ev.y, 150, '#ffd45e', 0.6);
       bolaDeFogo(ev.x, ev.y, 150, 0.6);
@@ -822,7 +830,8 @@ export function criarCamada3d(canvas, { nivel: nivelInicial = 0 } = {}) {
   function desenharNave(p, t, alfa) {
     const r = nave.raiz;
     const pisca = p.invulneravel > 0 && Math.floor(p.invulneravel * 14) % 2 === 0;
-    r.visible = !p.caido && !pisca && p.estado === 'jogando';
+    const festa = p.campanha && p.campanha.venceu; // campanha: a nave fica na tela na festa da missão cumprida
+    r.visible = !p.caido && !pisca && (p.estado === 'jogando' || festa);
     if (r.visible) posicionarNave(nave, L.entre(p.jxAntes, p.jx, alfa), p.yJogador || L.Y_JOGADOR, p.vx, t);
   }
 
@@ -940,7 +949,7 @@ export function criarCamada3d(canvas, { nivel: nivelInicial = 0 } = {}) {
 // Uma partida de mentira com um tiro de cada tipo, uma cápsula de cada e um meteoro (só para preparar os programas).
 function amostraParaPreparar() {
   const p = amostraVazia();
-  const tipos = ['reto', 'ferrao', 'bomba', 'estilhaco', 'teia', 'guiado'];
+  const tipos = ['reto', 'ferrao', 'bomba', 'estilhaco', 'teia', 'guiado', 'agulha', 'pedra'];
   tipos.forEach((tipo, i) => p.disparos.push({ tipo, x: 40 + i * 50, y: 300, xa: 40 + i * 50, ya: 300, vx: 0, vy: 200, estoura: 500 }));
   p.tiros.push({ x: 180, y: 400, xa: 180, ya: 400, vx: 0 });
   ['duplo', 'leque', 'escudo', 'energia', 'lento', 'bomba'].forEach((tipo, i) => p.capsulas.push({ tipo, x: 40 + i * 50, y: 200, xa: 40 + i * 50, ya: 200, t: 0 }));

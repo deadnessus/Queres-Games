@@ -1,4 +1,5 @@
-// Os 3 chefões em 3D (etapa C do plano 3D, issue #33): a Nave-mãe, a Rainha Aranha e o Olho Gigante. Só desenho: o
+// Os chefões em 3D (etapa C do plano 3D, issue #33): a Nave-mãe, a Rainha Aranha e o Olho Gigante; e, na etapa F
+// (issue #36), o Colosso Lunar, o chefão da Lua partida na campanha. Só desenho: o
 // motor (chefes.js) decide onde estão, quando atacam e onde cada tiro acerta; aqui cada parte fica em cima da área
 // de acerto dela (os canhões e o núcleo da Nave-mãe, o corpo da Rainha, o olho). As linhas de aviso e os raios
 // continuam no canvas 2D, por cima (desenho-chefes.js).
@@ -12,12 +13,13 @@
 // Na 2ª fase (furioso, `c.fase2`), cada um muda de cor (dados.js, cor2): a Nave-mãe racha e pega fogo, a Rainha
 // fica vermelha com a marca dourada e o Olho fica com as veias acesas.
 import * as THREE from '../../vendor/three-r170/three.module.min.js';
-import * as L from '../logica.js?v=19';
-import { CHEFES } from '../dados.js?v=19';
-import { CANHOES, RUGIDO, AVISO_CHEFE } from '../chefes.js?v=19';
-import { INCLINACAO } from './espaco.js?v=19';
-import { juntar, materialDoCorpo, mat, osso, bola, caixa, tubo, placa, ondaAoLongo, texturaDeCanvas, dividirTriangulos } from './modelos.js?v=19';
-import { conePara, bolaEnrugada, materialDeChama, formaDasChamas, materialDeEscudo } from './monstros.js?v=19';
+import * as L from '../logica.js?v=20';
+import { CHEFES } from '../dados.js?v=20';
+import { CANHOES, RUGIDO, AVISO_CHEFE, COLOSSO, SOCO_SEG, SOCO_DESCIDA, VOLTA_DO_PUNHO } from '../chefes.js?v=20';
+import { INCLINACAO } from './espaco.js?v=20';
+import { juntar, materialDoCorpo, mat, osso, bola, caixa, tubo, placa, ondaAoLongo, texturaDeCanvas, dividirTriangulos } from './modelos.js?v=20';
+import { conePara, bolaEnrugada, materialDeChama, formaDasChamas, materialDeEscudo } from './monstros.js?v=20';
+import { sorteio } from './fundo.js?v=20';
 
 const PI = Math.PI;
 const SEN = Math.sin(INCLINACAO);
@@ -856,9 +858,388 @@ export function criarOlhoGigante() {
   return m;
 }
 
+/* ======================================================================================================== */
+/* ---------- Colosso Lunar (etapa F, o chefão da Lua partida, só na campanha) ---------- */
+// Gigante feito de pedra da lua (cinza clara, para se destacar do céu roxo), de pé e de frente para a câmera: a
+// cabeça grande entre os ombros, com olhos e coroa de cristal; ombros com espinhos de cristal; braços grossos; e o corpo de
+// baixo em pedaços soltos que flutuam presos por energia. Os punhos também são soltos (é a energia que segura tudo):
+// o soco é o punho que voa até a coluna marcada e volta. No peito, atrás de duas placas de pedra, fica o coração de
+// cristal; as placas abrem depois de cada soco e o coração fica à mostra (fechadas, a luz dele escapa pelas frestas).
+// Avisos com o corpo: o punho que vai socar sobe, treme e acende (e cresce quando desce, como se viesse para a tela);
+// antes da chuva de pedras os dois punhos sobem dos lados da cabeça e acendem juntos; os olhos acendem mais. Na fúria, as rachaduras, os olhos e os cristais ficam da cor
+// da lava (cor2), a pedra esquenta e ele pega fogo; no rugido, abre a boca.
+// Tudo é montado de pé (x para a direita, y para cima na tela, z saindo do peito para a câmera) dentro do grupo `pe`,
+// girado para ficar de frente para a câmera: um ponto (x, y) do grupo aparece na tela a (x, -y) px do meio do chefão.
+
+const DEF_COLOSSO = CHEFES.find((d) => d.id === 'colosso');
+const GIRO_PE = new THREE.Matrix4().makeRotationX(-INCLINACAO);
+const ROCHA = { base: '#81848f', escura: '#5b5e69', clara: '#a6a9b3', funda: '#1c1d25' };
+const CABECA = { pos: [0, 45, 9], escala: 1.25 }; // a cabeça (grupo próprio) e o tamanho dela
+const Y_CORACAO = -COLOSSO.coracao[1]; // no grupo de pé (na tela, o coração fica abaixo do meio)
+const Z_PLACAS = 28; // as placas do peito ficam na frente do coração
+const PUNHOS_PARADOS = COLOSSO.punhos.map(([dx, dy]) => new THREE.Vector3(dx, -dy, 8));
+
+// Pedra com facetas (icosaedro amassado, com crateras rasas): cada `semente` dá uma pedra diferente.
+const pedrasDoColosso = new Map();
+function pedraDoColosso(semente, detalhe = 2) {
+  const chave = `${semente}:${detalhe}`;
+  if (pedrasDoColosso.has(chave)) return pedrasDoColosso.get(chave);
+  const g = new THREE.IcosahedronGeometry(1, detalhe);
+  const p = g.attributes.position;
+  const v = new THREE.Vector3();
+  const r = sorteio(semente * 7 + 3);
+  const amassados = [0, 1, 2].map(() => new THREE.Vector3(r() - 0.5, r() - 0.5, r() - 0.5).normalize());
+  for (let i = 0; i < p.count; i++) {
+    v.fromBufferAttribute(p, i);
+    let k = 1 + 0.13 * Math.sin(v.x * 3.3 + semente) * Math.cos(v.y * 2.9 - semente * 0.7) * Math.sin(v.z * 3.1 + 1.7)
+      + 0.05 * Math.sin(v.x * 9 + semente * 2) * Math.sin(v.y * 8 + 1) * Math.sin(v.z * 7);
+    for (const c of amassados) k -= Math.max(0, v.dot(c) - 0.78) * 0.7;
+    p.setXYZ(i, v.x * k, v.y * k, v.z * k);
+  }
+  g.computeVertexNormals();
+  pedrasDoColosso.set(chave, g);
+  return g;
+}
+
+// Cristal de 6 lados com a ponta, de `base` até `ponta` (espinhos dos ombros, coroa, nós dos dedos).
+function cristal(base, ponta, raio) {
+  const a = new THREE.Vector3(...base);
+  const b = new THREE.Vector3(...ponta);
+  const meio = a.clone().lerp(b, 0.72).toArray();
+  return [osso(base, meio, raio, raio * 0.92, 6), conePara(meio, ponta, raio * 0.95, 6)];
+}
+
+// Placa do peito (a da direita; a da esquerda é espelhada): laje de pedra com facetas, da dobradiça (x = 0) até o meio
+// do peito. A borda de dentro é em zigue-zague: fechadas, as duas placas se tocam nas pontas e deixam frestas por onde
+// escapa a luz do coração.
+function lajeDoPeito() {
+  const pts = [[-1, 19], [-12, 21.5], [-22.5, 18.5], [-22, 11], [-24.6, 4], [-22, -4], [-24.6, -11], [-22.5, -18.5], [-12, -21.5], [-1, -19], [1, 0]];
+  const forma = new THREE.Shape(pts.map(([x, y]) => new THREE.Vector2(x, y)));
+  const g = new THREE.ExtrudeGeometry(forma, { depth: 2.4, bevelEnabled: true, bevelThickness: 2, bevelSize: 2.2, bevelSegments: 1, curveSegments: 1 });
+  g.translate(0, 0, -1.2);
+  // a frente amassada (pedra, não chapa): o mesmo ponto anda igual em todos os triângulos, então não abre buraco
+  const p = g.attributes.position;
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i);
+    const y = p.getY(i);
+    const z = p.getZ(i);
+    if (z > 0) p.setZ(i, z + 0.9 * Math.sin(x * 0.45 + 1.3) * Math.sin(y * 0.38 + 0.4) + 0.45 * Math.sin(x * 1.1 - y * 0.9));
+  }
+  g.computeVertexNormals();
+  return g;
+}
+
+// Rachaduras acesas sobre a pedra: cada linha [x, y] (vista de frente) vai para a superfície (o primeiro ponto da
+// pedra que a câmera vê), um pouco para fora, em zigue-zague.
+function rachaduras(alvo, linhas, raio, r) {
+  const ray = new THREE.Raycaster();
+  const origem = new THREE.Vector3();
+  const frente = new THREE.Vector3(0, 0, -1);
+  const geos = [];
+  for (const linha of linhas) {
+    const pts = [];
+    for (let i = 0; i < linha.length; i++) {
+      pts.push(linha[i]);
+      if (i < linha.length - 1) {
+        const [ax, ay] = linha[i];
+        const [bx, by] = linha[i + 1];
+        const nx = -(by - ay);
+        const ny = bx - ax;
+        const n = Math.hypot(nx, ny) || 1;
+        const desvio = (r() - 0.5) * 0.5 * Math.hypot(bx - ax, by - ay);
+        pts.push([(ax + bx) / 2 + (nx / n) * desvio, (ay + by) / 2 + (ny / n) * desvio]);
+      }
+    }
+    const sobre = [];
+    for (const [x, y] of pts) {
+      ray.set(origem.set(x, y, 400), frente);
+      const hit = ray.intersectObject(alvo, false)[0];
+      if (hit) sobre.push([x, y, hit.point.z + 0.6]);
+    }
+    for (let i = 0; i < sobre.length - 1; i++) geos.push({ geo: osso(sobre[i], sobre[i + 1], raio * (1 - (i / sobre.length) * 0.5), raio * (1 - ((i + 1) / sobre.length) * 0.5), 5), cor: '#ffffff' });
+  }
+  return geos.length ? juntar(geos) : new THREE.BufferGeometry();
+}
+
+let colossoPronto = null;
+function formasDoColosso() {
+  if (colossoPronto) return colossoPronto;
+  const r = sorteio(91);
+  const corpo = [];
+  const pedra = (lista, semente, detalhe, x, y, z, sx, sy, sz, cor, rz = 0, rx = 0) =>
+    lista.push({ geo: pedraDoColosso(semente, detalhe), cor, mat: mat(x, y, z, rx, 0, rz, [sx, sy, sz]) });
+  // tronco: o peito largo, a barriga (com o buraco do coração na frente) e o quadril
+  pedra(corpo, 3, 3, 0, 24, -4, 44, 21, 22, ROCHA.base);
+  pedra(corpo, 5, 2, 0, -5, -10, 33, 25, 18, ROCHA.escura);
+  pedra(corpo, 8, 2, 0, -35, -6, 26, 10, 15, ROCHA.base, 0.05);
+  // pedras presas nos lados do peito e na barriga (dão volume e quebram o contorno)
+  pedra(corpo, 11, 2, -31, 8, 4, 14, 13, 11, ROCHA.clara, 0.4);
+  pedra(corpo, 13, 2, 31, 8, 4, 14, 13, 11, ROCHA.clara, -0.4);
+  pedra(corpo, 15, 1, -20, -24, 6, 10, 8, 9, ROCHA.base, 0.3);
+  pedra(corpo, 16, 1, 20, -24, 6, 10, 8, 9, ROCHA.base, -0.3);
+  // a borda do buraco do coração: um anel de pedra em volta e o fundo escuro
+  corpo.push({ geo: new THREE.TorusGeometry(25, 4.2, 6, 14), cor: ROCHA.clara, mat: mat(0, Y_CORACAO, 13) });
+  corpo.push({ geo: new THREE.CircleGeometry(25, 16), cor: ROCHA.funda, mat: mat(0, Y_CORACAO, 11.5) });
+  for (const s of [-1, 1]) {
+    // ombros: pedras grandes; braço de cima, cotovelo e antebraço (o punho fica solto, preso por energia)
+    pedra(corpo, 17 + s, 2, s * 50, 31, -1, 19, 17, 17, ROCHA.clara, s * 0.3);
+    pedra(corpo, 20 + s, 1, s * 56, 14, 2, 10, 13, 10, ROCHA.escura, s * 0.35);
+    pedra(corpo, 23 + s, 1, s * 62, 0, 4, 10, 9, 10, ROCHA.base);
+    pedra(corpo, 26 + s, 1, s * 64, -10, 6, 8.5, 9, 8.5, ROCHA.escura, -s * 0.1);
+  }
+  // cabeça (grupo próprio, vira para a nave): o crânio, a testa grossa e o queixo (outro grupo, abre no rugido)
+  const cabeca = [];
+  pedra(cabeca, 31, 2, 0, 0, 0, 15, 12, 12.5, ROCHA.clara);
+  pedra(cabeca, 33, 1, 0, 4.6, 8, 15.5, 4, 6, ROCHA.escura);
+  pedra(cabeca, 35, 1, -11, -3, 5, 5, 6, 6, ROCHA.base, 0.3);
+  pedra(cabeca, 36, 1, 11, -3, 5, 5, 6, 6, ROCHA.base, -0.3);
+  const queixo = [];
+  pedra(queixo, 38, 1, 0, -4, 5, 11, 5, 8, ROCHA.base);
+  // pedaços soltos embaixo do quadril (flutuam), cada um com a própria forma
+  const soltos = [[-22, -52, -4, 10, 41], [18, -56, 0, 9, 43], [-2, -66, 2, 7.5, 45], [33, -45, -2, 7, 47], [-36, -41, -3, 6, 49]]
+    .map(([x, y, z, tam, semente]) => ({ x, y, z, geo: juntar([{ geo: pedraDoColosso(semente, 1), cor: ROCHA.escura, mat: mat(0, 0, 0, r(), r(), r(), [tam, tam * 0.8, tam]) }]) }));
+  // punho (os dois iguais, um espelhado): a pedra do punho, os nós dos dedos embaixo
+  const punho = [];
+  pedra(punho, 51, 2, 0, 0, 0, 16, 15, 15, ROCHA.clara);
+  for (let k = 0; k < 4; k++) pedra(punho, 53 + k, 1, -9 + k * 6, -11, 9, 4.6, 4.2, 4.6, ROCHA.base);
+  // placa do peito (a da direita; a da esquerda é espelhada): sai da dobradiça (x = 0 do grupo) até o meio do peito
+  const placa = juntar([{ geo: lajeDoPeito(), cor: ROCHA.clara }]);
+  // cristais (um material só, que muda de cor na fúria): espinhos dos ombros, coroa, nós dos dedos e a borda do coração
+  const cristaisDoCorpo = [];
+  for (const s of [-1, 1]) {
+    for (const [bx, by, px, py, raio] of [[50, 42, 58, 62, 3.6], [60, 36, 74, 50, 3], [41, 40, 42, 55, 2.6]]) {
+      for (const g of cristal([s * bx, by, -2], [s * px, py, -6], raio)) cristaisDoCorpo.push({ geo: g, cor: '#ffffff' });
+    }
+  }
+  for (let k = 0; k < 6; k++) {
+    const a = (k / 6) * PI * 2 + 0.3;
+    const x = Math.cos(a) * 27;
+    const y = Y_CORACAO + Math.sin(a) * 27;
+    for (const g of cristal([x, y, 13], [Math.cos(a) * 33, Y_CORACAO + Math.sin(a) * 33, 18], 1.7)) cristaisDoCorpo.push({ geo: g, cor: '#ffffff' });
+  }
+  const cristaisDaCabeca = [];
+  for (const [bx, px, raio] of [[-8, -12, 2.2], [0, 0, 2.6], [8, 12, 2.2]]) {
+    for (const g of cristal([bx, 8, -3], [px, bx ? 14 : 16.5, -6], raio)) cristaisDaCabeca.push({ geo: g, cor: '#ffffff' });
+  }
+  const cristaisDoPunho = [];
+  for (const [x, z] of [[-6, 7], [0, 9], [6, 7]]) for (const g of cristal([x, -12, z], [x * 1.2, -19, z + 4], 1.7)) cristaisDoPunho.push({ geo: g, cor: '#ffffff' });
+  // olhos: duas fendas de cristal, puxadas para baixo no meio (cara brava)
+  const olhos = juntar([-1, 1].map((s) => ({ geo: new THREE.OctahedronGeometry(1, 0), cor: '#ffffff', mat: mat(s * 6.4, 0.8, 11.6, 0, 0, s * 0.35, [4.4, 1.9, 1.6]) })));
+  // o coração: cristal grande (que pulsa) e quatro pequenos em volta
+  const coracao = juntar([
+    { geo: new THREE.OctahedronGeometry(1, 0), cor: '#ffffff', mat: mat(0, 0, 0, 0, 0, 0, [11, 16, 7]) },
+    ...[[-12, 7, 0.5], [12, 7, -0.5], [-11, -9, -0.6], [11, -9, 0.6]].map(([x, y, rz]) => ({ geo: new THREE.OctahedronGeometry(1, 0), cor: '#ffffff', mat: mat(x, y, -2, 0, 0, rz, [3, 5.5, 3]) })),
+  ]);
+  // as rachaduras acesas, em cima das pedras de cada parte
+  const geoCorpo = juntar(corpo);
+  const alvoCorpo = new THREE.Mesh(geoCorpo);
+  alvoCorpo.updateMatrixWorld(true);
+  const veiasDoCorpo = rachaduras(alvoCorpo, [
+    [[-16, 18], [-22, 26], [-18, 34], [-28, 41]], [[16, 18], [23, 25], [19, 34], [29, 40]], [[-3, 21], [2, 30], [-2, 40]],
+    [[-26, -14], [-31, -22], [-27, -30]], [[26, -16], [31, -24]], [[-40, 25], [-50, 33], [-60, 27]], [[40, 26], [51, 35], [61, 29]],
+    [[-58, 16], [-56, 8]], [[58, 15], [55, 7]], [[-10, -36], [-4, -40], [6, -37]],
+  ], 1.05, r);
+  const alvoCabeca = new THREE.Mesh(juntar(cabeca));
+  alvoCabeca.updateMatrixWorld(true);
+  const veiasDaCabeca = rachaduras(alvoCabeca, [[[-12, 2], [-9, -4], [-11, -8]], [[12, 2], [9, -4], [11, -8]], [[-2, 9], [2, 12]]], 0.7, r);
+  const alvoPunho = new THREE.Mesh(juntar(punho));
+  alvoPunho.updateMatrixWorld(true);
+  const veiasDoPunho = rachaduras(alvoPunho, [[[-10, 6], [-3, 2], [4, 7], [11, 3]], [[-4, -4], [2, -7], [9, -4]]], 0.85, r);
+  const alvoPlaca = new THREE.Mesh(placa);
+  alvoPlaca.updateMatrixWorld(true);
+  const veiasDaPlaca = rachaduras(alvoPlaca, [[[-3, 15], [-9, 9], [-7, 2]], [[-5, -7], [-12, -12], [-10, -18]], [[-15, 17], [-18, 10]]], 0.8, r);
+  // para a explosão: o corpo e a cabeça já de pé, no lugar do chefão
+  const pedacos = geoCorpo.clone().applyMatrix4(GIRO_PE);
+  const cabecaPedacos = alvoCabeca.geometry.clone().applyMatrix4(new THREE.Matrix4().makeScale(CABECA.escala, CABECA.escala, CABECA.escala))
+    .applyMatrix4(new THREE.Matrix4().makeTranslation(...CABECA.pos)).applyMatrix4(GIRO_PE);
+  colossoPronto = {
+    corpo: geoCorpo, cabeca: alvoCabeca.geometry, queixo: juntar(queixo), punho: alvoPunho.geometry, placa, veiasDaPlaca, soltos, olhos, coracao,
+    cristaisDoCorpo: juntar(cristaisDoCorpo), cristaisDaCabeca: juntar(cristaisDaCabeca), cristaisDoPunho: juntar(cristaisDoPunho),
+    veiasDoCorpo, veiasDaCabeca, veiasDoPunho, pedacos, cabecaPedacos,
+  };
+  return colossoPronto;
+}
+
+export function criarColosso() {
+  const f = formasDoColosso();
+  const corCristal = new THREE.Color(DEF_COLOSSO.cor);
+  const corFuria = new THREE.Color(DEF_COLOSSO.cor2);
+  const corpoMat = materialDoCorpo({ metalness: 0.05, roughness: 0.88, envMapIntensity: 0.45, flatShading: true });
+  const u = corpoMat.userData.u;
+  // rachaduras e olhos: só luz (a cor muda na fúria); cristais: pedra brilhante que também acende
+  const veiaMat = new THREE.MeshBasicMaterial({ color: corCristal.clone(), toneMapped: false });
+  const olhoMat = new THREE.MeshBasicMaterial({ color: corCristal.clone(), toneMapped: false });
+  const cristalMat = new THREE.MeshStandardMaterial({ color: '#b8f4ff', emissive: corCristal.clone(), emissiveIntensity: 0.55, roughness: 0.12, metalness: 0.1, flatShading: true });
+  const coracaoMat = new THREE.MeshStandardMaterial({ color: '#d8fbff', emissive: corCristal.clone(), emissiveIntensity: 0.9, roughness: 0.08, metalness: 0.1, flatShading: true });
+  const raiz = new THREE.Group();
+  const pe = new THREE.Group();
+  pe.rotation.x = -INCLINACAO;
+  raiz.add(pe);
+  pe.add(new THREE.Mesh(f.corpo, corpoMat), new THREE.Mesh(f.veiasDoCorpo, veiaMat), new THREE.Mesh(f.cristaisDoCorpo, cristalMat));
+  const cabeca = new THREE.Group();
+  cabeca.position.set(...CABECA.pos);
+  cabeca.scale.setScalar(CABECA.escala);
+  const queixo = new THREE.Group();
+  queixo.position.set(0, -6, 2);
+  queixo.add(new THREE.Mesh(f.queixo, corpoMat));
+  cabeca.add(new THREE.Mesh(f.cabeca, corpoMat), new THREE.Mesh(f.veiasDaCabeca, veiaMat), new THREE.Mesh(f.cristaisDaCabeca, cristalMat), new THREE.Mesh(f.olhos, olhoMat), queixo);
+  pe.add(cabeca);
+  // o coração e as duas placas na frente (cada placa gira na dobradiça do lado de fora)
+  const coracao = new THREE.Mesh(f.coracao, coracaoMat);
+  coracao.position.set(0, Y_CORACAO, 19);
+  pe.add(coracao);
+  const placas = [-1, 1].map((s) => {
+    const dobradica = new THREE.Group();
+    dobradica.position.set(s * 27, Y_CORACAO, Z_PLACAS + (s < 0 ? 0.5 : 0)); // a da esquerda um pouco na frente
+    const m = new THREE.Group();
+    m.add(new THREE.Mesh(f.placa, corpoMat), new THREE.Mesh(f.veiasDaPlaca, veiaMat));
+    if (s < 0) m.scale.x = -1;
+    dobradica.add(m);
+    pe.add(dobradica);
+    return { s, dobradica };
+  });
+  const soltos = f.soltos.map((o, i) => {
+    const m = new THREE.Mesh(o.geo, corpoMat);
+    m.position.set(o.x, o.y, o.z);
+    pe.add(m);
+    return { m, o, fase: i * 1.7 };
+  });
+  // os punhos ficam soltos na raiz (voam até a coluna do soco); cada um gira como o grupo de pé
+  const punhos = [-1, 1].map((s, i) => {
+    const g = new THREE.Group();
+    const dentro = new THREE.Group();
+    dentro.scale.x = s < 0 ? -1 : 1; // o da esquerda é o mesmo punho espelhado
+    dentro.add(new THREE.Mesh(f.punho, corpoMat), new THREE.Mesh(f.veiasDoPunho, veiaMat), new THREE.Mesh(f.cristaisDoPunho, cristalMat));
+    g.add(dentro);
+    g.rotation.order = 'XYZ';
+    raiz.add(g);
+    return { s, i, g, pos: new THREE.Vector3(), carga: 0 };
+  });
+  const m = {
+    id: 'colosso', raiz, materiais: { corpo: corpoMat, outros: [cristalMat, coracaoMat] }, u,
+    formaDosPedacos: f.pedacos, extrasDosPedacos: [f.cabecaPedacos],
+  };
+  let abertura = 0; // placas do peito: 0 fechadas, 1 abertas
+  let ergue = 0; // os dois punhos por cima da cabeça (chuva de pedras)
+  let olhar = 0;
+  const tingeFuria = new THREE.Color(1.35, 0.78, 0.7);
+  const corAgora = new THREE.Color();
+  const v = new THREE.Vector3();
+  const alvo = new THREE.Vector3();
+  const parado = new THREE.Vector3();
+  const emCima = new THREE.Vector3();
+  // ponto do grupo de pé → raiz (os punhos andam na raiz)
+  const deP = (x, y, z, saida) => saida.set(x, y, z).applyMatrix4(GIRO_PE);
+  // a coluna `cx` da tela, na altura da nave, no espaço da raiz do chefão que está em (x, y)
+  const noChao = (cx, x, y, saida) => saida.set(cx - x, 0, Z(L.Y_JOGADOR + 8 - y));
+  m.reiniciar = () => {
+    abertura = 0;
+    ergue = 0;
+    olhar = 0;
+    for (const p of punhos) p.carga = 0;
+  };
+  m.animar = (c, t, x) => {
+    const a = c.ataque;
+    const ruge = c.rugido > 0 ? c.rugido / RUGIDO : 0;
+    const kp = avisoDe(c, 'pedras');
+    const socando = a && (a.tipo === 'soco' || a.tipo === 'punhos');
+    // respira devagar; a cabeça olha para a nave; no rugido abre a boca
+    pe.position.copy(deP(0, Math.sin(t * 1.7) * 1.2, 0, v));
+    olhar = aproxima(olhar, L.clamp((x.jx - x.x) / 260, -0.4, 0.4), 4, x.dt);
+    cabeca.rotation.set(-0.08 + ruge * 0.2, olhar, Math.sin(t * 0.9) * 0.04);
+    queixo.rotation.x = ruge * 0.7 + pos(kp) * 0.25;
+    // placas do peito: abrem depois do soco
+    abertura = aproxima(abertura, c.fechado ? 0 : 1, c.fechado ? 12 : 8, x.dt);
+    const ab = suave(L.clamp(abertura, 0, 1));
+    for (const pl of placas) {
+      pl.dobradica.rotation.y = pl.s * 1.3 * ab;
+      pl.dobradica.position.x = pl.s * (27 + 5 * ab);
+    }
+    // coração: gira e pulsa (mais forte aberto)
+    coracao.rotation.y = t * 0.9;
+    const bate = 1 + (0.04 + 0.06 * ab) * Math.max(0, Math.sin(t * 6));
+    coracao.scale.setScalar(bate);
+    // pedaços de baixo: flutuam
+    for (const s of soltos) s.m.position.set(s.o.x + Math.sin(t * 1.3 + s.fase) * 1.6, s.o.y + Math.sin(t * 1.9 + s.fase) * 2.4, s.o.z);
+    // punhos: parados ao lado do corpo; sobem e acendem antes do soco; voam até a coluna; voltam
+    ergue = aproxima(ergue, kp >= 0 ? 1 : 0, kp >= 0 ? 7 : 4, x.dt);
+    for (const pn of punhos) {
+      const base = PUNHOS_PARADOS[pn.i];
+      deP(base.x, base.y + Math.sin(t * 2.1 + pn.i * 2) * 1.6, base.z, parado);
+      deP(pn.s * 31, 50, 16, emCima);
+      v.copy(parado).lerp(emCima, suave(ergue));
+      let carga = 0.6 * pos(kp); // antes da chuva de pedras os dois acendem (sem ficar brancos)
+      let inclina = -0.5 * suave(ergue);
+      let escala = 1;
+      const j = socando ? a.punhos.indexOf(pn.i) : -1;
+      const avisando = c.ataque && c.ataque.fase === 'aviso' && (c.ataque.tipo === 'soco' || c.ataque.tipo === 'punhos') && c.ataque.punhos.includes(pn.i);
+      if (avisando) {
+        // sobe para trás e treme (o aviso), cada vez mais aceso
+        const k = avisoDe(c, c.ataque.tipo);
+        deP(base.x + pn.s * 6 * k, base.y + 22 * suave(k), base.z - 6 * k, v);
+        v.x += Math.sin(t * 60 + pn.i) * 1.4 * k;
+        carga = k;
+        inclina = -0.35 * k;
+      } else if (j >= 0) {
+        // o soco: desce como um foguete até o chão da coluna e fica lá até o fim
+        const k = L.clamp((SOCO_SEG - a.t) / SOCO_DESCIDA, 0, 1);
+        deP(base.x + pn.s * 6, base.y + 22, base.z - 6, alvo);
+        noChao(a.xs[j], x.x, x.y, emCima);
+        v.copy(alvo).lerp(emCima, k * k);
+        if (k >= 1) v.x += Math.sin(t * 70) * 1.2;
+        carga = k >= 1 ? 0.4 : 1; // no chão, a luz baixa e aparece a pedra
+        inclina = 0.5 * k;
+        escala = 1 + 0.45 * k * k; // cresce ao descer, como se viesse para a tela
+      } else if (c.retorno && !c.retorno.deCima && c.retorno.punhos.includes(pn.i)) {
+        const k = 1 - Math.max(0, c.retorno.t) / VOLTA_DO_PUNHO;
+        noChao(c.retorno.xs[c.retorno.punhos.indexOf(pn.i)], x.x, x.y, alvo);
+        v.copy(alvo).lerp(parado, suave(k));
+        carga = 0.4 * (1 - k);
+        inclina = 0.5 * (1 - k);
+        escala = 1 + 0.45 * (1 - suave(k));
+      }
+      pn.g.position.copy(v);
+      pn.g.scale.setScalar(escala);
+      pn.g.rotation.set(-INCLINACAO + inclina, 0, pn.s * 0.1 * Math.sin(t * 1.3));
+      pn.carga = carga;
+    }
+    // cores: rachaduras e cristais azuis; na fúria, da cor da lava
+    corAgora.copy(c.fase2 ? corFuria : corCristal);
+    const pulsa = 0.85 + 0.2 * Math.sin(t * 3.2) + (c.fase2 ? 0.25 * Math.sin(t * 9) : 0);
+    veiaMat.color.copy(corAgora).multiplyScalar(pulsa * (1 + 0.6 * ruge));
+    olhoMat.color.copy(corAgora).multiplyScalar(1.3 + 0.8 * pos(kp) + ruge + Math.max(...punhos.map((pn) => pn.carga)) * 0.6);
+    cristalMat.emissive.copy(corAgora);
+    cristalMat.emissiveIntensity = 0.45 + 0.25 * pulsa + ruge * 0.8;
+    coracaoMat.emissive.copy(corAgora);
+    piscarBranco(coracaoMat, c.partes[0].flash, corAgora, 0.7 + 0.9 * ab + 0.3 * Math.sin(t * 6));
+    corpoMat.color.copy(c.fase2 ? tingeFuria : BRANCO);
+    u.uTempo.value = t;
+  };
+  m.brilhar = (c, t, B) => {
+    const cor = c.fase2 ? COR.furia[c.indice] : COR_CRISTAL;
+    const ab = suave(L.clamp(abertura, 0, 1));
+    const kp = pos(avisoDe(c, 'pedras'));
+    for (const s of [-1, 1]) B.em(cabeca, s * 6.4, 0.8, 13, 11 + 7 * kp, cor, 0.6 + 0.4 * kp);
+    if (ab > 0.15) B.em(coracao, 0, 0, 8, 26 + 22 * ab + 6 * Math.sin(t * 6), cor, 0.3 + 0.55 * ab);
+    else B.em(pe, 0, Y_CORACAO, Z_PLACAS + 4, 16 + 3 * Math.sin(t * 6), cor, 0.22); // fechado: a luz que escapa pelas frestas
+    for (const pn of punhos) {
+      if (pn.carga > 0.02) B.em(pn.g, 0, -4, 12, 14 + 34 * pn.carga, pn.carga > 0.8 ? COR.branco : cor, 0.3 + 0.8 * pn.carga);
+      else if (B.nivel <= 1) B.em(pn.g, 0, 10, 4, 10, cor, 0.3); // a energia que segura o punho no braço
+    }
+    if (kp > 0) B.em(pe, 0, 62, 12, 12 + 30 * kp, cor, 0.35 + 0.6 * kp); // a energia entre as mãos, antes das pedras
+    if (B.nivel <= 1) for (const s of soltos) B.em(s.m, 0, 0, 0, 12, cor, 0.18); // os pedaços de baixo, presos por energia
+    if (c.fase2 && B.nivel <= 1) {
+      B.campo(0, 0, 130, COR.furia[c.indice], 0.12 + 0.05 * Math.sin(t * 6));
+      for (const s of [-1, 1]) B.em(pe, s * 50, 44, 0, 22 + 6 * Math.sin(t * 11 + s), COR.fogo, 0.45); // os ombros pegando fogo
+    }
+  };
+  return m;
+}
+const COR_CRISTAL = new THREE.Color(DEF_COLOSSO.cor);
+
 /* ---------- todos ---------- */
 
-const FABRICAS = { 'nave-mae': criarNaveMae, rainha: criarRainha, olho: criarOlhoGigante };
+const FABRICAS = { 'nave-mae': criarNaveMae, rainha: criarRainha, olho: criarOlhoGigante, colosso: criarColosso };
 
 // O modelo 3D do chefão `id` (o id de CHEFES em dados.js).
 export function criarChefe3d(id) {

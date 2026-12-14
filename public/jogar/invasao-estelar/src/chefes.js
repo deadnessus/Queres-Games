@@ -4,10 +4,12 @@
 // 2ª fase (Etapa C): com metade da vida (a Nave-mãe, quando o último canhão cai), o chefão ruge, muda de cor, fica
 // mais rápido e ganha um ataque novo, que também avisa antes: a rajada da Nave-mãe, as ferroadas da Rainha e as
 // lágrimas do Olho.
-import * as L from './logica.js?v=19';
-import { CHEFES, MINIONS_MAX, PONTOS_CHEFE, AMEACA, forcaDoChefe } from './dados.js?v=19';
-import { novoTiro } from './tiros.js?v=19';
-import { novaNave } from './inimigos.js?v=19';
+// Etapa F: o Colosso Lunar, o chefão da Lua partida, só na campanha (fora do rodízio). O coração de cristal fica atrás
+// das placas do peito, que só abrem depois de cada soco; na fúria, ele soca com os dois punhos de uma vez.
+import * as L from './logica.js?v=20';
+import { CHEFES, MINIONS_MAX, PONTOS_CHEFE, AMEACA, forcaDoChefe } from './dados.js?v=20';
+import { novoTiro } from './tiros.js?v=20';
+import { novaNave } from './inimigos.js?v=20';
 
 export const Y_CHEFE = 182; // altura onde o chefão fica depois de entrar (abaixo da barra de vida)
 const ENTRADA = 2.2; // segundos descendo do alto
@@ -19,7 +21,19 @@ export const CANHOES = [[-96, 18], [-52, 30], [52, 30], [96, 18]];
 // metade da largura e alturas do casco, a partir do centro: os canhões e o núcleo ficam abaixo dele, ao alcance dos tiros
 export const CASCO_NAVE_MAE = { larg: 128, cima: 46, baixo: 2 };
 // segundos de aviso de cada ataque (o desenho usa para saber quanto falta)
-export const AVISO_CHEFE = { canhao: 0.45, raio: 1.0, rajada: 0.7, teias: 0.6, ferroadas: 0.6, varredura: 1.0, guiados: 0.6, lagrimas: 0.6 };
+export const AVISO_CHEFE = {
+  canhao: 0.45, raio: 1.0, rajada: 0.7, teias: 0.6, ferroadas: 0.6, varredura: 1.0, guiados: 0.6, lagrimas: 0.6,
+  soco: 1.0, punhos: 1.1, pedras: 0.8, // Colosso Lunar (etapa F)
+};
+// Colosso Lunar: o corpo (o tronco de pedra segura os tiros), o coração (dx, dy, raio), onde ficam os punhos (a partir do meio) e a largura da
+// coluna que o soco acerta. O soco dura SOCO_SEG: o punho leva SOCO_DESCIDA para chegar no chão (antes disso não
+// acerta) e depois volta para o lugar em VOLTA_DO_PUNHO.
+export const COLOSSO = {
+  corpo: { larg: 58, cima: 48, baixo: 30 }, coracao: [0, 6, 24], punhos: [[-66, 26], [66, 26]], larguraDoSoco: 52, distanciaDasPedras: 70,
+};
+export const SOCO_SEG = 0.5;
+export const SOCO_DESCIDA = 0.14;
+export const VOLTA_DO_PUNHO = 0.45;
 
 export function criarChefe(p) {
   const o = p.onda;
@@ -60,6 +74,13 @@ export function criarChefe(p) {
     c.partes.push(novaParte('nucleo', 0, 10, 22, Math.round(def.vidaNucleo * forca)));
   } else if (def.id === 'rainha') {
     c.partes.push(novaParte('corpo', 0, 0, 46, Math.round(def.vida * forca)));
+  } else if (def.id === 'colosso') {
+    // o coração de cristal, no meio do peito; as placas começam fechadas
+    c.partes.push(novaParte('coracao', ...COLOSSO.coracao, Math.round(def.vida * forca)));
+    c.fechado = true;
+    c.estadoT = 0;
+    c.ultimo = null; // o último ataque (a chuva de pedras não vem duas vezes seguidas)
+    c.retorno = null; // os punhos voltando para o lugar: { t, xs, punhos } depois do soco; { deCima: true } depois das pedras
   } else {
     c.partes.push(novaParte('olho', 0, 0, 44, Math.round(def.vida * forca)));
   }
@@ -81,10 +102,11 @@ export function vidaDoChefe(c) {
   return max ? vida / max : 0;
 }
 
-const protegida = (c, pt) => (pt.tipo === 'nucleo' && c.partes.some((q) => q.tipo === 'canhao' && q.viva)) || (pt.tipo === 'olho' && c.fechado);
+const protegida = (c, pt) => (pt.tipo === 'nucleo' && c.partes.some((q) => q.tipo === 'canhao' && q.viva))
+  || ((pt.tipo === 'olho' || pt.tipo === 'coracao') && c.fechado);
 
 // O laser em (x, y), que neste passo veio de yAntes, acertou o chefão? Devolve null (passou), { parte, absorvido }.
-// `absorvido`: bateu no casco, no escudo do núcleo ou no olho fechado (sem dano).
+// `absorvido`: bateu no casco, no escudo do núcleo, no olho fechado ou no peito de pedra do Colosso (sem dano).
 // `largo`: px a mais de cada lado (o laser largo da oficina, etapa E).
 export function laserNoChefe(c, x, y, yAntes, largo = 0) {
   if (!c || !c.vivo || c.y < 0) return null;
@@ -96,8 +118,8 @@ export function laserNoChefe(c, x, y, yAntes, largo = 0) {
     if (Math.abs(x - px) < pt.r + 3 + largo && py > y - pt.r && py < yAntes + pt.r && (!melhor || py > c.y + melhor.dy)) melhor = pt;
   }
   if (melhor) return { parte: melhor, absorvido: protegida(c, melhor) };
-  if (c.id === 'nave-mae') {
-    const k = CASCO_NAVE_MAE;
+  if (c.id === 'nave-mae' || c.id === 'colosso') {
+    const k = c.id === 'nave-mae' ? CASCO_NAVE_MAE : COLOSSO.corpo;
     if (Math.abs(x - c.x) < k.larg && y < c.y + k.baixo && yAntes > c.y - k.cima) return { parte: null, absorvido: true };
   }
   return null;
@@ -151,6 +173,12 @@ function conferirFase2(p, c) {
   c.ataque = null;
   c.chocando = 0;
   c.proximo = 0.6 * c.pressa; // depois do rugido, ataca logo
+  if (c.id === 'colosso') {
+    // o Colosso ruge de peito aberto: o coração fica à mostra no rugido e um pouco depois
+    c.fechado = false;
+    c.estadoT = 1.2;
+    c.retorno = null;
+  }
   p.eventos.push({ tipo: 'chefe_fase2', x: c.x, y: c.y, chefe: c.indice });
 }
 
@@ -193,6 +221,21 @@ function mover(p, c, de) {
         c.estado = 'parada';
         c.estadoT = def.parada * (c.fase2 ? 0.7 : 1); // e fica menos tempo parada
       }
+    }
+  } else if (def.id === 'colosso') {
+    // anda devagar de um lado para o outro; para enquanto avisa e dá o soco (o punho cai na coluna marcada)
+    const [vel, amp] = c.fase2 ? [0.55, 70] : [0.35, 56];
+    const socando = c.ataque && (c.ataque.tipo === 'soco' || c.ataque.tipo === 'punhos');
+    if (!socando) c.x += (L.LARGURA / 2 + Math.sin(c.t * vel) * amp - c.x) * Math.min(1, de * 2);
+    if (c.retorno) {
+      c.retorno.t -= de;
+      if (c.retorno.t <= 0) c.retorno = null;
+    }
+    if (c.t < ENTRADA) return;
+    // depois de cada soco, as placas do peito ficam abertas um tempo e o coração fica à mostra
+    if (!c.fechado) {
+      c.estadoT -= de;
+      if (c.estadoT <= 0) c.fechado = true;
     }
   } else {
     // olho: passeia devagar e pisca (fechado, os tiros batem e voltam)
@@ -255,6 +298,24 @@ function escolherAtaque(p, c) {
     if (c.fase2 && p.rand() < 0.5) return { tipo: 'ferroadas', fase: 'aviso', t: AVISO_CHEFE.ferroadas, espera: def.ataque };
     return { tipo: 'teias', fase: 'aviso', t: AVISO_CHEFE.teias, espera: def.ataque };
   }
+  if (def.id === 'colosso') {
+    // o soco (o punho sobe, acende e cai na coluna marcada) ou a chuva de pedras (bate as mãos em cima da cabeça);
+    // a chuva não vem duas vezes seguidas, porque é o soco que abre o peito. Na fúria, às vezes os dois punhos juntos.
+    const alvo = L.clamp(L.alvoX(p), 26, L.LARGURA - 26);
+    const sorte = p.rand();
+    let a;
+    if (c.ultimo !== 'pedras' && sorte < (c.fechado ? 0.25 : 0.5)) {
+      a = { tipo: 'pedras', fase: 'aviso', t: AVISO_CHEFE.pedras, xs: lugaresDasPedras(p, alvo, c.fase2 ? 4 : 3), espera: def.pedras };
+    } else if (c.fase2 && p.rand() < 0.45) {
+      const outra = outraColuna(p, alvo);
+      const xs = [Math.min(alvo, outra), Math.max(alvo, outra)];
+      a = { tipo: 'punhos', fase: 'aviso', t: AVISO_CHEFE.punhos, xs, punhos: [0, 1], espera: def.soco };
+    } else {
+      a = { tipo: 'soco', fase: 'aviso', t: AVISO_CHEFE.soco, xs: [alvo], punhos: [alvo < c.x ? 0 : 1], espera: def.soco };
+    }
+    c.ultimo = a.tipo;
+    return a;
+  }
   if (c.fechado) return null;
   // olho: raio que varre uma fatia avisada, ou tiros guiados; na 2ª fase, também as lágrimas (a íris treme antes)
   const sorte = p.rand();
@@ -268,8 +329,27 @@ function escolherAtaque(p, c) {
   return { tipo: 'guiados', fase: 'aviso', t: AVISO_CHEFE.guiados, espera: def.guiados };
 }
 
+// Colosso: os lugares da chuva de pedras. Uma cai onde a nave está e as outras se espalham, sempre com espaço para
+// passar entre elas (pelo menos COLOSSO.distanciaDasPedras px de uma para a outra).
+function lugaresDasPedras(p, alvo, quantas) {
+  const xs = [alvo];
+  for (let tentativa = 0; xs.length < quantas && tentativa < 60; tentativa++) {
+    const x = 26 + p.rand() * (L.LARGURA - 52);
+    if (xs.every((o) => Math.abs(o - x) >= COLOSSO.distanciaDasPedras)) xs.push(x);
+  }
+  return xs;
+}
+
+// Colosso, na fúria: a coluna do outro punho, longe da primeira (sobra espaço entre as duas).
+function outraColuna(p, x) {
+  const d = 120 + p.rand() * 50;
+  const opcoes = [x - d, x + d].filter((v) => v >= 26 && v <= L.LARGURA - 26);
+  if (!opcoes.length) return x < L.LARGURA / 2 ? x + d : x - d;
+  return opcoes[Math.floor(p.rand() * opcoes.length)];
+}
+
 // nome do tiro que vai no aviso de cada ataque (para o som e para os outros celulares do esquadrão)
-const TIRO_DO_AVISO = { teias: 'teia', guiados: 'guiado', rajada: 'leque', ferroadas: 'ferrao', lagrimas: 'estilhaco' };
+const TIRO_DO_AVISO = { teias: 'teia', guiados: 'guiado', rajada: 'leque', ferroadas: 'ferrao', lagrimas: 'estilhaco', pedras: 'pedra' };
 
 function executar(p, c) {
   const a = c.ataque;
@@ -328,6 +408,18 @@ function executar(p, c) {
       p.eventos.push({ tipo: 'disparo', x: c.x, y, tiro: 'ferrao' });
     }
     c.ataque = null;
+  } else if (a.tipo === 'soco' || a.tipo === 'punhos') {
+    // o punho desce como um foguete pela coluna marcada (o tremor e o som vêm quando ele chega no chão)
+    c.ataque = { tipo: a.tipo, fase: 'ativo', t: SOCO_SEG, xs: a.xs, punhos: a.punhos, bateu: false };
+  } else if (a.tipo === 'pedras') {
+    // as pedras caem do alto, retas, nos lugares que piscaram no aviso
+    if (cabeTiro(p, a.xs.length)) {
+      const vy = o.velDisparo * 0.75;
+      for (const x of a.xs) p.disparos.push(novoTiro('pedra', x, -30, 0, vy));
+      p.eventos.push({ tipo: 'disparo', x: c.x, y: c.y - 40, tiro: 'pedra' });
+    }
+    c.ataque = null;
+    c.retorno = { t: VOLTA_DO_PUNHO, xs: [], punhos: [0, 1], deCima: true }; // as mãos descem de cima da cabeça
   } else if (a.tipo === 'lagrimas') {
     // 4 lágrimas de fogo que caem abrindo para os lados
     if (cabeTiro(p, 4)) {
@@ -413,16 +505,34 @@ export function atualizarChefe(p, de) {
       a.ang = a.de + (a.ate - a.de) * k;
       if (raioDoChefeEm(c, p.jx)) atingiu = true;
       if (a.t <= 0) c.ataque = null;
+    } else if (a.tipo === 'soco' || a.tipo === 'punhos') {
+      if (!a.bateu && SOCO_SEG - a.t >= SOCO_DESCIDA) {
+        a.bateu = true;
+        for (const x of a.xs) p.eventos.push({ tipo: 'soco', x, y: L.Y_JOGADOR });
+      }
+      if (raioDoChefeEm(c, p.jx)) atingiu = true;
+      if (a.t <= 0) {
+        // depois do soco, o punho volta para o lugar e as placas do peito abrem
+        c.ataque = null;
+        c.retorno = { t: VOLTA_DO_PUNHO, xs: a.xs, punhos: a.punhos };
+        c.fechado = false;
+        c.estadoT = def.aberto * (c.fase2 ? 0.85 : 1);
+        p.eventos.push({ tipo: 'peito', x: c.x, y: c.y + 6 });
+      }
     }
   }
   return atingiu;
 }
 
-// Um raio do chefão (o reto da nave-mãe ou a varredura do olho) está passando pela nave em `x`?
+// Um raio do chefão (o reto da nave-mãe, a varredura do olho ou o soco do Colosso, depois que o punho chegou no chão)
+// está passando pela nave em `x`?
 export function raioDoChefeEm(c, x) {
   const a = c && c.vivo ? c.ataque : null;
   if (!a || a.fase !== 'ativo') return false;
   if (a.tipo === 'raio') return Math.abs(x - a.x) < L.RAIO_LARGURA / 2 + 14;
+  if (a.tipo === 'soco' || a.tipo === 'punhos') {
+    return SOCO_SEG - a.t >= SOCO_DESCIDA && a.xs.some((sx) => Math.abs(x - sx) < COLOSSO.larguraDoSoco / 2 + 14);
+  }
   if (a.tipo === 'varredura') return distanciaAoRaio(c.x, c.y, a.ang, x, L.Y_JOGADOR) < 14;
   return false;
 }

@@ -1,8 +1,8 @@
-// Desenho dos chefões (canvas): Nave-mãe, Rainha Aranha e Olho Gigante, os avisos dos ataques deles e a barra de
-// vida. A lógica fica em chefes.js; aqui só se desenha.
-import * as L from './logica.js?v=19';
-import { CHEFES } from './dados.js?v=19';
-import { CASCO_NAVE_MAE, DURACAO_MORTE, RUGIDO, vidaDoChefe } from './chefes.js?v=19';
+// Desenho dos chefões (canvas): Nave-mãe, Rainha Aranha, Olho Gigante e o Colosso Lunar (etapa F, só na campanha),
+// os avisos dos ataques deles e a barra de vida. A lógica fica em chefes.js; aqui só se desenha.
+import * as L from './logica.js?v=20';
+import { CHEFES } from './dados.js?v=20';
+import { CASCO_NAVE_MAE, DURACAO_MORTE, RUGIDO, vidaDoChefe, COLOSSO, AVISO_CHEFE, SOCO_SEG, SOCO_DESCIDA, VOLTA_DO_PUNHO } from './chefes.js?v=20';
 
 const TAU = Math.PI * 2;
 const FONTE = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -146,6 +146,10 @@ function raioVertical(g, x, yTopo, t, vista, halos) {
 
 // As linhas de aviso e os raios, por cima de tudo (no 3D, o corpo do chefão é da camada 3D e isto fica por cima).
 function desenharAvisosDoChefe(g, p, c, x, y, t, halos, vista) {
+  if (c.id === 'colosso') {
+    avisosDoColosso(g, p, c, x, y, t, halos);
+    return;
+  }
   const a = c.ataque;
   if (!a) return;
   if (a.tipo === 'raio') {
@@ -505,6 +509,362 @@ function desenharOlho(g, c, x, y, t, jx, halos) {
   }
 }
 
+/* ---------- Colosso Lunar (etapa F) ---------- */
+// O mesmo gigante de pedra da lua do 3D, desenhado no canvas: tronco, ombros, braços, cabeça com olhos de cristal,
+// pedaços soltos embaixo, os punhos soltos (sobem antes do soco e voam até a coluna) e o coração atrás das placas.
+
+const suave = (k) => k * k * (3 - 2 * k);
+// rachaduras do corpo (px a partir do meio do chefão, y para baixo), como no 3D
+const RACHADURAS_2D = [
+  [[-16, -18], [-22, -26], [-18, -34], [-28, -41]], [[16, -18], [23, -25], [19, -34], [29, -40]], [[-3, -21], [2, -30], [-2, -40]],
+  [[-26, 14], [-31, 22], [-27, 30]], [[26, 16], [31, 24]], [[-40, -25], [-50, -33], [-60, -27]], [[40, -26], [51, -35], [61, -29]],
+];
+const SOLTOS_2D = [[-22, 52, 10, 1.1], [18, 56, 9, 2.3], [-2, 66, 7.5, 3.7], [33, 45, 7, 4.1], [-36, 41, 6, 5.3]];
+
+// Pedra irregular em volta de (x, y): `semente` muda o formato.
+function pedra2d(g, x, y, rx, ry, semente, furia, claro = 0) {
+  g.beginPath();
+  const n = 9;
+  for (let i = 0; i < n; i++) {
+    const a = (i / n) * TAU + semente;
+    const k = 0.82 + 0.18 * Math.sin(semente * 3.7 + i * 2.3);
+    const px = x + Math.cos(a) * rx * k;
+    const py = y + Math.sin(a) * ry * k;
+    if (i) g.lineTo(px, py);
+    else g.moveTo(px, py);
+  }
+  g.closePath();
+  const gr = g.createLinearGradient(x - rx * 0.6, y - ry, x + rx * 0.4, y + ry);
+  gr.addColorStop(0, furia ? '#9a7682' : ['#8c8f9b', '#a6a9b3'][claro]);
+  gr.addColorStop(1, furia ? '#3e2630' : '#373943');
+  g.fillStyle = gr;
+  g.fill();
+  g.strokeStyle = '#120e1a';
+  g.lineWidth = 1.5;
+  g.stroke();
+}
+
+// Onde está o punho `i` (0 o esquerdo), quanto ele está aceso (0 a 1) e o tamanho (cresce ao descer no soco).
+function punho2d(c, i, x, y, t) {
+  const [bx, by] = COLOSSO.punhos[i];
+  const s = i ? 1 : -1;
+  const px = x + bx;
+  const py = y + by + Math.sin(t * 2.1 + i * 2) * 1.6;
+  const chao = L.Y_JOGADOR + 8;
+  const a = c.ataque;
+  if (a && a.tipo === 'pedras' && a.fase === 'aviso') {
+    // os dois sobem por cima da cabeça antes da chuva de pedras
+    const k = suave(L.clamp(1 - a.t / AVISO_CHEFE.pedras, 0, 1));
+    return [px + (x + s * 31 - px) * k, py + (y - 50 - py) * k, 0.6 * k, 1];
+  }
+  if (a && (a.tipo === 'soco' || a.tipo === 'punhos') && a.punhos.includes(i)) {
+    if (a.fase === 'aviso') {
+      const k = L.clamp(1 - a.t / AVISO_CHEFE[a.tipo], 0, 1);
+      return [px + s * 6 * k + Math.sin(t * 60 + i) * 1.4 * k, py - 22 * suave(k), k, 1];
+    }
+    const k = L.clamp((SOCO_SEG - a.t) / SOCO_DESCIDA, 0, 1);
+    const sx = px + s * 6;
+    const sy = py - 22;
+    const ex = a.xs[a.punhos.indexOf(i)];
+    return [sx + (ex - sx) * k * k, sy + (chao - sy) * k * k, k >= 1 ? 0.4 : 1, 1 + 0.45 * k * k];
+  }
+  if (c.retorno && c.retorno.punhos.includes(i)) {
+    const k = suave(1 - Math.max(0, c.retorno.t) / VOLTA_DO_PUNHO);
+    const ex = c.retorno.deCima ? x + s * 31 : c.retorno.xs[c.retorno.punhos.indexOf(i)];
+    const ey = c.retorno.deCima ? y - 50 : chao;
+    return [ex + (px - ex) * k, ey + (py - ey) * k, c.retorno.deCima ? 0 : 0.4 * (1 - k), c.retorno.deCima ? 1 : 1 + 0.45 * (1 - k)];
+  }
+  return [px, py, 0, 1];
+}
+
+// Placa do peito (a mesma do 3D): laje com a borda de dentro em zigue-zague, da dobradiça (x = 0) até o meio do peito
+// (y para cima). Abrindo, fica estreita (vista de lado) e vai para fora.
+const PLACA_2D = [[-1, 19], [-12, 21.5], [-22.5, 18.5], [-22, 11], [-24.6, 4], [-22, -4], [-24.6, -11], [-22.5, -18.5], [-12, -21.5], [-1, -19], [1, 0]];
+const VEIAS_PLACA_2D = [[[-3, 15], [-9, 9], [-7, 2]], [[-5, -7], [-12, -12], [-10, -18]], [[-15, 17], [-18, 10]]];
+function placa2d(g, x, cy, s, ab, furia, cor, t) {
+  const hx = x + s * (27 + 5 * ab);
+  const larg = 1 - 0.72 * ab;
+  const ponto = ([dx, dy]) => [hx + s * dx * larg, cy - dy];
+  g.beginPath();
+  PLACA_2D.forEach((pt, i) => {
+    const [px, py] = ponto(pt);
+    if (i) g.lineTo(px, py);
+    else g.moveTo(px, py);
+  });
+  g.closePath();
+  const gr = g.createLinearGradient(hx, cy - 22, hx - s * 24 * larg, cy + 22);
+  gr.addColorStop(0, furia ? '#9a7682' : '#a6a9b3');
+  gr.addColorStop(1, furia ? '#3e2630' : '#4a4d58');
+  g.fillStyle = gr;
+  g.fill();
+  g.strokeStyle = '#120e1a';
+  g.lineWidth = 1.5;
+  g.stroke();
+  if (larg < 0.5) return;
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  g.strokeStyle = cor;
+  g.lineWidth = 1.3;
+  g.globalAlpha = 0.7 + 0.2 * Math.sin(t * 3.2);
+  for (const linha of VEIAS_PLACA_2D) {
+    g.beginPath();
+    linha.forEach((pt, i) => {
+      const [px, py] = ponto(pt);
+      if (i) g.lineTo(px, py);
+      else g.moveTo(px, py);
+    });
+    g.stroke();
+  }
+  g.restore();
+}
+
+// Quanto as placas do peito estão abertas (0 a 1), pelo tempo que falta para fechar.
+function aberturaDoPeito(c) {
+  if (c.fechado) return 0;
+  const def = CHEFES[c.indice];
+  const total = def.aberto * (c.fase2 ? 0.85 : 1);
+  return L.clamp(Math.min((total - c.estadoT) / 0.25, c.estadoT / 0.2), 0, 1);
+}
+
+function desenharColosso(g, c, x, y, t, jx, halos) {
+  const a = c.ataque;
+  const furia = c.fase2;
+  const cor = corDoChefe(c);
+  const ruge = c.rugido > 0 ? c.rugido / RUGIDO : 0;
+  const kp = a && a.tipo === 'pedras' && a.fase === 'aviso' ? L.clamp(1 - a.t / AVISO_CHEFE.pedras, 0, 1) : 0;
+  // pedaços soltos embaixo (flutuam, presos por energia)
+  for (const [dx, dy, tam, sem] of SOLTOS_2D) {
+    const px = x + dx + Math.sin(t * 1.3 + sem) * 1.6;
+    const py = y + dy + Math.sin(t * 1.9 + sem) * 2.4;
+    if (halos) {
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      brilho(g, px, py, tam * 1.8, cor, 0.25, halos);
+      g.restore();
+    }
+    pedra2d(g, px, py, tam, tam * 0.8, sem, furia);
+  }
+  // braços: do ombro ao cotovelo e ao pulso (o punho fica solto)
+  for (const s of [-1, 1]) {
+    g.lineCap = 'round';
+    g.lineJoin = 'round';
+    g.strokeStyle = '#120e1a';
+    g.lineWidth = 19;
+    g.beginPath(); g.moveTo(x + s * 48, y - 28); g.lineTo(x + s * 62, y); g.lineTo(x + s * 64, y + 11); g.stroke();
+    g.strokeStyle = furia ? '#6a4c58' : '#5d606b';
+    g.lineWidth = 15;
+    g.stroke();
+  }
+  // tronco: quadril, barriga, peito e as pedras dos lados
+  pedra2d(g, x, y + 35, 26, 10, 0.4, furia);
+  pedra2d(g, x, y + 5, 33, 25, 1.3, furia);
+  pedra2d(g, x - 31, y - 8, 14, 13, 2.1, furia, 1);
+  pedra2d(g, x + 31, y - 8, 14, 13, 2.9, furia, 1);
+  pedra2d(g, x, y - 24, 44, 21, 0.7, furia, 1);
+  // ombros
+  for (const s of [-1, 1]) pedra2d(g, x + s * 50, y - 31, 19, 17, 3.3 + s, furia, 1);
+  // o buraco do coração e o coração
+  const ab = aberturaDoPeito(c);
+  const cy = y + COLOSSO.coracao[1];
+  g.fillStyle = '#120e1a';
+  g.beginPath(); g.arc(x, cy, 26, 0, TAU); g.fill();
+  const coracao = c.partes[0];
+  if (ab <= 0.05 && halos) {
+    // fechado: a luz do coração escapa pelas frestas das placas
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    brilho(g, x, cy, 16 + 3 * Math.sin(t * 6), cor, 0.45, halos);
+    g.restore();
+  }
+  if (ab > 0.05) {
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    brilho(g, x, cy, 30 + 14 * ab, cor, 0.5 + 0.5 * ab, halos);
+    g.restore();
+    const bate = 1 + 0.08 * Math.max(0, Math.sin(t * 6));
+    const gr = g.createLinearGradient(x - 11, cy - 16, x + 11, cy + 16);
+    gr.addColorStop(0, '#ffffff');
+    gr.addColorStop(0.5, coracao.flash > 0 ? '#ffffff' : cor);
+    gr.addColorStop(1, coracao.flash > 0 ? '#ffffff' : furia ? '#6a1a08' : '#0e5a78');
+    g.fillStyle = gr;
+    g.beginPath();
+    g.moveTo(x, cy - 17 * bate); g.lineTo(x + 11 * bate, cy); g.lineTo(x, cy + 17 * bate); g.lineTo(x - 11 * bate, cy);
+    g.closePath();
+    g.fill();
+  }
+  // as placas do peito: fechadas cobrem o coração; abertas vão para os lados
+  for (const s of [-1, 1]) placa2d(g, x, cy, s, ab, furia, cor, t);
+  if (ab <= 0.05) {
+    // fechado: a luz do coração escapa pelas frestas do meio
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    for (const dy of [-11, 4]) brilho(g, x, cy + dy, 7 + Math.sin(t * 6), cor, 0.75, halos);
+    g.strokeStyle = cor;
+    g.lineWidth = 1.4;
+    g.globalAlpha = 0.8;
+    g.beginPath(); g.moveTo(x, cy - 19); g.lineTo(x + 1.5, cy - 11); g.lineTo(x - 1, cy - 4); g.lineTo(x + 1.5, cy + 4); g.lineTo(x - 1, cy + 11); g.lineTo(x, cy + 19); g.stroke();
+    g.restore();
+  }
+  // rachaduras acesas
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  g.strokeStyle = cor;
+  g.lineWidth = 1.6 + ruge;
+  g.globalAlpha = 0.75 + 0.2 * Math.sin(t * 3.2) + (furia ? 0.1 : 0);
+  for (const linha of RACHADURAS_2D) {
+    g.beginPath();
+    linha.forEach(([dx, dy], i) => (i ? g.lineTo(x + dx, y + dy) : g.moveTo(x + dx, y + dy)));
+    g.stroke();
+  }
+  g.restore();
+  // espinhos de cristal nos ombros e a cabeça (olha para a nave) com a coroa de cristal
+  g.fillStyle = cor;
+  for (const s of [-1, 1]) {
+    for (const [bx, by, px, py] of [[50, -42, 58, -62], [60, -36, 74, -50], [41, -40, 42, -55]]) {
+      g.beginPath(); g.moveTo(x + s * (bx - 3), y + by); g.lineTo(x + s * px, y + py); g.lineTo(x + s * (bx + 3), y + by + 2); g.closePath(); g.fill();
+    }
+  }
+  const hx = x + L.clamp((jx - x) / 26, -4, 4);
+  const hy = y - 45;
+  for (const [bx, py] of [[-10, -17.5], [0, -20.5], [10, -17.5]]) {
+    g.beginPath(); g.moveTo(hx + bx - 3, hy - 10); g.lineTo(hx + bx * 1.4, hy + py); g.lineTo(hx + bx + 3, hy - 10); g.closePath(); g.fill();
+  }
+  pedra2d(g, hx, hy, 18.5, 15.5, 5.1, furia, 1);
+  // boca: abre no rugido
+  g.fillStyle = '#120e1a';
+  g.fillRect(hx - 8.5, hy + 6, 17, 2.5 + ruge * 7);
+  g.strokeStyle = '#120e1a';
+  g.lineWidth = 3.5;
+  g.beginPath(); g.moveTo(hx - 17, hy - 6); g.lineTo(hx + 17, hy - 6); g.stroke(); // a testa
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  for (const s of [-1, 1]) {
+    brilho(g, hx + s * 8, hy - 1, 9 + 6 * kp, cor, 0.7 + 0.3 * kp, halos);
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = 2.6;
+    g.beginPath(); g.moveTo(hx + s * 3, hy + 0.5); g.lineTo(hx + s * 12.5, hy - 3); g.stroke();
+  }
+  if (kp > 0) brilho(g, x, y - 62, 12 + 26 * kp, cor, 0.4 + 0.6 * kp, halos); // a energia entre as mãos
+  g.restore();
+  // punhos
+  for (const i of [0, 1]) {
+    const [px, py, carga, e] = punho2d(c, i, x, y, t);
+    if (carga > 0.02) {
+      g.save();
+      g.globalCompositeOperation = 'lighter';
+      brilho(g, px, py + 4, (14 + 28 * carga) * e, carga > 0.8 ? '#ffffff' : cor, 0.35 + 0.65 * carga, halos);
+      g.restore();
+    }
+    pedra2d(g, px, py, 16 * e, 15 * e, 6.2 + i, furia, 1);
+    for (let k = 0; k < 4; k++) pedra2d(g, px + (-9 + k * 6) * e, py + 11 * e, 4.4 * e, 4 * e, 7 + k, furia);
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    g.strokeStyle = cor;
+    g.lineWidth = 1.4;
+    g.beginPath();
+    g.moveTo(px - 10 * e, py - 6 * e); g.lineTo(px - 3 * e, py - 2 * e); g.lineTo(px + 4 * e, py - 7 * e); g.lineTo(px + 11 * e, py - 3 * e);
+    g.stroke();
+    g.restore();
+  }
+  if (furia && halos) {
+    g.save();
+    g.globalCompositeOperation = 'lighter';
+    for (const s of [-1, 1]) brilho(g, x + s * 50, y - 44, 20 + 5 * Math.sin(t * 11 + s), '#ff8a3a', 0.45, halos);
+    g.restore();
+  }
+}
+
+// Avisos do Colosso: a coluna onde o punho vai cair (pisca) e, depois, a onda de choque; os lugares da chuva de pedras.
+function colunaDoSoco(g, cx, y0, k, t, cor) {
+  const meia = COLOSSO.larguraDoSoco / 2;
+  const forte = Math.floor(t * (10 + 14 * k)) % 2 === 0;
+  g.save();
+  g.fillStyle = rgba(cor, forte ? 0.2 : 0.1);
+  g.fillRect(cx - meia, y0, meia * 2, L.ALTURA + 400 - y0);
+  g.strokeStyle = cor;
+  g.globalAlpha = forte ? 0.95 : 0.5;
+  g.lineWidth = 2.5;
+  g.setLineDash([10, 6]);
+  for (const lado of [-1, 1]) { g.beginPath(); g.moveTo(cx + lado * meia, y0); g.lineTo(cx + lado * meia, L.ALTURA + 400); g.stroke(); }
+  g.setLineDash([]);
+  g.fillStyle = cor;
+  // setas apontando para baixo, perto da nave, e o círculo onde o punho vai bater
+  for (const lado of [-1, 1]) {
+    const bx = cx + lado * 14;
+    g.beginPath();
+    g.moveTo(bx, L.Y_JOGADOR - 60);
+    g.lineTo(bx - 8, L.Y_JOGADOR - 74);
+    g.lineTo(bx + 8, L.Y_JOGADOR - 74);
+    g.closePath();
+    g.fill();
+  }
+  g.lineWidth = 2;
+  g.beginPath(); g.ellipse(cx, L.Y_JOGADOR + 8, meia * (0.6 + 0.4 * k), 8, 0, 0, TAU); g.stroke();
+  g.restore();
+}
+
+function choqueDoSoco(g, cx, y0, t, k, cor, halos) {
+  const meia = COLOSSO.larguraDoSoco / 2;
+  g.save();
+  g.globalCompositeOperation = 'lighter';
+  const forca = 1 - k * 0.7;
+  if (halos) {
+    const gr = g.createLinearGradient(cx - meia - 10, 0, cx + meia + 10, 0);
+    gr.addColorStop(0, rgba(cor, 0));
+    gr.addColorStop(0.5, rgba(cor, 0.55 * forca));
+    gr.addColorStop(1, rgba(cor, 0));
+    g.fillStyle = gr;
+    g.fillRect(cx - meia - 10, y0, meia * 2 + 20, L.ALTURA + 400 - y0);
+  }
+  g.fillStyle = rgba(cor, 0.6 * forca);
+  g.fillRect(cx - 4, y0, 8, L.ALTURA + 400 - y0);
+  g.restore();
+}
+
+function avisosDoColosso(g, p, c, x, y, t, halos) {
+  const a = c.ataque;
+  const cor = corDoChefe(c);
+  // onde cada pedra da chuva vai cair (um alvo na altura da nave, que fecha conforme ela chega)
+  for (const s of p.disparos) {
+    if (s.tipo !== 'pedra' || s.y > L.Y_JOGADOR - 20) continue;
+    const k = L.clamp(1 - (L.Y_JOGADOR - s.y) / 600, 0, 1);
+    g.save();
+    g.strokeStyle = cor;
+    g.globalAlpha = 0.5 + 0.4 * k;
+    g.lineWidth = 2;
+    g.beginPath(); g.ellipse(s.x, L.Y_JOGADOR + 4, 22 - 8 * k, 6, 0, 0, TAU); g.stroke();
+    g.restore();
+  }
+  if (!a) return;
+  if ((a.tipo === 'soco' || a.tipo === 'punhos') && a.fase === 'aviso') {
+    const k = L.clamp(1 - a.t / AVISO_CHEFE[a.tipo], 0, 1);
+    for (const cx of a.xs) colunaDoSoco(g, cx, y + 40, k, t, furiaOuAviso(c));
+  } else if (a.tipo === 'soco' || a.tipo === 'punhos') {
+    const passou = SOCO_SEG - a.t;
+    if (passou >= SOCO_DESCIDA) {
+      const k = (passou - SOCO_DESCIDA) / (SOCO_SEG - SOCO_DESCIDA);
+      for (const cx of a.xs) choqueDoSoco(g, cx, y + 40, t, k, cor, halos);
+    } else {
+      for (const cx of a.xs) colunaDoSoco(g, cx, y + 40, 1, t, furiaOuAviso(c));
+    }
+  } else if (a.tipo === 'pedras' && a.fase === 'aviso') {
+    // os lugares das pedras piscam: uma linha tracejada do alto e o alvo na altura da nave
+    const k = L.clamp(1 - a.t / AVISO_CHEFE.pedras, 0, 1);
+    const forte = Math.floor(t * (10 + 14 * k)) % 2 === 0;
+    g.save();
+    g.strokeStyle = cor;
+    g.globalAlpha = forte ? 0.9 : 0.45;
+    g.lineWidth = 2;
+    g.setLineDash([6, 8]);
+    for (const cx of a.xs) { g.beginPath(); g.moveTo(cx, 0); g.lineTo(cx, L.Y_JOGADOR - 14); g.stroke(); }
+    g.setLineDash([]);
+    for (const cx of a.xs) { g.beginPath(); g.ellipse(cx, L.Y_JOGADOR + 4, 22, 6, 0, 0, TAU); g.stroke(); }
+    g.restore();
+  }
+}
+// a coluna do soco avisa em vermelho (como os outros avisos de perigo); na fúria, na cor da fúria
+const furiaOuAviso = (c) => (c.fase2 ? corDoChefe(c) : '#ff3b3b');
+
 /* ---------- chefão inteiro e barra de vida ---------- */
 
 // `escala`: pixels por unidade do jogo (para o casco guardado ficar nítido). `halos`: brilhos (qualidade).
@@ -533,6 +893,7 @@ export function desenharChefe(g, p, t, alfa, vista, escala, halos, soAvisos = fa
   }
   if (c.id === 'nave-mae') desenharNaveMae(g, c, x, y, t, escala, halos);
   else if (c.id === 'rainha') desenharRainha(g, c, x, y, t, halos);
+  else if (c.id === 'colosso') desenharColosso(g, c, x, y, t, p.jx, halos);
   else desenharOlho(g, c, x, y, t, p.jx, halos);
   g.restore();
 }

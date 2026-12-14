@@ -11,12 +11,12 @@
 //   - explosões: os monstros quebram em pedaços de verdade (do próprio modelo), que giram, caem e queimam, e uma onda
 //     de choque deitada no chão da batalha.
 import * as THREE from '../../vendor/three-r170/three.module.min.js';
-import * as L from '../logica.js?v=19';
-import { CORES_CAPSULA } from '../efeitos.js?v=19';
-import { iconeCapsula } from '../desenho.js?v=19';
-import { paraMundo, INCLINACAO } from './espaco.js?v=19';
-import { texturaDeCanvas, texturaDeBrilho, materialDoCorpo, juntar, mat, bola, partirEmPedacos } from './modelos.js?v=19';
-import { materialDeEscudo } from './monstros.js?v=19';
+import * as L from '../logica.js?v=20';
+import { CORES_CAPSULA } from '../efeitos.js?v=20';
+import { iconeCapsula } from '../desenho.js?v=20';
+import { paraMundo, INCLINACAO } from './espaco.js?v=20';
+import { texturaDeCanvas, texturaDeBrilho, materialDoCorpo, juntar, mat, bola, partirEmPedacos } from './modelos.js?v=20';
+import { materialDeEscudo } from './monstros.js?v=20';
 
 const PI = Math.PI;
 const SEN = Math.sin(INCLINACAO);
@@ -204,6 +204,34 @@ function repetidas(cena, geo, material, max) {
 
 const brilhoBasico = (cor) => new THREE.MeshBasicMaterial({ color: cor, toneMapped: false });
 
+// Pedra da lua da chuva de pedras do Colosso Lunar (etapa F): rocha cinza com rachaduras azuis acesas.
+function formaDaPedraLunar() {
+  const g = new THREE.IcosahedronGeometry(1, 1);
+  const p = g.attributes.position;
+  const cores = [];
+  const luz = [];
+  const azul = new THREE.Color('#6fe0ff');
+  const escura = new THREE.Color('#5b5e69');
+  const clara = new THREE.Color('#a6a9b3');
+  const k = new THREE.Color();
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i);
+    const y = p.getY(i);
+    const z = p.getZ(i);
+    const r = 0.2 * Math.sin(3.4 * x + 0.7) * Math.sin(2.9 * y + 1.9) * Math.sin(3.1 * z + 0.3) + 0.08 * Math.sin(8 * x) * Math.sin(7 * z + 1);
+    p.setXYZ(i, x * (1 + r), y * (1 + r), z * (1 + r));
+    const fenda = r < -0.1;
+    k.copy(fenda ? azul : escura).lerp(fenda ? azul : clara, fenda ? 0 : 0.5 + r * 2);
+    cores.push(k.r, k.g, k.b);
+    luz.push(fenda ? 2 : 0, 0, 0);
+  }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(cores, 3));
+  g.setAttribute('aLuz', new THREE.Float32BufferAttribute(luz, 3));
+  g.setAttribute('aOnda', new THREE.Float32BufferAttribute(new Float32Array(p.count * 2), 2));
+  g.computeVertexNormals();
+  return g;
+}
+
 /* ---------- tiros ---------- */
 
 const COR = {
@@ -220,6 +248,7 @@ const COR = {
   teia: new THREE.Color('#f0f0ff'),
   guiado: new THREE.Color('#ff5fd2'),
   agulha: new THREE.Color('#ff3355'), // o tiro do atirador (etapa D)
+  pedra: new THREE.Color('#6fe0ff'), // a chuva de pedras do Colosso Lunar (etapa F)
   drone: new THREE.Color('#7dff9a'), // o laser do drone da oficina (etapa E)
   droneMiolo: new THREE.Color('#eaffee'),
   fogo: new THREE.Color('#ff8a3a'),
@@ -249,7 +278,9 @@ export function criarTiros3d(cena, brilhos, rastros) {
   const agulhaGeo = new THREE.OctahedronGeometry(1, 0);
   agulhaGeo.scale(0.32, 0.32, 3.4);
   const agulhas = repetidas(cena, agulhaGeo, brilhoBasico('#ffe0e6'), 12);
-  const todos = [feixes, teias, orbes, dardos, bombas, estilhacos, guiados, aneisGuiados, agulhas];
+  // pedra da lua (a chuva de pedras do Colosso Lunar, etapa F)
+  const pedras = repetidas(cena, formaDaPedraLunar(), materialDoCorpo({ metalness: 0.05, roughness: 0.9, envMapIntensity: 0.5, flatShading: true }), 12);
+  const todos = [feixes, teias, orbes, dardos, bombas, estilhacos, guiados, aneisGuiados, agulhas, pedras];
 
   const q = new THREE.Quaternion();
   const q2 = new THREE.Quaternion();
@@ -338,6 +369,15 @@ export function criarTiros3d(cena, brilhos, rastros) {
           agulhas.por(x, y, ALTURA_TIROS, q, 5);
           brilhos.por(x, y, 30, COR.agulha, 0.9);
           if (comRastro) rastro(x, y, s.vx, s.vy, COR.agulha, 11, 5, 7, 0.7);
+          break;
+        }
+        case 'pedra': {
+          // a pedra gira devagar caindo, com poeira azul subindo atrás
+          eixo.set(Math.sin(s.x * 0.37), 1, Math.cos(s.x * 0.21)).normalize();
+          q.setFromAxisAngle(eixo, t * 1.8 + s.x);
+          pedras.por(x, y, ALTURA_TIROS, q, 14);
+          brilhos.por(x, y, 34, COR.pedra, 0.24);
+          if (comRastro) rastro(x, y, 0, 1, COR.pedra, 18, 4, 10, 0.28);
           break;
         }
         case 'guiado': {

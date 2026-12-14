@@ -38,3 +38,7 @@ Sim! Abra o jogo, toque em **Jogar** e vença o primeiro chefão, na onda 8, par
 ## O que vem a seguir
 
 O último passo do plano é uma **campanha com 4 planetas**: cada planeta com missões curtas, estrelas e um chefão. O jogo de sempre, com o ranking, continua. A campanha também vai ganhar um post aqui.
+
+## Atualização de 13 de dezembro
+
+A campanha já chegou: veja [Invasão Estelar: a campanha dos 4 planetas](/blog/invasao-estelar-campanha/).

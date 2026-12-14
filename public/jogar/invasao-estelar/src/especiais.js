@@ -1,8 +1,8 @@
 // Ondas especiais: a chuva de meteoros (só desviar; cada meteoro que passa vale pontos). A onda bônus (inimigos
 // que não atiram e valem o dobro) é uma onda comum com outros números, em dados.js e motor.js.
 // Sem tela nem canvas (testado com node --test).
-import * as L from './logica.js?v=19';
-import { METEOROS, MODOS } from './dados.js?v=19';
+import * as L from './logica.js?v=20';
+import { METEOROS, MODOS, CAMPANHA } from './dados.js?v=20';
 
 export function comecarMeteoros(p) {
   p.meteoros = [];
@@ -13,7 +13,8 @@ export function comecarMeteoros(p) {
 function intervalo(p) {
   const M = METEOROS;
   const base = M.intervaloMin + p.rand() * (M.intervaloMax - M.intervaloMin) + M.intervaloPorVolta * p.onda.volta;
-  return Math.max(M.intervaloMinimo, base) * ((MODOS[p.modo] || MODOS.normal).meteoros || 1);
+  const cheia = p.campanha ? CAMPANHA.meteoros : 1; // na campanha, a chuva vem mais cheia
+  return Math.max(M.intervaloMinimo, base * cheia) * ((MODOS[p.modo] || MODOS.normal).meteoros || 1);
 }
 
 function novoMeteoro(p) {

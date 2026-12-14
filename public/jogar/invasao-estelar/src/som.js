@@ -106,6 +106,7 @@ const SOM_DISPARO = {
   teia: () => tom('triangle', 500, 260, 0.2, 0.06),
   leque: () => { tom('sawtooth', 420, 160, 0.18, 0.04); tom('sawtooth', 340, 130, 0.18, 0.04, 0.02); tom('sawtooth', 280, 100, 0.18, 0.04, 0.04); },
   guiado: () => tom('sine', 300, 700, 0.3, 0.07),
+  pedra: () => { chiado(0.45, 500, 0.16); tom('triangle', 160, 80, 0.4, 0.06); }, // a chuva de pedras do Colosso começa a cair
 };
 
 const SONS = {
@@ -156,6 +157,21 @@ const SONS = {
   melhoria: () => { arpejo([523, 784, 1046, 1568], 'square', 0.08, 0.05); tom('sine', 200, 1200, 0.5, 0.08); chiado(0.4, 2400, 0.08, 'highpass'); }, // a melhoria chegou na nave
   tiroDrone: () => tom('square', 1500, 500, 0.06, 0.025), // o drone atirou (baixinho)
   escudoNovo: () => { tom('sine', 660, 1320, 0.22, 0.08); tom('triangle', 1980, 1980, 0.1, 0.04, 0.12); }, // o escudo extra voltou
+  // etapa F: o Colosso Lunar
+  soco: () => { chiado(0.5, 260, 0.32); tom('sine', 110, 38, 0.5, 0.2); tom('square', 180, 60, 0.25, 0.05); }, // o punho bate no chão
+  peito: () => { arpejo([1046, 1318, 1568], 'triangle', 0.05, 0.05, 0.16); tom('sine', 2093, 2093, 0.3, 0.03, 0.15); }, // as placas abrem: o coração aparece
+  tremor: () => { chiado(0.8, 180, 0.18); tom('sawtooth', 70, 45, 0.7, 0.06); }, // as mãos batem: vem a chuva de pedras
+  // a campanha (etapa F): missão cumprida (uma fanfarra curta) e cada estrela que aparece no fim da missão (cada uma mais aguda)
+  missao: () => {
+    arpejo([392, 523, 659, 784], 'square', 0.05, 0.08, 0.1);
+    for (const f of [1046, 1318, 1568]) tom('triangle', f, f, 0.7, 0.05, 0.34);
+    tom('sine', 523, 523, 0.8, 0.07, 0.34);
+  },
+  estrela: (n = 0) => {
+    const f = 988 * Math.pow(1.19, n);
+    tom('triangle', f, f, 0.2, 0.09);
+    tom('sine', f * 2, f * 2, 0.32, 0.035, 0.05);
+  },
 };
 
 export function tocar(nome, arg) {

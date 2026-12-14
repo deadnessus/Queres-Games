@@ -1,9 +1,10 @@
-// Invasão Estelar: partidas, conferência da pontuação, ranking (geral e do mês), progresso do piloto e desafio do dia.
-// Copie para functions/_lib/ do queres-games, junto com ie-progresso.js. Os números espelham src/logica.js do jogo.
+// Invasão Estelar: partidas, conferência da pontuação, ranking (geral e do mês), progresso do piloto, desafio do dia e
+// as estrelas da campanha. Copie para functions/_lib/ do queres-games, junto com ie-progresso.js e ie-campanha.js. Os números espelham src/logica.js do jogo.
 import { prepararBanco } from './conta.js';
 import {
   lerProgresso, progressoNovo, somarPartida, resumoDoProgresso, patenteDo, NAVES, naveLiberada,
 } from './ie-progresso.js';
+import { estrelasValidas, semEstrelas } from './ie-campanha.js';
 
 // Números do jogo (espelho de src/logica.js e src/dados.js; um teste confere que o limite dá igual).
 const PONTOS_NAVE_BASE = 20;
@@ -62,6 +63,8 @@ export async function prepararPartidas(db) {
       'CREATE TABLE IF NOT EXISTS ie_amigo_partidas (id INTEGER PRIMARY KEY AUTOINCREMENT, codigo TEXT NOT NULL, conta_id INTEGER NOT NULL, iniciado_em INTEGER NOT NULL, estado TEXT NOT NULL, pontos INTEGER, fase INTEGER, naves INTEGER, tempo_ms INTEGER, nave TEXT, enviado_em INTEGER)',
     ),
     db.prepare('CREATE INDEX IF NOT EXISTS ie_amigo_placar ON ie_amigo_partidas (codigo, estado, pontos)'),
+    // campanha (etapa F): as estrelas de cada missão, uma linha por conta (só 20 números de 0 a 3, em JSON)
+    db.prepare('CREATE TABLE IF NOT EXISTS ie_campanha (conta_id INTEGER PRIMARY KEY, estrelas TEXT NOT NULL, atualizado_em INTEGER NOT NULL)'),
   ]);
   // a nave usada em cada partida (coluna nova numa tabela que já existia)
   try {
@@ -70,6 +73,26 @@ export async function prepararPartidas(db) {
     if (!/duplicate column/i.test(String(e && e.message))) throw e;
   }
   partidasProntas = true;
+}
+
+/* ---------- campanha: as estrelas de cada missão (regras em ie-campanha.js) ---------- */
+
+export async function campanhaDa(db, contaId) {
+  const linha = await db.prepare('SELECT estrelas FROM ie_campanha WHERE conta_id = ?').bind(contaId).first();
+  if (!linha) return semEstrelas();
+  let lista = null;
+  try {
+    lista = JSON.parse(linha.estrelas);
+  } catch {
+    lista = null; // linha estragada: começa de novo (as estrelas do aparelho voltam na próxima vez)
+  }
+  return estrelasValidas(lista) ? lista : semEstrelas();
+}
+
+export async function guardarCampanha(db, contaId, estrelas, agora = Date.now()) {
+  await db.prepare(
+    'INSERT INTO ie_campanha (conta_id, estrelas, atualizado_em) VALUES (?, ?, ?) ON CONFLICT(conta_id) DO UPDATE SET estrelas = excluded.estrelas, atualizado_em = excluded.atualizado_em',
+  ).bind(contaId, JSON.stringify(estrelas), agora).run();
 }
 
 /* ---------- progresso do piloto (regras em ie-progresso.js) ---------- */

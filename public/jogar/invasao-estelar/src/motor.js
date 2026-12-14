@@ -1,25 +1,27 @@
 // Motor da partida: estado e atualização a cada passo. Não desenha nada (quem desenha é desenho.js).
 // Repetível: com a mesma semente e as mesmas entradas (esquerda/direita a cada passo), a partida sai igual.
 // Cada passo guarda também as posições de antes (jxAntes, xa, ya), só para o desenho ficar entre dois passos.
-import * as L from './logica.js?v=19';
-import { INIMIGOS, COMBO, NAVES_JOGADOR, CAPSULAS, AMEACA, MELHORIA, ondaDaFase, ondaComAmeaca, multDaAmeaca } from './dados.js?v=19';
-import { novaNave, raioDaNave, vivosFrac, posicionarNaves, decidirAtaques, atualizarAtaques, soltarFilhotes } from './inimigos.js?v=19';
-import { moverTiros, tiroNaNave } from './tiros.js?v=19';
-import { talvezSoltarCapsula, soltarCapsula, sortearCapsula, moverCapsulas, aplicarCapsula, atualizarPoderes } from './capsulas.js?v=19';
-import { comecarMeteoros, atualizarMeteoros } from './especiais.js?v=19';
-import { criarChefe, atualizarChefe, laserNoChefe, danoNoChefe } from './chefes.js?v=19';
-import { ajustarOnda, prepararEspertos, desviarDosLasers, protecaoSegurou, aoFerir, aoMorrer, valorDaNave } from './espertos.js?v=19';
+import * as L from './logica.js?v=20';
+import { INIMIGOS, COMBO, NAVES_JOGADOR, CAPSULAS, AMEACA, MELHORIA, ondaDaFase, ondaComAmeaca, multDaAmeaca } from './dados.js?v=20';
+import { novaNave, raioDaNave, vivosFrac, posicionarNaves, decidirAtaques, atualizarAtaques, soltarFilhotes } from './inimigos.js?v=20';
+import { moverTiros, tiroNaNave } from './tiros.js?v=20';
+import { talvezSoltarCapsula, soltarCapsula, sortearCapsula, moverCapsulas, aplicarCapsula, atualizarPoderes } from './capsulas.js?v=20';
+import { comecarMeteoros, atualizarMeteoros } from './especiais.js?v=20';
+import { criarChefe, atualizarChefe, laserNoChefe, danoNoChefe } from './chefes.js?v=20';
+import { ajustarOnda, prepararEspertos, desviarDosLasers, protecaoSegurou, aoFerir, aoMorrer, valorDaNave } from './espertos.js?v=20';
+import { novaCampanha, ajustarMissao, anotarDano, cumprirMissao } from './campanha.js?v=20';
 import {
   oficinaLigada, novasMelhorias, abrirOficina, escolherMelhoria, larguraExtra, velocidadeExtra, contarOndaDoEscudo, moverDrones,
   dispararDrones,
-} from './oficina.js?v=19';
+} from './oficina.js?v=20';
 
 // `semente`: número do sorteio (sem ela, uma nova é sorteada). `rand`: troca o sorteio inteiro (usado nos testes).
 // `modo`: 'normal' ou 'recruta' (mais calmo, sem ranking). `nave`: a do hangar (cada uma com um traço leve).
 // `rotulo`: só para o painel (ex.: 'DESAFIO', 'TREINO').
 // Esquadrão (Etapa 4): `pilotos` (2 a 4) deixa as ondas maiores; `idPiloto` é o número de quem roda as ondas na sala.
 // Os colegas ficam em `p.aliados` (esquadrao.js). Com 1 piloto, nada disso muda a partida.
-export function novaPartida({ semente, rand, modo = 'normal', nave = 'padrao', rotulo = '', pilotos = 1, idPiloto = 0 } = {}) {
+// `missao`: o número de uma missão da campanha (0 a 19, campanha-regras.js); sem ela, o jogo de sempre.
+export function novaPartida({ semente, rand, modo = 'normal', nave = 'padrao', rotulo = '', pilotos = 1, idPiloto = 0, missao = null } = {}) {
   const s = semente ?? L.sementeAleatoria();
   const idNave = NAVES_JOGADOR[nave] ? nave : 'padrao';
   const p = {
@@ -101,13 +103,20 @@ export function novaPartida({ semente, rand, modo = 'normal', nave = 'padrao', r
     quem: idPiloto, // quem atirou o laser que está sendo conferido agora
   };
   if (p.traco.escudo) p.poderes.escudo = true; // a Guardiã começa com escudo
+  if (missao !== null && missao !== undefined) {
+    // campanha (etapa F): a missão começa na primeira onda dela, no cenário do planeta
+    p.campanha = novaCampanha(missao);
+    p.fase = p.campanha.primeiraFase;
+    p.cenario = p.campanha.planeta;
+  }
   novoDesempenho(p);
   comecarFase(p);
   return p;
 }
 
 // A ameaça só vale no modo normal com 1 piloto: o Recruta continua calmo, e o esquadrão fica como está.
-export const ameacaLigada = (p) => p.modo === 'normal' && p.pilotos === 1;
+// Na campanha também não: lá o prêmio são as estrelas.
+export const ameacaLigada = (p) => p.modo === 'normal' && p.pilotos === 1 && !p.campanha;
 
 // Começo de uma onda nova (não quando ela recomeça porque a energia acabou): zera o que a ameaça confere.
 function novoDesempenho(p) {
@@ -148,6 +157,7 @@ function comecarFase(p, mudancas = null) {
     o.maxDisparos = Math.round(o.maxDisparos * (1 + 0.2 * (p.pilotos - 1)));
   }
   ajustarOnda(p, o); // etapa D: monstros mais espertos (só no modo normal com 1 piloto)
+  if (p.campanha) ajustarMissao(p, o); // etapa F: o jeito do planeta e da missão
   p.onda = o;
   p.tipo = o.tipo;
   p.padrao = o.padrao;
@@ -276,6 +286,7 @@ export function perderVida(p, motivo) {
   if (p.estado !== 'jogando' || p.caido) return;
   if (motivo !== 'energia' && p.invulneravel > 0) return;
   p.desempenho.atingido = true;
+  if (p.campanha) anotarDano(p, false);
   if (motivo !== 'energia' && p.poderes.escudo) {
     p.poderes.escudo = false;
     p.invulneravel = 0.8;
@@ -284,6 +295,7 @@ export function perderVida(p, motivo) {
   }
   zerarCombo(p); // levar um tiro zera o combo
   p.desempenho.perdeu = true;
+  if (p.campanha) anotarDano(p, true);
   if (!p.stats.primeiraPerda) p.stats.primeiraPerda = p.fase;
   p.danoNaChuva = true;
   p.vidas--;
@@ -354,6 +366,11 @@ function proximaFase(p, comBonusDeEnergia) {
   if (p.onda.especie === 'meteoros' && !p.danoNaChuva) p.stats.chuvasSemDano++;
   const venceuChefe = p.onda.especie === 'chefe';
   p.eventos.push({ tipo: 'fase', x: L.LARGURA / 2, y: 300, especie: p.onda.especie });
+  // campanha: vencer a última onda da missão é cumpri-la (e a partida acaba ali, com as estrelas)
+  if (p.campanha && p.fase >= p.campanha.ultimaFase) {
+    cumprirMissao(p);
+    return;
+  }
   avaliarOnda(p);
   p.fase++;
   novoDesempenho(p);
@@ -426,7 +443,8 @@ function laserAnda(p, t, d, vel) {
       if (r.pontos) ganharPontos(p, r.pontos, true);
       if (r.derrotado) {
         p.stats.chefes++;
-        p.stats.chefesPorTipo[p.chefe.indice]++;
+        // os 3 chefões do rodízio (o Colosso Lunar da campanha fica fora da conta que vai para o servidor)
+        if (p.chefe.indice < p.stats.chefesPorTipo.length) p.stats.chefesPorTipo[p.chefe.indice]++;
       }
       p.eventos.push({ tipo: r.derrotado ? 'chefe_caiu' : r.parteCaiu ? 'parte' : 'dano_chefe', x: t.x, y: t.y, pontos: r.pontos });
     }

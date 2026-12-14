@@ -1,8 +1,8 @@
 // Cápsulas: caem às vezes de inimigos derrubados e a nave pega encostando nelas (combina com "só esquerda e
 // direita"). Somem se ninguém pegar. Sem tela nem canvas (testado com node --test).
-import * as L from './logica.js?v=19';
-import { CAPSULA, CAPSULAS } from './dados.js?v=19';
-import { puxarCapsula, duracaoExtra, chanceExtra, capsulasNaTela } from './oficina.js?v=19';
+import * as L from './logica.js?v=20';
+import { CAPSULA, CAPSULAS } from './dados.js?v=20';
+import { puxarCapsula, duracaoExtra, chanceExtra, capsulasNaTela } from './oficina.js?v=20';
 
 export const capsulaPorId = (id) => CAPSULAS.find((c) => c.id === id);
 

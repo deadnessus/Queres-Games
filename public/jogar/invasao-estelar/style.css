@@ -367,3 +367,116 @@ h1 span + span { font-size: 0.8em; letter-spacing: 0.16em; }
 
 /* aviso do fim da partida quando o 3D ficou pesado no aparelho */
 .aviso-3d { color: #ffd2a8; max-width: 340px; }
+
+/* campanha (etapa F): o mapa dos 4 planetas, a missão escolhida e o fim da missão */
+.btn.campanha {
+  border-color: #ffb26b;
+  color: #ffe2c4;
+  background: linear-gradient(180deg, rgba(255, 138, 76, 0.34), rgba(255, 138, 76, 0.08));
+  box-shadow: 0 0 18px rgba(255, 138, 76, 0.32), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+}
+.tela#tela-campanha, .tela#tela-fim-missao { justify-content: flex-start; }
+.campanha-lista, .missao-detalhe { display: flex; flex-direction: column; align-items: center; gap: 12px; width: 100%; }
+.campanha-lista > .btn { width: min(100%, 300px); }
+.total-estrelas { margin: 0; display: flex; align-items: center; gap: 6px; font-size: 16px; font-weight: 900; color: var(--ouro); }
+.total-estrelas .estrela { width: 18px; height: 18px; }
+.mapa-campanha { display: flex; flex-direction: column; gap: 12px; width: min(100%, 360px); }
+.planeta {
+  --cor: var(--ciano);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 16px;
+  border: 1.5px solid var(--cor);
+  background: #070a22;
+  box-shadow: 0 0 18px var(--brilho, rgba(0, 0, 0, 0.5)), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  text-align: left;
+}
+.planeta-fundo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.planeta::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(4, 6, 26, 0.8), rgba(4, 6, 26, 0.12) 58%, rgba(4, 6, 26, 0.4));
+}
+.planeta > :not(canvas) { position: relative; }
+.planeta-topo { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
+.planeta-topo small { display: block; font-size: 11px; font-weight: 800; letter-spacing: 0.22em; text-transform: uppercase; color: var(--cor); }
+.planeta-topo b { display: block; font-size: 18px; font-weight: 900; letter-spacing: 0.02em; text-shadow: 0 1px 6px #000; }
+.planeta-placar {
+  display: flex; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px;
+  background: rgba(4, 6, 26, 0.75); color: var(--ouro); font-weight: 900; font-size: 14px; font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.planeta-placar .estrela { width: 14px; height: 14px; }
+.missoes-planeta { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.no-missao {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 60px;
+  padding: 6px 2px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(140, 170, 255, 0.4);
+  background: rgba(8, 12, 40, 0.82);
+  color: var(--texto);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.no-missao .num { font-size: 21px; font-weight: 900; line-height: 1; }
+.no-missao.chefe { border-color: var(--cor); background: rgba(40, 10, 30, 0.82); }
+.no-missao.chefe .num { font-size: 10px; letter-spacing: 0.04em; color: var(--cor); }
+.no-missao.feita { border-color: rgba(255, 212, 94, 0.75); }
+.no-missao.agora { border-color: var(--ciano); box-shadow: 0 0 14px rgba(94, 242, 255, 0.6); animation: no-pisca 1s ease-in-out infinite alternate; }
+.no-missao:disabled { opacity: 0.38; cursor: default; }
+.no-missao:not(:disabled):active { transform: scale(0.95); }
+.no-missao:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+@keyframes no-pisca { from { box-shadow: 0 0 6px rgba(94, 242, 255, 0.35); } to { box-shadow: 0 0 18px rgba(94, 242, 255, 0.8); } }
+.planeta.fechado { border-color: var(--borda); box-shadow: none; }
+.planeta.fechado .planeta-fundo { filter: grayscale(0.85) brightness(0.55); }
+.planeta-trava { margin: 0; font-size: 13px; font-weight: 800; line-height: 1.3; color: #ffd2a8; }
+/* estrelas desenhadas (iguais em qualquer celular) */
+.estrelas { display: inline-flex; gap: 1px; }
+.estrela {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  background: rgba(255, 255, 255, 0.22);
+  clip-path: polygon(50% 0, 61.5% 35%, 98% 35.5%, 68.5% 57.5%, 79.5% 92%, 50% 71%, 20.5% 92%, 31.5% 57.5%, 2% 35.5%, 38.5% 35%);
+}
+.estrela.on { background: linear-gradient(180deg, #fff4b8, #ffcf3f 50%, #ff9d1c); }
+.titulo-missao { font-size: 24px; letter-spacing: 0.03em; }
+.regras-estrelas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; width: min(100%, 330px); }
+.regra {
+  display: grid;
+  grid-template-columns: 44px 1fr auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(140, 170, 255, 0.22);
+  background: rgba(10, 14, 40, 0.84);
+  text-align: left;
+  font-size: 14px;
+  line-height: 1.3;
+}
+.regra .estrela { width: 13px; height: 13px; }
+.regra.ok { border-color: rgba(255, 212, 94, 0.65); }
+.regra .marca { font-size: 18px; font-weight: 900; }
+.regra .marca.sim { color: #3dffa5; }
+.regra .marca.nao { color: rgba(255, 120, 140, 0.8); }
+.estrelas-grandes { display: flex; align-items: flex-end; justify-content: center; gap: 10px; min-height: 96px; }
+.estrela-grande { filter: drop-shadow(0 0 10px rgba(255, 190, 60, 0.7)); }
+.estrela-grande .estrela { width: 66px; height: 66px; background: rgba(255, 255, 255, 0.14); }
+.estrela-grande:nth-child(2) .estrela { width: 90px; height: 90px; }
+.estrela-grande .estrela.on { background: linear-gradient(180deg, #fff4b8, #ffcf3f 50%, #ff9d1c); animation: estrela-pula 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both; }
+@keyframes estrela-pula { from { transform: scale(0.2) rotate(-40deg); opacity: 0; } to { transform: none; opacity: 1; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .no-missao.agora, .estrela-grande .estrela.on { animation: none; }
+}
