@@ -1,7 +1,7 @@
 // Os ícones das melhorias da oficina (etapa E, issue #35): nos cartões da escolha, no painel da partida e na tela do
 // fim. Cada ícone é desenhado no centro (0, 0) numa caixa de `tam` px. Só desenho: o que cada melhoria faz está em
 // oficina.js e motor.js.
-import { MELHORIAS } from './dados.js?v=19';
+import { MELHORIAS } from './dados.js?v=20';
 
 const TAU = Math.PI * 2;
 const FONTE = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';

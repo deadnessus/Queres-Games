@@ -1,13 +1,13 @@
 // Inimigos: movimento (padrão da onda + desvios), ataques com aviso e filhotes. Sem tela nem canvas.
 // Todo ataque avisa antes: a nave fica em `ataque.fase = 'aviso'` pelo tempo de aviso dela (dados.js) e só depois
 // atira. Quem decide o que acontece quando um tiro acerta é motor.js; aqui só se move e se criam tiros.
-import * as L from './logica.js?v=19';
-import { INIMIGOS, CUSTO_DO_TIRO, DIFICULDADE } from './dados.js?v=19';
-import { novoTiro } from './tiros.js?v=19';
+import * as L from './logica.js?v=20';
+import { INIMIGOS, CUSTO_DO_TIRO, DIFICULDADE } from './dados.js?v=20';
+import { novoTiro } from './tiros.js?v=20';
 import {
   RAIO_MINI, custoEsperto, posicaoEsperta, ajustarDesvio, pensarEspertos, forcaDoAtaque, foraDoSorteio, vezDoMini, seguirMira,
   executarEsperto,
-} from './espertos.js?v=19';
+} from './espertos.js?v=20';
 
 const INVESTIDA_DUR = 1.5; // segundos da investida da vespa (desce em zigue-zague e volta)
 const INVESTIDA_FUNDO = 125; // px que ela desce

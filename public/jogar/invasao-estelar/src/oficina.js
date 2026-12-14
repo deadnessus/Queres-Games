@@ -6,10 +6,11 @@
 // continua repetível. Só com 1 piloto (o jogo, o Recruta e os desafios): o esquadrão e o duelo não têm oficina.
 // Aqui ficam também os drones (a melhoria "Drone ajudante"); os lasers deles andam em motor.js, como os da nave.
 // Sem tela nem canvas (testado com node --test).
-import * as L from './logica.js?v=19';
-import { MELHORIAS, MELHORIA, DIFICULDADE, COMBO, CAPSULA } from './dados.js?v=19';
+import * as L from './logica.js?v=20';
+import { MELHORIAS, MELHORIA, DIFICULDADE, COMBO, CAPSULA } from './dados.js?v=20';
 
-export const oficinaLigada = (p) => p.pilotos === 1 && !p.esquadrao; // (um esquadrão que ficou com 1 piloto também não)
+// (um esquadrão que ficou com 1 piloto também não; nem a campanha, em que o prêmio são as estrelas)
+export const oficinaLigada = (p) => p.pilotos === 1 && !p.esquadrao && !p.campanha;
 
 export const melhoriaPorId = (id) => MELHORIAS.find((m) => m.id === id);
 

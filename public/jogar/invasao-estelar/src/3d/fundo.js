@@ -3,8 +3,8 @@
 // alienígenas), os destroços, as pedras e os raios trocados entre as naves.
 // Só desenho: nada daqui muda a partida.
 import * as THREE from '../../vendor/three-r170/three.module.min.js';
-import { texturaDeBrilho, juntar, mat, osso, bola, caixa, tubo, placa, materialDoCorpo } from './modelos.js?v=19';
-import { conePara } from './monstros.js?v=19';
+import { texturaDeBrilho, juntar, mat, osso, bola, caixa, tubo, placa, materialDoCorpo } from './modelos.js?v=20';
+import { conePara } from './monstros.js?v=20';
 
 const PI = Math.PI;
 

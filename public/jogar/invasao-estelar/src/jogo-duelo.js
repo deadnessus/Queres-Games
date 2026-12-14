@@ -1,13 +1,13 @@
 // Laço do duelo frente a frente (Etapa 4, #24). A regra fica em duelo.js; aqui ficam o tempo, a troca de mensagens
 // com a sala (umas 20 por segundo), os sons, os efeitos e o desenho (em 3D quando o visual 3D está ligado, #33).
-import * as L from './logica.js?v=19';
+import * as L from './logica.js?v=20';
 import {
   novoDuelo, passoDuelo, mensagemDuelo, receberDuelo, meuTiroAcertou, alienDerrubado, posicaoDele, Y_EU, Y_ELE,
-} from './duelo.js?v=19';
-import { desenharDuelo, cenaDoDuelo3d } from './desenho-duelo.js?v=19';
-import { novosEfeitos, reagir, atualizarEfeitos, rastroDoMotor, deslocamentoDoTremor } from './efeitos.js?v=19';
-import { tocar, vibrar } from './som.js?v=19';
-import { tocarMusica } from './musica.js?v=19';
+} from './duelo.js?v=20';
+import { desenharDuelo, cenaDoDuelo3d } from './desenho-duelo.js?v=20';
+import { novosEfeitos, reagir, atualizarEfeitos, rastroDoMotor, deslocamentoDoTremor } from './efeitos.js?v=20';
+import { tocar, vibrar } from './som.js?v=20';
+import { tocarMusica } from './musica.js?v=20';
 
 const ENVIO_MS = 50; // 20 mensagens por segundo
 const ENTRE_RODADAS_MS = 2400; // tempo mostrando quem ganhou a rodada

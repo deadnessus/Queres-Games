@@ -1,11 +1,11 @@
 // Efeitos visuais (só desenho): faíscas, pedaços de nave, ondas de choque, pontos subindo, tremor de tela e
 // rastro do motor. Ficam separados do motor da partida: o motor diz o que aconteceu (eventos), aqui se decide
 // como mostrar. Nada daqui muda a partida.
-import * as L from './logica.js?v=19';
-import { TIPOS } from './naves.js?v=19';
-import { RUGIDO } from './chefes.js?v=19';
-import { AMEACA } from './dados.js?v=19';
-import { CORES_MELHORIA, nomeDaMelhoria } from './desenho-oficina.js?v=19';
+import * as L from './logica.js?v=20';
+import { TIPOS } from './naves.js?v=20';
+import { RUGIDO } from './chefes.js?v=20';
+import { AMEACA } from './dados.js?v=20';
+import { CORES_MELHORIA, nomeDaMelhoria } from './desenho-oficina.js?v=20';
 
 const TAU = Math.PI * 2;
 const FONTE = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
@@ -260,6 +260,21 @@ export function reagir(ef, ev) {
       ef.clarao = 0.3;
       ef.corClarao = '255,50,50';
       texto(ef, ev.x, ev.y + 74, 'FÚRIA!', '#ff5a5a', 22, 1.6);
+      return 0;
+    // Colosso Lunar (etapa F)
+    case 'soco':
+      // o punho bate no chão: onda de choque, poeira e pedrinhas da lua, e a tela treme
+      ef.ondas.push({ x: ev.x, y: ev.y, t: 0, dur: 0.45, raio: 70, cor: '#9fe8ff' });
+      if (!ef.pedacos3d) quebrar(ef, ev.x, ev.y, '#5e5674', 6, 1);
+      fumaca(ef, ev.x, ev.y, 5, 16, 90);
+      faiscas(ef, ev.x, ev.y, '#9fe8ff', 8, 150);
+      tremer(ef, 0.3);
+      return 0;
+    case 'peito':
+      // as placas do peito abriram: o coração fica à mostra (as 3 primeiras vezes, a dica)
+      ef.ondas.push({ x: ev.x, y: ev.y, t: 0, dur: 0.5, raio: 60, cor: '#6fe0ff' });
+      ef.dicasDoCoracao = (ef.dicasDoCoracao || 0) + 1;
+      if (ef.dicasDoCoracao <= 3) texto(ef, ev.x, ev.y + 52, 'ATIRE NO CORAÇÃO!', '#9fe8ff', 12, 1.1);
       return 0;
     case 'chefe_derrotado':
       explosao(ef, ev.x, ev.y, '#ffd45e', 60, 340);

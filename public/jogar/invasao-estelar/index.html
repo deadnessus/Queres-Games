@@ -8,7 +8,7 @@
 <meta name="description" content="Pilote sua nave, derrube ondas de naves alienígenas e entre no ranking.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone.svg" type="image/svg+xml">
-<link rel="stylesheet" href="style.css?v=19">
+<link rel="stylesheet" href="style.css?v=20">
 <!-- login do queres.games: só existe quando o jogo está no site; sem ele, os botões de conta somem -->
 <script src="/conta.js?v=2"></script>
 </head>
@@ -26,6 +26,7 @@
     <p id="aviso-inicio" class="aviso" role="status"></p>
     <div class="botoes">
       <button id="btn-jogar" class="btn principal" type="button">Jogar</button>
+      <button id="btn-campanha" class="btn campanha" type="button">Campanha</button>
       <button id="btn-desafio" class="btn desafio" type="button" hidden>Desafio do dia</button>
       <button id="btn-amigos" class="btn amigos" type="button" hidden>Jogar com amigos</button>
       <div class="linha-botoes">
@@ -43,7 +44,8 @@
     </div>
     <p id="dica-conta" class="ajuda" hidden>Sem conta você joga normalmente, e o recorde fica só neste aparelho. Entre na conta para aparecer no ranking.</p>
     <p class="ajuda">Segure a metade esquerda ou direita da tela para pilotar. A nave atira sozinha. Onda perfeita sobe a
-      Ameaça: o jogo fica mais difícil e os pontos valem mais. O Recruta é mais calmo, para treinar.</p>
+      Ameaça: o jogo fica mais difícil e os pontos valem mais. Na Campanha, cumpra missões em 4 planetas e ganhe até 3
+      estrelas em cada uma. O Recruta é mais calmo, para treinar.</p>
   </section>
 
   <section id="tela-ranking" class="tela" hidden>
@@ -223,7 +225,48 @@
     </div>
   </section>
 
+  <section id="tela-campanha" class="tela" hidden>
+    <div id="campanha-lista" class="campanha-lista">
+      <p class="kicker">Campanha</p>
+      <h2>4 planetas</h2>
+      <p id="campanha-total" class="total-estrelas"></p>
+      <p class="ajuda">Cada missão dá até 3 estrelas. As estrelas e o chefão vencido abrem o planeta seguinte.</p>
+      <div id="campanha-mapa" class="mapa-campanha"></div>
+      <p id="campanha-conta" class="ajuda"></p>
+      <button id="btn-voltar-campanha" class="btn suave" type="button">Voltar</button>
+    </div>
+    <div id="missao-detalhe" class="missao-detalhe" hidden>
+      <p id="missao-onde" class="kicker"></p>
+      <h2 id="missao-nome" class="titulo-missao"></h2>
+      <p id="missao-objetivo" class="desafio-situacao"></p>
+      <ul id="missao-regras" class="regras-estrelas"></ul>
+      <p id="missao-melhor" class="meu-lugar"></p>
+      <p id="missao-dica" class="ajuda"></p>
+      <div class="botoes">
+        <button id="btn-jogar-missao" class="btn principal" type="button">Jogar</button>
+        <button id="btn-voltar-missao" class="btn suave" type="button">Voltar ao mapa</button>
+      </div>
+    </div>
+  </section>
+
+  <section id="tela-fim-missao" class="tela" hidden>
+    <p id="fim-missao-onde" class="kicker"></p>
+    <h2 id="fim-missao-titulo">Missão cumprida!</h2>
+    <p id="fim-missao-nome" class="sub"></p>
+    <div id="fim-missao-estrelas" class="estrelas-grandes" role="img"></div>
+    <p id="fim-missao-novidade" class="selo" hidden></p>
+    <ul id="fim-missao-regras" class="regras-estrelas"></ul>
+    <p id="fim-missao-texto" class="desafio-situacao"></p>
+    <p id="fim-missao-detalhe" class="ajuda"></p>
+    <p id="fim-missao-conta" class="ajuda" role="status"></p>
+    <div class="botoes">
+      <button id="btn-proxima-missao" class="btn principal" type="button">Próxima missão</button>
+      <button id="btn-repetir-missao" class="btn" type="button">Repetir</button>
+      <button id="btn-mapa-missao" class="btn suave" type="button">Mapa</button>
+    </div>
+  </section>
+
 </main>
-<script type="module" src="src/main.js?v=19"></script>
+<script type="module" src="src/main.js?v=20"></script>
 </body>
 </html>

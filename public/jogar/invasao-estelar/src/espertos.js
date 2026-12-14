@@ -3,9 +3,9 @@
 // Sem tela nem canvas (testado com node --test). Os números ficam em dados.js (ESPERTOS, espertosDaFase).
 // Só vale no modo normal com 1 piloto (espertosLigados): o Recruta, o esquadrão e o duelo ficam como estão, com o
 // mesmo sorteio de antes. Todo ataque novo avisa antes, como os de sempre.
-import * as L from './logica.js?v=19';
-import { ESPERTOS, AMEACA, espertosDaFase } from './dados.js?v=19';
-import { novoTiro } from './tiros.js?v=19';
+import * as L from './logica.js?v=20';
+import { ESPERTOS, AMEACA, espertosDaFase } from './dados.js?v=20';
+import { novoTiro } from './tiros.js?v=20';
 
 const E = ESPERTOS;
 export const RAIO_MINI = E.mini.raio;
@@ -65,9 +65,12 @@ export function prepararEspertos(p, novaNave) {
     const n = tirar((x) => Math.floor(x.i / 4) === ultimaFila);
     if (n) { n.papel = 'batedor'; n.papelT = sortear(p, [3, 5]) + k * 2.5; }
   }
-  if (e.elite && p.eliteVencida !== o.fase) {
-    const n = tirar(() => true);
-    if (n) {
+  // a elite derrubada não volta se a onda recomeçar (o servidor conta 1 por onda); na caçada da campanha (`elites`,
+  // campanha.js) vêm várias, e todas voltam se a onda recomeçar
+  if (e.elite && (p.campanha || p.eliteVencida !== o.fase)) {
+    for (let k = 0; k < (e.elites || 1); k++) {
+      const n = tirar(() => true);
+      if (!n) break;
       n.elite = true;
       n.vida += E.elite.vidaExtra;
     }

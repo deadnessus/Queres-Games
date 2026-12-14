@@ -1,10 +1,11 @@
 // Tiros dos inimigos: tipos, movimento e acerto na nave do jogador. Sem tela nem canvas (testado com node --test).
 // O que acontece quando um tiro acerta (perder vida, ficar lento) é decidido em motor.js.
-import * as L from './logica.js?v=19';
+import * as L from './logica.js?v=20';
 
 // Área de acerto de cada tipo de tiro na nave: meia largura e meia altura.
 //   reto: plasma comum · ferrao: da vespa, rápido · bomba: estoura em 3 estilhaços perto do chão
 //   teia: deixa a nave lenta · guiado: lento, segue a nave · agulha: do atirador (etapa D), fino e rápido
+//   pedra: a chuva de pedras do Colosso Lunar (etapa F), que cai reta do alto
 export const ALCANCE = {
   reto: [17, 22],
   agulha: [12, 20],
@@ -13,6 +14,7 @@ export const ALCANCE = {
   estilhaco: [13, 16],
   teia: [20, 22],
   guiado: [15, 19],
+  pedra: [20, 22],
 };
 
 export function novoTiro(tipo, x, y, vx, vy, extra = {}) {

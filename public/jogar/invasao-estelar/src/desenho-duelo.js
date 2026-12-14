@@ -2,12 +2,12 @@
 // asteroides no meio para se esconder, alienígenas que cruzam e as paredes que fecham se a rodada demora.
 // No visual 3D (etapa C do plano 3D, #33), as naves, as pedras, os alienígenas, as cápsulas e os lasers são da camada
 // 3D (cenaDoDuelo3d diz o que desenhar); aqui ficam a linha do meio, as paredes, os efeitos, o painel e os avisos.
-import * as L from './logica.js?v=19';
-import { INIMIGOS } from './dados.js?v=19';
-import { pintarFundo, desenharLaser, desenharCapsula, desenharEscudoJogador, textoEsp } from './desenho.js?v=19';
-import { desenharJogador, desenharOutraNave, desenharInimigo, TIPOS } from './naves.js?v=19';
-import { desenharEfeitos, deslocamentoDoTremor, CORES_CAPSULA, NOMES_CAPSULA } from './efeitos.js?v=19';
-import { Y_EU, Y_ELE, Y_MEIO, CONTAGEM, VIDAS, asteroides, aliens, parede, posicaoDele, ORDEM_NAVES, ORDEM_CORES } from './duelo.js?v=19';
+import * as L from './logica.js?v=20';
+import { INIMIGOS } from './dados.js?v=20';
+import { pintarFundo, desenharLaser, desenharCapsula, desenharEscudoJogador, textoEsp } from './desenho.js?v=20';
+import { desenharJogador, desenharOutraNave, desenharInimigo, TIPOS } from './naves.js?v=20';
+import { desenharEfeitos, deslocamentoDoTremor, CORES_CAPSULA, NOMES_CAPSULA } from './efeitos.js?v=20';
+import { Y_EU, Y_ELE, Y_MEIO, CONTAGEM, VIDAS, asteroides, aliens, parede, posicaoDele, ORDEM_NAVES, ORDEM_CORES } from './duelo.js?v=20';
 
 const TAU = Math.PI * 2;
 const FONTE = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';

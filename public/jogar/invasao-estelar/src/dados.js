@@ -194,7 +194,27 @@ export const CHEFES = [
   { id: 'nave-mae', nome: 'Nave-mãe', cor: '#ff6a4c', cor2: '#ff2f6d', canhoes: 4, vidaCanhao: 4, vidaNucleo: 12, ataque: 1.8, cacas: 9, raio: 3.5 },
   { id: 'rainha', nome: 'Rainha Aranha', cor: '#b455ff', cor2: '#ff3b3b', vida: 30, parada: 4.5, travessia: 1.6, ataque: 1.9, ovos: 7 },
   { id: 'olho', nome: 'Olho Gigante', cor: '#c8f03c', cor2: '#ff6a2a', vida: 36, aberto: 5, fechado: 1.2, varredura: 4.2, guiados: 3.6 },
+  // colosso (etapa F, só na campanha: o chefão da Lua partida): gigante de pedra da lua com um coração de cristal no
+  //   peito. As placas do peito ficam fechadas (os tiros batem) e só abrem depois de cada soco, por `aberto` segundos.
+  //   O soco cai na coluna marcada; a chuva de pedras cai nos lugares marcados; na fúria, os dois punhos de uma vez.
+  //   `energia`: os segundos da barra nessa luta (o peito fica fechado quase o tempo todo, então a luta é mais longa).
+  { id: 'colosso', nome: 'Colosso Lunar', cor: '#6fe0ff', cor2: '#ff5a2a', vida: 18, soco: 2.6, pedras: 3.2, aberto: 3.6, energia: 85, campanha: true },
 ];
+// Quantos chefões se revezam no fim de cada volta do jogo de sempre: os 3 primeiros (o Colosso é só da campanha).
+export const CHEFES_DO_RODIZIO = 3;
+
+// Campanha (etapa F, issue #36; campanha.js): cada planeta usa as ondas da volta dele no jogo de sempre (o planeta 1 é a
+// 1ª volta). No jogo de sempre, quem chega na 4ª volta já tem as melhorias da oficina e naves a mais; na missão, começa
+// com 3 naves. Medido com o robô, o que mais pesa é quantos monstros vêm (tiros mais lentos quase não mudam nada), então
+// nas missões mais longas vêm menos monstros.
+export const CAMPANHA = {
+  naves: 3,
+  // quantos monstros vêm em cada onda, por planeta (1 = como no jogo de sempre): na missão de 3 ondas (a mais longa) e
+  // na caçada às elites (cada elite aguenta um tiro a mais)
+  monstros: { ondas: [1, 0.9, 0.85, 0.5], elites: [1, 0.75, 0.8, 0.75] },
+  elites: [3, 4, 4, 4], // quantas elites douradas vêm na caçada de cada planeta
+  meteoros: 0.7, // a chuva vem mais cheia: o intervalo entre um meteoro e o próximo, vezes isto
+};
 // cor2: a cor do chefão na 2ª fase (Etapa C), quando fica furioso (chefes.js)
 export const MINIONS_MAX = 3; // inimigos pequenos que o chefão pode ter soltos ao mesmo tempo
 export const forcaDoChefe = (volta, modo = 'normal') => (1 + 0.25 * volta) * (modo === 'recruta' ? 0.7 : 1);
@@ -327,7 +347,7 @@ export function ondaDaFase(fase, modo = 'normal') {
     volta,
     posicao,
     especie, // normal | meteoros | bonus | chefe
-    chefe: especie === 'chefe' ? volta % CHEFES.length : null, // qual chefão (índice em CHEFES)
+    chefe: especie === 'chefe' ? volta % CHEFES_DO_RODIZIO : null, // qual chefão (índice em CHEFES)
     degrau,
     tipo,
     padrao,

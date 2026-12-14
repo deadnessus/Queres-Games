@@ -106,3 +106,15 @@ export async function amigoEnviar(partida, resultado, est, nave) {
   if (r.status === 200) return { ok: true, ...r.dados };
   return { erro: r.dados.erro || 'não consegui salvar agora' };
 }
+
+// Campanha (etapa F): as estrelas de cada missão guardadas na conta (20 números). null sem conta ou sem servidor.
+export async function campanha() {
+  const r = await api('/api/invasao-estelar/campanha');
+  return r.status === 200 && Array.isArray(r.dados.estrelas) ? r.dados.estrelas : null;
+}
+
+// Manda as estrelas do aparelho; o servidor junta com as da conta (a maior de cada missão) e devolve a lista junta.
+export async function guardarCampanha(estrelas) {
+  const r = await api('/api/invasao-estelar/campanha', { metodo: 'POST', corpo: { estrelas } });
+  return r.status === 200 && Array.isArray(r.dados.estrelas) ? r.dados.estrelas : null;
+}

@@ -4,12 +4,12 @@
 // Cada cenário: { grupo, ceu (as 4 cores do céu do 2D), luz, atualizar(t, dt, B, nivel), definirNivel(n), esconder() }
 // (B: os brilhos do fundo, fundo.js). Só desenho: nada daqui muda a partida.
 import * as THREE from '../../vendor/three-r170/three.module.min.js';
-import { CENARIOS } from '../cenario.js?v=19';
-import { materialDoCorpo } from './modelos.js?v=19';
+import { CENARIOS } from '../cenario.js?v=20';
+import { materialDoCorpo } from './modelos.js?v=20';
 import {
   sorteio, textura, brilho, nebulosa, pontoDaTela, CIMA, cruzador3d, formaDoDestroco, formaDaPedra, materialDosCruzadores,
   criarRaios,
-} from './fundo.js?v=19';
+} from './fundo.js?v=20';
 
 const PI = Math.PI;
 const EIXO_X = new THREE.Vector3(1, 0, 0);
