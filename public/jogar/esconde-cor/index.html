@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Esconde Cor</title>
-  <script type="module" crossorigin src="./assets/index-tuDpE8As.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-x9ee6BnQ.css">
+  <script type="module" crossorigin src="./assets/index-CdEgTBrx.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-D96QuxWJ.css">
 </head>
 <body>
 <main id="app">
@@ -23,7 +23,8 @@
     </div>
     <div id="acoes" role="group" aria-label="Ações">
       <button id="btn-andar" type="button" title="Andar pelo parque (Tab)" hidden>Andar</button>
-      <button id="btn-olhar" type="button" aria-pressed="false" title="Olhar de pegador (V)">Olhar de pegador</button>
+      <button id="btn-olhar" type="button" aria-pressed="false" title="Olhar de pegador (V)"><span>Olhar de</span> <span>pegador</span></button>
+      <button id="btn-ir-parque" type="button" title="Ir ao parque: andar e jogar com os amigos" hidden>Parque</button>
       <button id="btn-poses" type="button" aria-expanded="false" aria-controls="lista-poses" title="Poses (Q)">Poses</button>
       <button id="btn-ajustar" type="button" aria-expanded="false" aria-controls="painel-ajustes" title="Ajustar a pose: girar, inclinar, abaixar e os braços">Ajustar</button>
       <button id="btn-desfazer" type="button" aria-disabled="true" title="Desfazer o último passo, até 3 vezes (Ctrl + Z)">Desfazer</button>
@@ -69,6 +70,7 @@
       <div id="mapa-lado">
         <h2 id="mapa-titulo">Mapa do parque</h2>
         <p id="mapa-dica">Toque numa zona para ir até lá</p>
+        <button id="btn-ir-estudio" type="button" title="Ir ao estúdio de pintura">Ir ao estúdio</button>
         <button id="btn-mapa-fechar" type="button" title="Fechar o mapa (Esc)">Fechar</button>
       </div>
       <div id="mapa-desenho">
