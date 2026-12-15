@@ -1,5 +1,5 @@
 // Esconde Cor online: o servidor da sala, para o Worker do Fúria (worker-furia/src/esconde-cor.js no queres-games).
-// Feito pelo `npm run servidor` do repositório deadnessus/esconde-esconde, versão 8933996 (com mudanças fora do commit).
+// Feito pelo `npm run servidor` do repositório deadnessus/esconde-esconde, versão a75b5e5 (com mudanças fora do commit).
 // Não edite aqui: mude servidor/sala.js ou src/rodada/mensagens.js lá e copie de novo (servidor/LEIA-ME.md).
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -663,6 +663,16 @@ function altoEm(f, x, z) {
   }
   return -Infinity;
 }
+function chaoDaCapsula(f, x, z, base, ate) {
+  const h = altoEm(f, x, z);
+  if (!(h > base)) return base;
+  const px = x - f.a[0], py = h - f.a[1], pz = z - f.a[2];
+  const t = f.l2 > 1e-12 ? Math.min(1, Math.max(0, (px * f.bax + py * f.bay + pz * f.baz) / f.l2)) : 0;
+  const nx = px - f.bax * t, ny = py - f.bay * t, nz = pz - f.baz * t, n = Math.hypot(nx, ny, nz);
+  const deitada = n > 1e-9 ? ny / n : 1;
+  const peso = suave01((deitada - PISA_PAREDE) / (PISA_INCLINADA - PISA_PAREDE)) * suave01((ate - h) / SOME_NO_ALTO);
+  return base + (h - base) * peso;
+}
 function contraALona(f, x, z, topo) {
   const dx = x - f.x, dz = z - f.z, d = Math.hypot(dx, dz);
   if (d >= f.r) return null;
@@ -702,6 +712,26 @@ function empurrao(f, x, z, R, y0, y1) {
   const [d, nx, nz] = ateCaixa(f, x, z);
   if (d >= R) return null;
   return [R - d, nx, nz];
+}
+function direcaoAteOMeio(f, x, z, y0, y1) {
+  if (f.tipo === "lona") return null;
+  if (f.tipo === "capsula") {
+    const distancia = (t2) => {
+      const cx = f.a[0] + f.bax * t2, cy = f.a[1] + f.bay * t2, cz = f.a[2] + f.baz * t2;
+      return Math.hypot(Math.hypot(cx - x, cz - z), Math.max(0, y0 - cy, cy - y1)) - (f.ra + (f.rb - f.ra) * t2);
+    };
+    const t = minimo(distancia, 0, 1);
+    const dx = x - (f.a[0] + f.bax * t), dz = z - (f.a[2] + f.baz * t), dh = Math.hypot(dx, dz);
+    if (dh > 1e-9) return [dx / dh, dz / dh];
+    const l = Math.hypot(f.bax, f.baz);
+    return l > 1e-9 ? [-f.baz / l, f.bax / l] : null;
+  }
+  if (f.tipo === "cilindro") {
+    const dx = x - f.x, dz = z - f.z, dh = Math.hypot(dx, dz);
+    return dh > 1e-9 ? [dx / dh, dz / dh] : null;
+  }
+  const [, nx, nz] = ateCaixa(f, x, z);
+  return [nx, nz];
 }
 function batida(f, p, q, folga = 0) {
   const dx = q[0] - p[0], dy = q[1] - p[1], dz = q[2] - p[2];
@@ -776,16 +806,49 @@ function faixa(o, d, lo, hi, t0, t1) {
   const a = (lo - o) / d, b = (hi - o) / d;
   return [Math.max(t0, Math.min(a, b)), Math.min(t1, Math.max(a, b))];
 }
-var G3, ESPESSURA_DA_LONA, AUREA;
+var G3, ESPESSURA_DA_LONA, AUREA, PISA_INCLINADA, PISA_PAREDE, SOME_NO_ALTO, suave01;
 var init_formas = __esm({
   "src/controle/formas.js"() {
     G3 = Math.PI / 180;
     ESPESSURA_DA_LONA = 0.04;
     AUREA = (Math.sqrt(5) - 1) / 2;
+    PISA_INCLINADA = Math.cos(35 * G3);
+    PISA_PAREDE = Math.cos(65 * G3);
+    SOME_NO_ALTO = 0.08;
+    suave01 = (u) => u <= 0 ? 0 : u >= 1 ? 1 : u * u * (3 - 2 * u);
   }
 });
 
 // src/controle/mundo.js
+function menorPasso(lista, saida) {
+  const m = lista.length;
+  const serve = (dx, dz) => {
+    for (let j = 0; j < m; j += 3) if (dx * lista[j + 1] + dz * lista[j + 2] < lista[j] - 1e-7) return false;
+    return true;
+  };
+  saida[0] = saida[1] = 0;
+  if (serve(0, 0)) return true;
+  let melhor = Infinity;
+  for (let i = 0; i < m; i += 3) {
+    const ax = lista[i + 1], az = lista[i + 2];
+    if (lista[i] < melhor && serve(lista[i] * ax, lista[i] * az)) {
+      melhor = lista[i];
+      saida[0] = lista[i] * ax;
+      saida[1] = lista[i] * az;
+    }
+    for (let j = i + 3; j < m; j += 3) {
+      const bx = lista[j + 1], bz = lista[j + 2], det = ax * bz - az * bx;
+      if (Math.abs(det) < 1e-6) continue;
+      const qx = (lista[i] * bz - lista[j] * az) / det, qz = (ax * lista[j] - bx * lista[i]) / det, d = Math.hypot(qx, qz);
+      if (d < melhor && serve(qx, qz)) {
+        melhor = d;
+        saida[0] = qx;
+        saida[1] = qz;
+      }
+    }
+  }
+  return melhor <= CANTO_MAXIMO;
+}
 function criarChaoDeAlturas({ passo = 0.5, borda = LADO / 2 + 3, alturas: valores = null } = {}) {
   const n = Math.round(2 * borda / passo) + 1;
   const h = valores || new Float32Array(n * n);
@@ -836,6 +899,7 @@ function criarMundo(colisores, { chao = criarChaoDeAlturas() } = {}) {
     f.camera = f.camera !== false;
     f.fina = f.tipo === "capsula" && Math.min(f.ra, f.rb) < FINA.madeira || f.tipo === "cilindro" && f.r < FINA.mastro;
     [f.baixoY, f.altoY] = alturas(f);
+    f.redondo = f.objeto === "figueira" || /^(arvore|cesta)/.test(String(f.objeto));
   }
   const N = Math.ceil(2 * BORDA2 / CELULA);
   const celulas = Array.from({ length: N * N }, () => []);
@@ -886,6 +950,81 @@ function criarMundo(colisores, { chao = criarChaoDeAlturas() } = {}) {
       }
       return [x, z];
     },
+    // O corpo com a pegada do boneco (controle.js, PEGADA; pedido das crianças de 15/12/2026: o boneco encosta nas
+    // coisas), girada pelo giro do boneco (0 olha para +z). Em duas faixas de altura: até P.pernas.alto acima dos pés,
+    // só as pernas (um círculo de raio P.pernas.raio, P.pernas.frente para a frente); dali para cima, os ombros e os
+    // braços (círculos de raio P.raio numa fileira de -P.lado a +P.lado, P.frente para a frente). Como empurrar, mas
+    // cada forma empurra pelo círculo que mais entra nela; a lona do guarda-sol, pelo meio (a cabeça). folga alarga os
+    // círculos (a sonda das paredes encostadas)
+    empurrarPegada(x, z, giro, P, yPes, altura, degrau, normais = [], folga = 0) {
+      normais.length = 0;
+      const c = Math.cos(giro), s = Math.sin(giro), r = P.raio + folga, n = P.circulos, rp = P.pernas.raio + folga;
+      for (let k = 0; k < n; k++) {
+        const lx = P.lado * (n > 1 ? 2 * k / (n - 1) - 1 : 0);
+        _ox[k] = lx * c + P.frente * s;
+        _oz[k] = -lx * s + P.frente * c;
+      }
+      const px = P.pernas.frente * s, pz = P.pernas.frente * c, joelho = yPes + P.pernas.alto, topo = yPes + altura;
+      const R = Math.max(P.lado + Math.abs(P.frente) + r, Math.abs(P.pernas.frente) + rp);
+      const contato = (f, x2, z2, peloMeio, mais = 0) => {
+        let base = yPes + 0.03;
+        if (f.baixo) base = yPes + degrau;
+        else if (f.pisavel && f.altoY <= yPes + degrau) return null;
+        if (f.tipo === "lona") return contraALona(f, x2, z2, topo);
+        let e = null;
+        if (f.redondo) {
+          e = empurrao(f, x2, z2, P.redondo + folga + mais, base, topo);
+          if (e && mais) e[0] -= mais;
+          return e;
+        }
+        const y0 = Math.max(base, joelho);
+        if (topo > y0) {
+          const w = Math.min(1, (Math.min(f.altoY, topo) - Math.max(f.baixoY, y0)) / ABRE_A_FILEIRA);
+          if (w > 0) {
+            for (let k = 0; k < n; k++) {
+              const ek = empurrao(f, x2 + px + w * (_ox[k] - px), z2 + pz + w * (_oz[k] - pz), r + mais, y0, topo);
+              if (ek && (!e || ek[0] > e[0])) e = ek;
+            }
+            const m = e && peloMeio && direcaoAteOMeio(f, x2, z2, y0, topo);
+            const cos = m ? m[0] * e[1] + m[1] * e[2] : 0;
+            if (cos > 0.5) e = [e[0] / cos, m[0], m[1]];
+          }
+        }
+        if (joelho > base) {
+          const ep = empurrao(f, x2 + px, z2 + pz, rp + mais, base, Math.min(joelho, topo));
+          if (ep && (!e || ep[0] > e[0])) e = ep;
+        }
+        if (e && mais) e[0] -= mais;
+        return e;
+      };
+      for (let volta = 0; volta < 8; volta++) {
+        let mexeu = false;
+        perto(x - R, z - R, x + R, z + R, (f) => {
+          if (!f.corpo) return;
+          const e = contato(f, x, z, volta < 4);
+          if (!e) return;
+          const [quanto, nx, nz] = e;
+          x += nx * (quanto + 1e-4);
+          z += nz * (quanto + 1e-4);
+          normais.push(nx, nz);
+          mexeu = true;
+        });
+        if (!mexeu) return [x, z];
+      }
+      for (let i = 0; i < 3; i++) {
+        _canto.length = 0;
+        perto(x - R - PERTO_DO_CANTO, z - R - PERTO_DO_CANTO, x + R + PERTO_DO_CANTO, z + R + PERTO_DO_CANTO, (f) => {
+          if (!f.corpo) return;
+          const e = contato(f, x, z, false, PERTO_DO_CANTO);
+          if (e) _canto.push(e[0] + 1e-4, e[1], e[2]);
+        });
+        if (!menorPasso(_canto, _passo) || Math.hypot(_passo[0], _passo[1]) < 1e-9) break;
+        x += _passo[0];
+        z += _passo[1];
+        for (let j = 0; j < _canto.length; j += 3) if (_canto[j] > 0) normais.push(_canto[j + 1], _canto[j + 2]);
+      }
+      return [x, z];
+    },
     // onde o corpo fica em pé: o chão e o alto das formas pisáveis num disco de raio r em volta de (x, z), sem passar
     // de `ate` (o que está acima disso é parede). Devolve a altura (e a forma, se for uma)
     apoio(x, z, ate, r = 0.12, saida = { y: 0, forma: null }) {
@@ -905,10 +1044,17 @@ function criarMundo(colisores, { chao = criarChaoDeAlturas() } = {}) {
     },
     // onde o pé pisa em (x, z): o chão e o alto de qualquer forma que o corpo não atravessa (as raízes também), sem
     // passar de `ate`
+    // (as cápsulas, as raízes e os troncos, contam aos poucos: formas.js, chaoDaCapsula)
     chaoNoPe(x, z, ate) {
-      let y = chao.altura(x, z);
+      const base = chao.altura(x, z);
+      let y = base;
       perto(x, z, x, z, (f) => {
         if (!f.corpo || f.objeto === "borda") return;
+        if (f.tipo === "capsula") {
+          const h2 = chaoDaCapsula(f, x, z, base, ate);
+          if (h2 > y) y = h2;
+          return;
+        }
         const h = altoEm(f, x, z);
         if (h > y && h <= ate) y = h;
       });
@@ -973,13 +1119,20 @@ function criarMundo(colisores, { chao = criarChaoDeAlturas() } = {}) {
   };
   return M2;
 }
-var CELULA, FINA, BORDA2, LIMITE_DO_PARQUE;
+var CELULA, _ox, _oz, _canto, _passo, ABRE_A_FILEIRA, CANTO_MAXIMO, PERTO_DO_CANTO, FINA, BORDA2, LIMITE_DO_PARQUE;
 var init_mundo = __esm({
   "src/controle/mundo.js"() {
     init_mapa();
     init_zonas();
     init_formas();
     CELULA = 1;
+    _ox = new Float64Array(16);
+    _oz = new Float64Array(16);
+    _canto = [];
+    _passo = [0, 0];
+    ABRE_A_FILEIRA = 0.15;
+    CANTO_MAXIMO = 0.25;
+    PERTO_DO_CANTO = 0.03;
     FINA = { madeira: 0.2, mastro: 0.1 };
     BORDA2 = LADO / 2 + 2;
     LIMITE_DO_PARQUE = BORDA.linha + BORDA.mureta.largura / 2;
@@ -1018,11 +1171,12 @@ var init_subir = __esm({
 });
 
 // src/controle/controle.js
-var CORPO, VELOCIDADE, PULO, G5, GIRO;
+var CORPO, PEGADA, VELOCIDADE, PULO, G5, GIRO;
 var init_controle = __esm({
   "src/controle/controle.js"() {
     init_subir();
     CORPO = Object.freeze({ raio: 0.3, altura: 1.55, degrau: 0.25, apoio: 0.12 });
+    PEGADA = Object.freeze({ lado: 0.14, frente: 0.03, raio: 0.16, circulos: 5, pernas: Object.freeze({ alto: 0.6, raio: 0.16, frente: 0.04 }), redondo: 0.3 });
     VELOCIDADE = Object.freeze({ andar: 1.4, correr: 4.7 });
     PULO = Object.freeze({ preparo: 0.12, altura: 0.6, gravidade: 14 });
     G5 = Math.PI / 180;
@@ -1102,12 +1256,13 @@ var init_parque2 = __esm({
 });
 
 // src/rodada/mensagens.js
-var PROTOCOLO = 2;
+var PROTOCOLO = 3;
 var casas = (x, c) => Math.round(x * c) / c + 0;
 var FERRAMENTAS = ["balao", "punhado", "pichkari", "carimbo", "banho", "encher", "desfazer", "recomeco"];
 var CODIGO = Object.freeze(Object.fromEntries(FERRAMENTAS.map((f, i) => [f, i + 1])));
 var PADROES = ["folhas", "grama", "madeira", "listras"];
 var BRACOS = ["pose", "aberto", "cima"];
+var CORPOS = ["roupa", "liso"];
 var LIMITES = Object.freeze({
   ossos: 40,
   // o contrato do boneco: até 40 ossos
@@ -1150,7 +1305,8 @@ var PRECISA = {
 function limparPasso(d, { ossos = LIMITES.ossos } = {}) {
   if (!Array.isArray(d) || !d.length) return null;
   const cod = d[0];
-  if (cod === CODIGO.desfazer || cod === CODIGO.recomeco) return d.length === 1 ? [cod] : null;
+  if (cod === CODIGO.desfazer) return d.length === 1 ? [cod] : null;
+  if (cod === CODIGO.recomeco) return d.length === 1 ? [cod] : d.length === 2 && inteiro(d[1], 0, CORPOS.length - 1) ? [cod, d[1]] : null;
   if (!inteiro(cod, 1, 6) || d.length !== 13) return null;
   if (!inteiro(d[1], 0, 4294967295) || !finito(d[2], 1) || d[2] < 0) return null;
   const pitadas = vetor(d[3], 8, LIMITES.pitada);
@@ -1178,10 +1334,11 @@ function limparPasso(d, { ossos = LIMITES.ossos } = {}) {
   for (const coisa of PRECISA[FERRAMENTAS[cod - 1]]) if (!tem[coisa]) return null;
   return [cod, d[1], d[2], pitadas, ponto, normal, posicao, direcao, d[8], cima, d[10], p.slice(), r.slice()];
 }
+var MEXIDOS = ["bracos", "pernas"];
 function codificarAndar(s) {
   const a = s.ajustes ?? {};
   const braco = (b) => Math.max(0, BRACOS.indexOf(b ?? "pose"));
-  return [
+  const d = [
     Math.max(0, Math.round(s.t)),
     casas(s.x, 1e3),
     casas(s.y, 1e3),
@@ -1204,6 +1361,17 @@ function codificarAndar(s) {
     braco(a.bracos?.E),
     braco(a.bracos?.D)
   ];
+  const mx = a.mexido;
+  const ok = (v) => Array.isArray(v) && v.length === 3 && v.every(Number.isFinite);
+  const partes = [...MEXIDOS.flatMap((k) => [0, 1].map((j) => mx?.[k]?.[j])), mx?.cabeca];
+  if (!partes.some(ok)) return d;
+  let quais = 0;
+  const numeros = [];
+  partes.forEach((v, i) => {
+    if (ok(v)) quais |= 1 << i;
+    for (let e = 0; e < 3; e++) numeros.push(ok(v) ? casas(v[e], 1e3) : 0);
+  });
+  return [...d, quais, ...numeros];
 }
 function andarParado(x, y, z, giro, t = 0) {
   return codificarAndar({ t, x, y, z, giro, vx: 0, vy: 0, vz: 0, noChao: true, andando: true, dx: 0, dz: 0, velocidade: 0, pulos: 0, pose: 0 });
@@ -1231,13 +1399,20 @@ var ANDAR = [
   [0, BRACOS.length - 1, true],
   [0, BRACOS.length - 1, true]
 ];
+var ANDAR_MEXIDO = [[1, 31, true], ...Array.from({ length: 12 }, () => [-1.2, 1.2]), ...Array.from({ length: 3 }, () => [-1.6, 1.6])];
 function limparAndar(d) {
-  if (!Array.isArray(d) || d.length !== ANDAR.length) return null;
+  if (!Array.isArray(d) || d.length !== ANDAR.length && d.length !== ANDAR.length + ANDAR_MEXIDO.length) return null;
   for (let i = 0; i < d.length; i++) {
-    const [a, b, int] = ANDAR[i], x = d[i];
+    const [a, b, int] = i < ANDAR.length ? ANDAR[i] : ANDAR_MEXIDO[i - ANDAR.length], x = d[i];
     if (typeof x !== "number" || !Number.isFinite(x) || x < a || x > b || int && !Number.isInteger(x)) return null;
   }
   return d.slice();
+}
+function lerMexido(d) {
+  const n = ANDAR.length;
+  if (d.length <= n) return null;
+  const parte = (i) => d[n] & 1 << i ? d.slice(n + 1 + 3 * i, n + 4 + 3 * i) : null;
+  return { bracos: [parte(0), parte(1)], pernas: [parte(2), parte(3)], cabeca: parte(4) };
 }
 function lerAndar(d) {
   return {
@@ -1257,7 +1432,7 @@ function lerAndar(d) {
     velocidade: d[11],
     pulos: d[12],
     pose: d[13],
-    ajustes: { giro: d[14], inclina: d[15], abaixa: d[16], desliza: [d[17], d[18]], bracos: { E: BRACOS[d[19]], D: BRACOS[d[20]] } }
+    ajustes: { giro: d[14], inclina: d[15], abaixa: d[16], desliza: [d[17], d[18]], bracos: { E: BRACOS[d[19]], D: BRACOS[d[20]] }, mexido: lerMexido(d) }
   };
 }
 var OLHAR = [[0, 1e15, true], [-300, 300], [-20, 40], [-300, 300], [-7, 7], [-1.6, 1.6], [0.5, 4]];
