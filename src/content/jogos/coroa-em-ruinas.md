@@ -1,6 +1,6 @@
 ---
 titulo: Coroa em Ruínas
-descricao: "Seu castelo foi destruído numa guerra. Reconstrua o reino em 3D, ponha o povo para trabalhar e ganhar ouro e comida, suba de nível, comande cercos e conquiste o continente."
+descricao: "Seu castelo foi destruído numa guerra. Reconstrua o reino em 3D, ponha o povo para trabalhar, corte madeira na Floresta Real, descubra o mapa escondido pela névoa e conquiste o continente."
 genero: "estratégia medieval em 3D"
 status: jogavel
 autores: [jojo]
