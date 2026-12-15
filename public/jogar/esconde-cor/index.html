@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Esconde Cor</title>
-  <script type="module" crossorigin src="./assets/index-CDyWh5fH.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-C3XLrUJZ.css">
+  <script type="module" crossorigin src="./assets/index-Dcf6Sa_6.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-OCdy1eAX.css">
 </head>
 <body>
 <main id="app">
@@ -37,10 +37,17 @@
     </div>
     <div id="base">
       <label id="forca-linha">Força <span>fino</span><input id="forca" type="range" min="0" max="1" step="0.05" value="0.5"><span>nuvem</span></label>
-      <button id="thali" type="button" title="Thali: a mistura. Segure para esvaziar (Backspace)">
-        <span id="thali-cor" aria-hidden="true"></span>
-        <span id="thali-textos"><span id="thali-nome"></span><span id="thali-linha"><span id="thali-vagas" aria-hidden="true"></span><span id="thali-receita"></span></span></span>
-      </button>
+      <div id="mistura">
+        <button id="thali" type="button" title="Thali: a mistura. Segure para esvaziar (Backspace)">
+          <span id="thali-cor" aria-hidden="true"></span>
+          <span id="thali-textos"><span id="thali-nome"></span><span id="thali-linha"><span id="thali-vagas" aria-hidden="true"></span><span id="thali-receita"></span></span></span>
+        </button>
+        <button id="btn-quadro-cores" type="button" aria-expanded="false" aria-controls="quadro-cores" title="Quadro de cores: toque numa cor pronta (E)"><span id="quadro-cores-desenho" aria-hidden="true"></span><span>Cores</span></button>
+      </div>
+      <div id="quadro-cores" role="group" aria-label="Quadro de cores: toque numa cor, ou arraste o dedo e solte na cor" hidden>
+        <p id="quadro-mostra" aria-live="polite"><span id="quadro-amostra" aria-hidden="true"></span><span id="quadro-texto"></span></p>
+        <div id="quadro-grade"></div>
+      </div>
       <div id="potes" role="group" aria-label="Potes de pó: toque põe 1 pitada no thali, dois toques põem só aquele pote"></div>
     </div>
     <div id="painel-ajustes" role="group" aria-label="Ajustar a pose" hidden>
