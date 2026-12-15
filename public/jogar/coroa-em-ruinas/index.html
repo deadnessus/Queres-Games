@@ -34,6 +34,8 @@ main{max-width:1240px;margin:auto;padding:10px 12px;display:grid;gap:12px}
 .vbtns{position:absolute;right:8px;bottom:8px;z-index:4;display:flex;gap:6px}.vbtns .btn{box-shadow:0 2px 8px #0008}.vbtns .btn.ghost{width:44px;padding:0;font-size:20px;background:#2a1a0ee0;color:#fff;border:1px solid #e0aa2a88}
 .view:has(.w3i.on) .sea{display:none}.w3h{max-width:calc(100% - 190px)}
 .view.full .sw{height:100%}
+.mvb{position:absolute;left:6px;right:6px;bottom:6px;display:none;flex-direction:column;gap:4px;font-size:14px;background:var(--par);color:var(--ink);border:2px solid var(--gold);border-radius:10px;padding:8px 10px;z-index:6;box-shadow:0 2px 10px #0008}.mvb.on{display:flex}.mvb .mut{font-size:12px}.mvb .row{gap:6px;margin:0}.mvb .btn{min-height:34px;padding:4px 10px}.okc{color:#2a7a2a;font-weight:700}.badc{color:#a8322a;font-weight:700}
+.view.mv .vbtns,.view.mv .w3h{display:none}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chips .btn{min-height:36px}
 .tut .tn{font-size:13px;color:#8a6a3a}.tut .dots{display:flex;gap:5px;margin:8px 0}.tut .dots i{width:9px;height:9px;border-radius:50%;background:#c9b27a}.tut .dots i.on{background:#8a2f22}.tut p{margin:.4em 0}.tut .big{font-size:40px;text-align:center;margin:4px 0}
 .sea{position:absolute;top:8px;left:8px;z-index:3;min-width:168px;max-width:62%;background:#1e140bdd;border:1px solid #7a5a32;border-radius:10px;padding:6px 9px;color:#f3e6c8;font-size:13px;line-height:1.3;pointer-events:none;box-shadow:0 2px 8px #0006}
@@ -733,9 +735,9 @@ function w3static(){
   g.flat([[0,0],[30,0],[30,30],[0,30]],.005,gr);
   g.flat([[26.5,0],[30,0],[30,16],[27,16],[25.7,13],[26.2,8]],.02,'#3c78a8');g.flat([[26.1,0],[26.5,0],[26.2,8],[25.7,13],[27,16],[26.4,16.4],[25.2,13],[25.7,8]],.015,'#d9c38a');
   g.flat([[8,8],[22,8],[22,22],[8,22]],.012,win?'#dfe3e0':'#c9b27a');g.flat([[14.3,22],[15.7,22],[15.9,30],[14.1,30]],.013,win?'#dfe3e0':'#c9b27a');
-  const rt=mkRand('arv3');for(let i=0;i<30;i++){const x=.6+rt()*5.2,z=6+rt()*8;if(x>1.4&&x<4.6&&z>13.6)continue;tree(g,x,z,win,.8+rt()*.5)}
-  for(let i=0;i<12;i++)tree(g,24.3+rt()*5,26.2+rt()*3.4,win,.7+rt()*.4);for(let i=0;i<8;i++)tree(g,.6+rt()*3,1+rt()*4,win,.8);
-  F.trees=[[2,9],[3.5,10.5],[1.5,12],[4.5,8.5]];
+  const rt=mkRand('arv3'),T3=(x,z,k)=>{if(!occAt(x,z,.45))tree(g,x,z,win,k)};for(let i=0;i<30;i++){const x=.6+rt()*5.2,z=6+rt()*8;if(x>1.4&&x<4.6&&z>13.6)continue;T3(x,z,.8+rt()*.5)}
+  for(let i=0;i<12;i++)T3(24.3+rt()*5,26.2+rt()*3.4,.7+rt()*.4);for(let i=0;i<8;i++)T3(.6+rt()*3,1+rt()*4,.8);
+  F.trees=[[2,9],[3.5,10.5],[1.5,12],[4.5,8.5]].filter(([x,z])=>!occAt(x,z,.6));if(!F.trees.length)F.trees=[[.8,8]];const HS=houseSpots();
   fieldsGeo(g,lv('fazenda'),si,F);
   const ct=castle3(g,lv('castelo'),win,F);F.labels.push(['castelo',lv('castelo')?'Castelo':'Ruínas do castelo',15,ct,15]);F.hits.push(['castelo',12.5,12.5,5,5,ct]);
   walls3(g,lv('muralhas'),s.ruins.muralhas,win,F);if(lv('muralhas')||s.ruins.muralhas){F.hits.push(['muralhas',7,7,16,.8,1.5],['muralhas',7,7,.8,16,1.5],['muralhas',22.2,7,.8,16,1.5],['muralhas',7,22.2,16,.8,1.5])}
@@ -743,9 +745,9 @@ function w3static(){
   const inQ=id=>s.q.some(q=>q.id===id);F.build=[];
   if(inQ('castelo')){scaf3(g,13,13,4,4,3.4);F.build.push([15,17.4])}
   if(inQ('muralhas')){scaf3(g,10,22.2,3,.8,1.6);F.build.push([11.5,23.6])}
-  for(let i=0;i<Math.min(lv('casas'),HOUSES.length);i++){const[x,z]=HOUSES[i];house3(g,x,z,i,win);if(i%2)F.em.push([x+.67,1.35,z+.32,.25]);F.hits.push(['casas',x,z,1,1,1.2])}
-  F.homes=HOUSES.slice(0,Math.max(1,lv('casas'))).map(([x,z])=>[x+.5,z+1.15]);
-  if(inQ('casas')){const[x,z]=HOUSES[Math.min(lv('casas'),HOUSES.length-1)];scaf3(g,x,z,1,1,1);F.build.push([x+.5,z+1.3])}
+  for(let i=0;i<Math.min(lv('casas'),HS.length);i++){const[x,z]=HS[i];house3(g,x,z,i,win);if(i%2)F.em.push([x+.67,1.35,z+.32,.25]);F.hits.push(['casas',x,z,1,1,1.2])}
+  F.homes=HS.slice(0,Math.max(1,lv('casas'))).map(([x,z])=>[x+.5,z+1.15]);
+  if(inQ('casas')){const[x,z]=HS[Math.min(lv('casas'),HS.length-1)];scaf3(g,x,z,1,1,1);F.build.push([x+.5,z+1.3])}
   if(lv('fazenda'))F.labels.push(['fazenda','Fazendas',3.8,.6,22.5]),F.hits.push(['fazenda',1,19.5,5.4,9.4,.3]);
   B.forEach(b=>{const pos=HPOS[b.id];if(!pos||b.id==='castelo')return;const[x,z,w,d]=pos,L=lv(b.id);let top=.9;
     if(L)top=build3(g,b.id,L,x,z,w,d,win,F);else if(s.ruins[b.id]){rubble3(g,x,z,w,d,b.id);F.em.push([x+w/2,.4,z+d/2,1.2])}else if(!inQ(b.id))return;
@@ -893,7 +895,7 @@ function w3treesInit(){
   W3.crowns.setColorAt(0,new THREE.Color());
 }
 function w3treesUpd(){
-  const L=lv('lenhador'),[hx,hz,hw,hd]=HPOS.lenhador,cx=hx+hw/2,cz=hz+hd/2,rc=L?2.6+L*.6:0,si=seasonIdx();
+  const L=lv('lenhador'),[hx,hz,hw,hd]=HPOS.lenhador,cx=hx+hw/2,cz=hz+hd/2,rc=L||inQ0('lenhador')?2.6+L*.6:0,si=seasonIdx();
   const M=new THREE.Matrix4(),q=new THREE.Quaternion(),P=new THREE.Vector3(),S=new THREE.Vector3(),C=new THREE.Color(),UP=new THREE.Vector3(0,1,0);W3.cut=[];
   const pal=[['#2f6a2e','#3d8a3a','#4a8f3a','#2a5f2a'],['#2a6a2a','#357a30','#2f6a2e','#3d7f34'],['#3d7a2c','#b8862a','#a5502a','#c9a14a','#2f6a2e'],['#dfe8e4','#e8eeea','#d4dfda']][si];
   W3.T.forEach((t,i)=>{const d=t[3]?Math.hypot(t[0]-cx,t[1]-cz):99,cut=d<rc,k=t[2];P.set(t[0],0,t[1]);q.setFromAxisAngle(UP,(i*2.4)%6.28);
@@ -944,7 +946,7 @@ function w3init(){
   if(!r.getContext())return;
   W3.ok=true;W3.r=r;r.setPixelRatio(Math.min(devicePixelRatio||1,1.6));r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;
   const box=$('#scene');box.innerHTML='';box.classList.add('w3');box.appendChild(r.domElement);
-  box.insertAdjacentHTML('beforeend',`<div class="lbls" id="lbls"></div><div class="w3c"><button class="btn sm" data-act="cam:rl" aria-label="Girar para a esquerda">↺</button><button class="btn sm" data-act="cam:rr" aria-label="Girar para a direita">↻</button><button class="btn sm" data-act="cam:zi" aria-label="Aproximar">+</button><button class="btn sm" data-act="cam:zo" aria-label="Afastar">−</button><button class="btn sm" data-act="cam:home" aria-label="Centralizar">⌂</button><button class="btn sm" data-act="cam:full" aria-label="Tela cheia" id="bfull">⛶</button></div><div class="w3i" id="w3i"></div><div class="w3h">Arraste para mover · Pinça para zoom</div>`);
+  box.insertAdjacentHTML('beforeend',`<div class="lbls" id="lbls"></div><div class="w3c"><button class="btn sm" data-act="cam:rl" aria-label="Girar para a esquerda">↺</button><button class="btn sm" data-act="cam:rr" aria-label="Girar para a direita">↻</button><button class="btn sm" data-act="cam:zi" aria-label="Aproximar">+</button><button class="btn sm" data-act="cam:zo" aria-label="Afastar">−</button><button class="btn sm" data-act="cam:home" aria-label="Centralizar">⌂</button><button class="btn sm" data-act="cam:full" aria-label="Tela cheia" id="bfull">⛶</button></div><div class="w3i" id="w3i"></div><div class="mvb" id="mvb"></div><div class="w3h">Arraste para mover · Pinça para zoom</div>`);
   W3.lbl=$('#lbls');
   const sc=W3.scene=new THREE.Scene();W3.cam=new THREE.PerspectiveCamera(40,1,.3,700);
   W3.fogU={uRev:{value:Array.from({length:24},()=>new THREE.Vector3())},uN:{value:1},uFC:{value:new THREE.Color('#d5dae0')}};W3.dmax=60;
@@ -961,7 +963,7 @@ function w3init(){
     if(p.b===2||e.shiftKey){W3.yaw-=dx*.008;return}
     const h=cv.clientHeight||1,wpp=2*W3.dist*Math.tan(20*Math.PI/180)/h,cy=Math.cos(W3.yaw),sy=Math.sin(W3.yaw);
     W3.tx-=(dx*cy+dy*sy*1.4)*wpp;W3.tz-=(-dx*sy+dy*cy*1.4)*wpp;w3clampT()});
-  const up=e=>{const p=W3.ptr.get(e.pointerId);W3.ptr.delete(e.pointerId);if(W3.ptr.size<2)W3.pin=null;if(p&&!W3.moved&&W3.ptr.size===0&&performance.now()-p.t<500)w3pick(e)};
+  const up=e=>{const p=W3.ptr.get(e.pointerId);W3.ptr.delete(e.pointerId);if(W3.ptr.size<2)W3.pin=null;if(p&&!W3.moved&&W3.ptr.size===0&&performance.now()-p.t<500){if(W3.mv)mvTap(e);else w3pick(e)}};
   cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',e=>{W3.ptr.delete(e.pointerId);W3.pin=null});
   cv.addEventListener('contextmenu',e=>e.preventDefault());
   cv.addEventListener('wheel',e=>{e.preventDefault();W3.dist=clamp(W3.dist*(e.deltaY>0?1.1:.9),7,W3.dmax)},{passive:false});
@@ -976,16 +978,16 @@ function w3infoRender(force){const el=$('#w3i');if(!el)return;const id=W3.sel;le
   if(id&&id.startsWith('r:')){const r=RI[id.slice(2)],g=s.reg[r.id];h=`<div class="hd"><b>${esc(r.n)}</b><span class="lvl">${g.own?'Seu território':'Inimigo'}</span></div><div class="mut">${g.own?'Faz parte do seu reino e paga tributo.':'Governado por '+esc(r.r)+'. Declare guerra para conquistar.'}</div><div class="row"><button class="btn sm" data-act="wreg:${r.id}">Ver no mapa de guerra</button><button class="btn sm ghost" data-act="pick:">Fechar</button></div>`}
   else if(id){const b=BI[id],L=lv(id),c=calc(),jf=c.jf.f[id];const ruin=s.ruins[id]&&!L,cost=bCost(b,L),cap=capFor(b),ing=s.q.some(q=>q.id===id);
     let btn;if(b.u>s.lvl)btn=`<button class="btn sm" disabled>Requer nível ${b.u}</button>`;else if(L>=b.max)btn='<button class="btn sm" disabled>Nível máximo</button>';else if(L>=cap)btn='<button class="btn sm" disabled>Suba de nível</button>';else if(ing)btn='<button class="btn sm" disabled>Em obras…</button>';else btn=`<button class="btn sm" data-act="build:${id}" ${can(cost)&&s.q.length<builders()?'':'disabled'}>${ruin?'Reconstruir':L?'Melhorar':'Construir'}</button>`;
-    h=`<div class="hd"><b>${b.n}</b><span class="lvl">${ruin?'Ruína':'Nível '+L}</span></div><div class="mut">${b.d}</div>${jf&&jf.n?`<div>${ico('pop')} ${jf.w}/${jf.n} ${jf.w===1?'trabalhador':'trabalhadores'}</div>`:''}${L<b.max&&b.u<=s.lvl?costHtml(cost):''}<div class="row">${btn}<button class="btn sm ghost" data-act="bsel:${id}">Ver na lista</button><button class="btn sm ghost" data-act="pick:">Fechar</button></div>`}
+    h=`<div class="hd"><b>${b.n}</b><span class="lvl">${ruin?'Ruína':'Nível '+L}</span></div><div class="mut">${b.d}</div>${jf&&jf.n?`<div>${ico('pop')} ${jf.w}/${jf.n} ${jf.w===1?'trabalhador':'trabalhadores'}</div>`:''}${L<b.max&&b.u<=s.lvl?costHtml(cost):''}<div class="row">${btn}${canMove(id)&&(L||ruin||ing)?`<button class="btn sm ghost" data-act="mv:${id}">Mover</button>`:''}<button class="btn sm ghost" data-act="bsel:${id}">Ver na lista</button><button class="btn sm ghost" data-act="pick:">Fechar</button></div>`}
   if(force||h!==W3.ih){el.innerHTML=h;el.classList.toggle('on',!!h);W3.ih=h}}
 function w3sync(){
   if(!W3.ok)return;const c=calc();
   const si0=seasonIdx(),wsig=JSON.stringify([si0,REG.filter(r=>s.reg[r.id].own).map(r=>r.id)]);let wdyn=false;
   if(wsig!==W3.wsig){W3.wsig=wsig;if(W3.wm){W3.scene.remove(W3.wm);W3.wm.geometry.dispose()}const o=w3world();W3.wm=o.m;W3.WF=o.WF;W3.scene.add(o.m);wdyn=true}
-  const tsig=si0+'|'+lv('lenhador');if(tsig!==W3.tsig){W3.tsig=tsig;w3treesUpd()}
+  const tsig=si0+'|'+lv('lenhador')+'|'+HPOS.lenhador+'|'+inQ0('lenhador');if(tsig!==W3.tsig){W3.tsig=tsig;w3treesUpd()}
   const rv=revCircles(),rsig=JSON.stringify(rv);if(rsig!==W3.rsig){const first=!W3.rsig,grew=!first&&rv.length===W3.rev.length;W3.rsig=rsig;W3.rev=rv;rv.slice(0,24).forEach((c,i)=>W3.fogU.uRev.value[i].set(c[0],c[1],c[2]));W3.fogU.uN.value=Math.min(24,rv.length);W3.dmax=clamp(rv[0][2]*1.5,48,120);W3.dist=Math.min(W3.dist,W3.dmax);
     const lu=W3.rl!==undefined&&s.lvl===W3.rl+1,cq=W3.ro!==undefined&&owned()===W3.ro+1;W3.rl=s.lvl;W3.ro=owned();if(!first&&(grew?lu:cq))toast(grew?'O reino cresceu: agora você enxerga mais longe no mapa.':'Novas terras à vista no mapa do reino!')}
-  const sig=JSON.stringify([s.b,s.ruins,s.q.map(q=>q.id),si0]);
+  const sig=JSON.stringify([s.b,s.ruins,s.q.map(q=>q.id),si0,s.pos]);
   if(sig!==W3.sig){wdyn=false;W3.sig=sig;if(W3.sm){W3.scene.remove(W3.sm);W3.sm.geometry.dispose()}const{m,F}=w3static();W3.sm=m;W3.F=F;W3.scene.add(m);w3dyn();W3.vsig='';
     const si=seasonIdx(),sky=['#a8d4f2','#8cc4f0','#efc9a0','#c7d1db'][si];W3.scene.background=new THREE.Color(sky);W3.scene.fog=new THREE.Fog(sky,55,140);W3.fogU.uFC.value.set(['#d5dae0','#d3dae2','#ddd5cc','#dfe3e8'][si]);W3.snow.visible=si===3;W3.sun.intensity=si===3?.7:.85}
   if(wdyn)w3dyn();
@@ -1002,6 +1004,41 @@ function w3loop(now){requestAnimationFrame(w3loop);const dt=Math.min(.05,(now-W3
 function camAct(v){if(v==='rl')W3.yaw+=Math.PI/4;else if(v==='rr')W3.yaw-=Math.PI/4;else if(v==='zi')W3.dist=clamp(W3.dist*.75,7,W3.dmax);else if(v==='zo')W3.dist=clamp(W3.dist*1.33,7,W3.dmax);else if(v==='home'){W3.tx=15;W3.tz=16.5;W3.dist=Math.min(30,W3.dmax);W3.yaw=Math.PI/4}else if(v==='full'){document.documentElement.style.setProperty('--hh',document.querySelector('header').offsetHeight+'px');const f=document.querySelector('.view').classList.toggle('full');document.body.classList.toggle('vfull',f);setTimeout(w3size,30)}}
 
 Object.assign(HPOS,HPOS_X);
+// ---- mover construções ----
+const HDEF={};for(const k in HPOS)HDEF[k]=HPOS[k].slice();
+const NOMOVE={castelo:1,porto:1};
+const canMove=id=>!!HDEF[id]&&!NOMOVE[id];
+function applyPos(){if(!s)return;if(!s.pos)s.pos={};for(const k in HDEF){const d=HDEF[k],p=s.pos[k];HPOS[k]=p?[p[0],p[1],d[2],d[3]]:d.slice()}}
+const inQ0=id=>s.q.some(q=>q.id===id);
+const ovl=(a,b)=>a[0]<b[0]+b[2]&&a[0]+a[2]>b[0]&&a[1]<b[1]+b[3]&&a[1]+a[3]>b[1];
+function usedRects(skip){const R=[];for(const k in HPOS){if(k===skip||k==='castelo')continue;if(lv(k)||s.ruins[k]||inQ0(k)){const[x,z,w,d]=HPOS[k];R.push([x-.25,z-.25,w+.5,d+.5])}}return R}
+function occAt(x,z,pad=.15){for(const k in HPOS){if(k==='castelo')continue;if(lv(k)||s.ruins[k]||inQ0(k)){const[a,b,w,d]=HPOS[k];if(x>a-pad&&x<a+w+pad&&z>b-pad&&z<b+d+pad)return true}}return false}
+function houseSpots(){const ex=[[16,2],[17.5,2],[19,2],[20.5,2],[22,3.5],[13,2.5]];return HOUSES.concat(ex).filter(([x,z])=>!usedRects().some(r=>ovl([x,z,1,1],r)))}
+function placeOk(id,x,z){const[, ,w,d]=HDEF[id],r=[x,z,w,d];
+  if(id==='lenhador'){if(x<-44||x+w>-1.5||z<-20||z+d>42)return false;for(const m of MOUNT)if(Math.hypot(x+w/2-m[0],z+d/2-m[1])<m[2]*.85+1.5)return false;return!usedRects(id).some(q=>ovl(r,q))}
+  if(x<.3||z<.3||x+w>29.7||z+d>29.7)return false;
+  const fixed=[[11.4,11.4,7.2,7.2],[6.5,6.5,17,1.5],[6.5,6.5,1.5,17],[22,6.5,1.5,17],[6.5,22,17,1.5],[13.6,21.5,2.8,9],[25.6,0,4.4,16.8],[.8,19.3,5.8,10.2],[19,24.4,3.4,2.6],[...HPOS.porto]];
+  if(fixed.some(q=>ovl(r,q)))return false;if(usedRects(id).some(q=>ovl(r,q)))return false;
+  const hs=houseSpots().slice(0,lv('casas')+(inQ0('casas')?1:0));return!hs.some(([a,b])=>ovl(r,[a-.1,b-.1,1.2,1.2]))}
+function freeNear(id,x0,z0){if(placeOk(id,x0,z0))return[x0,z0];for(let rr=.5;rr<40;rr+=.5)for(let a=0;a<16;a++){const x=Math.round((x0+Math.cos(a/16*6.283)*rr)*2)/2,z=Math.round((z0+Math.sin(a/16*6.283)*rr)*2)/2;if(placeOk(id,x,z))return[x,z]}return null}
+function startMove(id,build){if(!W3.ok||!canMove(id))return;const v=document.querySelector('.view');
+  const[x0,z0]=HPOS[id],p=build?freeNear(id,x0,z0):[x0,z0];if(!p){toast('Não há espaço livre para esta construção.',1);return}
+  W3.mv={id,build,x:p[0],z:p[1]};w3info(null);v.classList.add('mv');window.scrollTo({top:0,behavior:'smooth'});
+  if(!W3.ghost){const gm=new THREE.MeshBasicMaterial({color:0x3fbf4f,transparent:true,opacity:.35,depthWrite:false}),pm=new THREE.MeshBasicMaterial({color:0x3fbf4f,transparent:true,opacity:.7,depthTest:false,depthWrite:false});const g=new THREE.Group(),bx=new THREE.Mesh(new THREE.BoxGeometry(1,1,1),gm),pg=new THREE.PlaneGeometry(1,1);pg.rotateX(-Math.PI/2);const pl=new THREE.Mesh(pg,pm);bx.position.y=.5;pl.position.y=.03;pl.renderOrder=10;g.add(bx,pl);g.mats=[gm,pm];W3.ghost=g;W3.scene.add(g)}
+  W3.tx=p[0]+HDEF[id][2]/2;W3.tz=p[1]+HDEF[id][3]/2;W3.dist=Math.min(W3.dist,24);mvRender()}
+function mvRender(){const m=W3.mv,el=$('#mvb');if(!m){if(el)el.classList.remove('on');if(W3.ghost)W3.ghost.visible=false;document.querySelector('.view').classList.remove('mv');return}
+  const[, ,w,d]=HDEF[m.id],ok=placeOk(m.id,m.x,m.z),g=W3.ghost;g.visible=true;g.scale.set(w,2,d);g.position.set(m.x+w/2,0,m.z+d/2);g.mats.forEach(q=>q.color.set(ok?0x3fbf4f:0xd8342a));m.ok=ok;
+  const b=BI[m.id],moved=s.pos[m.id];
+  el.innerHTML=`<div><b>${b.n}</b> · <span class="${ok?'okc':'badc'}">${ok?'Lugar livre':'Não cabe aqui'}</span> <span class="mut">· toque no chão para escolher</span></div><div class="row"><button class="btn sm gold" data-act="mvok" ${ok?'':'disabled'}>${m.build?'Construir aqui':'Colocar aqui'}</button>${!m.build&&moved?'<button class="btn sm ghost" data-act="mvdef">Lugar original</button>':''}<button class="btn sm ghost" data-act="mvx">Cancelar</button></div>`;el.classList.add('on')}
+function mvTap(e){const r=W3.r.domElement.getBoundingClientRect(),v=new THREE.Vector2((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1),rc=new THREE.Raycaster();rc.setFromCamera(v,W3.cam);
+  const pl=new THREE.Plane(new THREE.Vector3(0,1,0),0),pt=new THREE.Vector3();if(!rc.ray.intersectPlane(pl,pt))return;const[, ,w,d]=HDEF[W3.mv.id];
+  W3.mv.x=Math.round((pt.x-w/2)*2)/2;W3.mv.z=Math.round((pt.z-d/2)*2)/2;mvRender()}
+function mvAct(k){const m=W3.mv;if(!m)return;
+  if(k==='mvx'){W3.mv=null;mvRender();return}
+  if(k==='mvdef'){const d=HDEF[m.id];if(placeOk(m.id,d[0],d[1])){delete s.pos[m.id];applyPos();W3.mv=null;mvRender();toast(`${BI[m.id].n} voltou ao lugar original.`);render(true)}else toast('O lugar original está ocupado.',1);return}
+  if(k==='mvok'){if(!placeOk(m.id,m.x,m.z))return;const d=HDEF[m.id];if(m.x===d[0]&&m.z===d[1])delete s.pos[m.id];else s.pos[m.id]=[m.x,m.z];applyPos();W3.mv=null;mvRender();
+    if(m.build){placeAllow=m.id;act('build:'+m.id)}else{toast(`${BI[m.id].n} mudou de lugar.`);render(true)}}}
+let placeAllow=null;
 
 // ---------- batalha (cerco) ----------
 let BT=null,bRaf=0,bLast=0,bPd=null;
@@ -1137,7 +1174,7 @@ function tBuild(){
     else if(L>=cap)btn=`<button class="btn" disabled>Suba de nível para melhorar</button>`;
     else if(ing)btn=`<button class="btn" disabled>Em construção…</button>`;
     else btn=`<button class="btn" data-act="build:${b.id}" ${can(cost)&&s.q.length<builders()?'':'disabled'}>${ruin?'Reconstruir':L?'Melhorar':'Construir'} (${ft(bTime(b,L))})</button>`;
-    return`<div class="card ${lock?'lock':''} ${hlB===b.id?'hl':''}" id="c-${b.id}"><div class="hd"><h3>${b.n}</h3><span class="lvl">${ruin?'Ruína':'Nível '+L}</span></div><div class="mut">${b.d}</div>${c.jf.f[b.id]&&c.jf.f[b.id].n?`<div class="mut">${ico('pop')} Trabalhadores: <b>${c.jf.f[b.id].w}/${c.jf.f[b.id].n}</b></div>`:''}${lock||L>=b.max?'':costHtml(cost)}${btn}</div>`}).join('')+'</div>';
+    return`<div class="card ${lock?'lock':''} ${hlB===b.id?'hl':''}" id="c-${b.id}"><div class="hd"><h3>${b.n}</h3><span class="lvl">${ruin?'Ruína':'Nível '+L}</span></div><div class="mut">${b.d}</div>${c.jf.f[b.id]&&c.jf.f[b.id].n?`<div class="mut">${ico('pop')} Trabalhadores: <b>${c.jf.f[b.id].w}/${c.jf.f[b.id].n}</b></div>`:''}${lock||L>=b.max?'':costHtml(cost)}${btn}${W3.ok&&canMove(b.id)&&(L||ruin||ing)?`<button class="btn sm ghost" style="margin-top:6px" data-act="mv:${b.id}">📍 Mudar de lugar</button>`:''}</div>`}).join('')+'</div>';
   return o;
 }
 function tArmy(){
@@ -1187,7 +1224,7 @@ function renderNav(){$('#nav').innerHTML=TABS.map(t=>`<button data-act="tab:${t[
 
 let lastSea;
 function render(force){
-  if(!s)return;
+  if(!s)return;applyPos();
   const c=calc();
   $('#hName').textContent=s.kingdom;$('#hKing').textContent=`${s.king}, ${title()}`;$('#hLvl').textContent=`Nível ${s.lvl}`;
   $('#hXp').style.width=(s.lvl>=20?100:s.xp/xpNeed(s.lvl)*100)+'%';
@@ -1241,7 +1278,9 @@ function act(a){
   if(k==='tab'){tab=v;renderNav();render(true);window.scrollTo({top:0});return}
   if(k==='close'){closeModal();render();return}
   if(k==='bsel'){tab='build';bcat='all';hlB=v;renderNav();render(true);const e=document.getElementById('c-'+v);if(e)e.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>{hlB=null;render()},2500);return}
-  if(k==='build'){const b=BI[v],L=lv(v),c=bCost(b,L);if(!can(c)||s.q.length>=builders()||L>=capFor(b)||s.q.some(q=>q.id===v))return;pay(c);const t=bTime(b,L);s.q.push({id:v,to:L+1,left:t,total:t,rep:!!s.ruins[v]});toast(`Obras iniciadas: ${b.n}`);render(true);return}
+  if(k==='mvok'||k==='mvx'||k==='mvdef'){mvAct(k);return}
+  if(k==='mv'){startMove(v,false);return}
+  if(k==='build'){const b=BI[v],L=lv(v),c=bCost(b,L);if(!can(c)||s.q.length>=builders()||L>=capFor(b)||s.q.some(q=>q.id===v))return;if(W3.ok&&!L&&!s.ruins[v]&&canMove(v)&&placeAllow!==v){startMove(v,true);return}placeAllow=null;pay(c);const t=bTime(b,L);s.q.push({id:v,to:L+1,left:t,total:t,rep:!!s.ruins[v]});toast(`Obras iniciadas: ${b.n}`);render(true);return}
   if(k==='speed'){const q=s.q[+v];if(!q)return;const pr=Math.ceil(q.left*.8);if(s.res.ouro<pr)return;s.res.ouro-=pr;q.left=.01;tick(.02);render(true);return}
   if(k==='train'){const u=UI_[v],n=+w;const cc={};for(const r in u.c)cc[r]=u.c[r]*n;if(!can(cc))return;pay(cc);const per=u.t*(1-lv('quartel')*.05);const last=s.train[s.train.length-1];if(last&&last.u===v)last.n+=n;else s.train.push({u:v,n,left:per,per});render(true);return}
   if(k==='reg'){selReg=v;render(true);return}
@@ -1277,7 +1316,7 @@ function act(a){
 function intro(){modal('Das cinzas',`<p>A guerra acabou. O Barão Rodrigo de Torre Negra atacou ${esc(s.kingdom)} durante a noite, queimou o castelo, derrubou as muralhas e saqueou o quartel.</p><p>Sobraram ${Math.floor(s.pop)} pessoas, algumas casas, uma fazenda e 5 milicianos.</p><p><b>${esc(s.king)}</b>, reconstrua o reino, fique mais forte que antes e conquiste todo o continente.</p><p class="mut">Antes de começar, veja como se joga.</p>`,[['Como jogar','tut:0']])}
 const TUT=[
 ['👑','Você é o rei','O seu castelo foi destruído na guerra e agora você precisa reconstruir o reino.<br><br>No alto da tela ficam os seus <b>recursos</b>: ouro, madeira, pedra, comida e ferro. Também aparecem o povo, a felicidade e os soldados. O número pequeno ao lado mostra quanto você ganha (ou perde) por segundo.'],
-['🔨','Construir','Toque no botão <b>🔨 Construir</b>, no canto do mapa ou embaixo da tela. Escolha uma construção e toque em <b>Construir</b>.<br><br>Cada obra custa recursos e leva um tempo. As ruínas podem ser reconstruídas. Use o filtro <b>Posso fazer agora</b> para ver o que já dá para construir.'],
+['🔨','Construir','Toque no botão <b>🔨 Construir</b>, no canto do mapa ou embaixo da tela. Escolha uma construção e toque em <b>Construir</b>.<br><br>Cada obra custa recursos e leva um tempo. As ruínas podem ser reconstruídas. Use o filtro <b>Posso fazer agora</b> para ver o que já dá para construir.<br><br>Numa construção nova, você <b>escolhe o lugar</b>: toque no chão e aperte <b>Construir aqui</b>. Para mudar uma construção de lugar, toque nela no mapa e aperte <b>Mover</b>.'],
 ['👷','O povo trabalha','O povo trabalha nas construções. As <b>fazendas</b> fazem comida, a <b>Cabana do Lenhador</b> e a <b>serraria</b> fazem madeira e a <b>pedreira</b> faz pedra. Quem trabalha paga ouro.<br><br>Construa <b>casas</b> para ter mais gente e cuide da <b>comida</b>: com fome, o povo fica triste e os soldados vão embora.'],
 ['🗺️','O mapa','<b>Arraste</b> o mapa para andar. Use a <b>pinça</b> ou <b>+</b> e <b>−</b> para dar zoom e <b>↺ ↻</b> para girar. Dê zoom para ver o povo trabalhando e toque numa construção para ver o que ela faz.<br><br>A <b>névoa</b> esconde as terras distantes. Suba de nível e conquiste territórios para ver mais longe.'],
 ['❄️','As estações','No canto do mapa aparece a <b>estação</b> e quanto falta para a próxima. No verão a comida rende mais. No <b>inverno</b> ela rende bem menos, então guarde comida no celeiro antes de o frio chegar.'],
