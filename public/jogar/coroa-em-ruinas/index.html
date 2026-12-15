@@ -30,7 +30,12 @@ header{position:sticky;top:0;z-index:20;background:linear-gradient(#1b120b,#2418
 .res small{color:#a8c88a;font-size:12px}.res small.neg{color:#ff9b84}
 .res .full{color:#ffcf6b}
 main{max-width:1240px;margin:auto;padding:10px 12px;display:grid;gap:12px}
-.view{position:relative}
+.view{position:relative}.sw{position:relative}
+.vbtns{position:absolute;right:8px;bottom:8px;z-index:4;display:flex;gap:6px}.vbtns .btn{box-shadow:0 2px 8px #0008}.vbtns .btn.ghost{width:44px;padding:0;font-size:20px;background:#2a1a0ee0;color:#fff;border:1px solid #e0aa2a88}
+.view:has(.w3i.on) .sea{display:none}.w3h{max-width:calc(100% - 190px)}
+.view.full .sw{height:100%}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}.chips .btn{min-height:36px}
+.tut .tn{font-size:13px;color:#8a6a3a}.tut .dots{display:flex;gap:5px;margin:8px 0}.tut .dots i{width:9px;height:9px;border-radius:50%;background:#c9b27a}.tut .dots i.on{background:#8a2f22}.tut p{margin:.4em 0}.tut .big{font-size:40px;text-align:center;margin:4px 0}
 .sea{position:absolute;top:8px;left:8px;z-index:3;min-width:168px;max-width:62%;background:#1e140bdd;border:1px solid #7a5a32;border-radius:10px;padding:6px 9px;color:#f3e6c8;font-size:13px;line-height:1.3;pointer-events:none;box-shadow:0 2px 8px #0006}
 .sea .sh{display:flex;align-items:baseline;gap:6px}.sea .si{font-size:18px}.sea b{font-family:Cinzel,serif}.sea small{color:#cdb68a;margin-left:auto}
 .sea .sb{height:6px;background:#0007;border-radius:4px;margin:4px 0;overflow:hidden}.sea .sb i{display:block;height:100%;border-radius:4px;transition:width 1s linear}
@@ -65,7 +70,7 @@ main{max-width:1240px;margin:auto;padding:10px 12px;display:grid;gap:12px}
 .q{display:flex;flex-direction:column;gap:6px;background:#f8edd2;border:1px dashed var(--line);border-radius:8px;padding:8px;margin-bottom:10px}
 .qi{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:14px}
 .qi b{min-width:120px}
-nav{position:fixed;bottom:0;left:0;right:0;z-index:30;background:#1b120b;border-top:2px solid #5a4024;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom)}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:30;background:#1b120b;border-top:2px solid #5a4024;display:grid;grid-template-columns:repeat(7,minmax(0,1fr));padding-bottom:env(safe-area-inset-bottom)}
 nav button{background:none;border:0;color:#cdb68a;min-height:56px;font-size:13px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px}
 nav button svg{width:22px;height:22px}
 nav button.on{color:var(--gold);background:#2e2014}
@@ -161,7 +166,7 @@ body.vfull{overflow:hidden}
 </header>
 <main>
   <section class="view">
-    <div class="sea" id="sea"></div><div id="scene"></div>
+    <div class="sw"><div class="sea" id="sea"></div><div id="scene"></div><div class="vbtns"><button class="btn sm ghost" data-act="tut:0" aria-label="Como jogar">?</button><button class="btn gold" data-act="gobuild">🔨 Construir</button></div></div>
     <div class="date"><span id="date"></span><span id="pop"></span></div>
   </section>
   <section class="panel" id="tab"></section>
@@ -178,6 +183,7 @@ const $=q=>document.querySelector(q);
 const R=['ouro','madeira','pedra','comida','ferro'];
 const RN={ouro:'Ouro',madeira:'Madeira',pedra:'Pedra',comida:'Comida',ferro:'Ferro'};
 const IC={
+martelo:'<rect x="7" y="6" width="2.2" height="9" rx=".8" fill="#9a6532" stroke="#5a3a1a" stroke-width=".6"/><rect x="2.5" y="2" width="11" height="4.5" rx="1" fill="#8fa0b3" stroke="#475463"/>',
 ouro:'<circle cx="8" cy="8" r="6.5" fill="#e0aa2a" stroke="#8a5f0a"/><circle cx="8" cy="8" r="3.5" fill="none" stroke="#8a5f0a"/>',
 madeira:'<rect x="1.5" y="3" width="12" height="4.5" rx="2" fill="#9a6532"/><rect x="2.5" y="8.5" width="12" height="4.5" rx="2" fill="#7d4f25"/><circle cx="13.2" cy="5.2" r="2" fill="#e3b77a"/><circle cx="14.2" cy="10.7" r="2" fill="#e3b77a"/>',
 pedra:'<polygon points="2,12 4,5 9,2 14,6 14,12 9,14" fill="#9b9a94" stroke="#5c5b57"/>',
@@ -938,7 +944,7 @@ function w3init(){
   if(!r.getContext())return;
   W3.ok=true;W3.r=r;r.setPixelRatio(Math.min(devicePixelRatio||1,1.6));r.shadowMap.enabled=true;r.shadowMap.type=THREE.PCFSoftShadowMap;
   const box=$('#scene');box.innerHTML='';box.classList.add('w3');box.appendChild(r.domElement);
-  box.insertAdjacentHTML('beforeend',`<div class="lbls" id="lbls"></div><div class="w3c"><button class="btn sm" data-act="cam:rl" aria-label="Girar para a esquerda">↺</button><button class="btn sm" data-act="cam:rr" aria-label="Girar para a direita">↻</button><button class="btn sm" data-act="cam:zi" aria-label="Aproximar">+</button><button class="btn sm" data-act="cam:zo" aria-label="Afastar">−</button><button class="btn sm" data-act="cam:home" aria-label="Centralizar">⌂</button><button class="btn sm" data-act="cam:full" aria-label="Tela cheia" id="bfull">⛶</button></div><div class="w3i" id="w3i"></div><div class="w3h">Arraste para mover · Pinça ou + e − para zoom · Toque numa construção · Suba de nível ou conquiste terras para ver além da névoa</div>`);
+  box.insertAdjacentHTML('beforeend',`<div class="lbls" id="lbls"></div><div class="w3c"><button class="btn sm" data-act="cam:rl" aria-label="Girar para a esquerda">↺</button><button class="btn sm" data-act="cam:rr" aria-label="Girar para a direita">↻</button><button class="btn sm" data-act="cam:zi" aria-label="Aproximar">+</button><button class="btn sm" data-act="cam:zo" aria-label="Afastar">−</button><button class="btn sm" data-act="cam:home" aria-label="Centralizar">⌂</button><button class="btn sm" data-act="cam:full" aria-label="Tela cheia" id="bfull">⛶</button></div><div class="w3i" id="w3i"></div><div class="w3h">Arraste para mover · Pinça para zoom</div>`);
   W3.lbl=$('#lbls');
   const sc=W3.scene=new THREE.Scene();W3.cam=new THREE.PerspectiveCamera(40,1,.3,700);
   W3.fogU={uRev:{value:Array.from({length:24},()=>new THREE.Vector3())},uN:{value:1},uFC:{value:new THREE.Color('#d5dae0')}};W3.dmax=60;
@@ -1108,9 +1114,23 @@ function tReino(){
   if(s.inc.length)o+=`<div class="warn">Ataque inimigo a caminho! Veja a aba Guerra.</div>`;
   const jobsRows=Object.entries(c.jf.f).filter(([,o])=>o.n).map(([k,o])=>`<div class="job"><span>${BI[k].n}</span><div class="bar"><i style="width:${Math.round(o.r*100)}%"></i></div><b>${o.w}/${o.n}</b></div>`).join('');
   o+=`<div class="work"><h3>${ico('pop')} Trabalho do povo</h3><p class="mut">O povo trabalha nas construções. Quem trabalha paga imposto (ouro) e produz comida, madeira, pedra e ferro. Sem trabalhadores, a construção não produz. As vagas são preenchidas primeiro onde se faz comida.</p><div class="stat"><div>Trabalhando<b>${c.jf.emp}</b></div><div>Sem trabalho<b>${c.jf.unemp}</b></div><div>Vagas<b>${c.need}</b></div><div>Soldados<b>${Math.floor(c.aPop)}</b></div></div>${jobsRows?`<div class="jobs">${jobsRows}</div>`:''}${c.jf.emp<c.need?`<p class="mut"><b>Faltam ${c.need-c.jf.emp} trabalhadores.</b> Construa mais casas para o povo crescer.</p>`:c.jf.unemp>4?`<p class="mut">Há gente sem trabalho: construa fazendas, serrarias ou outras construções que empregam.</p>`:''}</div>`;
-  o+=`<h2>Construções</h2><p class="mut">Construtores: ${s.q.length}/${builders()}. Toque numa construção no desenho para ver detalhes.</p>`;
+  o+=`<h2>Construções</h2><p class="mut">Construtores: ${s.q.length}/${builders()}. Para construir ou melhorar, toque no botão 🔨 Construir.</p>`;
   if(s.q.length)o+=`<div class="q">${s.q.map((q,i)=>`<div class="qi"><b>${BI[q.id].n} → ${q.to}</b><div class="bar"><i data-bar="q${i}"></i></div><span data-dyn="qt${i}"></span><button class="btn gold sm" data-act="speed:${i}" data-dyn="qs${i}">Acelerar</button></div>`).join('')}</div>`;
-  o+='<div class="cards">'+B.map(b=>{const L=lv(b.id),cap=capFor(b),lock=b.u>s.lvl,ing=s.q.some(q=>q.id===b.id),ruin=s.ruins[b.id]&&!L;
+  o+=`<button class="btn gold" style="width:100%;margin-top:6px" data-act="tab:build">🔨 Construir e melhorar</button>`;
+  return o;
+}
+const BCAT=[['all','Todas'],['now','Posso fazer agora'],['comida','Comida'],['mat','Materiais'],['povo','Povo e ouro'],['def','Defesa e guerra']];
+const BGRP={comida:['fazenda','pastagem','moinho','padaria','porto','celeiro'],mat:['serraria','lenhador','pedreira','mina','armazem'],povo:['castelo','casas','poco','mercado','taverna','igreja','jardim','biblioteca','catedral'],def:['muralhas','torres','quartel','ferreiro','estabulos','oficina']};
+let bcat='all';
+const canBuild=b=>{const L=lv(b.id);return b.u<=s.lvl&&L<b.max&&L<capFor(b)&&!s.q.some(q=>q.id===b.id)&&can(bCost(b,L))};
+function tBuild(){
+  const c=calc();let o=`<h2>🔨 Construir</h2><p class="mut">Escolha uma construção e toque em Construir. Cada obra custa recursos e leva um tempo. Construtores trabalhando: <b>${s.q.length}/${builders()}</b>.</p>`;
+  if(s.q.length)o+=`<div class="q">${s.q.map((q,i)=>`<div class="qi"><b>${BI[q.id].n} → ${q.to}</b><div class="bar"><i data-bar="q${i}"></i></div><span data-dyn="qt${i}"></span><button class="btn gold sm" data-act="speed:${i}" data-dyn="qs${i}">Acelerar</button></div>`).join('')}</div>`;
+  const nNow=B.filter(canBuild).length;
+  o+=`<div class="chips">${BCAT.map(([k,n])=>`<button class="btn sm ${bcat===k?'gold':'ghost'}" data-act="bcat:${k}">${n}${k==='now'?` (${nNow})`:''}</button>`).join('')}</div>`;
+  const list=bcat==='all'?B:bcat==='now'?B.filter(canBuild):B.filter(b=>BGRP[bcat].includes(b.id));
+  if(!list.length)o+=`<p class="mut">${bcat==='now'?'Nada pode ser construído agora. Espere juntar recursos ou um construtor ficar livre.':'Nada aqui.'}</p>`;
+  o+='<div class="cards">'+list.map(b=>{const L=lv(b.id),cap=capFor(b),lock=b.u>s.lvl,ing=s.q.some(q=>q.id===b.id),ruin=s.ruins[b.id]&&!L;
     const cost=bCost(b,L);let btn;
     if(lock)btn=`<button class="btn" disabled>Requer nível ${b.u} de rei</button>`;
     else if(L>=b.max)btn=`<button class="btn" disabled>Nível máximo</button>`;
@@ -1162,7 +1182,7 @@ function tSave(){
   o+=`</div><h3 style="margin-top:12px">Código do jogo salvo</h3><p class="mut">Copie e guarde este código num bloco de notas. Cole depois para continuar em qualquer aparelho.</p><div class="row"><button class="btn" data-act="export">Gerar e copiar código</button><button class="btn ghost" data-act="import">Colar código</button></div><h3 style="margin-top:12px">Novo jogo</h3><button class="btn war" data-act="newgame">Começar um novo reino</button>`;
   return o;
 }
-const TABS=[['reino','Reino','coroa',tReino],['army','Exército','espada',tArmy],['war','Guerra','escudo',tWar],['king','Rei','feliz',tKing],['log','Crônicas','madeira',tLog],['save','Salvar','ouro',tSave]];
+const TABS=[['reino','Reino','coroa',tReino],['build','Construir','martelo',tBuild],['army','Exército','espada',tArmy],['war','Guerra','escudo',tWar],['king','Rei','feliz',tKing],['log','Crônicas','madeira',tLog],['save','Salvar','ouro',tSave]];
 function renderNav(){$('#nav').innerHTML=TABS.map(t=>`<button data-act="tab:${t[0]}" class="${tab===t[0]?'on':''}"><svg viewBox="0 0 16 16" aria-hidden="true">${IC[t[2]]}</svg>${t[1]}</button>`).join('')}
 
 let lastSea;
@@ -1220,11 +1240,14 @@ function act(a){
   const [k,v,w]=a.split(':');
   if(k==='tab'){tab=v;renderNav();render(true);window.scrollTo({top:0});return}
   if(k==='close'){closeModal();render();return}
-  if(k==='bsel'){tab='reino';hlB=v;renderNav();render(true);const e=document.getElementById('c-'+v);if(e)e.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>{hlB=null;render()},2500);return}
+  if(k==='bsel'){tab='build';bcat='all';hlB=v;renderNav();render(true);const e=document.getElementById('c-'+v);if(e)e.scrollIntoView({behavior:'smooth',block:'center'});setTimeout(()=>{hlB=null;render()},2500);return}
   if(k==='build'){const b=BI[v],L=lv(v),c=bCost(b,L);if(!can(c)||s.q.length>=builders()||L>=capFor(b)||s.q.some(q=>q.id===v))return;pay(c);const t=bTime(b,L);s.q.push({id:v,to:L+1,left:t,total:t,rep:!!s.ruins[v]});toast(`Obras iniciadas: ${b.n}`);render(true);return}
   if(k==='speed'){const q=s.q[+v];if(!q)return;const pr=Math.ceil(q.left*.8);if(s.res.ouro<pr)return;s.res.ouro-=pr;q.left=.01;tick(.02);render(true);return}
   if(k==='train'){const u=UI_[v],n=+w;const cc={};for(const r in u.c)cc[r]=u.c[r]*n;if(!can(cc))return;pay(cc);const per=u.t*(1-lv('quartel')*.05);const last=s.train[s.train.length-1];if(last&&last.u===v)last.n+=n;else s.train.push({u:v,n,left:per,per});render(true);return}
   if(k==='reg'){selReg=v;render(true);return}
+  if(k==='gobuild'){const v2=document.querySelector('.view');if(v2.classList.contains('full')){v2.classList.remove('full');document.body.classList.remove('vfull');if(W3.ok)setTimeout(w3size,30)}tab='build';renderNav();render(true);setTimeout(()=>{const hh=document.querySelector('header').offsetHeight;window.scrollTo({top:$('#tab').getBoundingClientRect().top+scrollY-hh-8,behavior:'smooth'})},60);return}
+  if(k==='bcat'){bcat=v;render(true);return}
+  if(k==='tut'){tutorial(+v);return}
   if(k==='pick'){if(W3.ok)w3info(w?v+':'+w:(v||null));return}
   if(k==='wreg'){tab='war';selReg=v;renderNav();render(true);window.scrollTo({top:0});return}
   if(k==='cam'){if(W3.ok)camAct(v);return}
@@ -1251,7 +1274,19 @@ function act(a){
   if(k==='start'){const kg=($('#kName').value.trim()||'Rei Afonso').slice(0,30),kd=($('#kdName').value.trim()||'Valdoria').slice(0,30);newGame(kg,kd);$('#title').style.display='none';tab='reino';renderNav();render(true);store('coroa-auto');intro();return}
   if(k==='continue'){const d=slotMeta('auto');if(d)loadState(d);return}
 }
-function intro(){modal('Das cinzas',`<p>A guerra acabou. O Barão Rodrigo de Torre Negra atacou ${esc(s.kingdom)} durante a noite, queimou o castelo, derrubou as muralhas e saqueou o quartel.</p><p>Sobraram ${Math.floor(s.pop)} pessoas, algumas casas, uma fazenda e 5 milicianos.</p><p><b>${esc(s.king)}</b>, reconstrua o reino, fique mais forte que antes e conquiste todo o continente.</p><p class="mut">Toque nas construções no desenho ou use a lista abaixo.</p>`,[['Reconstruir!','close']])}
+function intro(){modal('Das cinzas',`<p>A guerra acabou. O Barão Rodrigo de Torre Negra atacou ${esc(s.kingdom)} durante a noite, queimou o castelo, derrubou as muralhas e saqueou o quartel.</p><p>Sobraram ${Math.floor(s.pop)} pessoas, algumas casas, uma fazenda e 5 milicianos.</p><p><b>${esc(s.king)}</b>, reconstrua o reino, fique mais forte que antes e conquiste todo o continente.</p><p class="mut">Antes de começar, veja como se joga.</p>`,[['Como jogar','tut:0']])}
+const TUT=[
+['👑','Você é o rei','O seu castelo foi destruído na guerra e agora você precisa reconstruir o reino.<br><br>No alto da tela ficam os seus <b>recursos</b>: ouro, madeira, pedra, comida e ferro. Também aparecem o povo, a felicidade e os soldados. O número pequeno ao lado mostra quanto você ganha (ou perde) por segundo.'],
+['🔨','Construir','Toque no botão <b>🔨 Construir</b>, no canto do mapa ou embaixo da tela. Escolha uma construção e toque em <b>Construir</b>.<br><br>Cada obra custa recursos e leva um tempo. As ruínas podem ser reconstruídas. Use o filtro <b>Posso fazer agora</b> para ver o que já dá para construir.'],
+['👷','O povo trabalha','O povo trabalha nas construções. As <b>fazendas</b> fazem comida, a <b>Cabana do Lenhador</b> e a <b>serraria</b> fazem madeira e a <b>pedreira</b> faz pedra. Quem trabalha paga ouro.<br><br>Construa <b>casas</b> para ter mais gente e cuide da <b>comida</b>: com fome, o povo fica triste e os soldados vão embora.'],
+['🗺️','O mapa','<b>Arraste</b> o mapa para andar. Use a <b>pinça</b> ou <b>+</b> e <b>−</b> para dar zoom e <b>↺ ↻</b> para girar. Dê zoom para ver o povo trabalhando e toque numa construção para ver o que ela faz.<br><br>A <b>névoa</b> esconde as terras distantes. Suba de nível e conquiste territórios para ver mais longe.'],
+['❄️','As estações','No canto do mapa aparece a <b>estação</b> e quanto falta para a próxima. No verão a comida rende mais. No <b>inverno</b> ela rende bem menos, então guarde comida no celeiro antes de o frio chegar.'],
+['⭐','Subir de nível','Cada obra, soldado e vitória dá <b>experiência</b> ao rei. Subindo de nível, você libera construções novas e pode melhorar as que já tem.<br><br>Siga a <b>Missão</b> na aba Reino: ela mostra o próximo passo e dá prêmios.'],
+['⚔️','Guerra','Construa o <b>quartel</b> e treine soldados na aba <b>Exército</b>. Na aba <b>Guerra</b>, toque num território e aperte <b>Declarar guerra</b>. Você pode comandar o cerco ou deixar a batalha automática.<br><br>Cuidado: os inimigos também atacam o seu reino. Muralhas e torres ajudam a defender.'],
+['💾','Salvar e vencer','O jogo <b>salva sozinho</b>. Na aba Salvar tem 3 espaços e um código para continuar em outro aparelho.<br><br>Para vencer, conquiste o <b>continente inteiro</b> e vire Imperador! Toque no <b>?</b> no canto do mapa para ver estas dicas de novo. Bom reinado!']];
+function tutorial(i){const t=TUT[i],last=i===TUT.length-1;const body=`<div class="tut"><div class="tn">Como jogar · ${i+1} de ${TUT.length}</div><div class="big">${t[0]}</div><p>${t[2]}</p><div class="dots">${TUT.map((_,j)=>`<i class="${j===i?'on':''}"></i>`).join('')}</div></div>`;
+  const btns=[];if(i>0)btns.push(['Voltar','tut:'+(i-1),'ghost']);if(!last)btns.push(['Pular','close','ghost']);btns.push(last?['Começar!','close','gold']:['Próximo','tut:'+(i+1),'gold']);
+  if($('#modal').classList.contains('on'))swapModal(t[1],body,btns);else showM(t[1],body,btns)}
 function store(key){try{s.saved=Date.now();localStorage.setItem(key,JSON.stringify(s));return true}catch(e){toast('Não foi possível salvar neste navegador. Use o código do jogo.',1);return false}}
 function loadState(d){
   const base={units:{},q:[],train:[],camps:[],inc:[],mods:[],log:[],ruins:{},st:{built:0,trained:0,won:0,lost:0,def:0,deff:0},quest:0,won:false,tax:1};
