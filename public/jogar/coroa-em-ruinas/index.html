@@ -30,6 +30,11 @@ header{position:sticky;top:0;z-index:20;background:linear-gradient(#1b120b,#2418
 .res small{color:#a8c88a;font-size:12px}.res small.neg{color:#ff9b84}
 .res .full{color:#ffcf6b}
 main{max-width:1240px;margin:auto;padding:10px 12px;display:grid;gap:12px}
+.view{position:relative}
+.sea{position:absolute;top:8px;left:8px;z-index:3;min-width:168px;max-width:62%;background:#1e140bdd;border:1px solid #7a5a32;border-radius:10px;padding:6px 9px;color:#f3e6c8;font-size:13px;line-height:1.3;pointer-events:none;box-shadow:0 2px 8px #0006}
+.sea .sh{display:flex;align-items:baseline;gap:6px}.sea .si{font-size:18px}.sea b{font-family:Cinzel,serif}.sea small{color:#cdb68a;margin-left:auto}
+.sea .sb{height:6px;background:#0007;border-radius:4px;margin:4px 0;overflow:hidden}.sea .sb i{display:block;height:100%;border-radius:4px;transition:width 1s linear}
+.sea .sn b{font-family:inherit;color:#ffd77a}.sea .se{color:#cdb68a;font-size:12px}
 @media(min-width:960px){main{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start}.view{position:sticky;top:96px}}
 .scene{display:block;width:100%;height:auto;border-radius:10px;border:3px solid #5a4024;background:#9cc7e8}
 .scene g[data-act]{cursor:pointer}
@@ -156,7 +161,7 @@ body.vfull{overflow:hidden}
 </header>
 <main>
   <section class="view">
-    <div id="scene"></div>
+    <div class="sea" id="sea"></div><div id="scene"></div>
     <div class="date"><span id="date"></span><span id="pop"></span></div>
   </section>
   <section class="panel" id="tab"></section>
@@ -291,6 +296,11 @@ const costHtml=c=>`<div class="cost">${Object.entries(c).map(([k,v])=>`<span cla
 const resList=o=>Object.entries(o).filter(([,v])=>v>=1).map(([k,v])=>`${fmt(v)} de ${RN[k].toLowerCase()}`).join(', ');
 const seasonIdx=()=>Math.floor(s.time/SLEN)%4;
 const year=()=>1190+Math.floor(s.time/(SLEN*4));
+const SICO=['🌸','☀️','🍂','❄️'],SCOL=['#e98fb4','#f2c14e','#d9822b','#bfe3f5'];
+const tfmt=t=>t>=60?`${Math.floor(t/60)} min ${String(t%60).padStart(2,'0')} s`:`${t} s`;
+function seaHtml(){const i=seasonIdx(),n=(i+1)%4,ph=s.time%SLEN,left=Math.max(1,Math.ceil(SLEN-ph)),se=SEAS[i],pc=v=>`${v>1?'+':''}${Math.round((v-1)*100)}%`;
+  const eff=[se.f!==1?`comida ${pc(se.f)}`:'',se.w!==1?`madeira ${pc(se.w)}`:''].filter(Boolean).join(' · ')||'produção normal';
+  return`<div class="sh"><span class="si">${SICO[i]}</span><b>${se.n}</b><small>ano ${year()}</small></div><div class="sb"><i style="width:${(ph/SLEN*100).toFixed(1)}%;background:${SCOL[i]}"></i></div><div class="sn">${SICO[n]} ${SEAS[n].n}${n===0?' do ano '+(year()+1):''} em <b>${tfmt(left)}</b></div><div class="se">${eff}</div>`}
 
 function newGame(king,kingdom){
   s={v:1,king,kingdom,time:0,saved:Date.now(),res:{ouro:250,madeira:220,pedra:120,comida:250,ferro:0},pop:22,
@@ -1155,13 +1165,15 @@ function tSave(){
 const TABS=[['reino','Reino','coroa',tReino],['army','Exército','espada',tArmy],['war','Guerra','escudo',tWar],['king','Rei','feliz',tKing],['log','Crônicas','madeira',tLog],['save','Salvar','ouro',tSave]];
 function renderNav(){$('#nav').innerHTML=TABS.map(t=>`<button data-act="tab:${t[0]}" class="${tab===t[0]?'on':''}"><svg viewBox="0 0 16 16" aria-hidden="true">${IC[t[2]]}</svg>${t[1]}</button>`).join('')}
 
+let lastSea;
 function render(force){
   if(!s)return;
   const c=calc();
   $('#hName').textContent=s.kingdom;$('#hKing').textContent=`${s.king}, ${title()}`;$('#hLvl').textContent=`Nível ${s.lvl}`;
   $('#hXp').style.width=(s.lvl>=20?100:s.xp/xpNeed(s.lvl)*100)+'%';
   $('#res').innerHTML=R.map(k=>`<span title="${RN[k]}">${ico(k)}<b class="${s.res[k]>=c.cap[k]-1?'full':''}">${fmt(s.res[k])}</b><small class="${c.net[k]<0?'neg':''}">${fr(c.net[k])}</small></span>`).join('')+`<span title="População">${ico('pop')}<b>${Math.floor(s.pop)}/${popCap()}</b></span><span title="Felicidade">${ico('feliz')}<b>${Math.round(c.happy)}</b></span><span title="Soldados">${ico('espada')}<b>${armyCount(s.units)}</b></span>`;
-  $('#date').textContent=`${c.se.n} do ano ${year()}`;$('#pop').textContent=`${owned()} de ${REG.length} territórios conquistados`;
+  $('#date').textContent=`${c.se.n} do ano ${year()}`;$('#sea').innerHTML=seaHtml();
+  {const si=seasonIdx();if(lastSea!==undefined&&lastSea!==si&&s.time%SLEN<5)toast(`${SICO[si]} Começou: ${SEAS[si].n}!${si===3?' A comida rende menos.':''}`);lastSea=si}$('#pop').textContent=`${owned()} de ${REG.length} territórios conquistados`;
   if(W3.ok)w3sync();else{const sc=sceneSvg();if(sc!==lastScene){$('#scene').innerHTML=sc;lastScene=sc}}
   const f=TABS.find(t=>t[0]===tab);const h=f[3]();
   if(force||h!==lastTab){$('#tab').innerHTML=h;lastTab=h}
