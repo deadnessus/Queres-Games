@@ -190,7 +190,8 @@
       },
       "chao": false,
       "reacao": 1,
-      "abaixa": 0.22
+      "abaixa": 0.22,
+      "altura": 1.546
     },
     {
       "nome": "agachado",
@@ -202,7 +203,8 @@
       },
       "chao": false,
       "reacao": 1,
-      "abaixa": 0.06
+      "abaixa": 0.06,
+      "altura": 1.151
     },
     {
       "nome": "sentado",
@@ -214,7 +216,8 @@
       },
       "chao": true,
       "reacao": 0.7,
-      "abaixa": 0
+      "abaixa": 0,
+      "altura": 0.805
     },
     {
       "nome": "deitado_costas",
@@ -226,7 +229,8 @@
       },
       "chao": true,
       "reacao": 0.5,
-      "abaixa": 0
+      "abaixa": 0,
+      "altura": 0.285
     },
     {
       "nome": "encolhido",
@@ -238,7 +242,8 @@
       },
       "chao": true,
       "reacao": 0.6,
-      "abaixa": 0
+      "abaixa": 0,
+      "altura": 0.498
     },
     {
       "nome": "de_brucos",
@@ -250,7 +255,8 @@
       },
       "chao": true,
       "reacao": 0.5,
-      "abaixa": 0
+      "abaixa": 0,
+      "altura": 0.304
     },
     {
       "nome": "abraco",
@@ -262,7 +268,8 @@
       },
       "chao": false,
       "reacao": 1,
-      "abaixa": 0.2
+      "abaixa": 0.2,
+      "altura": 1.531
     },
     {
       "nome": "estatua",
@@ -274,7 +281,8 @@
       },
       "chao": false,
       "reacao": 1,
-      "abaixa": 0.2
+      "abaixa": 0.2,
+      "altura": 1.549
     },
     {
       "nome": "sentado_banco",
@@ -287,6 +295,7 @@
       "chao": false,
       "reacao": 0.8,
       "abaixa": 0.25,
+      "altura": 1.296,
       "contexto": true
     },
     {
@@ -300,7 +309,21 @@
       "chao": false,
       "reacao": 1,
       "abaixa": 0,
+      "altura": 1.533,
       "contexto": true
+    },
+    {
+      "nome": "engatinhando",
+      "rotulo": "De quatro",
+      "vida": {
+        "respira": 1,
+        "balanca": 0,
+        "olha": 0.3
+      },
+      "chao": true,
+      "reacao": 0.6,
+      "abaixa": 0,
+      "altura": 0.598
     }
   ],
   "molas": [
@@ -560,6 +583,18 @@
     [
       "encolhido",
       "de_brucos"
+    ],
+    [
+      "agachado",
+      "engatinhando"
+    ],
+    [
+      "encolhido",
+      "engatinhando"
+    ],
+    [
+      "de_brucos",
+      "engatinhando"
     ],
     [
       "em_pe",
