@@ -324,6 +324,62 @@
       "reacao": 0.6,
       "abaixa": 0,
       "altura": 0.598
+    },
+    {
+      "nome": "encostado_costas",
+      "rotulo": "Encostado de costas",
+      "vida": {
+        "respira": 1,
+        "balanca": 0.15,
+        "olha": 0.5
+      },
+      "chao": false,
+      "reacao": 1,
+      "abaixa": 0,
+      "altura": 1.5,
+      "contexto": true
+    },
+    {
+      "nome": "encostado_frente",
+      "rotulo": "Encostado de frente",
+      "vida": {
+        "respira": 1,
+        "balanca": 0.15,
+        "olha": 0.3
+      },
+      "chao": false,
+      "reacao": 1,
+      "abaixa": 0,
+      "altura": 1.529,
+      "contexto": true
+    },
+    {
+      "nome": "abraco_tronco",
+      "rotulo": "Abraçado ao tronco",
+      "vida": {
+        "respira": 1,
+        "balanca": 0.1,
+        "olha": 0.3
+      },
+      "chao": false,
+      "reacao": 1,
+      "abaixa": 0,
+      "altura": 1.515,
+      "contexto": true
+    },
+    {
+      "nome": "maos_no_peito",
+      "rotulo": "Mãos no peito",
+      "vida": {
+        "respira": 1,
+        "balanca": 0.2,
+        "olha": 0.3
+      },
+      "chao": false,
+      "reacao": 1,
+      "abaixa": 0,
+      "altura": 1.538,
+      "contexto": true
     }
   ],
   "molas": [
@@ -603,6 +659,22 @@
     [
       "em_pe",
       "encostado"
+    ],
+    [
+      "em_pe",
+      "encostado_costas"
+    ],
+    [
+      "em_pe",
+      "maos_no_peito"
+    ],
+    [
+      "maos_no_peito",
+      "encostado_frente"
+    ],
+    [
+      "em_pe",
+      "abraco_tronco"
     ]
   ],
   "solas": {

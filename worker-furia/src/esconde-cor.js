@@ -1,5 +1,5 @@
 // Esconde Cor online: o servidor da sala, para o Worker do Fúria (worker-furia/src/esconde-cor.js no queres-games).
-// Feito pelo `npm run servidor` do repositório deadnessus/esconde-esconde, versão 1624082.
+// Feito pelo `npm run servidor` do repositório deadnessus/esconde-esconde, versão af0210c.
 // Não edite aqui: mude servidor/sala.js ou src/rodada/mensagens.js lá e copie de novo (servidor/LEIA-ME.md).
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -677,14 +677,15 @@ function chaoDaCapsula(f, x, z, base, ate) {
   const peso = suave01((deitada - PISA_PAREDE) / (PISA_INCLINADA - PISA_PAREDE)) * suave01((ate - h) / SOME_NO_ALTO);
   return base + (h - base) * peso;
 }
-function contraALona(f, x, z, topo) {
+function contraALona(f, x, z, topo, raio = 0) {
+  if (topo <= f.beira - ESPESSURA_DA_LONA) return null;
   const dx = x - f.x, dz = z - f.z, d = Math.hypot(dx, dz);
-  if (d >= f.r) return null;
+  if (d >= f.r + raio) return null;
   const q = (f.alto - ESPESSURA_DA_LONA - topo) / (f.alto - f.beira);
-  const cabe = q > 0 ? f.r * Math.pow(q, 1 / (f.curva ?? 1.15)) : -1;
+  const cabe = q > 0 ? f.r * Math.pow(q, 1 / (f.curva ?? 1.15)) - raio : -1;
   if (d <= cabe) return null;
   const nx = d > 1e-9 ? dx / d : 1, nz = d > 1e-9 ? dz / d : 0;
-  const fora = f.r - d + 1e-3, dentro = cabe >= 0 ? d - cabe + 1e-3 : Infinity;
+  const fora = f.r + raio - d + 1e-3, dentro = cabe >= 0 ? d - cabe + 1e-3 : Infinity;
   return fora <= dentro ? [fora, nx, nz] : [dentro, -nx, -nz];
 }
 function empurrao(f, x, z, R, y0, y1) {
@@ -810,11 +811,13 @@ function faixa(o, d, lo, hi, t0, t1) {
   const a = (lo - o) / d, b = (hi - o) / d;
   return [Math.max(t0, Math.min(a, b)), Math.min(t1, Math.max(a, b))];
 }
-var G3, ESPESSURA_DA_LONA, AUREA, PISA_INCLINADA, PISA_PAREDE, SOME_NO_ALTO, suave01;
+var G3, ESPESSURA_DA_LONA, AGACHA_NA_LONA, RAIO_DA_CABECA, AUREA, PISA_INCLINADA, PISA_PAREDE, SOME_NO_ALTO, suave01;
 var init_formas = __esm({
   "src/controle/formas.js"() {
     G3 = Math.PI / 180;
     ESPESSURA_DA_LONA = 0.04;
+    AGACHA_NA_LONA = 0.48;
+    RAIO_DA_CABECA = 0.22;
     AUREA = (Math.sqrt(5) - 1) / 2;
     PISA_INCLINADA = Math.cos(35 * G3);
     PISA_PAREDE = Math.cos(65 * G3);
@@ -879,10 +882,10 @@ function criarMundo(colisores, { chao = criarChaoDeAlturas() } = {}) {
     if (m.guardaSol) por2(colisores["guarda-sol"], { x: m.x, z: m.z, giro: m.giro }, { objeto: m.id });
     pecasDaMesa(m).bancos.forEach(([x, z], i) => por2(colisores.banco, { x, z, giro: m.giro }, { objeto: `${m.id}-banco-${i + 1}` }));
   }
-  CESTAS.forEach((c, i) => {
-    if (!c.mesa) return por2(colisores.cesta, { x: c.x, z: c.z, giro: c.giro }, { objeto: "cesta-" + (i + 1) });
-    const m = MESAS.find((k) => k.id === c.mesa), [x, z] = pecasDaMesa(m).noMundo(c.x, c.z);
-    por2(colisores.cesta, { x, z, y: MEDIDAS.mesa.altura + (m.toalha ? 5e-3 : 0), giro: m.giro + c.giro }, { objeto: "cesta-" + (i + 1) });
+  CESTAS.forEach((c2, i) => {
+    if (!c2.mesa) return por2(colisores.cesta, { x: c2.x, z: c2.z, giro: c2.giro }, { objeto: "cesta-" + (i + 1) });
+    const m = MESAS.find((k) => k.id === c2.mesa), [x, z] = pecasDaMesa(m).noMundo(c2.x, c2.z);
+    por2(colisores.cesta, { x, z, y: MEDIDAS.mesa.altura + (m.toalha ? 5e-3 : 0), giro: m.giro + c2.giro }, { objeto: "cesta-" + (i + 1) });
   });
   CERCA.trechos.forEach((t, i) => por2(colisores.cerca, { x: t.x, z: t.z, giro: t.giro }, { objeto: "cerca-" + (i + 1) }));
   por2(colisores.figueira, { x: FIGUEIRA.x, z: FIGUEIRA.z }, { objeto: "figueira" });
@@ -925,24 +928,85 @@ function criarMundo(colisores, { chao = criarChaoDeAlturas() } = {}) {
       }
     }
   }
+  let P = null, yPes = 0, degrau = 0, folga = 0, c = 1, s = 0, r = 0, n = 0, rp = 0, px = 0, pz = 0, joelho = 0, topo = 0, R = 0;
+  function montarPegada(giro, P_, yPes_, altura, degrau_, folga_) {
+    P = P_;
+    yPes = yPes_;
+    degrau = degrau_;
+    folga = folga_;
+    c = Math.cos(giro);
+    s = Math.sin(giro);
+    r = P.raio + folga;
+    n = P.circulos;
+    rp = P.pernas.raio + folga;
+    for (let k = 0; k < n; k++) {
+      if (P.longo) {
+        const lz = P.longo[0] + (P.longo[1] - P.longo[0]) * (n > 1 ? k / (n - 1) : 0.5);
+        _ox[k] = lz * s;
+        _oz[k] = lz * c;
+        continue;
+      }
+      const lx = P.lado * (n > 1 ? 2 * k / (n - 1) - 1 : 0);
+      _ox[k] = lx * c + P.frente * s;
+      _oz[k] = -lx * s + P.frente * c;
+    }
+    px = P.pernas.frente * s;
+    pz = P.pernas.frente * c;
+    joelho = yPes + P.pernas.alto;
+    topo = yPes + altura;
+    R = P.longo ? Math.max(Math.abs(P.longo[0]), Math.abs(P.longo[1])) + (P.raios ? Math.max(...P.raios) + folga : r) : Math.max(P.lado + Math.abs(P.frente) + r, Math.abs(P.pernas.frente) + rp);
+  }
+  function contato(f, x, z, peloMeio, mais = 0) {
+    let base = yPes + 0.03;
+    if (f.macia && P.passaMacia) return null;
+    if (f.baixo) base = yPes + degrau;
+    else if (f.pisavel && f.altoY <= yPes + degrau) return null;
+    if (f.tipo === "lona") return contraALona(f, x, z, topo - AGACHA_NA_LONA, RAIO_DA_CABECA);
+    let e = null;
+    if (f.redondo && P.redondo) {
+      e = empurrao(f, x, z, P.redondo + folga + mais, base, topo);
+      if (e && mais) e[0] -= mais;
+      return e;
+    }
+    const y0 = Math.max(base, joelho);
+    if (topo > y0) {
+      const w = f.cheia || P.cheia ? 1 : Math.min(1, (Math.min(f.altoY, topo) - Math.max(f.baixoY, y0)) / ABRE_A_FILEIRA);
+      if (w > 0) {
+        for (let k = 0; k < n; k++) {
+          const ek = empurrao(f, x + px + w * (_ox[k] - px), z + pz + w * (_oz[k] - pz), (P.raios ? P.raios[k] + folga : r) + mais, y0, topo);
+          if (ek && (!e || ek[0] > e[0])) e = ek;
+        }
+        const m = e && peloMeio && direcaoAteOMeio(f, x, z, y0, topo);
+        const cos = m ? m[0] * e[1] + m[1] * e[2] : 0;
+        if (cos > 0.5) e = [e[0] / cos, m[0], m[1]];
+      }
+    }
+    if (joelho > base) {
+      const ep = empurrao(f, x + px, z + pz, rp + mais, base, Math.min(joelho, topo));
+      if (ep && (!e || ep[0] > e[0])) e = ep;
+    }
+    if (e && mais) e[0] -= mais;
+    return e;
+  }
   const M2 = {
     formas,
     chao,
     perto,
     // O corpo em pé em (x, z), com os pés em yPes: um cilindro de raio R até altura acima dos pés. As formas que ele
     // atravessa empurram ele para fora, no chão, até 4 vezes. As baixas (raízes) e as pisáveis que dá para subir
-    // andando (até `degrau` acima dos pés) não barram até essa altura, e a lona do guarda-sol barra a cabeça. Devolve
+    // andando (até `degrau` acima dos pés) não barram até essa altura, e a lona do guarda-sol barra a cabeça (onde nem
+    // agachada ela cabe: AGACHA_NA_LONA). Devolve
     // [x, z] e as normais das paredes encostadas (para a velocidade não entrar nelas)
-    empurrar(x, z, R, yPes, altura, degrau, normais = []) {
+    empurrar(x, z, R2, yPes2, altura, degrau2, normais = []) {
       normais.length = 0;
       for (let volta = 0; volta < 4; volta++) {
         let mexeu = false;
-        perto(x - R, z - R, x + R, z + R, (f) => {
+        perto(x - R2, z - R2, x + R2, z + R2, (f) => {
           if (!f.corpo) return;
-          let base = yPes + 0.03;
-          if (f.baixo) base = yPes + degrau;
-          else if (f.pisavel && f.altoY <= yPes + degrau) return;
-          const e = f.tipo === "lona" ? contraALona(f, x, z, yPes + altura) : empurrao(f, x, z, R, base, yPes + altura);
+          let base = yPes2 + 0.03;
+          if (f.baixo) base = yPes2 + degrau2;
+          else if (f.pisavel && f.altoY <= yPes2 + degrau2) return;
+          const e = f.tipo === "lona" ? contraALona(f, x, z, yPes2 + altura - AGACHA_NA_LONA, RAIO_DA_CABECA) : empurrao(f, x, z, R2, base, yPes2 + altura);
           if (!e) return;
           const [quanto, nx, nz] = e;
           x += nx * (quanto + 1e-4);
@@ -963,54 +1027,9 @@ function criarMundo(colisores, { chao = criarChaoDeAlturas() } = {}) {
     // Engatinhando (controle.js, PEGADA_BAIXA): uma fileira só, de P.longo[0] a P.longo[1] para a frente (dos pés à
     // cabeça; com P.raios, um raio para cada círculo: o corpo de quatro é mais largo nos ombros), sem a faixa das pernas, inteira contra qualquer forma (cheia), sem o círculo das árvores (sem redondo) e
     // passando pelas formas macias (o pano da toalha: ele levanta por cima do boneco)
-    empurrarPegada(x, z, giro, P, yPes, altura, degrau, normais = [], folga = 0) {
+    empurrarPegada(x, z, giro, P2, yPes2, altura, degrau2, normais = [], folga2 = 0) {
       normais.length = 0;
-      const c = Math.cos(giro), s = Math.sin(giro), r = P.raio + folga, n = P.circulos, rp = P.pernas.raio + folga;
-      for (let k = 0; k < n; k++) {
-        if (P.longo) {
-          const lz = P.longo[0] + (P.longo[1] - P.longo[0]) * (n > 1 ? k / (n - 1) : 0.5);
-          _ox[k] = lz * s;
-          _oz[k] = lz * c;
-          continue;
-        }
-        const lx = P.lado * (n > 1 ? 2 * k / (n - 1) - 1 : 0);
-        _ox[k] = lx * c + P.frente * s;
-        _oz[k] = -lx * s + P.frente * c;
-      }
-      const px = P.pernas.frente * s, pz = P.pernas.frente * c, joelho = yPes + P.pernas.alto, topo = yPes + altura;
-      const R = P.longo ? Math.max(Math.abs(P.longo[0]), Math.abs(P.longo[1])) + (P.raios ? Math.max(...P.raios) + folga : r) : Math.max(P.lado + Math.abs(P.frente) + r, Math.abs(P.pernas.frente) + rp);
-      const contato = (f, x2, z2, peloMeio, mais = 0) => {
-        let base = yPes + 0.03;
-        if (f.macia && P.passaMacia) return null;
-        if (f.baixo) base = yPes + degrau;
-        else if (f.pisavel && f.altoY <= yPes + degrau) return null;
-        if (f.tipo === "lona") return contraALona(f, x2, z2, topo);
-        let e = null;
-        if (f.redondo && P.redondo) {
-          e = empurrao(f, x2, z2, P.redondo + folga + mais, base, topo);
-          if (e && mais) e[0] -= mais;
-          return e;
-        }
-        const y0 = Math.max(base, joelho);
-        if (topo > y0) {
-          const w = f.cheia || P.cheia ? 1 : Math.min(1, (Math.min(f.altoY, topo) - Math.max(f.baixoY, y0)) / ABRE_A_FILEIRA);
-          if (w > 0) {
-            for (let k = 0; k < n; k++) {
-              const ek = empurrao(f, x2 + px + w * (_ox[k] - px), z2 + pz + w * (_oz[k] - pz), (P.raios ? P.raios[k] + folga : r) + mais, y0, topo);
-              if (ek && (!e || ek[0] > e[0])) e = ek;
-            }
-            const m = e && peloMeio && direcaoAteOMeio(f, x2, z2, y0, topo);
-            const cos = m ? m[0] * e[1] + m[1] * e[2] : 0;
-            if (cos > 0.5) e = [e[0] / cos, m[0], m[1]];
-          }
-        }
-        if (joelho > base) {
-          const ep = empurrao(f, x2 + px, z2 + pz, rp + mais, base, Math.min(joelho, topo));
-          if (ep && (!e || ep[0] > e[0])) e = ep;
-        }
-        if (e && mais) e[0] -= mais;
-        return e;
-      };
+      montarPegada(giro, P2, yPes2, altura, degrau2, folga2);
       for (let volta = 0; volta < 8; volta++) {
         let mexeu = false;
         perto(x - R, z - R, x + R, z + R, (f) => {
@@ -1039,16 +1058,30 @@ function criarMundo(colisores, { chao = criarChaoDeAlturas() } = {}) {
       }
       return [x, z];
     },
+    // o quanto o corpo da pegada P, em (x, z), ainda entra nas formas: o maior (0, se não entra em nada). Num vão mais
+    // estreito que o corpo (o boneco de quatro entre o balcão e a prateleira da barraca, ou virando entre os 2 bancos
+    // da mesa), os empurrões de um lado e do outro se desfazem, e empurrarPegada devolve o corpo no mesmo lugar, ainda
+    // dentro dos dois: só esta conta diz se ele cabe ali de verdade
+    entraPegada(x, z, giro, P2, yPes2, altura, degrau2) {
+      montarPegada(giro, P2, yPes2, altura, degrau2, 0);
+      let pior = 0;
+      perto(x - R, z - R, x + R, z + R, (f) => {
+        if (!f.corpo) return;
+        const e = contato(f, x, z, false);
+        if (e && e[0] > pior) pior = e[0];
+      });
+      return pior;
+    },
     // onde o corpo fica em pé: o chão e o alto das formas pisáveis num disco de raio r em volta de (x, z), sem passar
     // de `ate` (o que está acima disso é parede). Devolve a altura (e a forma, se for uma)
-    apoio(x, z, ate, r = 0.12, saida = { y: 0, forma: null }) {
+    apoio(x, z, ate, r2 = 0.12, saida = { y: 0, forma: null }) {
       saida.y = chao.altura(x, z);
       saida.forma = null;
-      perto(x - r, z - r, x + r, z + r, (f) => {
+      perto(x - r2, z - r2, x + r2, z + r2, (f) => {
         if (!f.corpo || !f.pisavel || f.altoY > ate || f.altoY <= saida.y) return;
         let em = false;
-        if (f.tipo === "caixa") em = ateCaixa(f, x, z)[0] <= r;
-        else if (f.tipo === "cilindro") em = Math.hypot(x - f.x, z - f.z) <= f.r + r;
+        if (f.tipo === "caixa") em = ateCaixa(f, x, z)[0] <= r2;
+        else if (f.tipo === "cilindro") em = Math.hypot(x - f.x, z - f.z) <= f.r + r2;
         if (em) {
           saida.y = f.altoY;
           saida.forma = f;
@@ -1075,11 +1108,13 @@ function criarMundo(colisores, { chao = criarChaoDeAlturas() } = {}) {
       return y;
     },
     // o teto acima da cabeça em (x, z) (a lona do guarda-sol): a altura mais baixa dele, ou Infinity
-    teto(x, z, desde) {
+    teto(x, z, desde, raio = 0) {
       let y = Infinity;
-      perto(x, z, x, z, (f) => {
+      perto(x - raio, z - raio, x + raio, z + raio, (f) => {
         if (f.tipo !== "lona" || !f.corpo) return;
-        const h = alturaDaLona(f, Math.hypot(x - f.x, z - f.z)) - ESPESSURA_DA_LONA;
+        const d = Math.hypot(x - f.x, z - f.z);
+        if (d - raio >= f.r) return;
+        const h = alturaDaLona(f, Math.min(f.r, d + raio)) - ESPESSURA_DA_LONA;
         if (h >= desde && h < y) y = h;
       });
       return y;
@@ -1091,16 +1126,16 @@ function criarMundo(colisores, { chao = criarChaoDeAlturas() } = {}) {
       saida[0] = x;
       saida[1] = z;
       if (f.tipo === "caixa") {
-        const c = Math.cos(f.giro), s = Math.sin(f.giro), dx = x - f.x, dz = z - f.z;
+        const c2 = Math.cos(f.giro), s2 = Math.sin(f.giro), dx = x - f.x, dz = z - f.z;
         const a = Math.max(0, f.a - margem), b = Math.max(0, f.b - margem);
-        const lx = Math.max(-a, Math.min(a, c * dx - s * dz)), lz = Math.max(-b, Math.min(b, s * dx + c * dz));
-        saida[0] = f.x + c * lx + s * lz;
-        saida[1] = f.z - s * lx + c * lz;
+        const lx = Math.max(-a, Math.min(a, c2 * dx - s2 * dz)), lz = Math.max(-b, Math.min(b, s2 * dx + c2 * dz));
+        saida[0] = f.x + c2 * lx + s2 * lz;
+        saida[1] = f.z - s2 * lx + c2 * lz;
       } else if (f.tipo === "cilindro") {
-        const dx = x - f.x, dz = z - f.z, d = Math.hypot(dx, dz), r = Math.max(0, f.r - margem);
-        if (d > r) {
-          saida[0] = f.x + dx / d * r;
-          saida[1] = f.z + dz / d * r;
+        const dx = x - f.x, dz = z - f.z, d = Math.hypot(dx, dz), r2 = Math.max(0, f.r - margem);
+        if (d > r2) {
+          saida[0] = f.x + dx / d * r2;
+          saida[1] = f.z + dz / d * r2;
         }
       }
       return saida;
@@ -1109,11 +1144,11 @@ function criarMundo(colisores, { chao = criarChaoDeAlturas() } = {}) {
     // do caminho (1 se não bate). As formas finas não contam (acima), nem as que ignorar(f) disser, nem a forma em que
     // p já está (o pé na raiz). Nos primeiros `linha` metros, só a linha conta (sem a folga): a câmera não chega mais
     // perto que isso do boneco, e assim passa rente ao que está do lado dele (por cima da cerca em que ele encosta)
-    batida(p, q, folga = 0, ignorar = null, linha = 0) {
+    batida(p, q, folga2 = 0, ignorar = null, linha = 0) {
       let melhor = 1;
-      const x0 = Math.min(p[0], q[0]) - folga, x1 = Math.max(p[0], q[0]) + folga;
-      const z0 = Math.min(p[2], q[2]) - folga, z1 = Math.max(p[2], q[2]) + folga;
-      const y0 = Math.min(p[1], q[1]) - folga, y1 = Math.max(p[1], q[1]) + folga;
+      const x0 = Math.min(p[0], q[0]) - folga2, x1 = Math.max(p[0], q[0]) + folga2;
+      const z0 = Math.min(p[2], q[2]) - folga2, z1 = Math.max(p[2], q[2]) + folga2;
+      const y0 = Math.min(p[1], q[1]) - folga2, y1 = Math.max(p[1], q[1]) + folga2;
       const L2 = Math.hypot(q[0] - p[0], q[1] - p[1], q[2] - p[2]), m = L2 > 0 ? Math.min(1, linha / L2) : 0;
       for (let i = 0; i < 3; i++) meio[i] = p[i] + (q[i] - p[i]) * m;
       perto(x0, z0, x1, z1, (f) => {
@@ -1122,7 +1157,7 @@ function criarMundo(colisores, { chao = criarChaoDeAlturas() } = {}) {
         if (t === 0 && batida(f, p, p, 0) !== null) return;
         if (t !== null) t *= m;
         else if (m < 1) {
-          const u = batida(f, meio, q, folga);
+          const u = batida(f, meio, q, folga2);
           if (u === 0 && m === 0 && batida(f, p, p, 0) !== null) return;
           if (u !== null) t = m + u * (1 - m);
         }
@@ -1185,10 +1220,11 @@ var init_subir = __esm({
 });
 
 // src/controle/controle.js
-var CORPO, PEGADA, VELOCIDADE, BAIXO, PEGADA_BAIXA, PEGADA_SOBE, PEGADA_DA_POSE, PULO, G5, GIRO, VIRA_PARA_ENTRAR, BEIRA_EM_PE, ALINHA, MESMO_EIXO, EIXO_PEDIDO, GUIA_PASSO;
+var CORPO, PEGADA, VELOCIDADE, BAIXO, PEGADA_BAIXA, PEGADA_SOBE, PEGADA_DA_POSE, PULO, AGACHA, G5, GIRO, RE, SOLTA, VIRA_PARA_ENTRAR, BEIRA_EM_PE, ALINHA, MESMO_EIXO, EIXO_PEDIDO, GUIA_PASSO;
 var init_controle = __esm({
   "src/controle/controle.js"() {
     init_subir();
+    init_formas();
     CORPO = Object.freeze({ raio: 0.3, altura: 1.55, degrau: 0.25, apoio: 0.12 });
     PEGADA = Object.freeze({ lado: 0.14, frente: 0.03, raio: 0.16, circulos: 5, pernas: Object.freeze({ alto: 0.6, raio: 0.16, frente: 0.04 }), redondo: 0.3 });
     VELOCIDADE = Object.freeze({ andar: 1.4, correr: 4.7 });
@@ -1201,8 +1237,11 @@ var init_controle = __esm({
       de_brucos: Object.freeze({ ...PEGADA_BAIXA, raios: Object.freeze([0.21, 0.19, 0.2, 0.31, 0.31, 0.3, 0.17, 0.13]), circulos: 8, longo: Object.freeze([-0.71, 0.66]) })
     });
     PULO = Object.freeze({ preparo: 0.12, altura: 0.6, gravidade: 14 });
+    AGACHA = Object.freeze({ maximo: AGACHA_NA_LONA, folga: 0.02, abaixa: 2, levanta: 0.8, devagar: 0.1, velocidade: 0.6 });
     G5 = Math.PI / 180;
     GIRO = { parado: 720 * G5, correndo: 330 * G5, ar: 150 * G5, escorrega: 300 * G5 };
+    RE = Object.freeze({ angulo: 110 * Math.PI / 180, velocidade: 0.35 });
+    SOLTA = Object.freeze({ aneis: Object.freeze([2e-3, 4e-3, 7e-3, 0.012]), direcoes: 16, giro: 1.5 * Math.PI / 180 });
     VIRA_PARA_ENTRAR = [0, 15, -15, 30, -30].map((d) => d * Math.PI / 180);
     BEIRA_EM_PE = 60 * Math.PI / 180;
     ALINHA = 45 * Math.PI / 180;
