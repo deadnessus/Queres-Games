@@ -1,5 +1,5 @@
 // Esconde Cor online: o servidor da sala, para o Worker do Fúria (worker-furia/src/esconde-cor.js no queres-games).
-// Feito pelo `npm run servidor` do repositório deadnessus/esconde-esconde, versão c48e77e.
+// Feito pelo `npm run servidor` do repositório deadnessus/esconde-esconde, versão 567c23b.
 // Não edite aqui: mude servidor/sala.js ou src/rodada/mensagens.js lá e copie de novo (servidor/LEIA-ME.md).
 var __defProp = Object.defineProperty;
 var __getOwnPropNames = Object.getOwnPropertyNames;
@@ -1360,7 +1360,7 @@ var init_parque2 = __esm({
 });
 
 // src/rodada/mensagens.js
-var PROTOCOLO = 4;
+var PROTOCOLO = 5;
 var casas = (x, c) => Math.round(x * c) / c + 0;
 var FERRAMENTAS = ["balao", "punhado", "pichkari", "carimbo", "banho", "encher", "desfazer", "recomeco"];
 var CODIGO = Object.freeze(Object.fromEntries(FERRAMENTAS.map((f, i) => [f, i + 1])));
@@ -1755,6 +1755,50 @@ function pontosDaRodada(escondidos, { busca = TEMPOS.busca, corrida = TEMPOS.cor
   return { porNumero, pegador: Math.round(pegador), achados, todos };
 }
 
+// src/rodada/pote.js
+var POTE = Object.freeze({
+  aMais: 3,
+  // a matka: escondidos + 3 balões
+  raio: 2,
+  // m: até isso da beira da barraca, a matka enche
+  descanso: 30,
+  // s: depois de encher, a barraca espera isso para encher de novo
+  marca: 20,
+  // s: a marca branca do balão que errou
+  marcas: 20
+  // marcas ao mesmo tempo, no máximo (as mais velhas saem)
+});
+var BARRACAS_DO_PO = Object.freeze([
+  Object.freeze({ zona: "barracas", x: 31.4, z: -17.75, giro: 180, a: 1.45, b: 0.95 }),
+  Object.freeze({ zona: "palco", x: 7.6, z: 26.2, giro: -90, a: 1.45, b: 0.95 })
+]);
+var maximoDaMatka = (escondidos) => Math.max(0, Math.floor(escondidos)) + POTE.aMais;
+function ateBarraca(x, z, i) {
+  const B = BARRACAS_DO_PO[i], g = B.giro * Math.PI / 180, c = Math.cos(g), s = Math.sin(g);
+  const dx = x - B.x, dz = z - B.z, lx = c * dx - s * dz, lz = s * dx + c * dz;
+  return Math.hypot(Math.max(Math.abs(lx) - B.a, 0), Math.max(Math.abs(lz) - B.b, 0));
+}
+function novaMatka(escondidos) {
+  const max = maximoDaMatka(escondidos);
+  return { k: max, max, barracas: BARRACAS_DO_PO.map(() => 0) };
+}
+function gastarBalao(m) {
+  if (!m || m.k <= 0) return false;
+  m.k--;
+  return true;
+}
+function recarregar(m, x, z, t, escala = 1) {
+  if (!m || m.k >= m.max) return -1;
+  for (let i = 0; i < BARRACAS_DO_PO.length; i++) {
+    if (t < m.barracas[i] || ateBarraca(x, z, i) > POTE.raio) continue;
+    m.k = m.max;
+    m.barracas[i] = t + Math.round(POTE.descanso * 1e3 * escala);
+    return i;
+  }
+  return -1;
+}
+var matkaParaMensagem = (m) => m ? { k: m.k, max: m.max, barracas: [...m.barracas] } : null;
+
 // src/parque/semente.js
 var SEMENTES = Object.freeze({ primeira: 1, ultima: 9999 });
 var novaSemente = (rnd = Math.random) => SEMENTES.primeira + Math.floor(rnd() * (SEMENTES.ultima - SEMENTES.primeira + 1));
@@ -1798,8 +1842,6 @@ var Juiz = class {
     this.pos = /* @__PURE__ */ new Map();
     this.congelas = /* @__PURE__ */ new Map();
     this.caminhos = /* @__PURE__ */ new Map();
-    this.baloes = [];
-    this.ultimoBalao = -Infinity;
     this.voltaEm = /* @__PURE__ */ new Map();
     this.ultimoDono = null;
   }
@@ -1851,6 +1893,28 @@ var Juiz = class {
   escondidos() {
     return this.e.r ? Object.keys(this.e.r.esc).map(Number) : [];
   }
+  // a matka do pegador nesta rodada (uma rodada guardada antes do marco 15 ganha a dela cheia)
+  matka() {
+    const r = this.e.r;
+    if (!r) return null;
+    if (!r.matka) r.matka = novaMatka(this.escondidos().length);
+    return r.matka;
+  }
+  // Os balões no ar ({ id, ponto, tb }) e as marcas brancas dos que não acharam ninguém ([x, y, z, ate]) ficam na
+  // rodada guardada (e.r), como a matka: a sala que dorme sem mensagens (a hibernação do Cloudflare) acorda com eles.
+  // (Uma rodada guardada antes disso ganha as listas vazias)
+  voando() {
+    return this.e.r ? this.e.r.voando ??= [] : [];
+  }
+  marcas() {
+    return this.e.r ? this.e.r.marcas ??= [] : [];
+  }
+  // as marcas brancas que ainda estão no chão
+  marcasVivas(t) {
+    const m = this.marcas();
+    while (m.length && m[0][3] <= t) m.shift();
+    return m.map((x) => [...x]);
+  }
   // se o celular de `para` pode receber onde n está (a venda do pegador)
   podeVer(para, n) {
     const e = this.e;
@@ -1868,6 +1932,7 @@ var Juiz = class {
       hora: this.sala.agora(),
       dono: this.dono(),
       rodada: r ? { numero: r.numero, pegador: r.pegador, semente: r.semente, participantes: r.participantes, volta: s?.volta ?? 1, voltas: s?.voltas ?? 1 } : null,
+      matka: r ? matkaParaMensagem(this.matka()) : null,
       final: e.fase === "espera" ? e.final : null
     };
   }
@@ -1892,6 +1957,7 @@ var Juiz = class {
       msg.achados = this.escondidos().filter((k) => r.esc[k].como).map((k) => [k, r.esc[k].como, r.esc[k].aos ?? 0]);
       msg.prontos = e.fase === "esconder" ? this.msgProntos() : null;
       msg.placar = e.fase === "placar" ? this.msgPlacar() : null;
+      msg.marcas = this.marcasVivas(this.sala.agora());
     }
     return msg;
   }
@@ -1904,7 +1970,6 @@ var Juiz = class {
     if (!this.numeros().length) {
       if (e.fase !== "espera" || e.sessao) {
         this.e = { ...estadoNovo(), final: e.final };
-        this.baloes.length = 0;
         await this.salvar();
       }
       return;
@@ -1937,7 +2002,7 @@ var Juiz = class {
     const ver = (t, fazer) => {
       if (t != null && (!melhor || t < melhor.t)) melhor = { t, fazer };
     };
-    for (const b of this.baloes) ver(b.tb, (t) => this.resolverBalao(b, t));
+    for (const b of this.voando()) ver(b.tb, (t) => this.resolverBalao(b, t));
     if (e.fase === "congela" && e.r && !e.r.lugaresMandados) ver(e.r.lugaresAte, (t) => this.mandarLugares(t));
     ver(e.ate, (t) => this.fimDaFase(t));
     return melhor;
@@ -1957,18 +2022,20 @@ var Juiz = class {
     e.ate = d == null ? null : t + d;
     if (fase === "sorteio" && !await this.comecarRodada(t)) return;
     const r = e.r;
+    if (fase === "esconder") for (const n of r.participantes) this.largada(n, t);
+    if (fase === "busca") this.largada(r.pegador, t);
     if (fase === "congela") r.lugaresAte = t + Math.min(JUIZ.lugaresEm, Math.round(0.4 * d));
     if (fase === "busca") r.busca = t;
     if (fase === "corrida") this.comecarCorrida(t);
-    if (fase === "placar") this.fecharRodada();
+    if (fase === "placar") {
+      this.fecharRodada();
+      r.voando = [];
+    }
     if (fase === "espera") e.ate = null;
     await this.salvar();
     this.sala.mandarTodos(this.msgFase());
     if (fase === "esconder") this.sala.mandarTodos(this.msgProntos());
-    if (fase === "placar") {
-      this.baloes.length = 0;
-      this.sala.mandarTodos(this.msgPlacar());
-    }
+    if (fase === "placar") this.sala.mandarTodos(this.msgPlacar());
     this.sala.alarme();
     if (fase === "congela" && this.todosCongelaram()) await this.mandarLugares(t);
     if (fase === "corrida") {
@@ -2025,7 +2092,11 @@ var Juiz = class {
       lugaresAte: null,
       lugaresMandados: false,
       baloes: 0,
-      placar: null
+      placar: null,
+      matka: novaMatka(participantes.length - 1),
+      voando: [],
+      marcas: [],
+      ultimoBalao: null
     };
     for (const n of participantes) if (n !== pegador) e.r.esc[n] = { pronto: false, ops: 0, como: null, aos: null, lugar: null, partes: null };
     for (const n of participantes) {
@@ -2035,8 +2106,6 @@ var Juiz = class {
     }
     this.congelas.clear();
     this.caminhos.clear();
-    this.baloes.length = 0;
-    this.ultimoBalao = -Infinity;
     return true;
   }
   async fimDaSessao(t) {
@@ -2044,7 +2113,6 @@ var Juiz = class {
     e.final = s && Object.keys(s.pontos).length ? { linhas: Object.entries(s.pontos).map(([n, p]) => [Number(n), s.nomes[n] ?? "", p]).sort((a, b) => b[2] - a[2] || a[0] - b[0]) } : null;
     e.sessao = null;
     e.r = null;
-    this.baloes.length = 0;
     await this.irPara("espera", t);
   }
   // ---------- o esconder: o Pronto! ----------
@@ -2174,10 +2242,19 @@ var Juiz = class {
   ultimoLugar(n) {
     const p = this.pos.get(n);
     if (p) return p;
-    const d = this.sala.anda(n);
+    const r = this.e.r;
+    let d = this.sala.anda(n);
+    if (!d && r?.participantes.includes(n)) {
+      const [x, z, giro] = lugarDoComeco(n, r.pegador, r.participantes);
+      d = andarParado(x, 0, z, giro, 0);
+    }
     if (!d) return null;
     const a = lerAndar(d);
     return { d, x: a.x, y: a.y, z: a.z, t: -Infinity, bom: null };
+  }
+  largada(n, t) {
+    const p = this.pos.get(n);
+    if (p) p.t = t;
   }
   noParque(a) {
     const L = (this.k?.limite ?? 35) + JUIZ.limite;
@@ -2220,6 +2297,7 @@ var Juiz = class {
     this.pos.set(n, lugar);
     const corre = e.fase === "corrida" && x && !x.como;
     if (corre) this.caminho(n).juntar(t, a.x, a.y, a.z, a.giro, a.abaixado);
+    if (papel === "pegador" && (e.fase === "busca" || e.fase === "corrida")) await this.verRecarga(a, t);
     const pegador = r.pegador;
     this.sala.mandarTodos({ t: "anda", n, d }, e.fase === "esconder" && x ? (m) => m !== n && m !== pegador : (m) => m !== n);
     if (corre && this.k.dentroDoCirculo(a.x, a.z)) {
@@ -2229,19 +2307,27 @@ var Juiz = class {
     }
     return true;
   }
+  async verRecarga(a, t) {
+    const m = this.matka(), i = recarregar(m, a.x, a.z, t, this.escala);
+    if (i < 0) return;
+    this.sala.mandarTodos({ t: "matka", ...matkaParaMensagem(m), encheu: i });
+    await this.salvar();
+  }
   // ---------- a pintura ----------
-  po(n, d) {
+  async po(n, d) {
     const e = this.e, r = e.r;
     if (!r || e.fase === "espera") return this.sala.mandarTodos({ t: "po", n, d }, (m) => m !== n);
     if (e.fase !== "esconder" || this.papel(n) !== "escondido") return;
     const x = r.esc[n];
     if (x.ops >= JUIZ.pinta) return;
     x.ops++;
-    if (x.pronto) {
+    const tirou = x.pronto;
+    if (tirou) {
       x.pronto = false;
       this.sala.mandarTodos(this.msgProntos());
     }
     this.sala.mandarTodos({ t: "po", n, d }, (m) => m !== n);
+    if (tirou) await this.salvar();
   }
   // a pintura muda nesta fase? (a lista de quem chega vale sempre: é a mesma pintura)
   podePintar(n) {
@@ -2255,28 +2341,31 @@ var Juiz = class {
     const d = limparOlhar(m.d);
     if (d) this.sala.mandarTodos({ t: "olhar", d }, (k) => k !== n);
   }
-  balao(n, m) {
+  async balao(n, m) {
     const e = this.e, r = e.r, t = this.sala.agora();
     if (!r || n !== r.pegador || e.fase !== "busca" && e.fase !== "corrida" || !this.k) return;
-    if (t - this.ultimoBalao < JUIZ.entreBaloes) return;
+    if (r.ultimoBalao != null && t - r.ultimoBalao < JUIZ.entreBaloes) return;
     const alvo = limparPonto(m.alvo), lugar = this.ultimoLugar(n);
     if (!alvo || !lugar) return;
+    const matka = this.matka();
+    if (!gastarBalao(matka)) return;
     let pes = limparPonto(m.pes);
     if (!pes || Math.hypot(pes[0] - lugar.x, pes[2] - lugar.z) > JUIZ.pesLonge || Math.abs(pes[1] - lugar.y) > 1) pes = [arred(lugar.x), arred(lugar.y), arred(lugar.z)];
     const h = typeof m.h === "number" && Number.isFinite(m.h) ? Math.round(Math.min(t, Math.max(t - JUIZ.horaAtras, m.h))) : t;
     const voo = vooDoBalao(pes, alvo, this.k.mundo), est = estouroDoBalao(this.k.mundo, voo);
-    this.ultimoBalao = t;
+    r.ultimoBalao = t;
     const b = { id: ++r.baloes, ponto: est.ponto.map(arred), tb: Math.round(h + est.t * 1e3) };
-    this.baloes.push(b);
+    this.voando().push(b);
     const k = Number.isInteger(m.k) && m.k >= 0 && m.k < 1e9 ? m.k : 0;
-    this.sala.mandarTodos({ t: "balao", id: b.id, k, pes, alvo: voo.alvo.map(arred), ponto: b.ponto, h, tb: b.tb });
+    this.sala.mandarTodos({ t: "balao", id: b.id, k, pes, alvo: voo.alvo.map(arred), ponto: b.ponto, h, tb: b.tb, resta: matka.k });
     this.sala.lembrar(b.tb);
+    await this.salvar();
   }
   // o balão estourou: quem a nuvem achou (na busca, pelas partes da congela; na corrida, pelo lugar de quem corre no
   // instante do estouro, voltando até 0,2 s no tempo)
   async resolverBalao(b, t) {
-    const i = this.baloes.indexOf(b);
-    if (i >= 0) this.baloes.splice(i, 1);
+    const v = this.voando(), i = v.indexOf(b);
+    if (i >= 0) v.splice(i, 1);
     const e = this.e, r = e.r;
     if (!r || e.fase !== "busca" && e.fase !== "corrida") return;
     let achou = null;
@@ -2290,16 +2379,20 @@ var Juiz = class {
         if (a && (!achou || a.distancia < achou.distancia)) achou = a;
       }
     }
+    let marca = null;
     if (achou) {
       const x = r.esc[achou.n];
       x.como = e.fase;
       x.aos = this.segundosDaBusca(b.tb);
+    } else {
+      marca = [...b.ponto, Math.round(b.tb + POTE.marca * 1e3 * this.escala)];
+      const marcas = this.marcas();
+      marcas.push(marca);
+      while (marcas.length > POTE.marcas) marcas.shift();
     }
-    this.sala.mandarTodos({ t: "estouro", id: b.id, achou: achou?.n ?? 0, como: achou ? e.fase : null });
-    if (achou) {
-      await this.salvar();
-      await this.verFim(t);
-    }
+    this.sala.mandarTodos({ t: "estouro", id: b.id, achou: achou?.n ?? 0, como: achou ? e.fase : null, marca });
+    await this.salvar();
+    if (achou) await this.verFim(t);
   }
   partesDeQuemCorre(n, t) {
     const x = this.e.r.esc[n], L = lerAndar(x.lugar);
@@ -2557,7 +2650,7 @@ var SalaEscondeCor = class {
     }
     if (m.t === "po") {
       const d = limparPasso(m.d);
-      if (d) this.juiz.po(a.n, d);
+      if (d) await this.juiz.po(a.n, d);
       return;
     }
     if (m.t === "comecar") return this.juiz.comecar(a.n, m);
