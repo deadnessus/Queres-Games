@@ -32,7 +32,7 @@
     "cerca": {
       "arquivo": "cerca.glb",
       "comprimento": 6.816666666666668,
-      "altura": 1.1,
+      "altura": 1.9,
       "largura": 0.75
     },
     "figueira": {
@@ -117,8 +117,8 @@
       {"tipo":"cilindro","r":0.2,"y0":0,"y1":0.37,"camera":false}
     ],
     "cerca": [
-      {"tipo":"caixa","a":3.488,"b":0.455,"y0":0,"y1":1.14,"camera":false},
-      {"tipo":"caixa","a":3.608,"b":0.575,"y0":0,"y1":1.2,"corpo":false}
+      {"tipo":"caixa","a":3.488,"b":0.455,"y0":0,"y1":1.94,"camera":false},
+      {"tipo":"caixa","a":3.608,"b":0.575,"y0":0,"y1":2,"corpo":false}
     ],
     "figueira": [
       {"tipo":"capsula","a":[0,-0.3,0],"b":[0,3.9,0],"ra":0.95,"rb":0.6,"baixo":true},
