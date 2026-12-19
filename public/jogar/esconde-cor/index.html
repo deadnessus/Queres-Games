@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Esconde Cor</title>
-  <script type="module" crossorigin src="./assets/index-DLRXa_oG.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-1Pzj3i7e.css">
+  <script type="module" crossorigin src="./assets/index-Ctq8k0Pd.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-PTykIVck.css">
 </head>
 <body>
 <main id="app">
@@ -17,22 +17,25 @@
   <p id="dica" role="status" hidden>Escolha um pote e toque no boneco</p>
   <nav id="botoes" aria-label="Controles" hidden>
     <div id="ferramentas" role="group" aria-label="Ferramentas">
-      <button id="btn-balao" type="button" title="Balão: pinta o corpo todo (B)">Balão</button>
-      <button id="btn-punhado" type="button" aria-pressed="true" title="Punhado: toque no boneco (Z)">Punhado</button>
-      <button id="btn-pichkari" type="button" aria-pressed="false" title="Pichkari: arraste o dedo no boneco (X)">Pichkari</button>
-      <button id="btn-carimbo" type="button" aria-pressed="false" title="Carimbo: toque no boneco; toque de novo aqui para trocar o desenho (C)"><canvas id="carimbo-desenho" width="44" height="44" aria-hidden="true"></canvas><span class="rotulo">Carimbo: <span id="carimbo-padrao">folhas</span></span></button>
+      <button id="btn-balao" class="icone-balao" type="button" title="Balão: pinta o corpo todo (B)"><span>Balão</span></button>
+      <button id="btn-punhado" class="icone-punhado" type="button" aria-pressed="true" title="Punhado: toque no boneco (Z)"><span>Punhado</span></button>
+      <button id="btn-pichkari" class="icone-pichkari" type="button" aria-pressed="false" title="Pichkari: arraste o dedo no boneco (X)"><span>Pichkari</span></button>
+      <button id="btn-carimbo" type="button" aria-pressed="false" title="Carimbo: toque no boneco; toque de novo aqui para trocar o desenho (C)"><canvas id="carimbo-desenho" width="44" height="44" aria-hidden="true"></canvas><span class="rotulo">Carimbo<span class="so-leitor">: <span id="carimbo-padrao">folhas</span></span></span></button>
     </div>
     <div id="acoes" role="group" aria-label="Ações">
-      <button id="btn-andar" type="button" title="Andar pelo parque (Tab)" hidden>Andar</button>
-      <button id="btn-olhar" type="button" aria-pressed="false" title="Olhar de pegador (V)"><span>Olhar de</span> <span>pegador</span></button>
-      <button id="btn-ir-parque" type="button" title="Ir ao parque: andar e jogar com os amigos" hidden>Parque</button>
-      <button id="btn-poses" type="button" aria-expanded="false" aria-controls="lista-poses" title="Poses (Q)">Poses</button>
-      <button id="btn-ajustar" type="button" aria-expanded="false" aria-controls="painel-ajustes" title="Ajustar o boneco: com roupa ou sem, girar, inclinar, abaixar, os braços e mexer com o dedo">Ajustar</button>
-      <button id="btn-desfazer" type="button" aria-disabled="true" title="Desfazer o último passo, até 3 vezes (Ctrl + Z)">Desfazer</button>
-      <button id="btn-banho" type="button" title="Banho: tira todo o pó">Banho</button>
-      <button id="btn-amostra" type="button" aria-expanded="false" aria-controls="lista-amostras" title="Amostra do parque atrás do boneco (A)">Amostra</button>
-      <button id="btn-desafio" type="button" title="Desafio: 40 s para esconder o boneco na grama ou na madeira (D)"><span id="desafio-texto" role="timer">Desafio</span><span id="desafio-barra" aria-hidden="true" hidden><i></i></span></button>
-      <button id="btn-pronto" type="button" title="Pronto! O pegador olha de longe e dá a nota (P)">Pronto!</button>
+      <button id="btn-desfazer" class="icone-desfazer" type="button" aria-disabled="true" title="Desfazer o último passo, até 3 vezes (Ctrl + Z)"><span>Desfazer</span></button>
+      <button id="btn-andar" class="icone-andar" type="button" title="Andar pelo parque (Tab)" hidden><span>Andar</span></button>
+      <button id="btn-ir-parque" class="icone-parque" type="button" title="Ir ao parque: andar e jogar com os amigos" hidden><span>Parque</span></button>
+      <button id="btn-poses" class="icone-poses" type="button" aria-expanded="false" aria-controls="lista-poses" title="Poses (Q)"><span>Poses</span></button>
+      <button id="btn-pronto" class="icone-pronto" type="button" title="Pronto! O pegador olha de longe e dá a nota (P)"><span>Pronto!</span></button>
+      <button id="btn-mais" class="icone-mais" type="button" aria-expanded="false" aria-controls="acoes" title="Mais: olhar de pegador, ajustar, banho, o jeito de escolher a cor, amostra e desafio"><span>Mais</span></button>
+      <button id="btn-desafio" class="secundario icone-desafio" type="button" title="Desafio: 40 s para esconder o boneco na grama ou na madeira (D)"><span id="desafio-texto" role="timer">Desafio</span><span id="desafio-barra" aria-hidden="true" hidden><i></i></span></button>
+      <button id="btn-olhar" class="secundario icone-olhar" type="button" aria-pressed="false" title="Olhar de pegador: o boneco visto de longe (V)"><span>Pegador</span></button>
+      <button id="btn-ajustar" class="secundario icone-ajustar" type="button" aria-expanded="false" aria-controls="painel-ajustes" title="Ajustar o boneco: com roupa ou sem, girar, inclinar, abaixar, os braços e mexer com o dedo"><span>Ajustar</span></button>
+      <button id="btn-banho" class="secundario icone-banho" type="button" title="Banho: tira todo o pó"><span>Banho</span></button>
+      <button id="btn-modo-misturar" class="secundario modo-cor" type="button" title="Misturar: os 8 potes e o thali" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><defs><clipPath id="misturar-corte"><circle cx="9" cy="12" r="7"/></clipPath></defs><circle cx="9" cy="12" r="7" fill="#D62839"/><circle cx="15" cy="12" r="7" fill="#F5C518"/><circle cx="15" cy="12" r="7" fill="#F28C28" clip-path="url(#misturar-corte)"/></svg><span>Misturar</span></button>
+      <button id="btn-modo-prontas" class="secundario modo-cor" type="button" title="Cores prontas: o quadro de cores, sem misturar" hidden><span class="arco-iris" aria-hidden="true"></span><span>Cores</span></button>
+      <button id="btn-amostra" class="secundario icone-amostra" type="button" aria-expanded="false" aria-controls="lista-amostras" title="Amostra do parque atrás do boneco (A)"><span>Amostra</span></button>
       <div id="lista-poses" class="lista" role="group" aria-label="Poses" hidden></div>
       <div id="lista-amostras" class="lista" role="group" aria-label="Amostras do parque" hidden></div>
     </div>
@@ -50,8 +53,6 @@
           <span id="cor-amostra" aria-hidden="true"></span>
           <span id="cor-textos" aria-live="polite"><span id="cor-nome"></span><span id="cor-receita"></span></span>
         </button>
-        <button id="btn-modo-misturar" class="modo-cor" type="button" title="Misturar: os 8 potes e o thali" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><defs><clipPath id="misturar-corte"><circle cx="9" cy="12" r="7"/></clipPath></defs><circle cx="9" cy="12" r="7" fill="#D62839"/><circle cx="15" cy="12" r="7" fill="#F5C518"/><circle cx="15" cy="12" r="7" fill="#F28C28" clip-path="url(#misturar-corte)"/></svg><span>Misturar</span></button>
-        <button id="btn-modo-prontas" class="modo-cor" type="button" title="Cores prontas: o quadro de cores, sem misturar" hidden><span class="arco-iris" aria-hidden="true"></span><span>Cores prontas</span></button>
       </div>
       <div id="potes" role="group" aria-label="Potes de pó: toque põe 1 pitada no thali, dois toques põem só aquele pote"></div>
     </div>
@@ -73,16 +74,16 @@
   </nav>
   <div id="andar" hidden>
     <div id="joystick" aria-hidden="true"><i></i></div>
-    <button id="btn-mapa" type="button" aria-expanded="false" aria-controls="mapa-fundo" title="Mapa do parque (M)">Mapa</button>
+    <button id="btn-mapa" class="icone-mapa" type="button" aria-expanded="false" aria-controls="mapa-fundo" title="Mapa do parque (M)"><span>Mapa</span></button>
     <button id="btn-trocar-roupa" type="button" aria-pressed="false" aria-label="Trocar a roupa do boneco" title="Com roupa ou sem roupa (R)" hidden></button>
     <button id="btn-sortear-gulal" type="button" title="Sortear gulal: as manchas de pó mudam de lugar (G)" hidden><span id="gulal-numero"></span><span>Sortear gulal</span></button>
     <div id="andar-relogio" role="timer" aria-label="O tempo que falta no desafio" hidden><span id="andar-relogio-texto"></span><span id="andar-relogio-barra" aria-hidden="true"><i></i></span></div>
     <div id="andar-botoes" role="group" aria-label="Andar">
       <button id="btn-contexto" type="button" hidden></button>
-      <button id="btn-pular" type="button" title="Pular (Espaço)">Pular</button>
-      <button id="btn-pintar" type="button" title="Pintar o boneco (Tab)">Pintar</button>
-      <button id="btn-jogar-balao" type="button" title="Jogar um balão de pó branco onde a mira aponta (F ou o clique)">Jogar balão</button>
-      <button id="btn-oculos" type="button" aria-pressed="false" title="Os óculos de Holi: vê de mais perto (o botão direito do mouse, ou a pinça)">Óculos</button>
+      <button id="btn-pular" class="icone-pular" type="button" title="Pular (Espaço)"><span>Pular</span></button>
+      <button id="btn-pintar" class="icone-pintar" type="button" title="Pintar o boneco (Tab)"><span>Pintar</span></button>
+      <button id="btn-jogar-balao" class="icone-jogar" type="button" title="Jogar um balão de pó branco onde a mira aponta (F ou o clique)"><span>Jogar</span></button>
+      <button id="btn-oculos" class="icone-oculos" type="button" aria-pressed="false" title="Os óculos de Holi: vê de mais perto (o botão direito do mouse, ou a pinça)"><span>Óculos</span></button>
     </div>
   </div>
   <div id="mapa-fundo" hidden>
