@@ -4,12 +4,13 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Esconde Cor</title>
-  <script type="module" crossorigin src="./assets/index-CYxwHDt3.js"></script>
-  <link rel="stylesheet" crossorigin href="./assets/index-Dl1jBRKu.css">
+  <script type="module" crossorigin src="./assets/index-DxG7M_mt.js"></script>
+  <link rel="stylesheet" crossorigin href="./assets/index-CmESdy9b.css">
 </head>
 <body>
 <main id="app">
   <canvas id="tela" aria-label="Boneco de pano"></canvas>
+  <div id="oculos" aria-hidden="true" hidden></div>
   <p id="carregando" role="status">Carregando o boneco…</p>
   <p id="aviso" role="alert" hidden></p>
   <div id="debug" hidden></div>
@@ -80,7 +81,8 @@
       <button id="btn-contexto" type="button" hidden></button>
       <button id="btn-pular" type="button" title="Pular (Espaço)">Pular</button>
       <button id="btn-pintar" type="button" title="Pintar o boneco (Tab)">Pintar</button>
-      <button id="btn-jogar-balao" type="button" title="Jogar um balão de pó branco onde a mira aponta (F)">Jogar balão</button>
+      <button id="btn-jogar-balao" type="button" title="Jogar um balão de pó branco onde a mira aponta (F ou o clique)">Jogar balão</button>
+      <button id="btn-oculos" type="button" aria-pressed="false" title="Os óculos de Holi: vê de mais perto (o botão direito do mouse, ou a pinça)">Óculos</button>
     </div>
   </div>
   <div id="mapa-fundo" hidden>
