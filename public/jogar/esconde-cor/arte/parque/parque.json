@@ -380,15 +380,6 @@
       "dhol": [
         {"tipo":"caixa","x":0,"z":0,"a":0.3,"b":0.2,"y0":0,"y1":0.56,"camera":false}
       ],
-      "tenda": [
-        {"tipo":"cilindro","x":-2.94,"z":-2.24,"r":0.055,"y0":0,"y1":2.3},
-        {"tipo":"cilindro","x":2.94,"z":-2.24,"r":0.055,"y0":0,"y1":2.3},
-        {"tipo":"cilindro","x":-2.94,"z":2.24,"r":0.055,"y0":0,"y1":2.3},
-        {"tipo":"cilindro","x":2.94,"z":2.24,"r":0.055,"y0":0,"y1":2.3},
-        {"tipo":"caixa","x":0,"z":-1.6,"a":1.71,"b":0.305,"y0":0,"y1":0.95,"pisavel":true},
-        {"tipo":"caixa","x":0,"z":-2.25,"a":2.94,"b":0.05,"y0":0,"y1":2.3},
-        {"tipo":"caixa","x":0,"z":0,"a":3.02,"b":2.32,"y0":2.06,"y1":3.5,"corpo":false}
-      ],
       "arvores": {
         "palash-1": [
           {"tipo":"capsula","a":[0,-0.3,0],"b":[0.164,0.99,-0.024],"ra":0.27,"rb":0.23,"baixo":true},
@@ -495,24 +486,24 @@
         "pecas": 136
       },
       "madeira": {
-        "pontos": 10516,
-        "indices": 38700,
-        "pecas": 60
+        "pontos": 9450,
+        "indices": 33888,
+        "pecas": 58
       },
       "toldo": {
-        "pontos": 3792,
-        "indices": 15528,
-        "pecas": 18
-      },
-      "colorido": {
-        "pontos": 22631,
-        "indices": 83292,
-        "pecas": 45
+        "pontos": 1316,
+        "indices": 5160,
+        "pecas": 16
       },
       "placas": {
-        "pontos": 68,
-        "indices": 102,
-        "pecas": 17
+        "pontos": 60,
+        "indices": 90,
+        "pecas": 15
+      },
+      "colorido": {
+        "pontos": 18442,
+        "indices": 65202,
+        "pecas": 41
       },
       "pano-branco": {
         "pontos": 6120,
@@ -1154,46 +1145,6 @@
         "triangulos": {
           "perto": 1084,
           "longe": 280
-        }
-      },
-      "tenda": {
-        "arquivos": [
-          "borda.glb"
-        ],
-        "materiais": {
-          "perto": [
-            "madeira",
-            "toldo",
-            "colorido"
-          ],
-          "longe": [
-            "madeira",
-            "toldo",
-            "colorido"
-          ]
-        },
-        "triangulos": {
-          "perto": 6874,
-          "longe": 444
-        }
-      },
-      "produtos-tenda": {
-        "arquivos": [
-          "borda.glb"
-        ],
-        "materiais": {
-          "perto": [
-            "placas",
-            "colorido"
-          ],
-          "longe": [
-            "placas",
-            "colorido"
-          ]
-        },
-        "triangulos": {
-          "perto": 3694,
-          "longe": 82
         }
       },
       "arvore-palash-1": {
