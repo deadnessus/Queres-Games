@@ -16,6 +16,24 @@ export const ASAS = {
   fogo: { nome: 'Asas de Fogo', altura: 6.0, cor: '#ff8a1f', brilho: '#ff4a00', chamas: true },
 };
 
+// Armas do herói. A garra ele sempre tem; as espadas o Velho Ferreiro (Mundo 2) forja.
+// tipo 'fogo' quase não machuca as Salamandras de Lava. (O time pode mudar os números aqui.)
+export const ARMAS = {
+  garra: { nome: 'Garra', curto: 'Garra', dano: 25, alcance: 2.8, meia: 1.25, cd: 0.38, tipo: 'garra', corte: '#ffe2a8', som: 'garra' },
+  ferro: {
+    nome: 'Espada de Ferro', curto: 'Ferro', dano: 32, alcance: 3.4, meia: 1.35, cd: 0.42, tipo: 'corte', corte: '#e8f2ff', som: 'espada',
+    lamina: '#cfd6de', brilho: '#000000', intensidade: 0, guarda: '#8a8f96',
+  },
+  brasa: {
+    nome: 'Espada de Brasa', curto: 'Brasa', dano: 40, alcance: 3.4, meia: 1.35, cd: 0.42, tipo: 'fogo', corte: '#ffb347', som: 'espada',
+    lamina: '#ffb347', brilho: '#ff4a00', intensidade: 1.6, guarda: '#5a2a14',
+  },
+  obsidiana: {
+    nome: 'Espada de Obsidiana', curto: 'Obsidiana', dano: 50, alcance: 3.9, meia: 1.5, cd: 0.62, tipo: 'corte', corte: '#c07bff', som: 'espada',
+    lamina: '#2a1d33', brilho: '#7b2cff', intensidade: 0.7, guarda: '#1a1a1a',
+  },
+};
+
 // Anima braços e pernas andando. "v" vai de 0 (parado) a 1 (correndo).
 function andar(p, fase, v) {
   const s = Math.sin(fase) * v;
@@ -46,6 +64,7 @@ export class Heroi {
     this.tipoAsas = 'dragao'; // qual asa o herói usa (ver ASAS lá em cima)
     this.asasFixas = false;   // asas à mostra mesmo sem voar
     this.gastoVoo = 8;        // energia gasta por segundo voando
+    this.arma = 'garra';      // garra ou uma das espadas (ver ARMAS lá em cima)
     this.avisouSemAsas = false;
     // sombrinha redonda no chão: mostra a altura do pulo e do voo
     this.sombraChao = new THREE.Mesh(
@@ -151,22 +170,26 @@ export class Heroi {
     }
     this.pos.addScaledVector(this.empurrao, dt);
     this.empurrao.multiplyScalar(Math.exp(-7 * dt));
-    j.mundo.resolver(this.pos, this.raio, this.ant);
+    j.mundo.resolver(this.pos, this.raio, this.ant, true);
 
-    // Garra
+    // Garra ou espadada (depende da arma equipada)
+    const arma = ARMAS[this.arma] || ARMAS.garra;
     if (e.garra && this.garraCd <= 0 && this.esquivaT <= 0) {
       this.mirar();
       this.garraT = 0.3;
-      this.garraCd = 0.38;
+      this.garraCd = arma.cd;
       this.garraAcertou = false;
-      som('garra');
+      som(arma.som);
     }
     if (this.garraT > 0) {
       this.garraT -= dt;
       if (!this.garraAcertou && this.garraT < 0.2) {
         this.garraAcertou = true;
-        j.danoArco(this.pos, this.ang, 2.8, 1.25, 25);
-        j.efeitos.corte(this.pos, this.ang);
+        j.danoArco(this.pos, this.ang, arma.alcance, arma.meia, arma.dano, arma.tipo);
+        j.efeitos.corte(this.pos, this.ang, arma.corte, arma.alcance / 2.8);
+        if (arma.tipo === 'fogo') {
+          j.efeitos.faiscas({ x: this.pos.x + Math.sin(this.ang) * 2, y: 1.1, z: this.pos.z + Math.cos(this.ang) * 2 }, 10, cores.fogoA, cores.fogoB, 4, 0.25);
+        }
       }
     }
 
@@ -316,8 +339,27 @@ export class Heroi {
       p.asaE.rotation.y = 0.3 + bate;
       p.asaD.rotation.y = -0.3 - bate;
     }
+    // espada de brasa soltando faíscas
+    if (this.arma === 'brasa' && Math.random() < 0.35) {
+      p.pontaEspada.getWorldPosition(tmp);
+      this.jogo.efeitos.part(this.jogo.efeitos.luz, tmp.x, tmp.y, tmp.z, 0, 0.8, 0, 0.35, 0.18, 0.03, cores.fogoA, cores.fogoB);
+    }
     this.grupo.rotation.y = this.ang;
     this.grupo.visible = this.invul > 0 ? Math.floor(this.invul * 16) % 2 === 0 : true;
+  }
+
+  // Troca a arma: 'garra' esconde a espada; as espadas mudam de cor.
+  equipar(nome) {
+    const arma = ARMAS[nome] ? nome : 'garra';
+    this.arma = arma;
+    const a = ARMAS[arma];
+    this.p.espada.visible = arma !== 'garra';
+    if (arma !== 'garra') {
+      this.p.matLamina.color.set(a.lamina);
+      this.p.matLamina.emissive.set(a.brilho);
+      this.p.matLamina.emissiveIntensity = a.intensidade;
+      this.p.matGuarda.color.set(a.guarda);
+    }
   }
 
   // Poder de um templo: as asas. A partir daqui, pular duas vezes faz voar.
@@ -348,7 +390,7 @@ export class Aliada {
   }
 
   prender() {
-    const g = this.jogo.mundo.pontos.gaiola;
+    const g = this.jogo.mundo.pontos.gaiola || { x: 0, z: 0 };
     this.ativa = false;
     this.pos.set(g.x, 0, g.z);
     this.ant.copy(this.pos);
@@ -595,7 +637,7 @@ export class BolaDeFogo {
       tmp.set(this.alvo.pos.x - m.x, alvoY - m.y, this.alvo.pos.z - m.z);
       const d = tmp.length();
       if (d < this.alvo.raio + 0.4) {
-        this.alvo.receberDano(this.dano, m);
+        this.alvo.receberDano(this.dano, m, 'fogo');
         this.explodir();
         return;
       }

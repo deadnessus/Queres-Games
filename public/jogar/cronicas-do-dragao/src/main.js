@@ -1,16 +1,20 @@
-// Crônicas do Dragão: As Sombras dos Templos. Protótipo do Templo 1.
-// Este arquivo junta tudo: cena 3D, missões, diálogos e telas.
+// Crônicas do Dragão: As Sombras dos Templos. Protótipo dos Templos 1 e 2.
+// Este arquivo junta tudo: cena 3D, os dois mundos, missões, diálogos e telas.
+// Mundo 1: floresta e Templo de Madeira (Cobra de Madeira). Mundo 2: Terras de Lava (Tartaruga Vulcão).
 
 import * as THREE from '../vendor/three.module.min.js';
 import { iniciarEntrada, lerEntrada, limparEntrada, entrada, soltarTudo, usarToque } from './entrada.js';
 import { iniciarSom, som, somFogo, alternarSom, somLigado } from './som.js';
 import { Efeitos, cores } from './efeitos.js';
 import { criarMundo, PONTOS } from './mundo.js';
-import { Heroi, Aliada, Sombra, BolaDeFogo } from './personagens.js';
+import { criarMundoLava, PONTOS2 } from './mundo2.js';
+import { Heroi, Aliada, Sombra, BolaDeFogo, ARMAS } from './personagens.js';
+import { Salamandra, atualizarLava, limparLava } from './monstros.js';
 import { CobraDeMadeira } from './chefao.js';
+import { TartarugaVulcao } from './tartaruga.js';
 import { CameraJogo } from './camera.js';
 import { hud } from './hud.js';
-import { coracaoModelo, coracaoGrandeModelo, orbeModelo, feixeModelo } from './modelos.js';
+import { coracaoModelo, coracaoGrandeModelo, orbeModelo, feixeModelo, couracaModelo, portalModelo } from './modelos.js';
 import { dist2d, girarPara } from './util.js';
 
 const $ = (id) => document.getElementById(id);
@@ -46,7 +50,42 @@ const FALAS = {
     ['Voz da Cobra', 'Obrigada, herói. A escuridão saiu da minha madeira.'],
     ['Voz da Cobra', 'Leve o meu Coração de Dragão e o poder deste templo: as Asas de Dragão.'],
     ['Voz da Cobra', 'Dizem que no terceiro templo estão as Asas de Fogo, que voam ainda mais alto...'],
-    ['Voz da Cobra', 'Mas cuidado: o Anti-Herói não age sozinho...'],
+    ['Voz da Cobra', 'E um portal se abriu na frente do templo. Ele leva para as Terras de Lava...'],
+  ],
+  // ----- Mundo 2 -----
+  ferreiro: [
+    ['Velho Ferreiro', 'Ora, ora! Um humano com sangue de dragão... e com asas! Você veio pelo portal do Templo 1?'],
+    ['Velho Ferreiro', 'Estas são as Terras de Lava. O Anti-Herói chegou aqui também e corrompeu a Tartaruga Vulcão, a guardiã do Templo de Lava.'],
+    ['Velho Ferreiro', 'Ele trancou a porta do templo com três Selos de Sombra: um no campo dos gêiseres, a leste; um na ilha do lago de lava, a oeste; e um na floresta queimada, ao norte.'],
+    ['Velho Ferreiro', 'Cada selo tem um escudo. Vença os guardas e o escudo cai. Aí é só quebrar o cristal!'],
+    ['Velho Ferreiro', 'Cuidado com as Salamandras de Lava: elas cospem lava de longe, e o fogo quase não machuca elas.'],
+    ['Velho Ferreiro', 'Por isso eu forjei uma coisa para você. Tome: uma Espada de Ferro!'],
+    ['Velho Ferreiro', 'E não pise na lava! Use as pontes... ou as suas asas.'],
+    ['Velho Ferreiro', 'Ah: se achar Pedras de Brasa por aí, traga para mim. Elas brilham laranja e têm um feixe de luz em cima. São 8 espalhadas por aí. Com 3, eu forjo uma Espada de Brasa. Com 5, uma Espada de Obsidiana!'],
+  ],
+  forjaBrasa: [
+    ['Velho Ferreiro', 'Três Pedras de Brasa! Espere um pouco...'],
+    ['Velho Ferreiro', '(TÃ! TÃ! TÃ!)'],
+    ['Velho Ferreiro', 'Pronto: a Espada de Brasa! Ela queima tudo... menos as salamandras, que são feitas de lava. Contra elas, use a de ferro.'],
+  ],
+  forjaObsidiana: [
+    ['Velho Ferreiro', 'Cinco Pedras de Brasa! Com elas eu consigo derreter a obsidiana do vulcão...'],
+    ['Velho Ferreiro', '(TÃ! TÃ! TÃ!)'],
+    ['Velho Ferreiro', 'A Espada de Obsidiana! É pesada e mais lenta, mas bate muito forte e alcança mais longe.'],
+  ],
+  chefe2(comKira) {
+    const l = [
+      ['Tartaruga Vulcão', 'Hmmmm... Faz mil anos que eu durmo neste templo...'],
+      ['Tartaruga Vulcão', 'E agora a escuridão do Anti-Herói ferve dentro do meu casco! Saia daqui, ou vai virar cinza!'],
+    ];
+    if (comKira) l.push(['Kira', 'Quando ela bater no chão, pule a onda de fogo! E se ela girar e bater numa coluna, vira de barriga para cima!']);
+    else l.push(['Você', '(Quando ela bater no chão, é melhor pular a onda de fogo...)']);
+    return l;
+  },
+  fim2: [
+    ['Voz da Tartaruga', 'Ahhh... o meu casco esfriou. Obrigada, herói.'],
+    ['Voz da Tartaruga', 'Leve o meu Coração de Dragão e o poder deste templo: a Couraça de Lava. Com ela, a lava não te queima mais.'],
+    ['Voz da Tartaruga', 'O Anti-Herói fica mais forte a cada templo... O terceiro templo te espera.'],
   ],
 };
 
@@ -68,37 +107,65 @@ renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
 
 const cena = new THREE.Scene();
-{
-  const cv = document.createElement('canvas');
-  cv.width = 4;
-  cv.height = 256;
-  const c = cv.getContext('2d');
-  const g = c.createLinearGradient(0, 0, 0, 256);
-  g.addColorStop(0, '#5b83c4');
-  g.addColorStop(0.45, '#a8b8d6');
-  g.addColorStop(0.75, '#f4c99c');
-  g.addColorStop(1, '#f0a872');
-  c.fillStyle = g;
-  c.fillRect(0, 0, 4, 256);
-  const tex = new THREE.CanvasTexture(cv);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  cena.background = tex;
-}
-cena.fog = new THREE.Fog('#eec49c', 60, 235);
-
-const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 500);
+const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 520);
 const sol = new THREE.DirectionalLight('#ffd3a0', 2.9);
 sol.castShadow = true;
 sol.shadow.mapSize.set(toqueProvavel ? 1024 : 2048, toqueProvavel ? 1024 : 2048);
 Object.assign(sol.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 1, far: 160 });
 sol.shadow.bias = -0.0005;
 sol.shadow.normalBias = 0.04;
-cena.add(new THREE.HemisphereLight('#ffe9cc', '#4f6a36', 1.5), new THREE.AmbientLight('#8fa6d6', 0.35), sol, sol.target);
+const luzCeu = new THREE.HemisphereLight('#ffe9cc', '#4f6a36', 1.5);
+const luzAmb = new THREE.AmbientLight('#8fa6d6', 0.35);
+cena.add(luzCeu, luzAmb, sol, sol.target);
 const SOL_OFF = new THREE.Vector3(-34, 42, 26);
+
+// Céu, névoa e luzes de cada mundo.
+const CLIMA = {
+  1: {
+    ceu: ['#5b83c4', '#a8b8d6', '#f4c99c', '#f0a872'], nevoa: ['#eec49c', 60, 235],
+    ceuLuz: ['#ffe9cc', '#4f6a36', 1.5], amb: ['#8fa6d6', 0.35], sol: ['#ffd3a0', 2.9], exp: 1.05,
+  },
+  2: {
+    ceu: ['#1d0c1a', '#4a1420', '#a8381a', '#e06a2a'], nevoa: ['#5e2416', 45, 260],
+    ceuLuz: ['#ffb38a', '#3a1a12', 1.3], amb: ['#ff7a4a', 0.32], sol: ['#ffb07a', 2.3], exp: 1.12,
+  },
+};
+const texCeu = {};
+function aplicarClima(n) {
+  const c = CLIMA[n];
+  if (!texCeu[n]) {
+    const cv = document.createElement('canvas');
+    cv.width = 4;
+    cv.height = 256;
+    const g2 = cv.getContext('2d');
+    const g = g2.createLinearGradient(0, 0, 0, 256);
+    [0, 0.45, 0.75, 1].forEach((p, i) => g.addColorStop(p, c.ceu[i]));
+    g2.fillStyle = g;
+    g2.fillRect(0, 0, 4, 256);
+    texCeu[n] = new THREE.CanvasTexture(cv);
+    texCeu[n].colorSpace = THREE.SRGBColorSpace;
+  }
+  cena.background = texCeu[n];
+  cena.fog = new THREE.Fog(...c.nevoa);
+  luzCeu.color.set(c.ceuLuz[0]);
+  luzCeu.groundColor.set(c.ceuLuz[1]);
+  luzCeu.intensity = c.ceuLuz[2];
+  luzAmb.color.set(c.amb[0]);
+  luzAmb.intensity = c.amb[1];
+  sol.color.set(c.sol[0]);
+  sol.intensity = c.sol[1];
+  renderer.toneMappingExposure = c.exp;
+}
+aplicarClima(1);
 
 // ---------------- Objetos do jogo ----------------
 const efeitos = new Efeitos(cena);
-const mundo = criarMundo(cena, efeitos);
+const grupoM1 = new THREE.Group();
+cena.add(grupoM1);
+const mundo1 = criarMundo(grupoM1, efeitos);
+let mundo2 = null;
+let grupoM2 = null;
+let mundo = mundo1;            // o mundo onde o herói está agora
 const cam = new CameraJogo(camera);
 const jogo = { cena, efeitos, mundo, cam };
 jogo.heroi = new Heroi(cena, jogo);
@@ -106,38 +173,58 @@ jogo.kira = new Aliada(cena, jogo);
 jogo.chefe = new CobraDeMadeira(cena, jogo, PONTOS.chefe.x, PONTOS.chefe.z);
 const heroi = jogo.heroi;
 
-let sombras = [];
+// Portal do Mundo 1 (aparece na frente do templo quando o Templo 1 é completado).
+const PORTAL1 = { x: -8, z: -84 };
+const CHEGADA1 = { x: -8, z: -78.5, ang: 0 };
+const portal1 = portalModelo('#ff8a3c');
+portal1.grupo.position.set(PORTAL1.x, 0, PORTAL1.z);
+portal1.grupo.visible = false;
+grupoM1.add(portal1.grupo);
+
+let sombras = [];   // inimigos comuns: sombras e salamandras
 let bolas = [];
 let coletaveis = [];
-let orbe = null;
-let premio = null; // Coração de Dragão que o chefão deixa
+let orbe = null;    // o poder do templo (asas ou couraça)
+let premio = null;  // Coração de Dragão que o chefão deixa
 let timers = [];
-let grupos = { g1: false, g2: false, gaiola: false, guarda: false, dicaAlto: false };
+let grupos = {};
 let estado = 'carregando';
 let tempo = 0;
 let ultimo = 0;
 let quedaT = 0;
 let vitoriaT = 0;
 let dicaMostrada = false;
+let portalArmado = false;   // o portal só funciona depois que o herói se afasta dele
+const seguro = new THREE.Vector3();   // último chão seguro (para voltar quando cai na lava)
+let seloAlvos = [];
 
+const m2Novo = () => ({
+  etapa: 0, selos: [false, false, false], brasas: PONTOS2.pedras.map(() => false),
+  coracaoChefe: false, couraca: false, quedas: 0, tempo: 0,
+});
 const progNovo = () => ({
+  mundo: 1,
   etapa: 0, mortosEstrada: 0, coracoes: [false, false, false], coracaoChefe: false, asas: false,
   kira: false, quedas: 0, tempo: 0,
+  espadas: [], arma: 'garra',
+  m2: m2Novo(),
 });
 let prog = progNovo();
 
 const agendar = (t, fn) => timers.push({ t, fn });
 const VIDA_BASE = 6;
-// Vida máxima: 6 corações + 1 por Coração de Dragão (3 no mundo e 1 do chefão).
-const vidaDoProg = () => VIDA_BASE + prog.coracoes.filter(Boolean).length + (prog.coracaoChefe ? 1 : 0);
+// Vida máxima: 6 corações + 1 por Coração de Dragão (3 no Mundo 1 e 1 de cada chefão).
+const vidaDoProg = () => VIDA_BASE + prog.coracoes.filter(Boolean).length + (prog.coracaoChefe ? 1 : 0) + (prog.m2.coracaoChefe ? 1 : 0);
+const noMundo2 = () => prog.mundo === 2;
+const etapaAtual = () => (noMundo2() ? prog.m2.etapa : prog.etapa);
 
 // ---------------- Alvos e dano ----------------
 const gaiolaAlvo = {
-  pos: mundo.gaiola.pos,
+  pos: mundo1.gaiola.pos,
   raio: 1.35,
   ehChefe: false,
   acc: 0,
-  atingivel: () => !mundo.gaiola.quebrada,
+  atingivel: () => !mundo1.gaiola.quebrada,
   receberDano(n) {
     if (n >= 15) this.golpe();
     else {
@@ -146,7 +233,7 @@ const gaiolaAlvo = {
     }
   },
   golpe() {
-    const g = mundo.gaiola;
+    const g = mundo1.gaiola;
     if (g.quebrada) return;
     g.vida--;
     g.piscar = 0.15;
@@ -156,6 +243,41 @@ const gaiolaAlvo = {
   },
 };
 
+// Os Selos de Sombra do Mundo 2 também são alvos (com escudo, não levam dano).
+function criarSeloAlvos() {
+  seloAlvos = mundo2.selos.map((s) => ({
+    pos: s.pos,
+    raio: 1.5,
+    ehChefe: false,
+    acc: 0,
+    avisoT: -99,
+    atingivel: () => !s.quebrado,
+    receberDano(n) {
+      if (s.escudoAtivo) {
+        s.piscar = 0.12;
+        if (tempo - this.avisoT > 4) {
+          this.avisoT = tempo;
+          hud.aviso('Um escudo protege o selo: vença os guardas primeiro!', 2.4);
+        }
+        return;
+      }
+      if (n >= 15) this.golpe();
+      else {
+        this.acc += n;
+        if (this.acc >= 22) { this.acc = 0; this.golpe(); }
+      }
+    },
+    golpe() {
+      if (s.quebrado) return;
+      s.vida--;
+      s.piscar = 0.15;
+      efeitos.faiscas({ x: s.pos.x, y: 2.6, z: s.pos.z }, 12, cores.roxo, cores.roxoEsc, 5);
+      som('quebra');
+      if (s.vida <= 0) quebrarSelo(s);
+    },
+  }));
+}
+
 // Ponto de um alvo mais perto de quem ataca. A Cobra é comprida: vale a cabeça ou qualquer gomo do corpo.
 const _ponto = { x: 0, z: 0, r: 0 };
 function pontoAlvo(a, origem) {
@@ -164,17 +286,20 @@ function pontoAlvo(a, origem) {
   return _ponto;
 }
 
-function alvos(incGaiola) {
+function alvos(incExtras) {
   const L = [];
   for (const s of sombras) if (s.atingivel()) L.push(s);
   if (jogo.chefe.atingivel()) L.push(jogo.chefe);
-  if (incGaiola && gaiolaAlvo.atingivel()) L.push(gaiolaAlvo);
+  if (incExtras) {
+    if (noMundo2()) { for (const a of seloAlvos) if (a.atingivel()) L.push(a); }
+    else if (gaiolaAlvo.atingivel()) L.push(gaiolaAlvo);
+  }
   return L;
 }
 
-jogo.maisProximo = (pos, alcance, ang, meia, incGaiola) => {
+jogo.maisProximo = (pos, alcance, ang, meia, incExtras) => {
   let melhor = null, md = Infinity;
-  for (const a of alvos(incGaiola)) {
+  for (const a of alvos(incExtras)) {
     const p = pontoAlvo(a, pos);
     const dx = p.x - pos.x, dz = p.z - pos.z;
     const dd = Math.hypot(dx, dz) || 0.001;
@@ -189,9 +314,9 @@ jogo.maisProximo = (pos, alcance, ang, meia, incGaiola) => {
   return melhor;
 };
 
-function atingidos(origem, ang, alcance, meia, incGaiola) {
+function atingidos(origem, ang, alcance, meia, incExtras) {
   const fx = Math.sin(ang), fz = Math.cos(ang);
-  return alvos(incGaiola).filter((a) => {
+  return alvos(incExtras).filter((a) => {
     const p = pontoAlvo(a, origem);
     const dx = p.x - origem.x, dz = p.z - origem.z;
     const dd = Math.hypot(dx, dz) || 0.001;
@@ -201,21 +326,24 @@ function atingidos(origem, ang, alcance, meia, incGaiola) {
   });
 }
 
-jogo.danoArco = (origem, ang, alcance, meia, dano) => {
+// Golpe de garra ou de espada. "tipo": 'garra', 'corte' ou 'fogo'.
+jogo.danoArco = (origem, ang, alcance, meia, dano, tipo = 'garra') => {
   const lista = atingidos(origem, ang, alcance, meia, true);
+  const corChefe = noMundo2() ? cores.laranja : cores.madeira;
+  const corFaisca = tipo === 'fogo' ? cores.laranja : cores.ouro;
   for (const a of lista) {
-    a.receberDano(dano, origem);
+    a.receberDano(dano, origem, tipo);
     const p = pontoAlvo(a, origem);
     const dx = p.x - origem.x, dz = p.z - origem.z;
     const dd = Math.hypot(dx, dz) || 1;
-    efeitos.faiscas({ x: p.x - (dx / dd) * p.r * 0.7, y: a.ehChefe ? 1.4 : 1.1, z: p.z - (dz / dd) * p.r * 0.7 }, 8, cores.branco, a.ehChefe ? cores.madeira : cores.ouro, 5);
+    efeitos.faiscas({ x: p.x - (dx / dd) * p.r * 0.7, y: a.ehChefe ? 1.4 : 1.1, z: p.z - (dz / dd) * p.r * 0.7 }, 8, cores.branco, a.ehChefe ? corChefe : corFaisca, 5);
   }
   if (lista.length) { som('acerto'); cam.tremer(0.15); }
 };
 
 jogo.danoCone = (origem, ang, alcance, meia, dano) => {
   for (const a of atingidos(origem, ang, alcance, meia, true)) {
-    a.receberDano(dano, origem);
+    a.receberDano(dano, origem, 'fogo');
     if (Math.random() < 0.15) {
       const p = pontoAlvo(a, origem);
       efeitos.faiscas({ x: p.x, y: a.ehChefe ? 1.4 : 1.1, z: p.z }, 2, cores.fogoA, cores.fogoB, 3);
@@ -236,10 +364,25 @@ jogo.aoMorrerSombra = (s) => {
     prog.mortosEstrada++;
     if (prog.mortosEstrada >= 7 && prog.etapa === 1) abrirTemplo();
   }
+  // guardas de um Selo: quando o último cai, o escudo do selo some
+  if (noMundo2() && s.grupoId && s.grupoId.startsWith('selo')) {
+    const selo = mundo2.selos[Number(s.grupoId.slice(4))];
+    const vivos = sombras.some((o) => o !== s && o.grupoId === s.grupoId && o.estado !== 'morto' && !o.morrendo);
+    if (!vivos && selo && !selo.quebrado && selo.escudoAtivo) {
+      mundo2.baixarEscudo(selo);
+      som('quebra');
+      hud.aviso('O escudo do selo caiu! Quebre o cristal!', 2.8);
+    }
+  }
   if (heroi.vida > 0 && heroi.vida < heroi.vidaMax && Math.random() < 0.35) soltarCoracao(s.pos);
 };
 
 jogo.invocarSombras = () => {
+  if (noMundo2()) {
+    for (const [x, z] of [[-14.5, -207], [14.5, -227], [-14.5, -227]]) sombras.push(new Salamandra(cena, jogo, x, z, 'chefe'));
+    hud.aviso('A Tartaruga chamou Salamandras de Lava!', 2.2);
+    return;
+  }
   for (const [x, z] of [[-9, -100], [9, -100], [0, -116]]) sombras.push(new Sombra(cena, jogo, x, z, 'chefe'));
   hud.aviso('A Cobra chamou sombras!', 2);
 };
@@ -249,13 +392,28 @@ jogo.aoChefeCair = () => {
 };
 
 jogo.aoChefeDesmoronar = (pos) => {
+  if (noMundo2()) {
+    prog.m2.etapa = 4;
+    // a Tartaruga volta devagar para o lugar dela: o coração aparece do lado oposto a ela,
+    // perto da porta, e a couraça no altar do fundo
+    premio = criarBrilhante(coracaoGrandeModelo(), '#ff4a6a', pos.x <= 0 ? 6.5 : -6.5, -205, 1.3);
+    orbe = criarBrilhante(couracaModelo(), '#ff8a1f', 0, -232.5, 1.5);
+    mundo2.abrirPorta();
+    mundo2.purificar();
+    agendar(1.8, () => hud.falar(FALAS.fim2, () => {
+      premio.livre = true;
+      orbe.livre = true;
+      hud.aviso('Pegue o coração e a Couraça de Lava', 2.5);
+    }));
+    return;
+  }
   prog.etapa = 4;
   // o Coração de Dragão cai onde o chefão desmoronou; as asas aparecem na frente do altar
   const cz = Math.abs(pos.x) < 4 && pos.z < -113 ? -110 : pos.z;
   premio = criarBrilhante(coracaoGrandeModelo(), '#ff4a6a', pos.x, cz, 1.3);
   orbe = criarBrilhante(orbeModelo(), '#ffd166', 0, -116.5, 1.4);
-  mundo.abrirPorta();
-  mundo.purificar();
+  mundo1.abrirPorta();
+  mundo1.purificar();
   agendar(1.6, () => hud.falar(FALAS.fim, () => {
     premio.livre = true;
     orbe.livre = true;
@@ -263,7 +421,48 @@ jogo.aoChefeDesmoronar = (pos) => {
   }));
 };
 
-// ---------------- Missões ----------------
+// ---------------- Armas ----------------
+function atualizarArmaHud() {
+  const a = ARMAS[prog.arma] || ARMAS.garra;
+  hud.arma(a.curto, prog.espadas.length > 0, prog.arma !== 'garra');
+}
+
+function equipar(nome) {
+  prog.arma = ARMAS[nome] ? nome : 'garra';
+  heroi.equipar(prog.arma);
+  atualizarArmaHud();
+}
+
+function trocarArma() {
+  if (!prog.espadas.length || estado !== 'jogando') return;
+  const lista = ['garra', ...prog.espadas];
+  const i = lista.indexOf(prog.arma);
+  equipar(lista[(i + 1) % lista.length]);
+  som('troca');
+  hud.aviso(`Arma: ${ARMAS[prog.arma].nome}`, 1.3);
+}
+
+function ganharEspada(nome) {
+  if (!prog.espadas.includes(nome)) prog.espadas.push(nome);
+  equipar(nome);
+  som('forja');
+  efeitos.faiscas({ x: heroi.pos.x, y: 1.6, z: heroi.pos.z }, 30, cores.branco, cores.ouro, 6, 0.25);
+  const comoTrocar = entrada.toque ? 'Toque no botão da arma, lá em cima, para trocar.' : 'Aperte Q para trocar de arma.';
+  hud.aviso(`Nova arma: ${ARMAS[nome].nome}! ${comoTrocar}`, 4);
+}
+
+// Qual espada o Ferreiro pode forjar agora (pelas Pedras de Brasa)?
+const BRASAS_TOTAL = PONTOS2.pedras.length;  // 8 no Mundo 2
+const BRASAS_ESPADA = 3;                      // com 3, a Espada de Brasa
+const BRASAS_OBSIDIANA = 5;                   // com 5, a Espada de Obsidiana
+function espadaPronta() {
+  const n = prog.m2.brasas.filter(Boolean).length;
+  if (n >= BRASAS_ESPADA && !prog.espadas.includes('brasa')) return 'brasa';
+  if (n >= BRASAS_OBSIDIANA && !prog.espadas.includes('obsidiana')) return 'obsidiana';
+  return null;
+}
+
+// ---------------- Missões do Mundo 1 ----------------
 function spawnGrupo(c, n, id) {
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2 + Math.random() * 0.5;
@@ -273,14 +472,14 @@ function spawnGrupo(c, n, id) {
 
 function abrirTemplo() {
   prog.etapa = 2;
-  mundo.abrirPorta();
+  mundo1.abrirPorta();
   som('porta');
   cam.tremer(0.4);
   hud.aviso('A porta do templo se abriu!', 3);
 }
 
 function libertarKira() {
-  mundo.quebrarGaiola();
+  mundo1.quebrarGaiola();
   prog.kira = true;
   jogo.kira.libertar();
   hud.falar(FALAS.kira, () => {
@@ -297,7 +496,7 @@ function ganharCoracao(texto) {
 }
 
 function pegarCoracaoMundo(e) {
-  mundo.pegarCoracao(e);
+  mundo1.pegarCoracao(e);
   prog.coracoes[e.i] = true;
   const n = prog.coracoes.filter(Boolean).length;
   ganharCoracao(n === 3 ? 'Achou os 3 Corações de Dragão do mundo! +1 coração' : `Coração de Dragão! +1 coração (${n} de 3)`);
@@ -305,9 +504,9 @@ function pegarCoracaoMundo(e) {
 
 function entrarNoTemplo() {
   prog.etapa = 3;
-  mundo.fecharPorta();
+  mundo1.fecharPorta();
   som('porta');
-  if (prog.kira && !mundo.dentro(jogo.kira.pos)) jogo.kira.colocarPerto(heroi);
+  if (prog.kira && !mundo1.dentro(jogo.kira.pos)) jogo.kira.colocarPerto(heroi);
   hud.falar(FALAS.chefe(prog.kira), () => {
     jogo.chefe.acordar();
     hud.aviso('Chão vermelho: saia de perto ou pule!', 3);
@@ -338,7 +537,8 @@ function tirarBrilhante(b, c0, c1) {
 function pegarCoracaoChefe() {
   tirarBrilhante(premio, cores.branco, cores.rosa);
   premio = null;
-  prog.coracaoChefe = true;
+  if (noMundo2()) prog.m2.coracaoChefe = true;
+  else prog.coracaoChefe = true;
   ganharCoracao('Coração de Dragão do chefão! +1 coração');
   if (!orbe) concluirTemplo();
 }
@@ -354,15 +554,28 @@ function pegarAsas() {
   else agendar(3.3, () => hud.aviso('Pule e, no ar, pule de novo para voar', 3));
 }
 
+function pegarCouraca() {
+  tirarBrilhante(orbe, cores.fogoA, cores.laranja);
+  orbe = null;
+  prog.m2.couraca = true;
+  som('voar');
+  hud.aviso('Nova habilidade dracônica: Couraça de Lava! A lava não te queima mais.', 3.6);
+  if (!premio) concluirTemplo();
+}
+
 function concluirTemplo() {
-  prog.etapa = 5;
+  if (noMundo2()) prog.m2.etapa = 5;
+  else {
+    prog.etapa = 5;
+    portal1.grupo.visible = true;
+  }
   som('vitoria');
   vitoriaT = 3.6;
 }
 
-function gatilhos() {
+function gatilhosMundo1() {
   const h = heroi.pos;
-  const m = mundo.mestre;
+  const m = mundo1.mestre;
   if (dist2d(h, m.pos) < 12) m.grupo.rotation.y = girarPara(m.grupo.rotation.y, Math.atan2(h.x - m.pos.x, h.z - m.pos.z), 0.08);
   if (prog.etapa === 0 && dist2d(h, m.pos) < 4.2) {
     prog.etapa = 1;
@@ -388,7 +601,7 @@ function gatilhos() {
     spawnGrupo(cg, 3, 'guarda');
     hud.aviso('Sombras guardam este Coração de Dragão!', 2.4);
   }
-  for (const e of mundo.coracoes) {
+  for (const e of mundo1.coracoes) {
     if (e.pega) continue;
     const d = dist2d(h, e.pos);
     // o coração da rocha alta só é pego voando; chegando perto pelo chão, aparece uma dica
@@ -401,18 +614,24 @@ function gatilhos() {
     }
     if (d < 1.9) pegarCoracaoMundo(e);
   }
-  if (prog.etapa === 2 && mundo.dentro(h) && h.z < -93.5) entrarNoTemplo();
+  if (prog.etapa === 2 && mundo1.dentro(h) && h.z < -93.5) entrarNoTemplo();
   if (prog.etapa === 4) {
     if (premio && premio.livre && dist2d(h, premio.pos) < 1.9) pegarCoracaoChefe();
     else if (orbe && orbe.livre && dist2d(h, orbe.pos) < 1.9) pegarAsas();
   }
+  // portal para o Mundo 2
+  if (portal1.grupo.visible) {
+    const d = dist2d(h, PORTAL1);
+    if (d > 3.5) portalArmado = true;
+    if (portalArmado && d < 1.6 && h.y < 3) irParaMundo(2);
+  }
 }
 
-function objetivo() {
+function objetivoMundo1() {
   let principal = 'Templo 1 completo!';
   let pos = null;
   switch (prog.etapa) {
-    case 0: principal = 'Fale com o Mestre'; pos = mundo.mestre.pos; break;
+    case 0: principal = 'Fale com o Mestre'; pos = mundo1.mestre.pos; break;
     case 1: {
       principal = `Derrote as sombras na estrada: ${prog.mortosEstrada}/7`;
       const vivas = sombras.filter((s) => s.grupoId === 'estrada' && s.estado !== 'morto');
@@ -431,12 +650,8 @@ function objetivo() {
       pos = alvo && alvo.pos;
       break;
     }
-    case 5: principal = 'Templo 1 completo! Voe e explore'; break;
+    case 5: principal = 'Entre no portal: ele leva para as Terras de Lava'; pos = PORTAL1; break;
     default: break;
-  }
-  if (pos) {
-    const d = Math.round(dist2d(heroi.pos, pos));
-    if (d > 6) principal += ` · ${d} m`;
   }
   const n = prog.coracoes.filter(Boolean).length;
   const sec = [
@@ -447,18 +662,224 @@ function objetivo() {
   return { principal, sec, pos };
 }
 
+// ---------------- Missões do Mundo 2 ----------------
+// Guardas de cada Selo: ['s', x, z] = Salamandra de Lava, ['o', x, z] = sombra.
+const GUARDAS = [
+  [['s', 70, -54], ['s', 81, -59], ['s', 68, -70], ['o', 79, -69]],
+  [['o', -69, -100], ['o', -75, -98], ['o', -72, -103.5], ['s', -50, -94], ['s', -53, -116]],
+  [['s', -20, -133], ['s', -37, -147], ['o', -24, -148], ['o', -34, -132]],
+];
+// Emboscadas pelo caminho (aparecem quando o herói passa pelo lugar).
+const EMBOSCADAS = [
+  { quando: (h) => h.z < -22 && Math.abs(h.x) < 12, lista: [['s', -9, -43], ['s', 9, -46]], aviso: 'Salamandras de Lava! O fogo quase não machuca elas: use a garra ou a espada!' },
+  { quando: (h) => h.z < -84 && h.z > -110 && Math.abs(h.x) < 15, lista: [['o', -3, -98], ['o', 4, -100], ['o', 0, -104]], aviso: 'Sombras do Anti-Herói!' },
+  { quando: (h) => h.x > 24 && h.x < 50 && h.z < -66 && h.z > -94, lista: [['s', 44, -70], ['s', 47, -90]] },
+];
+// Pontos onde o herói volta quando cai (o mais perto de onde ele caiu).
+const VOLTAS2 = [PONTOS2.inicio, { x: 0, z: -52, ang: Math.PI }, { x: -1, z: -112, ang: Math.PI }, { x: 46, z: -76, ang: Math.PI }];
+
+function criarMonstro([tipo, x, z], id) {
+  return tipo === 's' ? new Salamandra(cena, jogo, x, z, id) : new Sombra(cena, jogo, x, z, id);
+}
+
+function quebrarSelo(s) {
+  mundo2.quebrarSelo(s);
+  prog.m2.selos[s.i] = true;
+  som('selo');
+  cam.tremer(0.6);
+  const n = prog.m2.selos.filter(Boolean).length;
+  if (n >= 3) {
+    prog.m2.etapa = 2;
+    mundo2.abrirPorta();
+    agendar(0.6, () => { som('porta'); cam.tremer(0.5); });
+    hud.aviso('Os três selos caíram! A porta do Templo de Lava se abriu, lá no norte.', 3.6);
+  } else hud.aviso(`Selo de Sombra quebrado! (${n} de 3)`, 3);
+}
+
+function entrarNoTemplo2() {
+  prog.m2.etapa = 3;
+  mundo2.fecharPorta();
+  som('porta');
+  if (prog.kira && !mundo2.dentro(jogo.kira.pos)) jogo.kira.colocarPerto(heroi);
+  hud.falar(FALAS.chefe2(prog.kira), () => {
+    jogo.chefe.acordar();
+    hud.aviso('Pule a onda de fogo! E use as colunas.', 3);
+  });
+}
+
+function pegarPedraBrasa(e) {
+  mundo2.pegarPedra(e);
+  prog.m2.brasas[e.i] = true;
+  const n = prog.m2.brasas.filter(Boolean).length;
+  som('pegar');
+  efeitos.faiscas({ x: e.pos.x, y: (e.alto ? 6 : 1) + 0.5, z: e.pos.z }, 24, cores.fogoA, cores.laranja, 5, 0.25);
+  hud.aviso(espadaPronta() ? `Pedra de Brasa! (${n} de ${BRASAS_TOTAL}) Leve ao Ferreiro: ele pode forjar uma espada nova!` : `Pedra de Brasa! (${n} de ${BRASAS_TOTAL})`, 3.2);
+}
+
+function forjar(nome) {
+  som('forja');
+  hud.falar(nome === 'brasa' ? FALAS.forjaBrasa : FALAS.forjaObsidiana, () => {
+    ganharEspada(nome);
+    const f = mundo2.ferreiro.pos;
+    efeitos.faiscas({ x: f.x, y: 1.8, z: f.z }, 40, cores.fogoA, cores.laranja, 7, 0.3);
+  });
+}
+
+function verificarLava() {
+  const h = heroi.pos;
+  if (heroi.vida <= 0) return;
+  const naLava = h.y < 0.2 && mundo2.naLava(h.x, h.z, 0);
+  if (!naLava) {
+    if (heroi.noChao && h.y < 0.05 && mundo2.longeDaLava(h.x, h.z)) seguro.set(h.x, 0, h.z);
+    return;
+  }
+  if (prog.m2.couraca) {
+    // com a Couraça de Lava, dá para andar na lava
+    if (Math.random() < 0.3) efeitos.part(efeitos.luz, h.x, 0.2, h.z, 0, 2, 0, 0.4, 0.3, 0.05, cores.fogoA, cores.fogoB);
+    return;
+  }
+  // queimou: perde um coração e volta para o último chão seguro
+  efeitos.faiscas({ x: h.x, y: 0.5, z: h.z }, 20, cores.fogoA, cores.fogoB, 6, 0.3);
+  efeitos.fumaca({ x: h.x, y: 0.4, z: h.z }, 8);
+  som('queimou');
+  heroi.invul = 0;
+  heroi.esquivaT = 0;
+  heroi.tomarDano(1, h.clone());
+  heroi.pos.copy(seguro);
+  heroi.ant.copy(seguro);
+  heroi.vel.set(0, 0, 0);
+  heroi.empurrao.set(0, 0, 0);
+  heroi.voando = false;
+  heroi.vy = 0;
+  heroi.noChao = true;
+  if (!grupos.avisoLava) {
+    grupos.avisoLava = true;
+    hud.aviso('A lava queima! Use as pontes ou voe por cima.', 3);
+  }
+}
+
+function gatilhosMundo2() {
+  const h = heroi.pos;
+  const m2 = prog.m2;
+  const f = mundo2.ferreiro;
+  const dF = dist2d(h, f.pos);
+  if (dF < 12) f.grupo.rotation.y = girarPara(f.grupo.rotation.y, Math.atan2(h.x - f.pos.x, h.z - f.pos.z), 0.08);
+  const pronta = espadaPronta();
+  f.placa.visible = m2.etapa === 0 || !!pronta;
+  if (m2.etapa === 0 && dF < 4.2) {
+    m2.etapa = 1;
+    f.placa.visible = false;
+    hud.falar(FALAS.ferreiro, () => {
+      ganharEspada('ferro');
+      agendar(4.2, () => hud.aviso('Quebre os três Selos de Sombra', 2.6));
+    });
+    return;
+  }
+  if (m2.etapa >= 1 && pronta && dF < 4.2) { forjar(pronta); return; }
+
+  // emboscadas pelo caminho
+  EMBOSCADAS.forEach((e, i) => {
+    if (grupos.emb[i] || !e.quando(h)) return;
+    grupos.emb[i] = true;
+    for (const g of e.lista) sombras.push(criarMonstro(g, 'emb' + i));
+    if (e.aviso) hud.aviso(e.aviso, 3);
+  });
+  // guardas dos selos aparecem quando o herói chega perto
+  for (const s of mundo2.selos) {
+    if (s.quebrado || grupos.guardas[s.i]) continue;
+    if (dist2d(h, s.pos) < 24) {
+      grupos.guardas[s.i] = true;
+      for (const g of GUARDAS[s.i]) sombras.push(criarMonstro(g, 'selo' + s.i));
+      hud.aviso(s.i === 1 ? 'O selo está na ilha! Vença os guardas da ilha e da margem.' : 'Guardas do Selo de Sombra!', 2.8);
+    }
+  }
+  // Pedras de Brasa
+  for (const e of mundo2.pedras) {
+    if (e.pega) continue;
+    const d = dist2d(h, e.pos);
+    if (e.alto && h.y < 2.2) {
+      if (d < 4 && !grupos.dicaAlto) {
+        grupos.dicaAlto = true;
+        hud.aviso(heroi.temAsas ? 'Está lá no alto: voe até ela!' : 'Está alto demais... só voando!', 2.6);
+      }
+      continue;
+    }
+    if (d < 1.9) pegarPedraBrasa(e);
+  }
+  // gêiseres jorrando
+  for (const g of mundo2.geiseres) {
+    if (g.estado === 'jorro' && dist2d(h, g.pos) < 1.9 && h.y < 7) heroi.tomarDano(1, g.pos);
+  }
+  // dica na ponte quebrada
+  const pq = mundo2.ponteQuebrada;
+  if (!grupos.avisoPonte && Math.abs(h.x - pq.x) < 5 && h.z < pq.z + 12 && h.z > pq.z + 2 && h.y < 0.5) {
+    grupos.avisoPonte = true;
+    hud.aviso(heroi.temAsas ? 'A ponte está quebrada! Pule e, no ar, aperte Pular de novo para voar.' : 'A ponte está quebrada... só voando!', 3.4);
+  }
+  if (m2.etapa === 2 && mundo2.dentro(h) && h.z < PONTOS2.porta.z - 6) entrarNoTemplo2();
+  if (m2.etapa === 4) {
+    if (premio && premio.livre && dist2d(h, premio.pos) < 1.9) pegarCoracaoChefe();
+    else if (orbe && orbe.livre && dist2d(h, orbe.pos) < 1.9) pegarCouraca();
+  }
+  // portal de volta para o Mundo 1
+  const dP = dist2d(h, PONTOS2.portal);
+  if (dP > 3.5) portalArmado = true;
+  if (portalArmado && dP < 1.6 && h.y < 3) irParaMundo(1);
+}
+
+function objetivoMundo2() {
+  const m2 = prog.m2;
+  let principal = 'Templo 2 completo!';
+  let pos = null;
+  switch (m2.etapa) {
+    case 0: principal = 'Fale com o Velho Ferreiro'; pos = mundo2.ferreiro.pos; break;
+    case 1: {
+      const n = m2.selos.filter(Boolean).length;
+      principal = `Quebre os Selos de Sombra: ${n}/3`;
+      const resta = mundo2.selos.filter((s) => !s.quebrado).sort((a, b) => dist2d(heroi.pos, a.pos) - dist2d(heroi.pos, b.pos))[0];
+      pos = resta && resta.pos;
+      break;
+    }
+    case 2: principal = 'Voe sobre a ponte quebrada e entre no Templo de Lava'; pos = PONTOS2.porta; break;
+    case 3: principal = 'Vença a Tartaruga Vulcão'; break;
+    case 4: {
+      principal = premio && orbe ? 'Pegue o coração e a Couraça de Lava' : premio ? 'Pegue o Coração de Dragão' : 'Pegue a Couraça de Lava';
+      const alvo = [premio, orbe].filter(Boolean).sort((a, b) => dist2d(heroi.pos, a.pos) - dist2d(heroi.pos, b.pos))[0];
+      pos = alvo && alvo.pos;
+      break;
+    }
+    case 5: principal = 'Templo 2 completo! Explore as Terras de Lava'; break;
+    default: break;
+  }
+  const n = m2.brasas.filter(Boolean).length;
+  const pronta = espadaPronta();
+  let brasa = `Pedras de Brasa: ${n}/${BRASAS_TOTAL}`;
+  if (pronta) {
+    brasa += ' · leve ao Ferreiro: espada nova!';
+    if (m2.etapa !== 3 && m2.etapa !== 4) pos = mundo2.ferreiro.pos;
+  } else if (n < BRASAS_ESPADA) brasa += ` · com ${BRASAS_ESPADA}, o Ferreiro forja uma espada`;
+  else if (n < BRASAS_OBSIDIANA) brasa += ` · com ${BRASAS_OBSIDIANA}, a Espada de Obsidiana`;
+  const sec = [brasa];
+  if (m2.etapa >= 1 && m2.etapa <= 2) sec.push('A lava queima: use as pontes ou voe');
+  if (m2.etapa === 5) sec.push('O portal do acampamento leva de volta ao Mundo 1');
+  return { principal, sec, pos };
+}
+
 // ---------------- Ciclo do jogo ----------------
 function atualizarJogo(dt) {
-  prog.tempo += dt;
+  if (noMundo2()) prog.m2.tempo += dt; else prog.tempo += dt;
   timers = timers.filter((t) => { t.t -= dt; if (t.t <= 0) { t.fn(); return false; } return true; });
+  if (entrada.trocar) trocarArma();
   heroi.atualizar(dt, entrada, cam);
+  if (noMundo2()) verificarLava();
   if (!dicaMostrada && (entrada.mx || entrada.my)) { dicaMostrada = true; setTimeout(() => hud.esconderDica(), 2500); }
-  jogo.kira.atualizar(dt, heroi, tempo);
+  if (jogo.kira.grupo.visible) jogo.kira.atualizar(dt, heroi, tempo);
   for (const s of sombras) s.atualizar(dt, heroi, sombras);
   sombras = sombras.filter((s) => s.estado !== 'morto');
   jogo.chefe.atualizar(dt, heroi);
   for (const b of bolas) b.atualizar(dt);
   bolas = bolas.filter((b) => !b.fim);
+  atualizarLava(dt, jogo, heroi);
 
   coletaveis = coletaveis.filter((c) => {
     c.t += dt;
@@ -483,8 +904,16 @@ function atualizarJogo(dt) {
     const perto = Math.min(1, Math.max(0.1, (dist2d(heroi.pos, b.pos) - 3) / 10));
     b.feixe.userData.material.opacity = 0.25 * perto;
   }
+  // portal do Mundo 1 girando
+  if (portal1.grupo.visible) {
+    portal1.disco.rotation.z += dt * 1.2;
+    portal1.disco2.rotation.z -= dt * 2;
+    portal1.matDisco.opacity = 0.5 + Math.sin(tempo * 3) * 0.15;
+  }
 
-  if (!hud.emDialogo()) gatilhos();
+  if (!hud.emDialogo() && estado === 'jogando') {
+    if (noMundo2()) gatilhosMundo2(); else gatilhosMundo1();
+  }
 
   if (heroi.vida <= 0) {
     quedaT += dt;
@@ -499,12 +928,12 @@ function atualizarJogo(dt) {
 function atualizarHud() {
   hud.vida(heroi.vida, heroi.vidaMax);
   hud.energia(heroi.energia / 100, heroi.cansado);
-  const lutando = prog.etapa === 3 && jogo.chefe.ativo();
-  hud.chefe(lutando, jogo.chefe.vida / jogo.chefe.vidaMax);
-  const o = objetivo();
+  const lutando = etapaAtual() === 3 && jogo.chefe.ativo();
+  hud.chefe(lutando, jogo.chefe.vida / jogo.chefe.vidaMax, noMundo2() ? 'Tartaruga Vulcão' : 'Cobra de Madeira');
+  const o = noMundo2() ? objetivoMundo2() : objetivoMundo1();
   hud.missao(o.principal, o.sec, lutando);
-  // na etapa 4 o poder já tem o próprio feixe de luz
-  mundo.objetivo((estado === 'jogando' || estado === 'pausa') && prog.etapa !== 4 ? o.pos : null);
+  // na etapa 4 os prêmios já têm o próprio feixe de luz
+  mundo.objetivo((estado === 'jogando' || estado === 'pausa') && etapaAtual() !== 4 ? o.pos : null);
 }
 
 function quadro(agora) {
@@ -528,14 +957,14 @@ function quadro(agora) {
     if (estado === 'pausa' && entrada.pausa) retomar();
   }
 
-  if (estado === 'titulo' || estado === 'historia') cam.orbitar(tempo, dt);
+  const emTitulo = estado === 'titulo' || estado === 'historia' || estado === 'carregando';
+  if (emTitulo && !noMundo2()) cam.orbitar(tempo, dt);
   else cam.atualizar(dt, heroi.pos, mundo.dentro(heroi.pos));
 
-  const emTitulo = estado === 'titulo' || estado === 'historia' || estado === 'carregando';
-  mundo.atualizar(dt, tempo, emTitulo ? null : heroi.pos);
+  mundo.atualizar(dt, tempo, emTitulo && !noMundo2() ? null : heroi.pos);
   efeitos.atualizar(dt);
 
-  const foco = emTitulo ? cam.olhar : heroi.pos;
+  const foco = emTitulo && !noMundo2() ? cam.olhar : heroi.pos;
   sol.target.position.set(foco.x, 0, foco.z);
   sol.position.copy(sol.target.position).add(SOL_OFF);
 
@@ -554,23 +983,30 @@ function mostrarTela(id) {
 
 function recriarChefe() {
   jogo.chefe.destruir();
-  jogo.chefe = new CobraDeMadeira(cena, jogo, PONTOS.chefe.x, PONTOS.chefe.z);
+  jogo.chefe = noMundo2()
+    ? new TartarugaVulcao(cena, jogo, PONTOS2.chefe.x, PONTOS2.chefe.z, PONTOS2.colunas, { x0: -15.5, x1: 15.5, z0: -236.5, z1: -197 })
+    : new CobraDeMadeira(cena, jogo, PONTOS.chefe.x, PONTOS.chefe.z);
 }
 
 function removerSombra(s) {
-  if (s.estado !== 'morto') {
-    cena.remove(s.grupo);
-    s.matCorpo.dispose();
-    s.matOlho.dispose();
-    s.estado = 'morto';
-  }
+  if (s.estado === 'morto') return;
+  if (s.remover) { s.remover(); s.estado = 'morto'; return; }
+  cena.remove(s.grupo);
+  s.matCorpo.dispose();
+  s.matOlho.dispose();
+  s.estado = 'morto';
 }
 
-function novoJogo(base) {
-  prog = Object.assign(progNovo(), base ? JSON.parse(JSON.stringify(base)) : {});
-  if (prog.etapa >= 5) prog = progNovo();
-  if (prog.etapa >= 3) { prog.etapa = 2; prog.coracaoChefe = false; prog.asas = false; }
-  if (prog.etapa === 1) prog.mortosEstrada = 0;
+function garantirMundo2() {
+  if (mundo2) return;
+  grupoM2 = new THREE.Group();
+  grupoM2.visible = false;
+  cena.add(grupoM2);
+  mundo2 = criarMundoLava(grupoM2, efeitos);
+  criarSeloAlvos();
+}
+
+function limparTudo() {
   for (const s of sombras) removerSombra(s);
   sombras = [];
   for (const b of bolas) cena.remove(b.mesh);
@@ -579,20 +1015,114 @@ function novoJogo(base) {
   coletaveis = [];
   if (orbe) { cena.remove(orbe.grupo, orbe.feixe); orbe = null; }
   if (premio) { cena.remove(premio.grupo, premio.feixe); premio = null; }
+  limparLava();
   timers = [];
+}
+
+// Monta o mundo atual (prog.mundo) a partir do progresso. "chegada" = onde o herói aparece.
+function prepararMundo(chegada) {
+  if (noMundo2()) garantirMundo2();
+  limparTudo();
+  mundo = noMundo2() ? mundo2 : mundo1;
+  jogo.mundo = mundo;
+  grupoM1.visible = !noMundo2();
+  if (grupoM2) grupoM2.visible = noMundo2();
+  aplicarClima(prog.mundo);
   recriarChefe();
-  mundo.reiniciar(prog);
-  grupos = { g1: prog.etapa >= 2, g2: prog.etapa >= 2, gaiola: prog.kira, guarda: prog.coracoes[1], dicaAlto: false };
+  if (noMundo2()) {
+    mundo2.reiniciar(prog);
+    grupos = { emb: EMBOSCADAS.map(() => false), guardas: [false, false, false], avisoPonte: false, avisoLava: false, dicaAlto: false };
+  } else {
+    mundo1.reiniciar(prog);
+    grupos = { g1: prog.etapa >= 2, g2: prog.etapa >= 2, gaiola: prog.kira, guarda: prog.coracoes[1], dicaAlto: false };
+  }
+  portal1.grupo.visible = prog.etapa >= 5;
   heroi.vidaMax = vidaDoProg();
   heroi.temAsas = !!prog.asas;
   heroi.asasFixas = !!prog.asas;
   if (prog.asas) heroi.ganharAsas(prog.asas);
-  const cp = prog.etapa >= 2 ? PONTOS.frenteTemplo : PONTOS.inicio;
+  equipar(prog.arma);
+  const cp = chegada || pontoDeVolta();
   heroi.reiniciar(cp.x, cp.z, cp.ang);
-  if (prog.kira) { jogo.kira.libertar(); jogo.kira.colocarPerto(heroi); } else jogo.kira.prender();
+  seguro.set(cp.x, 0, cp.z);
+  portalArmado = false;
+  prepararKira();
   hud.fecharDialogo();
   vitoriaT = 0;
   quedaT = 0;
+  cam.atualizar(0.016, heroi.pos, mundo.dentro(heroi.pos), true);
+}
+
+function prepararKira() {
+  const k = jogo.kira;
+  k.grupo.visible = !noMundo2() || prog.kira;
+  if (prog.kira) { k.libertar(); k.colocarPerto(heroi); } else if (!noMundo2()) k.prender();
+  else k.ativa = false;
+}
+
+// Onde o herói volta (ao recomeçar ou cair).
+function pontoDeVolta(onde) {
+  if (!noMundo2()) return prog.etapa >= 2 && prog.etapa < 5 ? PONTOS.frenteTemplo : prog.etapa >= 5 ? CHEGADA1 : PONTOS.inicio;
+  if (prog.m2.etapa >= 2 && (!onde || onde.z < -165)) return PONTOS2.frenteTemplo;
+  if (!onde) return PONTOS2.inicio;
+  return VOLTAS2.slice().sort((a, b) => dist2d(a, onde) - dist2d(b, onde))[0];
+}
+
+// Começa do zero (Mundo 1).
+function novoJogo() {
+  prog = progNovo();
+  prepararMundo();
+}
+
+// Continua um progresso guardado (quando a página atualiza para uma versão nova).
+function continuarJogo(base) {
+  prog = Object.assign(progNovo(), JSON.parse(JSON.stringify(base)));
+  prog.m2 = Object.assign(m2Novo(), prog.m2 || {});
+  if (!Array.isArray(prog.espadas)) prog.espadas = [];
+  if (!prog.mundo) prog.mundo = 1;
+  if (noMundo2()) {
+    if (prog.m2.etapa >= 3 && prog.m2.etapa < 5) { prog.m2.etapa = 2; prog.m2.coracaoChefe = false; prog.m2.couraca = false; }
+  } else {
+    if (prog.etapa >= 3 && prog.etapa < 5) { prog.etapa = 2; prog.coracaoChefe = false; prog.asas = false; }
+    if (prog.etapa === 1) prog.mortosEstrada = 0;
+  }
+  prepararMundo();
+}
+
+// Começa direto no Mundo 2, como quem já completou o Templo 1 (com Kira e as Asas de Dragão).
+function jogarMundo2Direto() {
+  prog = progNovo();
+  Object.assign(prog, { mundo: 2, etapa: 5, asas: 'dragao', coracaoChefe: true, kira: true });
+  prepararMundo();
+}
+
+// Recomeça só o mundo onde o herói está.
+function recomecarMundo() {
+  if (noMundo2()) {
+    prog.m2 = m2Novo();
+    prog.espadas = [];
+    prog.arma = 'garra';
+    prepararMundo();
+  } else novoJogo();
+}
+
+// Viaja pelo portal (a tela escurece, troca o mundo e clareia).
+function irParaMundo(n) {
+  if (estado === 'viajando') return;
+  estado = 'viajando';
+  somFogo(false);
+  soltarTudo();
+  som('portal');
+  $('fade').classList.add('ver');
+  setTimeout(() => {
+    prog.mundo = n;
+    prepararMundo(n === 2 ? PONTOS2.inicio : CHEGADA1);
+    mostrarTela(null);
+    hud.mostrar(true);
+    estado = 'jogando';
+    $('fade').classList.remove('ver');
+    hud.aviso(n === 2 ? 'Mundo 2: Terras de Lava' : 'Mundo 1: a floresta do Templo de Madeira', 2.6);
+  }, 520);
 }
 
 function comecarJogo() {
@@ -603,7 +1133,7 @@ function comecarJogo() {
   if (!dicaMostrada) {
     hud.dica(entrada.toque
       ? 'Arraste no lado esquerdo para andar. Pular, Garra, Fogo e Esquiva ficam à direita.'
-      : 'WASD andar · Espaço pula · J garra · K fogo (segure) · L esquiva');
+      : 'WASD andar · Espaço pula · J ataca · K fogo (segure) · L esquiva · Q troca a arma');
   }
 }
 
@@ -622,47 +1152,47 @@ function retomar() {
 
 function cair() {
   estado = 'caiu';
-  prog.quedas++;
+  if (noMundo2()) prog.m2.quedas++; else prog.quedas++;
   som('caiu');
   somFogo(false);
   soltarTudo();
-  $('caiuTexto').textContent = prog.etapa === 3
-    ? 'A Cobra de Madeira venceu desta vez. Quando o chão ficar vermelho, saia de perto, use a esquiva ou pule na hora da cabeçada.'
-    : 'As sombras foram mais rápidas desta vez. Use a esquiva e o sopro de fogo!';
+  let texto;
+  if (noMundo2()) {
+    texto = prog.m2.etapa === 3
+      ? 'A Tartaruga Vulcão venceu desta vez. Pule a onda de fogo, fuja das bombas e faça ela girar contra uma coluna!'
+      : 'Os monstros foram mais rápidos desta vez. Contra as Salamandras de Lava, use a espada ou a garra: o fogo quase não machuca elas.';
+  } else {
+    texto = prog.etapa === 3
+      ? 'A Cobra de Madeira venceu desta vez. Quando o chão ficar vermelho, saia de perto, use a esquiva ou pule na hora da cabeçada.'
+      : 'As sombras foram mais rápidas desta vez. Use a esquiva e o sopro de fogo!';
+  }
+  $('caiuTexto').textContent = texto;
   mostrarTela('telaCaiu');
 }
 
 function renascer() {
-  if (prog.etapa === 3) {
-    prog.etapa = 2;
+  const onde = heroi.pos.clone();
+  if (etapaAtual() === 3) {
+    if (noMundo2()) prog.m2.etapa = 2; else prog.etapa = 2;
     for (const s of sombras) if (s.grupoId === 'chefe') removerSombra(s);
     sombras = sombras.filter((s) => s.estado !== 'morto');
     recriarChefe();
     mundo.abrirPorta();
   }
-  const cp = prog.etapa >= 2 ? PONTOS.frenteTemplo : PONTOS.inicio;
+  const cp = pontoDeVolta(onde);
   heroi.reiniciar(cp.x, cp.z, cp.ang);
+  seguro.set(cp.x, 0, cp.z);
   for (const s of sombras) s.voltarParaCasa();
   for (const b of bolas) cena.remove(b.mesh);
   bolas = [];
+  limparLava();
   if (prog.kira) jogo.kira.colocarPerto(heroi);
   cam.atualizar(0.016, heroi.pos, false, true);
   hud.fecharDialogo();
   comecarJogo();
 }
 
-function mostrarVitoria() {
-  estado = 'vitoria';
-  somFogo(false);
-  soltarTudo();
-  const s = Math.round(prog.tempo);
-  const linhas = [
-    ['Tempo', `${Math.floor(s / 60)} min ${String(s % 60).padStart(2, '0')} s`],
-    ['Corações de Dragão', `${prog.coracoes.filter(Boolean).length} de 3 escondidos + ${prog.coracaoChefe ? 1 : 0} do chefão`],
-    ['Vida máxima', `${heroi.vidaMax} corações`],
-    ['Kira', prog.kira ? 'libertada' : 'ficou presa na floresta'],
-    ['Quedas', String(prog.quedas)],
-  ];
+function preencherPlacar(linhas) {
   const dl = $('placar');
   dl.textContent = '';
   for (const [k, v] of linhas) {
@@ -672,7 +1202,60 @@ function mostrarVitoria() {
     dd.textContent = v;
     dl.append(dt, dd);
   }
+}
+
+const tempoTexto = (s) => `${Math.floor(s / 60)} min ${String(Math.round(s) % 60).padStart(2, '0')} s`;
+
+function mostrarVitoria() {
+  estado = 'vitoria';
+  somFogo(false);
+  soltarTudo();
+  const m2 = noMundo2();
+  $('vSelo').textContent = m2 ? 'Templo 2 completo' : 'Templo 1 completo';
+  $('vTitulo').textContent = m2 ? 'Couraça de Lava' : 'Asas de Dragão';
+  $('vTexto').textContent = m2
+    ? 'A Tartaruga Vulcão está livre da escuridão. Você ganhou a Couraça de Lava (agora a lava não te queima) e mais um Coração de Dragão.'
+    : 'A Cobra de Madeira está livre da escuridão. Você ganhou as Asas de Dragão e mais um Coração de Dragão. Para voar, pule e aperte Pular de novo no ar. E um portal se abriu na frente do templo: ele leva para as Terras de Lava.';
+  $('vNota').textContent = m2
+    ? 'As Asas de Fogo, que voam mais alto, esperam no Templo 3. Os templos 3, 4 e 5, o Dragão Corrompido e o Lorde Místico ainda estão esperando o time inventar.'
+    : 'Protótipo feito para o time testar. Os nomes e as falas são provisórios: quem decide é o time.';
+  $('bIrMundo2').classList.toggle('oculto', m2);
+  $('bExplorar').textContent = m2 ? 'Explorar as Terras de Lava' : 'Explorar voando';
+  $('bExplorar').classList.toggle('sec', !m2);
+  $('bDeNovo').textContent = m2 ? 'Jogar o Mundo 2 de novo' : 'Jogar de novo';
+  if (m2) {
+    preencherPlacar([
+      ['Tempo no Mundo 2', tempoTexto(prog.m2.tempo)],
+      ['Selos de Sombra', `${prog.m2.selos.filter(Boolean).length} de 3`],
+      ['Pedras de Brasa', `${prog.m2.brasas.filter(Boolean).length} de ${BRASAS_TOTAL}`],
+      ['Espadas', prog.espadas.length ? prog.espadas.map((e) => ARMAS[e].nome).join(', ') : 'nenhuma'],
+      ['Vida máxima', `${heroi.vidaMax} corações`],
+      ['Quedas', String(prog.m2.quedas)],
+    ]);
+  } else {
+    preencherPlacar([
+      ['Tempo', tempoTexto(prog.tempo)],
+      ['Corações de Dragão', `${prog.coracoes.filter(Boolean).length} de 3 escondidos + ${prog.coracaoChefe ? 1 : 0} do chefão`],
+      ['Vida máxima', `${heroi.vidaMax} corações`],
+      ['Kira', prog.kira ? 'libertada' : 'ficou presa na floresta'],
+      ['Quedas', String(prog.quedas)],
+    ]);
+  }
   mostrarTela('telaVitoria');
+}
+
+function mostrarHistoria(n) {
+  if (n === 2) {
+    $('hTitulo').textContent = 'As Terras de Lava';
+    $('hTexto1').textContent = 'A Cobra de Madeira foi libertada, e você ganhou as Asas de Dragão. Kira, da linhagem da fênix, veio junto pelo portal.';
+    $('hTexto2').textContent = 'Do outro lado, a terra ferve: rios de lava, gêiseres e um vulcão gigante. O Anti-Herói chegou aqui também, e a Tartaruga Vulcão, guardiã do Templo de Lava, foi corrompida.';
+  } else {
+    $('hTitulo').textContent = 'O sangue acordou';
+    $('hTexto1').textContent = 'Você era um humano comum, de uma vila tranquila.';
+    $('hTexto2').textContent = 'Até o dia em que o Anti-Herói chegou. As sombras dele tomaram a estrada, a Cobra de Madeira, guardiã do templo, foi corrompida e algo acordou nas suas veias: sangue de dragão.';
+  }
+  estado = 'historia';
+  mostrarTela('telaHistoria');
 }
 
 function redimensionar() {
@@ -687,7 +1270,8 @@ function redimensionar() {
 // ---------------- Início ----------------
 function iniciar(dados) {
   dados = dados || {};
-  const salvo = dados.prog && dados.prog.etapa > 0 && dados.prog.etapa < 5 ? dados.prog : null;
+  const p = dados.prog;
+  const salvo = p && (p.mundo === 2 || (p.etapa > 0 && p.etapa < 5)) ? p : null;
   $('bContinuar').classList.toggle('oculto', !salvo);
 
   iniciarEntrada(tela);
@@ -696,30 +1280,40 @@ function iniciar(dados) {
   $('bJogar').addEventListener('click', () => {
     iniciarSom();
     novoJogo();
-    estado = 'historia';
-    mostrarTela('telaHistoria');
+    mostrarHistoria(1);
+  });
+  $('bJogarMundo2').addEventListener('click', () => {
+    iniciarSom();
+    $('carregando').classList.remove('oculto');
+    // dá tempo da tela "carregando" aparecer antes de montar o Mundo 2
+    setTimeout(() => {
+      jogarMundo2Direto();
+      $('carregando').classList.add('oculto');
+      mostrarHistoria(2);
+    }, 40);
   });
   $('bContinuar').addEventListener('click', () => {
     iniciarSom();
-    novoJogo(salvo);
-    cam.atualizar(0.016, heroi.pos, false, true);
+    continuarJogo(salvo);
     comecarJogo();
   });
   $('bComecar').addEventListener('click', () => { iniciarSom(); comecarJogo(); });
   $('bPausa').addEventListener('click', () => { if (estado === 'jogando') pausar(); });
+  $('bArma').addEventListener('click', () => { iniciarSom(); trocarArma(); });
   $('bVoltar').addEventListener('click', retomar);
-  $('bReiniciar').addEventListener('click', () => { novoJogo(); comecarJogo(); });
+  $('bReiniciar').addEventListener('click', () => { recomecarMundo(); comecarJogo(); });
   $('bTentar').addEventListener('click', renascer);
-  $('bDeNovo').addEventListener('click', () => { novoJogo(); comecarJogo(); });
+  $('bDeNovo').addEventListener('click', () => { recomecarMundo(); comecarJogo(); });
   $('bExplorar').addEventListener('click', comecarJogo);
+  $('bIrMundo2').addEventListener('click', () => { mostrarTela(null); irParaMundo(2); });
   $('bSom').addEventListener('click', () => { iniciarSom(); hud.som(alternarSom()); });
-  for (const b of ['bSom', 'bPausa']) $(b).addEventListener('pointerdown', (e) => e.stopPropagation());
+  for (const b of ['bSom', 'bPausa', 'bArma']) $(b).addEventListener('pointerdown', (e) => e.stopPropagation());
 
   addEventListener('resize', redimensionar);
   document.addEventListener('visibilitychange', () => { if (document.hidden && estado === 'jogando') pausar(); });
   redimensionar();
 
-  novoJogo(null);
+  novoJogo();
   cam.orbitar(0, 1);
   renderer.render(cena, camera);
   $('carregando').classList.add('oculto');
@@ -732,7 +1326,7 @@ function iniciar(dados) {
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) {
   hot.snapshot(() => ({
-    prog: ['jogando', 'pausa', 'caiu'].includes(estado) && prog.etapa > 0 && prog.etapa < 5 ? prog : null,
+    prog: ['jogando', 'pausa', 'caiu'].includes(estado) && (prog.mundo === 2 || (prog.etapa > 0 && prog.etapa < 5)) ? prog : null,
   }));
 }
 if (hot && hot.ready) hot.ready(iniciar);
@@ -745,9 +1339,19 @@ window.__jogo = {
   get prog() { return prog; },
   get estado() { return estado; },
   get sombras() { return sombras; },
+  get mundo2() { return mundo2; },
+  get seguro() { return seguro; },
   premioPos() { return { premio: premio && premio.pos, orbe: orbe && orbe.pos }; },
-  teleporte(x, z, ang) { heroi.pos.set(x, 0, z); heroi.ant.copy(heroi.pos); if (ang !== undefined) heroi.ang = ang; },
+  teleporte(x, z, ang) { heroi.pos.set(x, 0, z); heroi.ant.copy(heroi.pos); seguro.set(x, 0, z); if (ang !== undefined) heroi.ang = ang; },
   pular(etapa) {
     if (etapa >= 2 && prog.etapa < 2) { prog.etapa = 1; prog.mortosEstrada = 7; abrirTemplo(); grupos.g1 = grupos.g2 = true; }
   },
+  irParaMundo,
+  // Mundo 2: 1 = já falou com o Ferreiro (ganha a Espada de Ferro); 2 = selos quebrados
+  pular2(etapa) {
+    if (!noMundo2()) return;
+    if (prog.m2.etapa === 0 && etapa >= 1) { prog.m2.etapa = 1; mundo2.ferreiro.placa.visible = false; ganharEspada('ferro'); }
+    if (etapa >= 2) for (const s of mundo2.selos) if (!s.quebrado) { mundo2.baixarEscudo(s); quebrarSelo(s); }
+  },
+  pegarBrasas(n) { for (const e of mundo2.pedras.slice(0, n)) if (!e.pega) pegarPedraBrasa(e); },
 };

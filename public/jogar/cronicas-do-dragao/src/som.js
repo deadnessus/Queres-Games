@@ -104,6 +104,15 @@ export function som(nome) {
     case 'asa': chiado(0.14, 900, 250, 0.14, 'lowpass', 1); break;
     case 'aterrissar': chiado(0.18, 500, 90, 0.3, 'lowpass', 1); break;
     case 'dialogo': tom(880, 880, 0.05, 'sine', 0.07); break;
+    case 'espada': chiado(0.18, 5200, 1400, 0.4, 'highpass', 1); tom(1400, 900, 0.12, 'triangle', 0.08); break;
+    case 'troca': tom(700, 1050, 0.1, 'triangle', 0.18); chiado(0.1, 4000, 2500, 0.12, 'highpass', 1); break;
+    case 'forja': [0, 0.28, 0.56].forEach((d) => { tom(1800, 1200, 0.2, 'triangle', 0.22, d); chiado(0.15, 6000, 2500, 0.25, 'highpass', 1, d); }); break;
+    case 'lava': chiado(0.4, 1800, 300, 0.3, 'bandpass', 0.8); tom(160, 60, 0.3, 'sine', 0.25); break;
+    case 'queimou': chiado(0.5, 3000, 600, 0.35, 'highpass', 1); tom(300, 120, 0.3, 'square', 0.1); break;
+    case 'vulcao': tom(60, 35, 1.2, 'sawtooth', 0.14); chiado(1.1, 300, 90, 0.4, 'lowpass', 1); break;
+    case 'salamandra': chiado(0.5, 2400, 300, 0.35, 'bandpass', 1.2); tom(220, 70, 0.35, 'sawtooth', 0.08); break;
+    case 'selo': chiado(0.6, 3000, 400, 0.4, 'highpass', 1); [784, 587, 392].forEach((f, i) => tom(f, f * 0.9, 0.25, 'square', 0.08, i * 0.08)); break;
+    case 'portal': chiado(0.9, 200, 2400, 0.3, 'bandpass', 2); [392, 523, 784].forEach((f, i) => tom(f, f * 1.5, 0.4, 'sine', 0.16, i * 0.1)); break;
     case 'amizade': [392, 523, 659, 784].forEach((f, i) => tom(f, f, 0.3, 'sine', 0.22, i * 0.12)); break;
     default: break;
   }
