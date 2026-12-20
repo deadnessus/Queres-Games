@@ -9,6 +9,7 @@ Esta pasta é a **versão oficial** das skills, do verificador e do jogo-modelo 
 | `skills/telemetria-queres-games/` | nomes de botões e `QG.evento` / `qg-eventos.json` |
 | `skills/privacidade-infantil/` | LGPD, conta de apelido, sem chat, tudo dentro do jogo |
 | `skills/melhorias-por-issues/` | como ler os números do painel e escrever issues |
+| `skills/movimentos-humanos/` | qualquer movimento de gente para personagem 3D em three.js: baixar de sites grátis (Mesh2Motion, UAL), adaptar ao esqueleto (UAL ou Mixamo), editar e criar (cortar, espelhar, juntar, emendar, poses-chave), fotos para conferir e receitas para ligar no jogo |
 | `skills/aprovar-texturas/` | `fotos-texturas.mjs`: fotos e lista de **todas as texturas** que o jogo manda para a placa de vídeo (qualquer jogo WebGL), para o agente aprovador |
 | `agents/aprovador-texturas.md` | agente que aprova as texturas novas ou mudadas: no máximo 2 rodadas por mudança, termina sempre em APROVADO ou APROVADO COM RECOMENDAÇÕES (como o revisor 3D); vai para `.claude/agents/` |
 | `CLAUDE.md` | texto padrão do `CLAUDE.md` dos jogos (`{{SLUG}}` e `{{NOTA}}` são preenchidos) |
