@@ -61,7 +61,7 @@ const FALAS = {
     ['Velho Ferreiro', 'Cuidado com as Salamandras de Lava: elas cospem lava de longe, e o fogo quase não machuca elas.'],
     ['Velho Ferreiro', 'Por isso eu forjei uma coisa para você. Tome: uma Espada de Ferro!'],
     ['Velho Ferreiro', 'E não pise na lava! Use as pontes... ou as suas asas.'],
-    ['Velho Ferreiro', 'Ah: se achar Pedras de Brasa por aí, traga para mim. Elas brilham laranja e têm um feixe de luz em cima. São 8 espalhadas por aí. Com 3, eu forjo uma Espada de Brasa. Com 5, uma Espada de Obsidiana!'],
+    ['Velho Ferreiro', 'Ah: se achar Pedras de Brasa por aí, traga para mim. Elas brilham laranja e têm um feixe de luz em cima. São 8 espalhadas por aí. Com 3 delas, eu forjo uma Espada de Brasa. Com as outras 5, uma Espada de Obsidiana!'],
   ],
   forjaBrasa: [
     ['Velho Ferreiro', 'Três Pedras de Brasa! Espere um pouco...'],
@@ -69,7 +69,7 @@ const FALAS = {
     ['Velho Ferreiro', 'Pronto: a Espada de Brasa! Ela queima tudo... menos as salamandras, que são feitas de lava. Contra elas, use a de ferro.'],
   ],
   forjaObsidiana: [
-    ['Velho Ferreiro', 'Cinco Pedras de Brasa! Com elas eu consigo derreter a obsidiana do vulcão...'],
+    ['Velho Ferreiro', 'Mais cinco Pedras de Brasa! Com elas eu consigo derreter a obsidiana do vulcão...'],
     ['Velho Ferreiro', '(TÃ! TÃ! TÃ!)'],
     ['Velho Ferreiro', 'A Espada de Obsidiana! É pesada e mais lenta, mas bate muito forte e alcança mais longe.'],
   ],
@@ -453,12 +453,18 @@ function ganharEspada(nome) {
 
 // Qual espada o Ferreiro pode forjar agora (pelas Pedras de Brasa)?
 const BRASAS_TOTAL = PONTOS2.pedras.length;  // 8 no Mundo 2
-const BRASAS_ESPADA = 3;                      // com 3, a Espada de Brasa
-const BRASAS_OBSIDIANA = 5;                   // com 5, a Espada de Obsidiana
+// O ferreiro gasta as pedras: 3 para a Espada de Brasa e depois mais 5 para a de Obsidiana (3 + 5 = 8).
+const CUSTO = { brasa: 3, obsidiana: 5 };
+// Pedras de Brasa que o herói tem e ainda não foram usadas na forja.
+function brasasGuardadas() {
+  let n = prog.m2.brasas.filter(Boolean).length;
+  for (const e of ['brasa', 'obsidiana']) if (prog.espadas.includes(e)) n -= CUSTO[e];
+  return Math.max(0, n);
+}
 function espadaPronta() {
-  const n = prog.m2.brasas.filter(Boolean).length;
-  if (n >= BRASAS_ESPADA && !prog.espadas.includes('brasa')) return 'brasa';
-  if (n >= BRASAS_OBSIDIANA && !prog.espadas.includes('obsidiana')) return 'obsidiana';
+  const n = brasasGuardadas();
+  if (!prog.espadas.includes('brasa')) return n >= CUSTO.brasa ? 'brasa' : null;
+  if (!prog.espadas.includes('obsidiana')) return n >= CUSTO.obsidiana ? 'obsidiana' : null;
   return null;
 }
 
@@ -857,8 +863,11 @@ function objetivoMundo2() {
   if (pronta) {
     brasa += ' · leve ao Ferreiro: espada nova!';
     if (m2.etapa !== 3 && m2.etapa !== 4) pos = mundo2.ferreiro.pos;
-  } else if (n < BRASAS_ESPADA) brasa += ` · com ${BRASAS_ESPADA}, o Ferreiro forja uma espada`;
-  else if (n < BRASAS_OBSIDIANA) brasa += ` · com ${BRASAS_OBSIDIANA}, a Espada de Obsidiana`;
+  } else if (!prog.espadas.includes('brasa')) brasa += ` · com ${CUSTO.brasa}, o Ferreiro forja uma espada`;
+  else if (!prog.espadas.includes('obsidiana')) {
+    const f = CUSTO.obsidiana - brasasGuardadas();
+    brasa += ` · ${f === 1 ? 'falta 1' : `faltam ${f}`} para a Espada de Obsidiana`;
+  }
   const sec = [brasa];
   if (m2.etapa >= 1 && m2.etapa <= 2) sec.push('A lava queima: use as pontes ou voe');
   if (m2.etapa === 5) sec.push('O portal do acampamento leva de volta ao Mundo 1');
