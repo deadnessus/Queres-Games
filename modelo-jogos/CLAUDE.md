@@ -8,6 +8,7 @@ Use-as: elas têm o passo a passo e um verificador automático.
 - **`telemetria-queres-games`**: botões com nomes claros e `QG.evento`.
 - **`privacidade-infantil`**: o que nunca coletar (LGPD, crianças), conta de apelido, online sem chat.
 - **`melhorias-por-issues`**: como transformar os números do painel em issues.
+- **`movimentos-humanos`**: qualquer movimento de gente para um personagem 3D (pesquisar em sites de animações grátis, adaptar, editar ou criar, conferir em fotos e ligar no jogo).
 - **`aprovar-texturas`**: fotos e lista de todas as texturas do jogo, para o agente `aprovador-texturas` conferir.
 
 ## Regras que nunca mudam
