@@ -10,7 +10,7 @@ O time de **Crônicas do Dragão: As Sombras dos Templos** terminou o segundo mu
 
 - **Um mundo de lava bem maior que o primeiro.** Tem rios e lagos de lava, pontes, gêiseres que soltam fogo e um vulcão gigante no fundo. Pisar na lava queima um coração e te leva de volta para o último chão seguro. Uma das pontes está quebrada: só dá para atravessar voando.
 - **Monstro novo: a Salamandra de Lava.** Ela cospe lava de longe (o chão marca onde vai cair) e bate com o rabo. O fogo quase não machuca ela.
-- **Espadas!** O Velho Ferreiro, no acampamento, te dá uma Espada de Ferro. Com a espada, o ataque de garra vira espadada. Espalhadas pelo mundo existem 8 Pedras de Brasa: com 3, o ferreiro forja a Espada de Brasa; com 5, a Espada de Obsidiana. Dá para trocar de arma a qualquer hora.
+- **Espadas!** O Velho Ferreiro, no acampamento, te dá uma Espada de Ferro. Com a espada, o ataque de garra vira espadada. Espalhadas pelo mundo existem 8 Pedras de Brasa, e o ferreiro usa todas: 3 viram a Espada de Brasa e as outras 5 viram a Espada de Obsidiana. Dá para trocar de arma a qualquer hora.
 - **Três Selos de Sombra** trancam o templo. Cada um tem um escudo que só cai quando você vence os guardas.
 - **A Tartaruga Vulcão**, chefona do Templo de Lava. Ela bate no chão e solta uma onda de fogo (pule por cima!), cospe bombas de lava e gira como um pião. Se ela girar e bater numa coluna, vira de barriga para cima.
 - **Prêmio do Templo 2:** a Couraça de Lava, que deixa andar na lava sem se queimar, e mais um Coração de Dragão.
