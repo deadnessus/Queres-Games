@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Crônicas do Dragão: As Sombras dos Templos</title>
-<meta name="claude:search" content="Protótipo de jogo de aventura em 3D no navegador. O jogador controla um herói com sangue de dragão, usa garras, sopro de fogo e esquiva para enfrentar sombras, libertar uma aliada, achar Corações de Dragão escondidos, vencer a Cobra de Madeira, chefona de um templo de madeira, e ganhar asas para voar. Visual low poly ao entardecer, com controles de toque no celular e teclado no computador.">
+<meta name="claude:search" content="Protótipo de jogo de aventura em 3D no navegador, com dois mundos. O jogador controla um herói com sangue de dragão, usa garras, espadas, sopro de fogo e esquiva. No Mundo 1 enfrenta sombras numa floresta, liberta uma aliada e vence a Cobra de Madeira para ganhar asas. No Mundo 2, as Terras de Lava, quebra Selos de Sombra, foge de rios de lava e gêiseres, luta contra Salamandras de Lava, junta Pedras de Brasa para um ferreiro forjar espadas e vence a Tartaruga Vulcão. Visual low poly, com controles de toque no celular e teclado no computador.">
 <link rel="stylesheet" href="fonts/fontes.css">
 <style>
 :root{color-scheme:dark;--fundo:#120d0a;--painel:#1d1612;--osso:#f7ecd8;--suave:#d8c9b0;--brasa:#ff6a2b;--ouro:#ffc94a;--linha:#ffffff22}
@@ -43,6 +43,9 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--ouro);outline-o
 #dica.ver{opacity:1}
 #flash{position:fixed;inset:0;pointer-events:none;background:radial-gradient(circle,#ff000000 40%,#ff1a1a88);opacity:0;transition:opacity .35s}
 #flash.ver{opacity:1;transition:none}
+#fade{position:fixed;inset:0;pointer-events:none;background:#000;opacity:0;transition:opacity .45s;z-index:40}
+#fade.ver{opacity:1}
+#chefeNome{display:block}
 
 #joy,#botoes{display:none}
 .toque #joy{display:block;position:fixed;left:0;bottom:0;width:45%;height:55%;pointer-events:none}
@@ -109,11 +112,12 @@ fieldset input{width:20px;height:20px;accent-color:var(--brasa)}
       <div id="missao" aria-live="polite"></div>
     </div>
     <div id="acoesTopo">
+      <button id="bArma" class="bTopo oculto" type="button" aria-label="Trocar arma">Garra</button>
       <button id="bSom" class="bTopo" type="button">Som</button>
       <button id="bPausa" class="bTopo" type="button" aria-label="Pausar">II</button>
     </div>
   </div>
-  <div id="chefe" class="oculto"><span>Cobra de Madeira</span><div id="chefeVida"><i id="chefeBarra"></i></div></div>
+  <div id="chefe" class="oculto"><span id="chefeNome">Cobra de Madeira</span><div id="chefeVida"><i id="chefeBarra"></i></div></div>
   <div id="aviso" aria-live="polite"></div>
   <div id="dica"></div>
   <div id="joy"><div id="joyBase"><div id="joyPino"></div></div></div>
@@ -128,16 +132,17 @@ fieldset input{width:20px;height:20px;accent-color:var(--brasa)}
 
 <section id="telaTitulo" class="tela titulo oculto">
   <div class="painel">
-    <p class="selo">Templo 1 · protótipo</p>
+    <p class="selo">Templos 1 e 2 · protótipo</p>
     <h1>Crônicas do Dragão<span class="subtitulo">As Sombras dos Templos</span></h1>
     <p class="sub">Um humano com sangue de dragão contra as sombras do Anti-Herói.</p>
     <div class="botoesTela">
       <button id="bJogar" class="bGrande" type="button">Jogar</button>
       <button id="bContinuar" class="bGrande sec oculto" type="button">Continuar</button>
+      <button id="bJogarMundo2" class="bGrande sec" type="button">Mundo 2: Terras de Lava</button>
     </div>
     <div class="controles">
-      <p><b>Celular:</b> arraste no lado esquerdo para andar e use os botões da direita. Depois de ganhar as asas do templo, toque duas vezes em Pular para voar.</p>
-      <p><b>Computador:</b> WASD ou setas para andar, Espaço pula (com as asas, duas vezes voa), J garra, K fogo (segure), L esquiva.</p>
+      <p><b>Celular:</b> arraste no lado esquerdo para andar e use os botões da direita. Depois de ganhar as asas do templo, toque duas vezes em Pular para voar. Com uma espada, o botão lá em cima troca a arma.</p>
+      <p><b>Computador:</b> WASD ou setas para andar, Espaço pula (com as asas, duas vezes voa), J ataca (garra ou espada), K fogo (segure), L esquiva, Q troca a arma.</p>
     </div>
     <p class="nota">O herói e a aliada ainda são provisórios: o time decide os de verdade.</p>
   </div>
@@ -145,9 +150,9 @@ fieldset input{width:20px;height:20px;accent-color:var(--brasa)}
 
 <section id="telaHistoria" class="tela oculto">
   <div class="painel">
-    <h2>O sangue acordou</h2>
-    <p>Você era um humano comum, de uma vila tranquila.</p>
-    <p>Até o dia em que o Anti-Herói chegou. As sombras dele tomaram a estrada, a Cobra de Madeira, guardiã do templo, foi corrompida e algo acordou nas suas veias: sangue de dragão.</p>
+    <h2 id="hTitulo">O sangue acordou</h2>
+    <p id="hTexto1">Você era um humano comum, de uma vila tranquila.</p>
+    <p id="hTexto2">Até o dia em que o Anti-Herói chegou. As sombras dele tomaram a estrada, a Cobra de Madeira, guardiã do templo, foi corrompida e algo acordou nas suas veias: sangue de dragão.</p>
     <div class="botoesTela"><button id="bComecar" class="bGrande" type="button">Começar</button></div>
   </div>
 </section>
@@ -157,11 +162,11 @@ fieldset input{width:20px;height:20px;accent-color:var(--brasa)}
     <h2>Pausado</h2>
     <div class="botoesTela">
       <button id="bVoltar" class="bGrande" type="button">Continuar</button>
-      <button id="bReiniciar" class="bGrande sec" type="button">Recomeçar do início</button>
+      <button id="bReiniciar" class="bGrande sec" type="button">Recomeçar este mundo</button>
     </div>
     <div class="controles">
-      <p><b>Celular:</b> arraste no lado esquerdo para andar e use os botões da direita. Depois de ganhar as asas do templo, toque duas vezes em Pular para voar.</p>
-      <p><b>Computador:</b> WASD ou setas para andar, Espaço pula (com as asas, duas vezes voa), J garra, K fogo (segure), L esquiva.</p>
+      <p><b>Celular:</b> arraste no lado esquerdo para andar e use os botões da direita. Depois de ganhar as asas do templo, toque duas vezes em Pular para voar. Com uma espada, o botão lá em cima troca a arma.</p>
+      <p><b>Computador:</b> WASD ou setas para andar, Espaço pula (com as asas, duas vezes voa), J ataca (garra ou espada), K fogo (segure), L esquiva, Q troca a arma.</p>
     </div>
   </div>
 </section>
@@ -176,15 +181,16 @@ fieldset input{width:20px;height:20px;accent-color:var(--brasa)}
 
 <section id="telaVitoria" class="tela oculto">
   <div class="painel">
-    <p class="selo">Templo 1 completo</p>
-    <h2>Asas de Dragão</h2>
-    <p>A Cobra de Madeira está livre da escuridão. Você ganhou as Asas de Dragão e mais um Coração de Dragão. Para voar, pule e aperte Pular de novo no ar. As Asas de Fogo, que voam mais alto, esperam no Templo 3.</p>
+    <p id="vSelo" class="selo">Templo 1 completo</p>
+    <h2 id="vTitulo">Asas de Dragão</h2>
+    <p id="vTexto">A Cobra de Madeira está livre da escuridão. Você ganhou as Asas de Dragão e mais um Coração de Dragão. Para voar, pule e aperte Pular de novo no ar. As Asas de Fogo, que voam mais alto, esperam no Templo 3.</p>
     <dl id="placar"></dl>
-    <p class="nota">Fim do protótipo. Os outros 4 templos, o Dragão Corrompido e o Lorde Místico estão esperando o time inventar.</p>
-    <div class="botoesTela"><button id="bExplorar" class="bGrande" type="button">Explorar voando</button><button id="bDeNovo" class="bGrande sec" type="button">Jogar de novo</button></div>
+    <p id="vNota" class="nota">Fim do protótipo. Os outros 4 templos, o Dragão Corrompido e o Lorde Místico estão esperando o time inventar.</p>
+    <div class="botoesTela"><button id="bIrMundo2" class="bGrande" type="button">Ir para o Mundo 2</button><button id="bExplorar" class="bGrande sec" type="button">Explorar voando</button><button id="bDeNovo" class="bGrande sec" type="button">Jogar de novo</button></div>
   </div>
 </section>
 
+<div id="fade"></div>
 <div id="carregando">Acendendo o mundo…</div>
 <noscript><p style="padding:20px">Este jogo precisa de JavaScript ligado.</p></noscript>
 <script type="module" src="src/main.js"></script>

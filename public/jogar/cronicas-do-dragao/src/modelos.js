@@ -130,6 +130,30 @@ export function heroiModelo() {
   }
   p.asas = asas;
   p.matAsa = matAsa;
+
+  // Espada (escondida até o Ferreiro forjar a primeira). As cores mudam com a espada equipada.
+  const espada = new THREE.Group();
+  espada.position.set(0, -0.52, 0.04);
+  espada.rotation.x = -1.3;
+  espada.visible = false;
+  p.bracoD.add(espada);
+  const matLamina = mat('#cfd6de', { emissivo: '#000000', intensidade: 0, rugosidade: 0.35, unico: true });
+  const matGuarda = mat('#8a8f96', { unico: true });
+  espada.add(caixa(0.07, 0.26, 0.07, mat('#4a3020'), 0, -0.06, 0));
+  espada.add(caixa(0.34, 0.06, 0.1, matGuarda, 0, -0.21, 0));
+  espada.add(caixa(0.11, 1.05, 0.04, matLamina, 0, -0.76, 0));
+  const ponta = malha(new THREE.ConeGeometry(0.075, 0.22, 4), matLamina, 0, -1.38, 0);
+  ponta.rotation.x = Math.PI;
+  ponta.rotation.y = Math.PI / 4;
+  ponta.scale.z = 0.4;
+  espada.add(ponta);
+  const pontaGuia = new THREE.Object3D();
+  pontaGuia.position.set(0, -1.2, 0);
+  espada.add(pontaGuia);
+  p.espada = espada;
+  p.matLamina = matLamina;
+  p.matGuarda = matGuarda;
+  p.pontaEspada = pontaGuia;
   return h;
 }
 
@@ -372,5 +396,286 @@ export function feixeModelo(cor, raio = 0.5, altura = 30, opacidade = 0.22) {
   g.add(f);
   g.userData.material = m;
   g.userData.opacidade = opacidade;
+  return g;
+}
+
+// =====================================================================
+// ---------- Mundo 2: Terras de Lava ----------
+// =====================================================================
+
+// Velho Ferreiro do acampamento (quem explica o Mundo 2).
+export function ferreiroModelo() {
+  const h = humanoide({
+    pele: '#b9784f', roupa: '#5a4a3e', roupa2: '#4a3c32', calca: '#3a2e26',
+    bota: '#2a1d14', cabelo: '#d8d0c4', cinto: '#8a5a2a',
+  });
+  const { p } = h;
+  // avental de couro
+  p.corpo.add(caixa(0.5, 0.75, 0.06, mat('#7a4a26'), 0, 0.12, 0.18));
+  const barba = malha(new THREE.ConeGeometry(0.2, 0.36, 6), mat('#e3ddd2'), 0, 0.03, 0.17);
+  barba.rotation.x = Math.PI;
+  p.cabeca.add(barba);
+  // martelo na mão direita
+  const martelo = new THREE.Group();
+  martelo.add(caixa(0.06, 0.7, 0.06, mat('#6b4a2f'), 0, -0.1, 0));
+  martelo.add(caixa(0.3, 0.18, 0.18, mat('#3b3a3f'), 0, 0.25, 0));
+  martelo.position.set(0, -0.55, 0.1);
+  p.bracoD.add(martelo);
+  p.bracoD.rotation.x = -0.3;
+  return h;
+}
+
+// Salamandra de Lava (o monstro novo do Mundo 2). Frente = +z.
+// O corpo é de pedra escura com rachaduras de lava; os olhos e a boca brilham.
+export function salamandraModelo() {
+  const grupo = new THREE.Group();
+  const corpo = new THREE.Group();
+  corpo.position.y = 0.45;
+  grupo.add(corpo);
+  const matCorpo = new THREE.MeshStandardMaterial({
+    color: '#3a1d16', emissive: '#ff3a00', emissiveIntensity: 0, flatShading: true, roughness: 0.7,
+  });
+  const matBrilho = new THREE.MeshStandardMaterial({ color: '#ffb347', emissive: '#ff5a00', emissiveIntensity: 1.6, flatShading: true });
+  const matOlho = new THREE.MeshStandardMaterial({ color: '#fff1a0', emissive: '#ffd000', emissiveIntensity: 2.2 });
+  const geoBola = new THREE.IcosahedronGeometry(0.5, 0);
+  const tronco = malha(geoBola, matCorpo, 0, 0, 0);
+  tronco.scale.set(0.95, 0.62, 1.5);
+  corpo.add(tronco);
+  // rachaduras de lava nas costas
+  for (let i = 0; i < 4; i++) {
+    const r = caixa(0.42 - i * 0.06, 0.05, 0.1, matBrilho, 0, 0.3, 0.45 - i * 0.32);
+    r.rotation.y = i % 2 ? 0.4 : -0.4;
+    corpo.add(r);
+  }
+  // cabeça com boca que abre
+  const cabeca = new THREE.Group();
+  cabeca.position.set(0, 0.08, 0.72);
+  corpo.add(cabeca);
+  const cab = malha(geoBola, matCorpo, 0, 0.05, 0.25);
+  cab.scale.set(0.8, 0.5, 0.95);
+  cabeca.add(cab);
+  for (const lado of [-1, 1]) cabeca.add(caixa(0.12, 0.1, 0.06, matOlho, 0.2 * lado, 0.2, 0.5));
+  const boca = new THREE.Group();
+  boca.position.set(0, -0.06, 0.15);
+  cabeca.add(boca);
+  const mand = caixa(0.5, 0.1, 0.55, matCorpo, 0, -0.04, 0.22);
+  boca.add(mand);
+  cabeca.add(caixa(0.36, 0.05, 0.3, matBrilho, 0, -0.06, 0.4));   // brilho dentro da boca
+  // patas
+  const pernas = [];
+  for (const [x, z] of [[-0.48, 0.42], [0.48, 0.42], [-0.48, -0.42], [0.48, -0.42]]) {
+    const piv = new THREE.Group();
+    piv.position.set(x, -0.05, z);
+    corpo.add(piv);
+    const pe = caixa(0.18, 0.42, 0.2, matCorpo, x > 0 ? 0.12 : -0.12, -0.2, 0);
+    pe.rotation.z = x > 0 ? 0.5 : -0.5;
+    piv.add(pe);
+    pernas.push(piv);
+  }
+  // cauda em dois pedaços (para balançar)
+  const cauda1 = new THREE.Group();
+  cauda1.position.set(0, 0, -0.7);
+  corpo.add(cauda1);
+  const c1 = malha(new THREE.ConeGeometry(0.28, 0.9, 6), matCorpo, 0, 0, -0.42);
+  c1.rotation.x = -Math.PI / 2;
+  cauda1.add(c1);
+  const cauda2 = new THREE.Group();
+  cauda2.position.set(0, 0, -0.82);
+  cauda1.add(cauda2);
+  const c2 = malha(new THREE.ConeGeometry(0.16, 0.8, 6), matBrilho, 0, 0, -0.36);
+  c2.rotation.x = -Math.PI / 2;
+  cauda2.add(c2);
+  return { grupo, corpo, cabeca, boca, pernas, cauda1, cauda2, matCorpo, matBrilho, matOlho };
+}
+
+// Tartaruga Vulcão (chefona provisória do Templo 2). Frente = +z.
+// "corpo" gira inteiro quando ela fica de barriga para cima. Para mudar o tamanho, mude ESC.
+export function tartarugaModelo() {
+  const ESC = 1;
+  const grupo = new THREE.Group();
+  const corpo = new THREE.Group();
+  corpo.position.y = 1.7;
+  grupo.add(corpo);
+  const casco = mat('#3b2b26', { unico: true });
+  const casco2 = mat('#57413a', { unico: true });
+  const pele = mat('#5f4a34', { unico: true });
+  const brilho = mat('#ffb347', { emissivo: '#ff5a00', intensidade: 1.4, unico: true });
+  const cratera = mat('#ffd27a', { emissivo: '#ff4a00', intensidade: 1.2, unico: true });
+  const olho = mat('#fff1a0', { emissivo: '#ff9a00', intensidade: 0.4, unico: true });
+  const barriga = mat('#c9a66b', { unico: true });
+  const off = -1.7; // as peças são montadas a partir do chão e descem pelo pivô do corpo
+
+  // casco: cúpula + borda + placas
+  const domo = malha(new THREE.SphereGeometry(3.1, 9, 5, 0, Math.PI * 2, 0, Math.PI / 2), casco, 0, 1.05 + off, 0);
+  domo.scale.set(1, 0.72, 1.08);
+  corpo.add(domo);
+  const borda = malha(new THREE.CylinderGeometry(3.3, 3.15, 0.5, 9), casco2, 0, 1.05 + off, 0);
+  borda.scale.z = 1.08;
+  corpo.add(borda);
+  const geoPlaca = new THREE.CylinderGeometry(0.75, 0.85, 0.22, 6);
+  for (let i = 0; i < 7; i++) {
+    const a = (i / 7) * Math.PI * 2;
+    const pl = malha(geoPlaca, casco2, Math.sin(a) * 1.9, 2.55 + off, Math.cos(a) * 2.05);
+    pl.rotation.set(Math.cos(a) * 0.55, 0, -Math.sin(a) * 0.55);
+    corpo.add(pl);
+    // rachadura de lava entre as placas
+    const r = caixa(0.12, 0.08, 1.3, brilho, Math.sin(a + 0.45) * 2.3, 2.25 + off, Math.cos(a + 0.45) * 2.45);
+    r.rotation.set(Math.cos(a + 0.45) * 0.6, a + 0.45, -Math.sin(a + 0.45) * 0.6);
+    r.castShadow = false;
+    corpo.add(r);
+  }
+  // vulcão em cima do casco, com a cratera brilhando
+  const vulcao = new THREE.Group();
+  vulcao.position.set(0, 3.0 + off, -0.2);
+  corpo.add(vulcao);
+  vulcao.add(malha(new THREE.CylinderGeometry(0.55, 1.35, 1.5, 7), casco2, 0, 0.75, 0));
+  const cr = malha(new THREE.CylinderGeometry(0.5, 0.5, 0.12, 7), cratera, 0, 1.47, 0);
+  cr.castShadow = false;
+  vulcao.add(cr);
+  for (let i = 0; i < 3; i++) {
+    const a = (i / 3) * Math.PI * 2 + 0.4;
+    const esc = caixa(0.14, 1.2, 0.12, brilho, Math.sin(a) * 0.85, 0.65, Math.cos(a) * 0.85);
+    esc.rotation.set(Math.cos(a) * 0.42, 0, -Math.sin(a) * 0.42);
+    esc.castShadow = false;
+    vulcao.add(esc);
+  }
+  // barriga (aparece quando ela vira)
+  const bar = malha(new THREE.CylinderGeometry(2.85, 2.85, 0.25, 9), barriga, 0, 0.82 + off, 0);
+  bar.scale.z = 1.08;
+  corpo.add(bar);
+  for (const [x, z, w, d] of [[0, 0, 0.14, 5.2], [0, 0, 4.6, 0.14], [0, 1.4, 3.6, 0.14], [0, -1.4, 3.6, 0.14]]) {
+    corpo.add(caixa(w, 0.05, d, casco2, x, 0.68 + off, z));
+  }
+  // cabeça com bico e boca que abre
+  const cabeca = new THREE.Group();
+  cabeca.position.set(0, 1.25 + off, 3.1);
+  corpo.add(cabeca);
+  const pescoco = caixa(1.0, 0.85, 1.2, pele, 0, 0, 0.3);
+  cabeca.add(pescoco);
+  const cab = caixa(1.25, 0.95, 1.2, pele, 0, 0.25, 1.05);
+  cabeca.add(cab);
+  const bico = malha(new THREE.ConeGeometry(0.45, 0.7, 4), casco, 0, 0.15, 1.85);
+  bico.rotation.x = Math.PI / 2;
+  bico.rotation.y = Math.PI / 4;
+  cabeca.add(bico);
+  for (const lado of [-1, 1]) cabeca.add(caixa(0.2, 0.18, 0.1, olho, 0.42 * lado, 0.5, 1.62));
+  const mandibula = new THREE.Group();
+  mandibula.position.set(0, -0.12, 0.6);
+  cabeca.add(mandibula);
+  mandibula.add(caixa(1.05, 0.25, 1.15, pele, 0, -0.12, 0.55));
+  mandibula.add(caixa(0.8, 0.06, 0.8, brilho, 0, 0.02, 0.55));
+  // manchas de lava na pele
+  cabeca.add(caixa(0.3, 0.06, 0.3, brilho, 0.3, 0.74, 0.9));
+  cabeca.add(caixa(0.22, 0.06, 0.22, brilho, -0.32, 0.74, 1.2));
+  // patas grossas (giram no "ombro")
+  const pernas = [];
+  const geoPerna = new THREE.CylinderGeometry(0.55, 0.65, 1.3, 7);
+  for (const [x, z] of [[-2.2, 1.7], [2.2, 1.7], [-2.2, -1.7], [2.2, -1.7]]) {
+    const piv = new THREE.Group();
+    piv.position.set(x, 1.0 + off, z);
+    corpo.add(piv);
+    piv.add(malha(geoPerna, pele, 0, -0.55, 0));
+    for (let i = -1; i <= 1; i++) {
+      const u = malha(new THREE.ConeGeometry(0.12, 0.35, 4), casco, i * 0.28, -1.15, 0.55);
+      u.rotation.x = Math.PI / 2;
+      piv.add(u);
+    }
+    pernas.push(piv);
+  }
+  // rabo
+  const rabo = malha(new THREE.ConeGeometry(0.4, 1.3, 6), pele, 0, 0.75 + off, -3.6);
+  rabo.rotation.x = -Math.PI / 2 - 0.3;
+  corpo.add(rabo);
+  grupo.scale.setScalar(ESC);
+  return { grupo, corpo, cabeca, mandibula, pernas, vulcao, mats: { casco, casco2, pele, brilho, cratera, olho, barriga } };
+}
+
+// Selo de Sombra: uma pedra alta com um cristal roxo. Fica protegida por um escudo
+// enquanto os guardas estão vivos.
+export function seloModelo() {
+  const grupo = new THREE.Group();
+  const pedra = mat('#2e2630');
+  const matCristal = mat('#7b2cbf', { emissivo: '#7b2cff', intensidade: 1.1, rugosidade: 0.4, unico: true });
+  grupo.add(caixa(2.8, 0.6, 2.8, mat('#3a302c'), 0, 0.3, 0));
+  const obelisco = malha(new THREE.CylinderGeometry(0.45, 0.85, 3.6, 4), pedra, 0, 2.4, 0);
+  obelisco.rotation.y = Math.PI / 4;
+  grupo.add(obelisco);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2;
+    const runa = caixa(0.18, 0.5, 0.06, matCristal, Math.sin(a) * 0.62, 2.0, Math.cos(a) * 0.62);
+    runa.rotation.y = a;
+    runa.castShadow = false;
+    grupo.add(runa);
+  }
+  const cristal = malha(new THREE.OctahedronGeometry(0.85, 0), matCristal, 0, 5.0, 0);
+  cristal.scale.set(0.8, 1.4, 0.8);
+  grupo.add(cristal);
+  const matEscudo = new THREE.MeshBasicMaterial({
+    color: '#b06bff', transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending,
+    depthWrite: false, side: THREE.DoubleSide,
+  });
+  const escudo = new THREE.Mesh(new THREE.IcosahedronGeometry(2.9, 1), matEscudo);
+  escudo.position.y = 2.6;
+  escudo.scale.set(1, 1.25, 1);
+  grupo.add(escudo);
+  return { grupo, cristal, escudo, matCristal, matEscudo, obelisco };
+}
+
+// Portal entre os mundos: um anel de pedra com um redemoinho de luz.
+export function portalModelo(cor = '#ff9a3c') {
+  const grupo = new THREE.Group();
+  const pedra = mat('#4a4048');
+  const anel = malha(new THREE.TorusGeometry(2.3, 0.38, 6, 16), pedra, 0, 2.7, 0);
+  grupo.add(anel);
+  grupo.add(caixa(1.2, 0.8, 1.2, pedra, -2.2, 0.4, 0));
+  grupo.add(caixa(1.2, 0.8, 1.2, pedra, 2.2, 0.4, 0));
+  grupo.add(caixa(5.6, 0.3, 2.2, mat('#3a3238'), 0, 0.15, 0));
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const r = caixa(0.2, 0.2, 0.5, mat('#ffd27a', { emissivo: cor, intensidade: 1.6 }), Math.cos(a) * 2.3, 2.7 + Math.sin(a) * 2.3, 0);
+    r.castShadow = false;
+    grupo.add(r);
+  }
+  const matDisco = new THREE.MeshBasicMaterial({
+    color: cor, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending,
+    depthWrite: false, side: THREE.DoubleSide,
+  });
+  const disco = new THREE.Mesh(new THREE.CircleGeometry(2.05, 7), matDisco);
+  disco.position.y = 2.7;
+  grupo.add(disco);
+  const disco2 = new THREE.Mesh(new THREE.CircleGeometry(1.3, 5), matDisco);
+  disco2.position.set(0, 2.7, 0.02);
+  grupo.add(disco2);
+  return { grupo, disco, disco2, matDisco };
+}
+
+// Pedra de Brasa (missão secundária do Mundo 2): cristais laranja que brilham.
+export function pedraBrasaModelo() {
+  const g = new THREE.Group();
+  const m = mat('#ffb347', { emissivo: '#ff5a00', intensidade: 1.5, rugosidade: 0.4 });
+  const geo = new THREE.OctahedronGeometry(0.32, 0);
+  for (const [x, y, z, s] of [[0, 0.1, 0, 1.3], [0.3, -0.1, 0.1, 0.8], [-0.25, -0.12, -0.12, 0.9]]) {
+    const c = malha(geo, m, x, y, z);
+    c.scale.set(s * 0.75, s * 1.4, s * 0.75);
+    g.add(c);
+  }
+  return g;
+}
+
+// Prêmio do Templo 2: a Couraça de Lava (escamas de pedra quente em volta de uma esfera).
+export function couracaModelo() {
+  const g = new THREE.Group();
+  g.add(malha(new THREE.IcosahedronGeometry(0.45, 1), mat('#ffd27a', { emissivo: '#ff5a00', intensidade: 2.2, rugosidade: 0.3 })));
+  const placa = mat('#5a3a2e', { emissivo: '#ff3a00', intensidade: 0.35 });
+  const geo = new THREE.CylinderGeometry(0.32, 0.32, 0.1, 6);
+  for (let i = 0; i < 6; i++) {
+    const a = (i / 6) * Math.PI * 2;
+    const p = malha(geo, placa, Math.cos(a) * 0.75, Math.sin(i * 1.7) * 0.2, Math.sin(a) * 0.75);
+    p.rotation.set(Math.PI / 2, 0, -a + Math.PI / 2);
+    p.rotation.order = 'YXZ';
+    p.lookAt(0, p.position.y, 0);
+    p.rotateX(Math.PI / 2);
+    g.add(p);
+  }
   return g;
 }

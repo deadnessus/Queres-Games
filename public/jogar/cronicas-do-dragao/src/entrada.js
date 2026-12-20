@@ -8,6 +8,7 @@ export const entrada = {
   esquiva: false,        // apertou esquiva neste quadro
   pular: false,          // apertou pular neste quadro (no ar: voar)
   pausa: false,          // pediu pausa
+  trocar: false,         // trocar de arma (tecla Q)
   avancar: false,        // avançar o diálogo
   toque: false,          // está usando tela de toque
 };
@@ -52,6 +53,7 @@ export function iniciarEntrada(alvo) {
       if (k === 'KeyL' || k === 'ShiftLeft' || k === 'ShiftRight') entrada.esquiva = true;
       if (k === 'Enter' || k === 'Space' || k === 'KeyJ') entrada.avancar = true;
       if (k === 'Escape' || k === 'KeyP') entrada.pausa = true;
+      if (k === 'KeyQ') entrada.trocar = true;
     }
     teclas.add(k);
     if (k === 'Space' || k.startsWith('Arrow')) e.preventDefault();
@@ -137,6 +139,7 @@ export function limparEntrada() {
   entrada.pular = false;
   entrada.pausa = false;
   entrada.avancar = false;
+  entrada.trocar = false;
 }
 
 export function soltarTudo() {

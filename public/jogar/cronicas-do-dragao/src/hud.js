@@ -48,9 +48,21 @@ export const hud = {
     }
   },
 
-  chefe(ver, frac) {
+  chefe(ver, frac, nome) {
     $('chefe').classList.toggle('oculto', !ver);
-    if (ver) $('chefeBarra').style.transform = `scaleX(${Math.max(0, frac)})`;
+    if (ver) {
+      $('chefeBarra').style.transform = `scaleX(${Math.max(0, frac)})`;
+      if (nome && $('chefeNome').textContent !== nome) $('chefeNome').textContent = nome;
+    }
+  },
+
+  // Arma equipada: o botão de cima mostra o nome (e só aparece se o herói tiver espada);
+  // o botão de ataque vira "Espada" quando uma espada está equipada.
+  arma(curto, temEspada, ehEspada) {
+    $('bArma').classList.toggle('oculto', !temEspada);
+    $('bArma').textContent = curto;
+    $('bArma').setAttribute('aria-label', `Trocar arma (agora: ${curto})`);
+    $('bGarra').textContent = ehEspada ? 'Espada' : 'Garra';
   },
 
   som(ligado) { $('bSom').textContent = ligado ? 'Som' : 'Mudo'; },

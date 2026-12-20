@@ -178,13 +178,15 @@ export class Efeitos {
       rnd(-0.3, 0.3), rnd(1.5, 2.5) * forca, rnd(-0.3, 0.3), rnd(0.35, 0.6), 0.35 * forca, 0.05, cores.fogoA, cores.fogoB, -1, 0.5);
   }
 
-  corte(pos, ang) {
+  corte(pos, ang, cor = '#ffe2a8', escala = 1) {
     const c = this.cortes.find((x) => x.t <= 0) || this.cortes[0];
     c.t = 0.18;
+    c.esc = escala;
     c.me.visible = true;
     c.me.position.set(pos.x, pos.y + 1.0, pos.z);
     c.me.rotation.set(-Math.PI / 2, ang - Math.PI / 2, 0);
-    c.me.scale.setScalar(0.9);
+    c.me.scale.setScalar(0.9 * escala);
+    c.me.material.color.set(cor);
     c.me.material.opacity = 0.9;
   }
 
@@ -196,7 +198,7 @@ export class Efeitos {
       c.t -= dt;
       const k = Math.max(0, c.t / 0.18);
       c.me.material.opacity = 0.9 * k;
-      c.me.scale.setScalar(0.9 + (1 - k) * 0.25);
+      c.me.scale.setScalar((0.9 + (1 - k) * 0.25) * (c.esc || 1));
       if (c.t <= 0) c.me.visible = false;
     }
   }
