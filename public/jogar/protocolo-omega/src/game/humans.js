@@ -314,7 +314,7 @@ export function animateHuman(h, s, dt) {
     thL = thR = -0.2 - tuck * 1.7; knL = knR = 0.25 + tuck * 2.1; tX = 0.15 + tuck * 0.55;
     sLx = sRx = -2.6 + tuck * 1.2; sLz = 0.35; sRz = -0.35; eL = eR = -0.4 - tuck * 1.2; ik = 0; hX = tuck * 0.4;
   } else if (s.roll > 0) { // rolamento lateral/frontal
-    const r = s.roll; hipY = 0.55 + Math.abs(Math.cos(r * Math.PI)) * 0.25; thL = thR = -1.6; knL = knR = 2.2; tX = 0.9;
+    const r = s.roll; const into = Math.min(1, r * 5, (1 - r) * 5); hipY = 0.55 + (1 - into) * 0.25; thL = thR = -1.6 - into * 0.4; knL = knR = 2.2 + into * 0.2; tX = 0.9 + into * 0.35; hX = into * 0.5;
     if (s.rollSide) bodyZ = -s.rollSide * r * Math.PI * 2; else bodyX = r * Math.PI * 2;
     sLx = sRx = -1.4; eL = eR = -1.8; ik = 0;
   }
@@ -418,7 +418,13 @@ export function animateHuman(h, s, dt) {
   h.hips.position.y = d(h, 'hy', hipY, R, dt); h.hips.position.x = d(h, 'hpx', pelvX, 10, dt); h.hips.rotation.y = d(h, 'hpy', pelvY, 10, dt);
   h.body.rotation.x = s.roll > 0 || s.dead ? bodyX : d(h, 'bx', bodyX, 8, dt); h.body.rotation.z = s.roll > 0 ? bodyZ : d(h, 'bz', bodyZ, 8, dt); h.body.rotation.y = bodyY;
   if (s.roll > 0) { h.cur.bx = bodyX; h.cur.bz = bodyZ; }
-  if (s.swim) h.body.position.y = -0.95 * 0.5; else h.body.position.y = d(h, 'by', 0, 10, dt);
+  if (s.swim) h.body.position.y = -0.95 * 0.5;
+  else if (s.roll > 0) {
+    // gira em volta do centro do corpo encolhido (como uma bola), sem afundar no chão
+    const cy = s.rollSide === 'flip' ? 0.85 : 0.5; const ax = h.body.rotation.x, az = h.body.rotation.z;
+    h.body.position.set(cy * Math.sin(az), cy * (1 - Math.cos(ax) * Math.cos(az)), -cy * Math.sin(ax) * Math.cos(az));
+    h.cur.by = h.body.position.y;
+  } else { h.body.position.x = d(h, 'bpx', 0, 12, dt); h.body.position.z = d(h, 'bpz', 0, 12, dt); h.body.position.y = d(h, 'by', 0, 10, dt); }
   h.torso.rotation.set(d(h, 'tx', tX, R, dt), d(h, 'ty', tY, R, dt), d(h, 'tz', tZ, R, dt));
   h.head.rotation.set(d(h, 'hx', hX, 10, dt), d(h, 'hY', hY, 8, dt), 0);
   h.thL.rotation.set(d(h, 'thL', thL, R, dt), 0, thLz); h.thR.rotation.set(d(h, 'thR', thR, R, dt), 0, thRz);

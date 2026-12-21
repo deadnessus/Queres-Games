@@ -393,7 +393,7 @@ export class Player {
       let back = false;
       if (on && sp > 0.5) { const a = Math.abs(angDiff(this.bodyYaw, Math.atan2(-this.vel.x, -this.vel.z))); if (a > 2.3) back = true; else if (a > 0.6) on = false; }
       const upper = !s.gun && !(s.punch > 0) && !(s.throwT > 0) && !(s.heal > 0) && !s.block && !s.talk && !s.wave && !(s.hit > 0.1);
-      this.skin.update({ on, speed: sp, back, upper, dt });
+      this.skin.update({ on, speed: sp, back, upper, dt, snap: s.roll > 0 && this.onGround });
     }
   }
   conversationCamera(cam, dt) {
