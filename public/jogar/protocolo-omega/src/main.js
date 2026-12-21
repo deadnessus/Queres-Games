@@ -1,0 +1,432 @@
+// Protocolo Ômega — inicialização, laço principal, estados, salvar/carregar e transições.
+import * as THREE from 'three';
+import { G, Bus } from './game/ctx.js';
+import { Input } from './core/input.js';
+import { Audio } from './core/audio.js';
+import { clamp, lerp } from './core/utils.js';
+import { generateTextures } from './gfx/textures.js';
+import { SkySystem } from './gfx/sky.js';
+import { createPost } from './gfx/post.js';
+import { Effects } from './gfx/effects.js';
+import { generatePlan, POI } from './world/layout.js';
+import { World } from './world/builder.js';
+import { Mothership, SHIP_Y } from './world/mothership.js';
+import { Levels } from './world/levels.js';
+import { Inventory } from './game/inventory.js';
+import { Player } from './game/player.js';
+import { loadSoldier } from './game/skin.js';
+let soldier = null;
+import { Combat } from './game/combat.js';
+import { Aliens } from './game/aliens.js';
+import { Loot } from './game/loot.js';
+import { NPCs } from './game/npcs.js';
+import { Vehicles } from './game/vehicles.js';
+import { Missions } from './game/missions.js';
+import { HUD } from './game/hud.js';
+import { UI } from './game/ui.js';
+
+const $ = (id) => document.getElementById(id);
+const SAVE_KEY = 'protocolo-omega-save-v1', SET_KEY = 'protocolo-omega-settings-v1', BOOT_KEY = 'protocolo-omega-boot';
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+  sget(k) { try { const v = sessionStorage.getItem(k); sessionStorage.removeItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } },
+  sset(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+};
+window.__err = window.__err || [];
+addEventListener('error', (e) => window.__err.push(String(e.message)));
+addEventListener('unhandledrejection', (e) => window.__err.push(String(e.reason && e.reason.stack || e.reason)));
+
+let renderer, scene, camera, sky, post, fx, plan, world, ship, levels;
+let inv, P, combat, aliens, loot, npcs, vehicles, missions, hud, ui;
+let started = false, last = performance.now(), deathShown = false, endT = 0, endKind = null;
+let dynScale = 1, frameAvg = 16, hotData = null;
+const ending = { boom: 0 };
+
+// ---------- configurações ----------
+function loadSettings() {
+  const s = store.get(SET_KEY); if (s) Object.assign(G.settings, s);
+  if (G.settings.quality < 0) {
+    const touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+    const cores = navigator.hardwareConcurrency || 4; const small = Math.min(screen.width, screen.height) < 700;
+    G.settings.quality = touch || small ? 0 : cores >= 8 ? 2 : 1;
+    G.autoQuality = true;
+  }
+}
+function saveSettings() { store.set(SET_KEY, G.settings); }
+function applySettings() {
+  Audio.setVolumes?.(G.settings.vol, G.settings.music);
+  if (camera) camera.fov = G.settings.fov;
+  Input.setTouchMode(G.settings.touch === 'on' || (G.settings.touch === 'auto' && Input.touchMode), G.settings.touch === 'on');
+}
+
+// ---------- carregamento ----------
+const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+async function boot() {
+  loadSettings();
+  const q = G.settings.quality;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: q === 0, powerPreference: 'high-performance' });
+  } catch (e) { $('loadText').textContent = 'Seu navegador não conseguiu iniciar o WebGL. Tente outro navegador ou ative a aceleração de hardware.'; return; }
+  renderer.setPixelRatio(Math.min(devicePixelRatio, q >= 2 ? 1.5 : q === 1 ? 1.25 : 1));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled = q >= 1; renderer.shadowMap.type = THREE.PCFShadowMap;
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(G.settings.fov, innerWidth / innerHeight, 0.08, 1400);
+  camera.rotation.order = 'YXZ'; scene.add(camera);
+  Input.init($('game'));
+  applySettings();
+
+  const bar = $('loadBar'), txt = $('loadText');
+  const skinP = loadSoldier();
+  const steps = [];
+  const texSteps = generateTextures(renderer);
+  texSteps.forEach((s) => steps.push(['Gerando texturas…', s]));
+  steps.push(['Céu e iluminação…', () => { sky = new SkySystem(scene, renderer, q); sky.sun.shadow.camera.layers.enable(1); fx = new Effects(scene, q); post = createPost(renderer, scene, camera, q); }]);
+  steps.push(['Planejando a cidade…', () => { plan = generatePlan(G.seed); world = new World(scene, q, fx, plan); world.fx = fx; }]);
+  steps.push(['__world', null]);
+  steps.push(['A nave-mãe…', () => { ship = new Mothership(scene, q, world, fx); }]);
+  steps.push(['Porão e metrô…', () => { levels = new Levels(scene, world); linkLevels(); }]);
+  let i = 0;
+  for (const [label, fn] of steps) {
+    if (label === '__world') {
+      const ws = world.steps();
+      for (let k = 0; k < ws.length; k++) { ws[k](); if (k % 3 === 0) { bar.style.width = (40 + 50 * k / ws.length) + '%'; txt.textContent = 'Construindo a cidade destruída… ' + Math.round(100 * k / ws.length) + '%'; await nextFrame(); } }
+      continue;
+    }
+    fn(); i++;
+    bar.style.width = (i / steps.length * 40) + '%'; txt.textContent = label;
+    if (i % 2 === 0) await nextFrame();
+  }
+  txt.textContent = 'Carregando o personagem…';
+  soldier = await Promise.race([skinP, new Promise((r) => setTimeout(() => r(null), 20000))]);
+  bar.style.width = '100%'; txt.textContent = 'Pronto.';
+  // aquece shaders
+  camera.position.set(-280, 30, 330); camera.lookAt(-280, 0, 280);
+  sky.update(0.016, new THREE.Vector3(-280, 0, 280), camera.position, {});
+  try { renderer.compile(scene, camera); } catch (e) { /* ok */ }
+  addEventListener('resize', onResize);
+  bindMenus();
+  requestAnimationFrame(loop);
+  window.__ready = true;
+  const bootCmd = store.sget(BOOT_KEY);
+  hotData = window.__hot || null;
+  if (hotData && hotData.save) { startGame({ save: hotData.save }); return; }
+  if (bootCmd?.action === 'new') { startGame({ diff: bootCmd.diff, intro: false }); return; }
+  if (bootCmd?.action === 'load') { const s = store.get(SAVE_KEY); if (s) { startGame({ save: s }); return; } }
+  showMenu();
+}
+function linkLevels() {
+  // casa do jogador: casa que pode ser visitada mais perto da Base Delta
+  const ref = { x: -440, z: 200 };
+  const houses = world.buildings.filter((b) => b.enterable && !b.removed && b.kind === 'house' && b.damage <= 1 && b.doors && b.doors.length);
+  houses.sort((a, b) => Math.hypot(a.x - ref.x, a.z - ref.z) - Math.hypot(b.x - ref.x, b.z - ref.z));
+  const house = houses[0] || world.buildings.find((b) => b.enterable && b.doors?.length);
+  levels.linkHouse(house); world.playerHouse = house;
+  const st = plan.props.find((p) => p.type === 'station') || { x: POI.camp.x - 18, z: POI.camp.z - 20 };
+  levels.linkStation({ x: st.x, z: st.z });
+  if (world.caveMouth) levels.linkCave(world.caveMouth);
+}
+function onResize() {
+  renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); post.setSize(innerWidth, innerHeight);
+}
+
+// ---------- jogo ----------
+function createGame() {
+  inv = new Inventory();
+  P = new Player(scene, camera, world, inv); P.fx = fx;
+  if (soldier) P.useSkin(soldier);
+  combat = new Combat(scene, camera, P, inv, world, fx);
+  aliens = new Aliens(scene, world, fx, plan);
+  for (const s of levels.metroSpawns) aliens.addGroup({ id: 'metro_' + s.x + '_' + s.z, species: s.species, x: s.x, z: s.z, r: 5, level: 'metro', y: s.y, guard: true });
+  for (const s of levels.caveSpawns || []) aliens.addGroup({ id: 'serra_' + Math.round(s.x) + '_' + Math.round(s.z), species: s.species, x: s.x, z: s.z, r: 4, level: 'caverna', y: s.y, guard: true });
+  loot = new Loot(scene, world, levels, inv, plan);
+  npcs = new NPCs(scene, world, plan, levels);
+  vehicles = new Vehicles(scene, world, plan, world.playerHouse && { x: world.playerHouse.x, z: world.playerHouse.z });
+  aliens.player = P; aliens.combat = combat; aliens.companions = npcs; aliens.loot = loot;
+  combat.aliens = aliens; combat.ship = ship; combat.companions = npcs; combat.vehicles = vehicles;
+  npcs.aliens = aliens; npcs.combat = combat; npcs.player = P;
+  vehicles.aliens = aliens; vehicles.combat = combat;
+  ui = new UI({ inv, player: P, combat, loot, world, npcs, onClose: onPanelClose });
+  missions = new Missions({ world, ship, levels, inv, npcs, aliens, combat, loot, player: P, fx, plan, ui, scene, fade, setLevel, victory, shipExplosion });
+  ui.c.missions = missions; loot.missions = missions;
+  loot.npcs = npcs; loot.vehicles = vehicles;
+  loot.onPortal = (p) => usePortal(p);
+  loot.onRest = () => rest();
+  hud = new HUD({ camera, player: P, combat, inv, aliens, npcs, missions, loot, world, sky, levels });
+  Bus.event = (type, d) => { missions.onEvent(type, d); if (type === 'kill') G.stats.kills++; };
+  missions.buildCocoons();
+  G.save = (kind) => saveGame(kind);
+  window.__g = { Input, G, P, inv, combat, aliens, loot, npcs, vehicles, missions, ui, hud, world, levels, ship, sky, camera, usePortal, setLevel, saveGame, fx, scene, THREE, post };
+}
+function startGame(o) {
+  if (started) { store.sset(BOOT_KEY, o.save ? { action: 'load' } : { action: 'new', diff: o.diff }); location.reload(); return; }
+  started = true;
+  for (const id of ['menu', 'newgame', 'intro', 'loading', 'death', 'victory']) $(id).classList.add('hidden');
+  G.stats = { kills: 0, shots: 0, hits: 0, containers: 0, takedowns: 0, deaths: 0 }; G.time = 0; G.userMark = null; G.timerText = null;
+  if (o.save) G.diff = o.save.diff ?? 1; else G.diff = o.diff ?? 1;
+  createGame();
+  if (o.save) applySave(o.save);
+  else {
+    // começo: porão da sua casa, vestindo a armadura de metal
+    inv.equip.body = { id: 'armadura_metal', r: 0 }; inv.equip.body.dur = 55;
+    const s = levels.basementSpawn; P.place(s.x, s.y, s.z, s.yaw, 'basement'); setLevel('basement');
+    sky.time = 6.6; missions.start('m1', true);
+  }
+  P.refreshGear(combat.slot); P.setFP(false);
+  hud.show(true);
+  G.state = 'play';
+  if (o.intro !== false && !o.save) playIntro(); else afterIntro(!!o.save);
+}
+const INTRO = [
+  'Você é da Unidade de Elite da Base Delta, treinado durante anos para proteger o seu país.',
+  'Há doze dias, uma nave do tamanho de uma montanha parou sobre Porto Aurora. Em uma única noite, o Centro virou uma cratera.',
+  'Os aliens tomaram as ruas. A sua unidade caiu. Você se escondeu no porão da sua casa, ferido, enquanto a cidade queimava.',
+  'Hoje você acordou. Lá em cima, o silêncio. Ainda há sobreviventes… e ainda há uma chance de destruir a nave-mãe.',
+];
+let introT = null;
+function playIntro() {
+  G.state = 'intro'; $('intro').classList.remove('hidden'); hud.show(false);
+  let k = 0; const show = () => { if (k >= INTRO.length) { endIntro(); return; } $('introText').innerHTML = `<p${k === 0 ? ' class="big"' : ''}>${INTRO[k]}</p>`; const el = $('introText').firstChild; requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on'))); k++; introT = setTimeout(show, 5200); };
+  show();
+}
+function endIntro() { clearTimeout(introT); $('intro').classList.add('hidden'); afterIntro(false); }
+function afterIntro(loaded) {
+  G.state = 'play'; hud.show(true); $('touch').classList.toggle('hidden', !Input.touchMode);
+  if (!Input.touchMode) Input.requestLock();
+  if (!loaded) {
+    setTimeout(() => Bus.banner('Sobrevivente', 'Porão da sua casa'), 600);
+    setTimeout(() => Bus.hint(Input.touchMode ? 'Chegue perto do armário do porão e toque em Usar para pegar sua pistola. Sem arma, o botão Atirar dá socos.' : 'Abra o armário do porão [E] para pegar sua pistola. Você pode lutar com as mãos [botão esquerdo] e trocar a câmera com [V].', 9), 2600);
+  } else Bus.notify('Jogo carregado', 'ok');
+}
+function setLevel(level) {
+  levels.setLevel(level);
+  world.group.visible = !level;
+  ship.showInterior(level === 'ship');
+  if (ship.group) ship.group.visible = level !== 'ship';
+  sky.inside = !!level; G.inShip = level === 'ship';
+  if (sky.mesh) sky.mesh.visible = !level || level === 'ship';
+}
+function fade(cb, white = false) {
+  const f = $('fade'); f.classList.toggle('white', white); f.style.opacity = 1;
+  setTimeout(() => { try { cb(); } catch (e) { window.__err.push(String(e.stack || e)); } setTimeout(() => { f.style.opacity = 0; }, 120); }, 520);
+}
+function usePortal(p) {
+  const t = p.to;
+  fade(() => {
+    P.place(t.x, t.level ? t.y : world.groundBase(t.x, t.z), t.z, t.yaw, t.level || null);
+    setLevel(t.level || null); npcs.teleportParty(P);
+    Bus.event('portal', { id: p.id });
+    if (t.level === 'metro') Bus.notify('Metrô da Estação Aurora', 'ok');
+    if (t.level === 'caverna') Bus.notify('Caverna da Serra do Vigia', 'ok');
+  });
+  Audio.play('open');
+}
+function rest() {
+  const near = aliens.alertLevel() > 0; if (near) { Bus.toast('Não dá para descansar com aliens por perto!'); return; }
+  fade(() => {
+    const h = sky.time; sky.time = h >= 19 || h < 6 ? 7 : (h + 6) % 24; P.heal(100); P.stamina = 1;
+    const b = inv.equip.body; if (b) b.dur = Math.max(b.dur ?? 0, Math.round((b.dur ?? 0) + 25));
+    Bus.notify('Você descansou na fogueira. Vida recuperada.', 'ok');
+    saveGame('rest');
+  });
+}
+function victory(kind) {
+  endKind = kind; G.state = 'cutscene';
+  if (kind === 'sacrifice') { $('fade').classList.add('white'); $('fade').style.opacity = 1; Audio.play('explosion', { vol: 1.6 }); setTimeout(() => showVictory(kind), 2200); }
+}
+function shipExplosion() {
+  G.state = 'cutscene'; endKind = 'escape'; ending.boom = 0.001;
+  Bus.radio('Rafa', 'Olha o céu! A nave-mãe explodiu lá no espaço! Você conseguiu!', 5);
+  const c = new THREE.Vector3(0, SHIP_Y, 0);
+  fx.explosion(c, 60, { scale: 8, shake: 1 }); Audio.play('explosion', { vol: 1.8 });
+  post.grade.uniforms.uFlash.value = 1;
+  ship.startFall();
+  for (let k = 0; k < 8; k++) setTimeout(() => { const a = Math.random() * 6.28; fx.explosion(new THREE.Vector3(Math.cos(a) * 70, SHIP_Y - k * 8, Math.sin(a) * 70), 30, { scale: 4 }); Audio.play('explosion', { vol: 1.2 }); }, 600 + k * 700);
+  setTimeout(() => showVictory('escape'), 9000);
+}
+function showVictory(kind) {
+  G.state = 'victory'; hud.show(false); $('touch').classList.add('hidden');
+  const done = Object.values(missions.st).filter((s) => s.status === 'done').length;
+  ui.showVictory(kind, { ...G.stats, time: G.time, missions: done, party: npcs.party.length });
+  store.set(SAVE_KEY, null); try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ok */ }
+  $('fade').style.opacity = 0;
+}
+
+// ---------- salvar / carregar ----------
+function snapshot() {
+  return {
+    v: 1, diff: G.diff, time: G.time, hour: sky.time, stats: G.stats, userMark: G.userMark,
+    player: { x: P.p.x, y: P.p.y, z: P.p.z, yaw: P.yaw, level: P.level, hp: P.hp, fp: P.fp },
+    inv: inv.save(), missions: missions.save(), loot: loot.save(), aliens: aliens.save(), npcs: npcs.save(), vehicles: vehicles.save(),
+    ship: ship.getState(), bunkerOpen: !!world.doors.bunker?.open, slot: combat.slot,
+  };
+}
+function saveGame(kind) {
+  if (!P || P.dead || P.level === 'ship' || G.state === 'victory' || missions.ending) return false;
+  if (P.mode === 'drive' || P.mode === 'para') return false;
+  const ok = store.set(SAVE_KEY, snapshot());
+  if (kind === 'manual') $('saveMsg').textContent = ok ? 'Jogo salvo.' : 'Não foi possível salvar neste navegador.';
+  else if (ok && kind !== 'silent') Bus.notify('Jogo salvo', 'ok');
+  return ok;
+}
+function applySave(s) {
+  G.time = s.time || 0; G.stats = { ...G.stats, ...(s.stats || {}) }; G.userMark = s.userMark || null; sky.time = s.hour ?? 8;
+  inv.load(s.inv);
+  loot.load(s.loot, plan); aliens.load(s.aliens); npcs.load(s.npcs); vehicles.load(s.vehicles);
+  ship.setState(s.ship);
+  if (s.bunkerOpen && world.doors.bunker) world.doors.bunker.unlock();
+  missions.load(s.missions);
+  const p = s.player; P.place(p.x, p.y, p.z, p.yaw, p.level || null); P.hp = p.hp || 100; setLevel(p.level || null);
+  npcs.teleportParty(P);
+  if (s.slot !== undefined) combat.selectSlot(s.slot);
+}
+
+// ---------- menus ----------
+function showMenu() {
+  G.state = 'menu'; $('loading').classList.add('hidden'); $('menu').classList.remove('hidden');
+  $('btnContinue').classList.toggle('hidden', !store.get(SAVE_KEY));
+  camera.position.set(-180, 60, 420); camera.lookAt(0, 120, 0); sky.time = 17.6;
+}
+function bindMenus() {
+  const click = (id, fn) => $(id).addEventListener('click', (e) => { Audio.init(); applySettings(); Audio.play('ui'); fn(e); });
+  click('btnContinue', () => { const s = store.get(SAVE_KEY); if (s) startGame({ save: s }); });
+  click('btnNew', () => { $('menu').classList.add('hidden'); $('newgame').classList.remove('hidden'); });
+  click('btnNewBack', () => { $('newgame').classList.add('hidden'); $('menu').classList.remove('hidden'); });
+  document.querySelectorAll('.diff').forEach((b) => b.addEventListener('click', () => { document.querySelectorAll('.diff').forEach((x) => x.classList.remove('sel')); b.classList.add('sel'); }));
+  click('btnStart', () => { const d = +(document.querySelector('.diff.sel')?.dataset.d ?? 1); startGame({ diff: d }); });
+  click('btnSkip', () => endIntro());
+  click('btnControls', () => { $('menu').classList.add('hidden'); openSub('controls'); });
+  click('btnSettings', () => { $('menu').classList.add('hidden'); openSub('settings'); });
+  click('btnCtrlBack', () => closeSub('controls'));
+  click('btnSetBack', () => closeSub('settings'));
+  click('btnResume', () => { ui.close(); });
+  click('btnSave', () => saveGame('manual') || ($('saveMsg').textContent = $('saveMsg').textContent || 'Não é possível salvar agora.'));
+  click('btnLoad', () => { const s = store.get(SAVE_KEY); if (s) startGame({ save: s }); else $('saveMsg').textContent = 'Nenhum jogo salvo.'; });
+  click('btnPSettings', () => { ui.show('settings'); fillSettings(); });
+  click('btnPControls', () => ui.show('controls'));
+  click('btnFull', () => { try { if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); else document.documentElement.requestFullscreen?.().catch(() => {}); } catch (e) { /* ok */ } });
+  click('btnQuit', () => { saveGame('silent'); store.sset(BOOT_KEY, { action: 'menu' }); location.reload(); });
+  click('btnRetry', () => { const s = store.get(SAVE_KEY); startGame(s ? { save: s } : { diff: G.diff }); });
+  click('btnDeathMenu', () => { location.reload(); });
+  click('btnVicMenu', () => { location.reload(); });
+  $('lockHint').addEventListener('click', () => { Input.requestLock(); });
+  $('game').addEventListener('click', () => { if (G.state === 'play' && !ui?.isOpen() && !Input.locked && !Input.touchMode) Input.requestLock(); });
+  // configurações
+  const S = G.settings;
+  const bindSet = (id, key, conv = Number) => $(id).addEventListener('input', (e) => { S[key] = e.target.type === 'checkbox' ? e.target.checked : conv(e.target.value); if (key === 'touch') S.touch = e.target.checked ? 'on' : 'auto'; applySettings(); saveSettings(); });
+  bindSet('setSens', 'sens'); bindSet('setTouchSens', 'touchSens'); bindSet('setFov', 'fov'); bindSet('setVol', 'vol'); bindSet('setMusic', 'music'); bindSet('setInvert', 'invert'); bindSet('setDyn', 'dyn'); bindSet('setTouch', 'touch');
+  $('setQuality').addEventListener('change', (e) => { S.quality = +e.target.value; saveSettings(); $('saveMsg').textContent = ''; Bus.toast('A qualidade nova vale quando o jogo for recarregado.'); });
+  Input.onLockChange = (locked) => {
+    $('lockHint').classList.toggle('hidden', locked || G.state !== 'play' || ui?.isOpen() || Input.touchMode);
+    if (!locked && G.state === 'play' && ui && !ui.isOpen() && !Input.touchMode && !P.dead) ui.openPause();
+  };
+  // trocou de aba ou de app: pausa o jogo e o som
+  document.addEventListener('visibilitychange', () => { Audio.setHidden(document.hidden); if (document.hidden && G.state === 'play' && ui && !ui.isOpen() && P && !P.dead) ui.openPause(); });
+}
+function fillSettings() {
+  const S = G.settings;
+  $('setQuality').value = S.quality; $('setSens').value = S.sens; $('setTouchSens').value = S.touchSens; $('setFov').value = S.fov; $('setVol').value = S.vol; $('setMusic').value = S.music;
+  $('setInvert').checked = S.invert; $('setDyn').checked = S.dyn; $('setTouch').checked = S.touch === 'on';
+}
+function openSub(id) { $(id).classList.remove('hidden'); if (id === 'settings') fillSettings(); }
+function closeSub(id) { if (G.state === 'play' && ui?.open === id) { ui.close(); return; } $(id).classList.add('hidden'); if (G.state === 'menu') $('menu').classList.remove('hidden'); }
+function onPanelClose() {
+  if (G.state !== 'play') return;
+  $('touch').classList.toggle('hidden', !Input.touchMode);
+  if (!Input.touchMode && !Input.locked) Input.requestLock();
+}
+
+// ---------- laço principal ----------
+const FREEZE = new Set(['pause', 'settings', 'controls', 'mapScreen', 'journal']);
+function loop(now) {
+  requestAnimationFrame(loop);
+  const raw = (now - last) / 1000; last = now;
+  const dt = Math.min(0.05, Math.max(0.0005, raw));
+  Input.poll?.();
+  try {
+    if (G.state === 'play' || G.state === 'cutscene' || G.state === 'dead') playFrame(dt);
+    else if (G.state === 'menu' || G.state === 'intro') menuFrame(dt);
+    else if (G.state === 'victory') menuFrame(dt);
+  } catch (e) { window.__err.push(String(e && e.stack || e)); console.error(e); }
+  Input.endFrame();
+  dynRes(raw);
+}
+function menuFrame(dt) {
+  const t = performance.now() / 1000;
+  const a = t * 0.03; camera.position.set(Math.sin(a) * 330, 70 + Math.sin(t * 0.1) * 8, Math.cos(a) * 330 + 60); camera.lookAt(0, 150, 0);
+  const st = sky.update(dt, camera.position, camera.position, {}); G.night = st.night;
+  world.update(dt, { night: st.night, px: camera.position.x, pz: camera.position.z });
+  ship.update(dt, { camPos: camera.position, night: st.night });
+  fx.update(dt, camera, scene.fog, st.night);
+  Audio.update(dt, { music: 0, menu: true, indoor: false, night: st.night > 0.5, shipDist: 400, inside: false });
+  post.render(dt);
+}
+function playFrame(dt) {
+  const panel = ui.isOpen() ? ui.open : null;
+  const freeze = panel && FREEZE.has(panel);
+  const control = G.state === 'play' && !panel && !P.dead;
+  const inp = control && (Input.locked || Input.touchMode || Input.lockFailed);
+  // atalhos
+  if (G.state === 'play' && !P.dead) {
+    if (panel) ui.keys();
+    else if (control) {
+      if (Input.pressed('pause')) ui.openPause();
+      else if (Input.pressed('inventory')) ui.openInventory();
+      else if (Input.pressed('map')) ui.openMap();
+      else if (Input.pressed('journal')) ui.openJournal();
+      else if (Input.pressed('camera') && P.mode !== 'drive') { P.setFP(!P.fp); Bus.toast(P.fp ? 'Câmera em 1ª pessoa' : 'Câmera em 3ª pessoa'); }
+    }
+  }
+  $('lockHint').classList.toggle('hidden', !(G.state === 'play' && !panel && !Input.locked && !Input.touchMode && !Input.lockFailed && !P.dead));
+  const sdt = freeze ? 0 : dt;
+  if (!freeze) G.time += dt;
+  G.hour = sky.time;
+  const st = sky.update(sdt, P.p, camera.position, { fogMul: P.level === 'ship' ? 0.4 : 1 });
+  G.night = P.level ? 0.6 : st.night;
+  sky.shade = P.indoor ? 1 : 0; sky.indoor = P.indoor ? 1 : 0;
+  if (sdt > 0) {
+    P.update(sdt, { inputEnabled: inp, weaponId: combat.weapon?.id, firing: combat.firing });
+    combat.update(sdt, inp);
+    vehicles.update(sdt, P, inp);
+    aliens.update(sdt, P);
+    npcs.update(sdt, P);
+    loot.update(sdt, P, inp, ui);
+    missions.update(sdt);
+    G.noises.length = 0;
+  } else { P.updateCamera?.(0); }
+  world.update(sdt, { night: st.night, px: P.p.x, pz: P.p.z });
+  ship.update(sdt, { camPos: camera.position, night: st.night, inside: P.level === 'ship' });
+  fx.update(sdt, camera, scene.fog, G.night);
+  hud.update(dt);
+  // áudio
+  Audio.setListener(camera.position, P.yaw);
+  Audio.update(dt, { music: aliens.alertLevel(), menu: false, indoor: P.indoor || !!P.level, night: st.night > 0.5, shipDist: P.level === 'ship' ? 0 : Math.hypot(P.p.x, P.p.z, (P.p.y - SHIP_Y) * 0.5), inside: !!P.level });
+  // pós-processamento: dano, visão noturna, clarão do final
+  const U = post.grade.uniforms;
+  U.uDamage.value = lerp(U.uDamage.value, clamp(1 - P.hp / P.maxHp, 0, 1) * (P.dead ? 1.5 : 1) + (P.lastHurt < 0.25 ? 0.4 : 0), Math.min(1, dt * 6));
+  if (P.nv) { U.uSat.value = 0.05; U.uFlashCol.value.setRGB(0.15, 1, 0.3); U.uFlash.value = Math.max(U.uFlash.value * 0.9, 0.18); renderer.toneMappingExposure = 2.6; }
+  else { U.uSat.value = lerp(U.uSat.value, P.dead ? 0.2 : 1, Math.min(1, dt * 3)); if (U.uFlash.value > 0) U.uFlash.value = Math.max(0, U.uFlash.value - dt * 0.6); U.uFlashCol.value.setRGB(1, 0.95, 0.85); }
+  // final: nave caindo
+  if (ending.boom > 0) { ending.boom += dt; G.fxShake = 0.3; }
+  // morte
+  if (window.__camOverride) window.__camOverride(camera, P);
+  if (P.dead && !deathShown && P.deadT > 1.6) { deathShown = true; G.state = 'dead'; hud.show(false); $('touch').classList.add('hidden'); ui.showDeath(P.killer); }
+  post.render(dt);
+}
+function dynRes(raw) {
+  if (!renderer || !G.settings.dyn || G.state !== 'play') return;
+  frameAvg = lerp(frameAvg, raw * 1000, 0.05);
+  const base = Math.min(devicePixelRatio, G.settings.quality >= 2 ? 1.5 : G.settings.quality === 1 ? 1.25 : 1);
+  let ns = dynScale;
+  if (frameAvg > 30 && post.gtao && post.gtao.enabled) { post.gtao.enabled = false; frameAvg = 20; return; } // primeiro desliga a oclusão de ambiente
+  if (frameAvg > 28) ns = Math.max(0.55, dynScale - 0.05); else if (frameAvg < 15) ns = Math.min(1, dynScale + 0.02);
+  if (Math.abs(ns - dynScale) > 0.001) { dynScale = ns; renderer.setPixelRatio(base * dynScale); onResize(); frameAvg = 20; }
+}
+
+// ---------- recarga a quente ----------
+function state() { try { return started && P && !P.dead && G.state === 'play' && P.level !== 'ship' ? { save: snapshot() } : {}; } catch (e) { return {}; } }
+window.claude?.hot?.snapshot?.(state);
+function start(data) { window.__hot = data && data.save ? data : null; boot().catch((e) => { window.__err.push(String(e && e.stack || e)); $('loadText').textContent = 'Erro ao carregar: ' + (e && e.message); }); }
+if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});

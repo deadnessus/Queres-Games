@@ -1,0 +1,204 @@
+// Personagem realista: modelo 3D com esqueleto (soldado de armadura) dirigido pela animação procedural do jogo.
+// O "boneco" procedural continua calculando todas as poses (andar, mirar, rolar, mortal, deslizar, falar...)
+// e cada osso do modelo copia a rotação da articulação correspondente.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+
+// o .glb fica no repositório; a versão .json (o mesmo arquivo em base64) serve para hospedagens que não entregam .glb
+const URLS = ['models/soldado.glb', 'models/soldado.json'];
+let pending = null;
+export function loadSoldier() {
+  if (pending) return pending;
+  const loader = new GLTFLoader();
+  pending = (async () => {
+    for (const url of URLS) {
+      try {
+        if (url.endsWith('.json')) {
+          const r = await fetch(url); if (!r.ok) continue; const j = await r.json();
+          const bin = atob(j.glb); const buf = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) buf[i] = bin.charCodeAt(i);
+          const g = await loader.parseAsync(buf.buffer, ''); if (g?.scene) return g;
+        } else { const g = await loader.loadAsync(url); if (g?.scene) return g; }
+      } catch (e) { /* tenta o próximo */ }
+    }
+    return null;
+  })();
+  return pending;
+}
+
+const _q = new THREE.Quaternion(), _q2 = new THREE.Quaternion(), _v = new THREE.Vector3(), _v2 = new THREE.Vector3(), _m = new THREE.Matrix4(), _s = new THREE.Vector3();
+const DOWN = new THREE.Vector3(0, -1, 0);
+
+// h: boneco procedural (buildHuman). Retorna o controlador ou null.
+export function attachSkin(h, gltf, o = {}) {
+  const scene = gltf.scene;
+  const bones = {}; let meshes = [];
+  scene.traverse((n) => {
+    if (n.isBone) bones[n.name.replace('mixamorig:', '').replace('mixamorig', '')] = n;
+    if (n.isMesh || n.isSkinnedMesh) { meshes.push(n); n.castShadow = true; n.receiveShadow = true; n.frustumCulled = false; }
+  });
+  if (!bones.Hips || !bones.LeftArm || !bones.LeftUpLeg) return null;
+  // escala: quadril na mesma altura do boneco (0.95 m)
+  const holder = new THREE.Group(); holder.add(scene); h.root.add(holder);
+  holder.rotation.y = Math.PI; // o modelo vem olhando para -Z; o boneco olha para +Z
+  holder.updateMatrixWorld(true);
+  const rootInv = new THREE.Matrix4().copy(h.root.matrixWorld).invert();
+  const rs = (n) => _m.multiplyMatrices(rootInv, n.matrixWorld); // matriz no espaço do personagem
+  const hipY = new THREE.Vector3().setFromMatrixPosition(rs(bones.Hips)).y;
+  const scale = (o.hipHeight || 0.95) / hipY; holder.scale.setScalar(scale);
+  holder.updateMatrixWorld(true); rootInv.copy(h.root.matrixWorld).invert();
+  // materiais: placas pintadas de verde-oliva (a textura original é bege), metal levemente brilhante
+  const recolored = new Map();
+  for (const m of meshes) {
+    const mats = Array.isArray(m.material) ? m.material : [m.material];
+    for (const mt of mats) {
+      if (!mt) continue;
+      const visor = /visor/i.test(m.name) || /visor/i.test(mt.name);
+      let t = null; if (mt.map) { t = recolored.get(mt.map); if (t === undefined) { t = recolorTexture(mt.map, o.armorColor); recolored.set(mt.map, t); } }
+      if (t) mt.map = t.map;
+      if (visor) { mt.roughness = 0.12; mt.metalness = 0.85; mt.envMapIntensity = 1.4; mt.needsUpdate = true; continue; }
+      if (t && (o.quality ?? 2) >= 1) {
+        // placas pintadas com verniz (brilho nas bordas), traje de tecido fosco por baixo, metal gasto nos arranhões
+        const pm = new THREE.MeshPhysicalMaterial({ map: t.map, normalMap: mt.normalMap, normalScale: new THREE.Vector2(1.15, 1.15), roughnessMap: t.orm, metalnessMap: t.orm, roughness: 1, metalness: 1,
+          clearcoat: 0.55, clearcoatMap: t.orm, clearcoatRoughness: 0.32, envMapIntensity: 1.1, color: mt.color.clone() });
+        if (Array.isArray(m.material)) m.material[mats.indexOf(mt)] = pm; else m.material = pm;
+        mt.dispose();
+      } else { mt.roughness = 0.62; mt.metalness = 0.28; mt.envMapIntensity = 1.0; mt.needsUpdate = true; }
+    }
+  }
+  // tinta: refaz a lista de materiais
+  const allMats = () => meshes.flatMap((m) => (Array.isArray(m.material) ? m.material : [m.material])).filter(Boolean);
+  const wq = (n) => { rs(n).decompose(_v, _q, _s); return _q.clone(); };
+  const wp = (n) => new THREE.Vector3().setFromMatrixPosition(rs(n));
+  // mapeamento osso → articulação do boneco (peso para misturar com a articulação anterior)
+  const J = { hips: h.hips, torso: h.torso, head: h.head, shL: h.shL, elL: h.elL, shR: h.shR, elR: h.elR, thL: h.thL, knL: h.knL, ftL: h.ftL, thR: h.thR, knR: h.knR, ftR: h.ftR };
+  const MAP = [
+    ['Hips', 'hips'], ['Spine', 'hips', 'torso', 0.35], ['Spine1', 'hips', 'torso', 0.7], ['Spine2', 'torso'], ['Neck', 'torso', 'head', 0.5], ['Head', 'head'],
+    ['LeftArm', 'shL', null, 0, true], ['LeftForeArm', 'elL', null, 0, true], ['LeftHand', 'elL', null, 0, true],
+    ['RightArm', 'shR', null, 0, true], ['RightForeArm', 'elR', null, 0, true], ['RightHand', 'elR', null, 0, true],
+    ['LeftUpLeg', 'thL'], ['LeftLeg', 'knL'], ['LeftFoot', 'ftL'], ['RightUpLeg', 'thR'], ['RightLeg', 'knR'], ['RightFoot', 'ftR'],
+  ];
+  const child = (b) => b.children.find((c) => c.isBone);
+  const rec = new Map();
+  for (const [bn, ja, jb, w, armDown] of MAP) {
+    const b = bones[bn]; if (!b) continue;
+    let Qrest = wq(b);
+    if (armDown) { // modelo em T: braços abertos → no boneco os braços ficam caídos ao lado do corpo
+      const c = /Hand$/.test(bn) ? bones[bn + 'Middle1'] || child(b) : child(b); if (c) { const d = wp(c).sub(wp(b)).normalize(); _q2.setFromUnitVectors(d, DOWN); Qrest = _q2.clone().multiply(Qrest); }
+    }
+    rec.set(b, { a: J[ja], b: jb ? J[jb] : null, w: w || 0, Qrest });
+  }
+  // dedos: guardam a rotação original para poder fechar a mão
+  const fingers = [];
+  for (const side of ['Left', 'Right']) for (const f of ['Index', 'Middle', 'Ring', 'Pinky', 'Thumb']) for (let k = 1; k <= 3; k++) {
+    const b = bones[side + 'Hand' + f + k]; if (b) fingers.push({ b, q0: b.quaternion.clone(), side: side === 'Left' ? 1 : -1, thumb: f === 'Thumb', k });
+  }
+  const hipsBind = wp(bones.Hips);
+  const hipsParent = bones.Hips.parent; const parentRS = rs(hipsParent).clone(); const parentInv = parentRS.clone().invert();
+  const parentQ = new THREE.Quaternion(); parentRS.decompose(_v, parentQ, _s);
+  // ordem de cima para baixo
+  const order = []; bones.Hips.traverse((n) => { if (n.isBone) order.push(n); });
+  const bindLocal = new Map(order.map((b) => [b, b.quaternion.clone()]));
+  // meshes do boneco procedural ficam invisíveis (a arma e o paraquedas continuam)
+  const hideProc = () => {
+    const walk = (n) => { if (n === h.gunMount) return; if (n.isMesh) n.visible = false; for (const c of n.children) walk(c); };
+    walk(h.hips);
+  };
+  hideProc();
+  // animações gravadas de pessoas reais (parado, andando, correndo) para as pernas e o corpo
+  const mixer = new THREE.AnimationMixer(scene); const acts = {};
+  for (const clip of gltf.animations || []) {
+    const k = clip.name.toLowerCase(); if (!['idle', 'walk', 'run'].includes(k)) continue;
+    const a = mixer.clipAction(clip); a.play(); a.setEffectiveWeight(k === 'idle' ? 1 : 0); acts[k] = a;
+  }
+  const hasMocap = !!(acts.idle && acts.walk && acts.run);
+  const LOWER = new Set(['Hips', 'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToeBase', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToeBase', 'LeftToe_End', 'RightToe_End']);
+  const SPINE = new Set(['Spine', 'Spine1', 'Spine2', 'Neck', 'Head']);
+  const nameOf = new Map(Object.entries(bones).map(([k, b]) => [b, k]));
+  const mocapQ = new Map(order.map((b) => [b, new THREE.Quaternion()])); const mocapHips = new THREE.Vector3();
+  const procHips = new THREE.Vector3();
+  const st = { wLow: 0, wUp: 0, wSpine: 0 };
+  const jq = new Map(); const tmpA = new THREE.Quaternion(), tmpB = new THREE.Quaternion();
+  const rootQinv = new THREE.Quaternion();
+  const ctl = {
+    holder, bones, meshes, scale,
+    grip: 0, // 0 mão aberta, 1 fechada (segurando arma / soco)
+    refreshHidden: hideProc,
+    tint(c) { for (const m of meshes) { if (/visor/i.test(m.name)) continue; const mats = Array.isArray(m.material) ? m.material : [m.material]; for (const mt of mats) if (mt && mt.color) mt.color.setRGB(c[0], c[1], c[2]); } },
+    // loco: { on: só locomoção comum, speed, back: andando de costas, upper: braços livres, dt }
+    update(loco = {}) {
+      const dt = Math.min(0.05, loco.dt || 0.016);
+      const ex = (k) => 1 - Math.exp(-k * dt);
+      const on = hasMocap && loco.on;
+      st.wLow += ((on ? 1 : 0) - st.wLow) * ex(9);
+      st.wUp += ((on && loco.upper ? 1 : 0) - st.wUp) * ex(7);
+      st.wSpine += ((on ? (loco.upper ? 1 : 0.0) : 0) - st.wSpine) * ex(7);
+      if (hasMocap && st.wLow > 0.002) {
+        const sp = loco.speed || 0;
+        const wRun = Math.min(1, Math.max(0, (sp - 2.2) / 1.6)), wMove = Math.min(1, sp / 0.9);
+        acts.idle.setEffectiveWeight(1 - wMove); acts.walk.setEffectiveWeight(wMove * (1 - wRun)); acts.run.setEffectiveWeight(wMove * wRun);
+        const dir = loco.back ? -1 : 1;
+        acts.walk.setEffectiveTimeScale(dir * Math.min(1.9, Math.max(0.6, sp / 1.55)));
+        acts.run.setEffectiveTimeScale(dir * Math.min(1.85, Math.max(0.8, sp / 3.9)));
+        mixer.update(dt);
+        for (const b of order) mocapQ.get(b).copy(b.quaternion);
+        mocapHips.copy(bones.Hips.position);
+      }
+      h.root.updateMatrixWorld(true);
+      rootQinv.copy(h.root.getWorldQuaternion(tmpA)).invert();
+      jq.clear();
+      const jw = (j) => { let q = jq.get(j); if (!q) { q = j.getWorldQuaternion(new THREE.Quaternion()).premultiply(rootQinv); jq.set(j, q); } return q; };
+      const world = new Map();
+      const useMoc = hasMocap && st.wLow > 0.002;
+      for (const b of order) {
+        const r = rec.get(b); const pw = b === bones.Hips ? parentQ : world.get(b.parent) || parentQ;
+        // pose do boneco: orientação absoluta (o osso fica onde o boneco manda, mesmo que o pai venha da gravação)
+        if (r) { tmpB.copy(jw(r.a)); if (r.b) tmpB.slerp(jw(r.b), r.w); b.quaternion.copy(pw).invert().multiply(tmpB.multiply(r.Qrest)); }
+        else b.quaternion.copy(bindLocal.get(b));
+        if (useMoc) {
+          const nm = nameOf.get(b) || ''; const wb = LOWER.has(nm) ? st.wLow : SPINE.has(nm) ? st.wSpine * (nm === 'Head' ? 0.6 : 1) : st.wUp;
+          if (wb > 0.002) b.quaternion.slerp(mocapQ.get(b), wb);
+        }
+        world.set(b, pw.clone().multiply(b.quaternion));
+      }
+      // posição do quadril (acompanha agachar, pular, rolar, mortal)
+      h.hips.getWorldPosition(_v).applyMatrix4(rootInv.copy(h.root.matrixWorld).invert());
+      _v2.copy(_v).sub(new THREE.Vector3(0, 0.95, 0)).add(hipsBind);
+      procHips.copy(_v2.applyMatrix4(parentInv));
+      bones.Hips.position.copy(procHips); if (useMoc) bones.Hips.position.lerp(mocapHips, st.wLow);
+      // dedos
+      const g = this.grip;
+      for (const f of fingers) {
+        const ang = g * (f.thumb ? 0.45 : 0.75 + f.k * 0.12);
+        _q.setFromAxisAngle(f.thumb ? _v.set(0, 0, f.side) : _v.set(0, 0, f.side), ang);
+        f.b.quaternion.copy(f.q0).multiply(_q);
+      }
+    },
+  };
+  return ctl;
+}
+
+// Troca o bege das placas por verde-oliva, mantendo sombras, arranhões e as partes escuras
+function recolorTexture(tex, col = [0.6, 0.68, 0.46]) {
+  const img = tex.image; if (!img || !img.width) return null;
+  try {
+    const cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height;
+    const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0);
+    const d = cx.getImageData(0, 0, cv.width, cv.height); const a = d.data;
+    // mapa de material: R = verniz (placas), G = aspereza, B = metal
+    const ov = document.createElement('canvas'); ov.width = cv.width; ov.height = cv.height; const ox = ov.getContext('2d'); const od = ox.createImageData(cv.width, cv.height); const q = od.data;
+    for (let i = 0; i < a.length; i += 4) {
+      const r = a[i] / 255, g = a[i + 1] / 255, b = a[i + 2] / 255; const lum0 = 0.3 * r + 0.59 * g + 0.11 * b;
+      const warm = r - b; const plate = warm >= 0.08 && r >= 0.22 && g >= r * 0.55; const red = r > 0.3 && g < r * 0.55;
+      const t = plate ? Math.min(1, (warm - 0.08) / 0.14) : 0;
+      if (plate) { const lum = lum0 * 0.74; a[i] = 255 * (r + (lum * col[0] - r) * t); a[i + 1] = 255 * (g + (lum * col[1] - g) * t); a[i + 2] = 255 * (b + (lum * col[2] - b) * t); }
+      // partes escuras: tecido e borracha (fosco, sem metal); placas: pintura acetinada; arranhões claros: metal exposto
+      const scratch = plate && lum0 > 0.78 ? Math.min(1, (lum0 - 0.78) / 0.15) : 0;
+      const rough = plate ? 0.5 - scratch * 0.18 : red ? 0.45 : lum0 < 0.16 ? 0.8 : 0.66;
+      const metal = plate ? 0.18 + scratch * 0.6 : lum0 < 0.16 ? 0.05 : 0.35;
+      q[i] = 255 * (plate ? t * (1 - scratch) : red ? 0.8 : 0.0); q[i + 1] = 255 * rough; q[i + 2] = 255 * metal; q[i + 3] = 255;
+    }
+    cx.putImageData(d, 0, 0); ox.putImageData(od, 0, 0);
+    const mk = (c, srgb) => { const t = new THREE.CanvasTexture(c); t.flipY = tex.flipY; t.colorSpace = srgb ? tex.colorSpace : THREE.NoColorSpace; t.wrapS = tex.wrapS; t.wrapT = tex.wrapT; t.anisotropy = 8; t.needsUpdate = true; return t; };
+    return { map: mk(cv, true), orm: mk(ov, false) };
+  } catch (e) { return null; }
+}

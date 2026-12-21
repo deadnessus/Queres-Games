@@ -1,0 +1,832 @@
+// Objetos do cenário: veículos destruídos, barricadas, postes, árvores, estruturas alienígenas e recipientes de saque.
+import * as THREE from 'three';
+import { box, cyl, sphere, cone, plane, mesh, xform, prep, merge } from './geom.js';
+import { RNG } from '../core/utils.js';
+
+const PAINT = [[0.55, 0.08, 0.06], [0.12, 0.22, 0.45], [0.82, 0.82, 0.8], [0.08, 0.08, 0.09], [0.6, 0.62, 0.64], [0.8, 0.6, 0.1], [0.15, 0.35, 0.2], [0.7, 0.62, 0.48]];
+const BURN = [0.17, 0.14, 0.12], TIRE = [0.05, 0.05, 0.05], GLASS = [0.04, 0.05, 0.06], OLIVE = [0.3, 0.34, 0.22];
+const CONT = [[0.6, 0.15, 0.1], [0.12, 0.25, 0.5], [0.15, 0.4, 0.2], [0.75, 0.4, 0.1], [0.5, 0.5, 0.5], [0.8, 0.8, 0.78]];
+const sc = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
+
+// Junta partes locais e aplica a pose de mundo.
+function put(X, mat, parts, x, y, z, ry = 0, rx = 0, rz = 0) {
+  const g = merge(parts.filter(Boolean)); if (!g) return;
+  xform(g, x, y, z, rx, ry, rz);
+  X.add(mat, g, x, z);
+}
+function col(X, x, z, hx, hz, rot, y1, y0 = 0, extra = {}) { X.col({ x, z, hx, hz, rot, y0, y1, kind: 'prop', ...extra }); }
+
+function wheels(parts, w, zs, r = 0.34, y = 0.34) {
+  for (const z of zs) for (const sx of [-1, 1]) parts.push(cyl(r, r, 0.26, 10, sx * (w / 2 - 0.1), y - r, z, TIRE, 0.5, { rz: Math.PI / 2 }));
+}
+function car(p, X, kind = 'car') {
+  const rng = X.rng; const burned = p.burned;
+  const paint = kind === 'police' ? [0.85, 0.85, 0.85] : PAINT[p.color ?? rng.int(0, 7)];
+  const body = burned ? sc(BURN, rng.range(0.8, 1.3)) : paint;
+  const parts = [];
+  parts.push(box(1.8, 0.72, 4.3, 0, 0.3, 0, 0, body, 0.4));
+  parts.push(box(1.62, 0.6, 2.2, 0, 1.02, -0.25, 0, kind === 'police' && !burned ? [0.08, 0.08, 0.08] : body, 0.4));
+  parts.push(box(1.66, 0.42, 1.9, 0, 1.08, -0.25, 0, GLASS, 0.4));
+  parts.push(box(1.7, 0.08, 0.5, 0, 1.02, 1.0, 0, burned ? BURN : sc(paint, 0.8), 0.4)); // capô
+  if (!burned || rng.chance(0.5)) wheels(parts, 1.8, [-1.35, 1.35]);
+  if (kind === 'police' && !burned) { X.add('glow', xform(merge([box(0.5, 0.12, 0.22, -0.28, 1.62, -0.3, 0, [4, 0.2, 0.15], 1), box(0.5, 0.12, 0.22, 0.28, 1.62, -0.3, 0, [0.2, 0.5, 5], 1)]), p.x, 0, p.z, 0, p.rot, 0), p.x, p.z); }
+  if (p.flipped) put(X, 'metal', parts, p.x, 1.62, p.z, p.rot, 0, Math.PI);
+  else put(X, 'metal', parts, p.x, 0, p.z, p.rot);
+  col(X, p.x, p.z, 0.95, 2.2, p.rot, 1.55);
+  if (p.trunk) { const c = p.trunk; c.x = p.x - Math.sin(p.rot) * 2.5; c.z = p.z - Math.cos(p.rot) * 2.5; c.rot = p.rot + Math.PI; c.y = 0; c.carTrunk = true; }
+}
+function van(p, X, amb = false) {
+  const rng = X.rng; const burned = p.burned; const paint = amb ? [0.9, 0.9, 0.88] : PAINT[p.color ?? rng.int(0, 7)];
+  const body = burned ? sc(BURN, rng.range(0.8, 1.2)) : paint;
+  const parts = [box(2.0, 1.95, 5.0, 0, 0.35, 0, 0, body, 0.4), box(2.02, 0.6, 1.2, 0, 1.3, 1.9, 0, GLASS, 0.4)];
+  if (amb && !burned) { parts.push(box(2.04, 0.25, 4.2, 0, 1.05, -0.3, 0, [0.75, 0.08, 0.06], 0.4)); X.add('glow', xform(merge([box(0.6, 0.14, 0.25, -0.4, 2.32, 1.8, 0, [4, 0.2, 0.15], 1), box(0.6, 0.14, 0.25, 0.4, 2.32, 1.8, 0, [0.2, 0.5, 5], 1)]), p.x, 0, p.z, 0, p.rot, 0), p.x, p.z); }
+  wheels(parts, 2.0, [-1.6, 1.6], 0.38, 0.38);
+  put(X, 'metal', parts, p.x, 0, p.z, p.rot);
+  col(X, p.x, p.z, 1.05, 2.55, p.rot, 2.3);
+}
+function bus(p, X) {
+  const burned = p.burned; const body = burned ? BURN : [0.75, 0.6, 0.12];
+  const parts = [box(2.5, 2.5, 11, 0, 0.4, 0, 0, body, 0.3), box(2.52, 0.9, 10.2, 0, 1.55, 0, 0, GLASS, 0.3)];
+  wheels(parts, 2.5, [-3.8, 3.6], 0.5, 0.5);
+  put(X, 'metal', parts, p.x, 0, p.z, p.rot);
+  col(X, p.x, p.z, 1.3, 5.6, p.rot, 3);
+}
+function truck(p, X) {
+  const rng = X.rng; const burned = p.burned; const c = p.military ? OLIVE : PAINT[rng.int(0, 7)];
+  const body = burned ? sc(BURN, 1.1) : c;
+  const parts = [box(2.3, 2.1, 2.3, 0, 0.5, 3.1, 0, body, 0.3), box(2.32, 0.7, 0.9, 0, 1.6, 3.95, 0, GLASS, 0.3), box(2.5, 2.7, 6.2, 0, 0.7, -1.3, 0, p.military ? sc(OLIVE, 0.85) : (burned ? BURN : [0.7, 0.7, 0.68]), 0.3)];
+  wheels(parts, 2.4, [-3.2, -1.8, 3.1], 0.5, 0.5);
+  put(X, 'metal', parts, p.x, 0, p.z, p.rot);
+  col(X, p.x, p.z, 1.3, 4.5, p.rot, 3.3);
+}
+function tankWreck(p, X) {
+  const c = sc(OLIVE, 0.6); const parts = [];
+  parts.push(box(3.0, 1.1, 6.6, 0, 0.55, 0, 0, c, 0.3));
+  for (const s of [-1, 1]) parts.push(box(0.75, 1.0, 7.0, s * 1.75, 0.05, 0, 0, TIRE, 0.3));
+  parts.push(cyl(1.3, 1.55, 0.85, 10, 0, 1.65, -0.4, c, 0.3));
+  const barrel = cyl(0.13, 0.13, 4.6, 8, 0, 0, 0, sc(c, 0.8), 0.5, { rx: Math.PI / 2 - 0.12 }); xform(barrel, 0, 2.05, 0.6); parts.push(barrel);
+  put(X, 'metal', parts, p.x, 0, p.z, p.rot, 0, 0.05);
+  col(X, p.x, p.z, 2.1, 3.5, p.rot, 2.6);
+  X.decal('scorch', p.x, p.z, 9);
+}
+function apc(p, X) {
+  const c = sc(OLIVE, 0.75); const parts = [box(2.7, 1.7, 6.6, 0, 0.6, 0, 0, c, 0.3), box(2.4, 0.9, 1.6, 0, 1.0, 3.6, 0, c, 0.3, { rx: 0.6 }), cyl(0.5, 0.6, 0.5, 8, 0.3, 2.3, -0.5, c, 0.3)];
+  wheels(parts, 2.8, [-2.4, -0.8, 0.8, 2.4], 0.55, 0.55);
+  put(X, 'metal', parts, p.x, 0, p.z, p.rot);
+  col(X, p.x, p.z, 1.4, 3.6, p.rot, 2.8);
+}
+function heli(p, X) {
+  const c = p.burned ? sc(OLIVE, 0.45) : OLIVE; const parts = [];
+  parts.push(sphere(1.2, 0, 1.6, 0.6, c, { sx: 1.05, sy: 1.15, sz: 2.4, ws: 12, hs: 8 }));
+  parts.push(cyl(0.22, 0.42, 6.5, 8, 0, 0, 0, c, 0.3, { rx: -Math.PI / 2 }));
+  xform(parts[1], 0, 1.9, -1.2);
+  parts.push(box(0.15, 1.6, 1.0, 0, 1.9, -7.4, 0, c, 0.3));
+  for (const s of [-1, 1]) parts.push(box(0.12, 0.12, 4.2, s * 1.0, 0.05, 0.5, 0, TIRE, 0.3));
+  const rng = X.rng;
+  for (let k = 0; k < 4; k++) { const l = rng.chance(0.4) ? rng.range(1.5, 3) : 5; parts.push(box(0.35, 0.06, l, 0, 2.95, l / 2, k * Math.PI / 2 + 0.3, sc(c, 0.7), 0.3)); }
+  const tilt = p.crashed ? 0.35 : 0;
+  put(X, 'metal', parts, p.x, p.crashed ? -0.3 : 0, p.z, p.rot, 0.1 * tilt, tilt);
+  col(X, p.x, p.z, 1.3, 3.0, p.rot, 3);
+  col(X, p.x - Math.sin(p.rot) * 4.5, p.z - Math.cos(p.rot) * 4.5, 0.4, 2.2, p.rot, 2.5);
+  if (p.crashed) X.decal('scorch', p.x, p.z, 12);
+}
+// Nave alienígena caída: casco oval com rasgo de entrada, convés, consoles e cápsulas
+function naveCaida(p, X) {
+  const rng = X.rng; const R = p.s || 10, N = 18, H = 3.4, RT = 5.2; const gap = 1;
+  const hull = [], deck = [], glow = []; const HC = [0.55, 0.62, 0.6], DK = [0.28, 0.32, 0.33];
+  const sx = 1.35; // achatada no eixo x
+  const P = (a, r) => [Math.cos(a) * r * sx, Math.sin(a) * r];
+  for (let i = 0; i < N; i++) {
+    const a0 = (i / N) * 6.2832, a1 = ((i + 1) / N) * 6.2832, am = (a0 + a1) / 2;
+    const [x0, z0] = P(a0, R), [x1, z1] = P(a1, R); const L = Math.hypot(x1 - x0, z1 - z0) + 0.15;
+    const mx = (x0 + x1) / 2, mz = (z0 + z1) / 2, ry = -Math.atan2(z1 - z0, x1 - x0);
+    const torn = i === 0 || (i === N - 1 && false);
+    const broken = i === 0;
+    if (!broken) {
+      const hh = H * rng.range(0.82, 1.05);
+      hull.push(box(L, hh, 0.22, mx, 0, mz, ry, sc(HC, rng.range(0.8, 1.05)), 0.3, { rx: 0.12 * (Math.sin(am) > 0 ? -1 : 1) * 0 }));
+      // tiras luminosas na parede interna
+      glow.push(box(L * 0.8, 0.06, 0.04, mx - Math.cos(am) * 0.14, 1.6, mz - Math.sin(am) * 0.14, ry, [0.2, 1.6, 1.3], 1));
+      // teto: placa do aro até perto do centro
+      const [cx0, cz0] = P(am, R * 0.98), [cx1, cz1] = P(am, R * 0.25);
+      const dl = Math.hypot(cx1 - cx0, cz1 - cz0); const rise = RT - H; const ang = Math.atan2(rise, dl);
+      const roof = box(L * 1.02, 0.2, Math.hypot(dl, rise), 0, 0, 0, 0, sc(HC, 0.85), 0.3);
+      xform(roof, 0, 0, 0, -ang, 0, 0); roof.translate(0, 0, 0);
+      const ra = Math.atan2(cx1 - cx0, cz1 - cz0);
+      xform(roof, (cx0 + cx1) / 2, H - 0.1 + rise / 2 - 0.1, (cz0 + cz1) / 2, 0, ra, 0);
+      if (rng.chance(0.86)) hull.push(roof);
+      X.col({ x: p.x + Math.cos(p.rot) * mx + Math.sin(p.rot) * mz, z: p.z - Math.sin(p.rot) * mx + Math.cos(p.rot) * mz, hx: L / 2, hz: 0.25, rot: p.rot + ry, y0: 0, y1: H, kind: 'prop' });
+    } else {
+      // rasgo: pedaços retorcidos no chão
+      for (let k = 0; k < 4; k++) hull.push(box(rng.range(0.8, 2), 0.15, rng.range(0.6, 1.4), mx + rng.range(-2, 2) + 2, 0.05, mz + rng.range(-2, 2), rng.range(0, 6), sc(HC, 0.6), 0.3, { rx: rng.range(-0.5, 0.5) }));
+      // moldura da abertura
+      hull.push(box(0.4, H, 0.4, x0, 0, z0, 0, DK, 0.3)); hull.push(box(0.4, H, 0.4, x1, 0, z1, 0, DK, 0.3));
+    }
+  }
+  // tampa central (cúpula)
+  hull.push(sphere(R * 0.32, 0, RT - 0.5, 0, sc(HC, 0.9), { sx: sx, sy: 0.35, half: true, ws: 16, hs: 6 }));
+  // convés
+  const dg = new THREE.CircleGeometry(R - 0.1, 28); dg.rotateX(-Math.PI / 2); dg.scale(sx, 1, 1); deck.push(prep(dg, DK)); xform(deck[0], 0, 0.25, 0);
+  // anel interno de consoles
+  for (let k = 0; k < 6; k++) {
+    const a = 0.9 + k * 0.85; const [x, z] = P(a, R * 0.62);
+    hull.push(box(1.6, 1.0, 0.7, x, 0.25, z, -a + Math.PI / 2, DK, 0.4));
+    glow.push(box(1.3, 0.04, 0.45, x, 1.27, z, -a + Math.PI / 2, rng.chance(0.3) ? [1.8, 0.5, 1.6] : [0.25, 1.7, 1.4], 1));
+    X.col({ x: p.x + Math.cos(p.rot) * x + Math.sin(p.rot) * z, z: p.z - Math.sin(p.rot) * x + Math.cos(p.rot) * z, hx: 0.8, hz: 0.35, rot: p.rot - a + Math.PI / 2, y0: 0, y1: 1.25, kind: 'prop' });
+  }
+  // núcleo de energia no centro
+  hull.push(cyl(0.9, 1.2, 0.5, 10, 0, 0.25, 0, DK, 0.4));
+  glow.push(cyl(0.35, 0.35, RT - 1.2, 10, 0, 0.7, 0, [0.3, 2.0, 1.6], 1));
+  X.col({ x: p.x, z: p.z, hx: 1.1, hz: 1.1, rot: 0, y0: 0, y1: RT, kind: 'prop' });
+  put(X, 'alien', hull, p.x, -0.4, p.z, p.rot);
+  put(X, 'metal', deck, p.x, -0.4, p.z, p.rot);
+  put(X, 'glow', glow, p.x, -0.4, p.z, p.rot);
+  X.decal('crater', p.x, p.z, R * 3.4); X.decal('scorch', p.x, p.z, R * 2.6);
+}
+// Fênix: nave alienígena de ataque, capturada e adaptada pela Força Aérea (frente em +z, ~34 m)
+function fenix(p, X) {
+  const rng = X.rng;
+  const HC = [0.62, 0.66, 0.64], HD = [0.36, 0.4, 0.41], DK = [0.07, 0.075, 0.08], OR = [0.85, 0.38, 0.08];
+  const TEAL = [0.2, 1.5, 1.25], DEAD = [0.05, 0.16, 0.15];
+  const hull = [], dark = [], glow = [], human = [];
+  const Y = 4.2; // altura do eixo do corpo
+  // corpo principal: casulo alongado, achatado, com "costas" mais altas
+  hull.push(sphere(1, 0, Y, 0, HC, { sx: 3.6, sy: 2.1, sz: 15, ws: 32, hs: 20 }));
+  hull.push(sphere(1, 0, Y + 0.9, -2, HD, { sx: 2.6, sy: 1.8, sz: 10.5, ws: 28, hs: 16 }));
+  hull.push(sphere(1, 0, Y - 0.6, 2, HD, { sx: 3.0, sy: 1.6, sz: 11, ws: 28, hs: 16 }));
+  // nariz em lança e mandíbulas frontais
+  hull.push(cone(1.4, 7, 18, 0, Y - 0.1, 13, HC, { rx: Math.PI / 2, sx: 1.5, sz: 0.8 }));
+  for (const s of [1, -1]) {
+    const m = cone(0.55, 6.5, 10, 0, 0, 0, HD, {}); xform(m, s * 2.6, Y - 1.1, 11, Math.PI / 2 - 0.08, s * -0.22, 0); hull.push(m);
+    const t = cone(0.3, 2.2, 8, 0, 0, 0, DK, {}); xform(t, s * 2.05, Y - 1.25, 17.3, Math.PI / 2 - 0.15, s * 0.35, 0); dark.push(t);
+  }
+  // anéis/costelas ao longo do corpo (aspecto biomecânico)
+  for (let k = 0; k < 11; k++) {
+    const z = -11 + k * 2.2; const f = Math.sqrt(Math.max(0.05, 1 - (z / 15) ** 2));
+    const r = cyl(3.65 * f, 3.65 * f, 0.38, 28, 0, 0, 0, HD, 0.3, { open: true }); xform(r, 0, Y, z, Math.PI / 2, 0, 0, 1, 1, 2.15 / 3.6); hull.push(r);
+  }
+  // crista dorsal em placas
+  for (let k = 0; k < 8; k++) { const z = -9 + k * 2.4; const h = 1.2 + Math.sin(k / 7 * Math.PI) * 1.6; const sp = cone(0.9, h + 0.6, 8, 0, 0, 0, HD, { sx: 0.25, sz: 1 }); xform(sp, 0, Y + 2.0, z, -0.55, 0, 0); hull.push(sp); }
+  // cabine: bolha escura (vidro alienígena) na frente
+  glow.push(sphere(1, 0, Y + 1.5, 8.2, [0.015, 0.07, 0.08], { sx: 1.6, sy: 0.9, sz: 3.6, ws: 22, hs: 12, half: true }));
+  // asas de manta, curvadas para a frente como garras (a esquerda quebrada)
+  for (const s of [1, -1]) {
+    const broken = s < 0 && p.broken; const span = broken ? 7.5 : 12.5;
+    const w = sphere(1, 0, 0, 0, HC, { sx: span / 2 + 1.2, sy: 0.45, sz: 6.2, ws: 24, hs: 10 }); xform(w, s * (2.6 + span / 2), Y - 0.5, -3.5, 0, s * 0.28, s * -0.07); hull.push(w);
+    const w2 = sphere(1, 0, 0, 0, HD, { sx: span / 2, sy: 0.32, sz: 4.4, ws: 20, hs: 8 }); xform(w2, s * (2.6 + span / 2), Y - 0.2, -5.4, 0, s * 0.28, s * -0.07); hull.push(w2);
+    // veias luminosas sobre a asa
+    for (let v = 0; v < 3; v++) { const g = box(span * (0.85 - v * 0.18), 0.05, 0.12, s * (3 + span * (0.42 - v * 0.08)), Y - 0.02 + v * 0.02, -2.2 - v * 1.6, s * (0.28 + v * 0.05), broken ? DEAD : TEAL, 1); glow.push(g); }
+    if (!broken) {
+      // garra na ponta da asa
+      const c = cone(0.7, 7, 10, 0, 0, 0, HD, {}); xform(c, s * 15.4, Y - 0.7, -0.5, Math.PI / 2 - 0.1, s * -0.5, 0); hull.push(c);
+      const c2 = cone(0.35, 3, 8, 0, 0, 0, DK, {}); xform(c2, s * 13.3, Y - 0.6, 5.4, Math.PI / 2 - 0.1, s * -0.9, 0); dark.push(c2);
+    } else {
+      // asa arrancada: borda rasgada e pedaços no chão
+      for (let k = 0; k < 6; k++) dark.push(box(rng.range(0.6, 1.6), rng.range(0.3, 0.9), rng.range(0.3, 0.8), s * (9.8 + rng.range(-0.4, 0.6)), Y - 0.8 + rng.range(-0.2, 0.3), -3.5 + rng.range(-3.5, 3.5), rng.range(0, 3), DK, 0.3, { rx: rng.range(-0.6, 0.6) }));
+      for (let k = 0; k < 7; k++) hull.push(box(rng.range(1.2, 3.2), 0.18, rng.range(0.8, 2.4), s * rng.range(12, 20), 0.05, rng.range(-10, 4), rng.range(0, 6), HD, 0.3, { rx: rng.range(-0.3, 0.3), rz: rng.range(-0.3, 0.3) }));
+    }
+  }
+  // cauda bifurcada
+  for (const s of [1, -1]) { const t = cone(0.9, 6.5, 10, 0, 0, 0, HC, {}); xform(t, s * 1.6, Y + 0.6, -14, -Math.PI / 2 - 0.2, s * 0.25, 0, 1, 1, 0.5); hull.push(t); }
+  // motores: 3 casulos atrás; o do meio foi arrancado
+  for (const [x, y, miss] of [[-3.4, Y - 0.6, false], [3.4, Y - 0.6, false], [0, Y + 1.0, !!p.broken]]) {
+    if (miss) {
+      dark.push(cyl(1.25, 1.25, 0.2, 18, x, y, -14.6, DK, 0.3, { rx: -Math.PI / 2 }));
+      for (let k = 0; k < 8; k++) { const a = k / 8 * 6.28; dark.push(box(0.08, 0.08, rng.range(0.6, 1.6), x + Math.cos(a) * 0.8, y + Math.sin(a) * 0.8, -15.2, rng.range(-0.5, 0.5), [0.25, 0.12, 0.05], 0.3, { rx: rng.range(-0.6, 0.6) })); }
+      continue;
+    }
+    hull.push(sphere(1, x, y, -11.5, HD, { sx: 1.5, sy: 1.5, sz: 4.2, ws: 20, hs: 12 }));
+    hull.push(cyl(1.2, 1.45, 1.6, 20, x, y, -14.4, DK, 0.3, { rx: -Math.PI / 2 }));
+    glow.push(cyl(0.95, 0.95, 0.08, 20, x, y, -16.05, p.broken ? [0.25, 0.9, 1.0] : TEAL, 1, { rx: -Math.PI / 2 }));
+  }
+  // patas de pouso insetoides (a traseira esquerda dobrada)
+  for (const [x, z, bent] of [[0, 8, false], [-4.5, -6, !!p.broken], [4.5, -6, false]]) {
+    const top = Y - 1.4, kneeY = bent ? 0.9 : 2.0;
+    const a = cyl(0.28, 0.35, Math.hypot(1.4, top - kneeY), 8, 0, 0, 0, HD, 0.3); xform(a, x, kneeY, z, 0, 0, Math.sign(x || 1) * 0.5); hull.push(a);
+    const b = cyl(0.22, 0.12, kneeY + 0.1, 8, x + Math.sign(x || 1) * 0.6, 0, z, DK, 0.3); hull.push(b);
+    hull.push(sphere(0.45, x + Math.sign(x || 1) * 0.6, 0.1, z, DK, { sx: 1.6, sy: 0.4, sz: 1.6 }));
+  }
+  // costuras luminosas no corpo
+  for (const s of [1, -1]) for (let k = 0; k < 2; k++) glow.push(box(0.08, 0.08, 18 - k * 5, s * (3.45 - k * 0.5), Y + 0.3 + k * 0.9, -0.5, 0, k ? TEAL : [0.15, 1.1, 1.0], 1, { rz: s * 0.25 }));
+  // adaptações humanas: placas parafusadas, faixas laranja, cabos e escada de acesso
+  for (const s of [1, -1]) { human.push(box(0.12, 1.6, 2.6, s * 3.5, Y - 0.6, 3.5, 0, [0.42, 0.44, 0.4], 0.3, { rz: s * 0.18 })); human.push(box(0.14, 0.35, 5, s * 3.3, Y + 0.85, -6, 0, OR, 0.3, { rz: s * 0.3 })); }
+  human.push(box(0.08, 3.2, 0.9, 3.6, 0, 3.2, 0, [0.3, 0.3, 0.3], 0.3, { rz: -0.25 }));
+  for (let k = 0; k < 6; k++) human.push(box(0.9, 0.06, 0.08, 3.6 + k * 0.13, 0.4 + k * 0.5, 3.2, 0, [0.5, 0.5, 0.5], 0.3));
+  for (let k = 0; k < 5; k++) human.push(cyl(0.05, 0.05, rng.range(2, 5), 5, rng.range(-3, 3), 0.05, rng.range(-12, -6), [0.1, 0.1, 0.1], 0.3, { rz: Math.PI / 2, ry: rng.range(0, 3) }));
+  human.push(box(1.2, 1.0, 0.8, -6, 0, -17, 0.4, [0.35, 0.38, 0.32], 0.3)); human.push(box(0.9, 1.3, 0.9, -7.6, 0, -16, 0.1, [0.35, 0.38, 0.32], 0.3));
+  // queimaduras
+  for (let k = 0; k < 10; k++) { const z = rng.range(-10, 9), a = rng.range(-1.3, 1.3); const f = Math.sqrt(Math.max(0.1, 1 - (z / 15) ** 2)); dark.push(box(rng.range(0.8, 2.2), 0.04, rng.range(1, 3), Math.sin(a) * 3.62 * f, Y + Math.cos(a) * 2.12 * f, z, 0, [0.08, 0.075, 0.07], 0.3, { rz: -a })); }
+  const tilt = p.broken ? 0.05 : 0;
+  put(X, 'alien', hull, p.x, -0.2, p.z, p.rot, 0.03, tilt);
+  put(X, 'plain', dark, p.x, -0.2, p.z, p.rot, 0.03, tilt);
+  put(X, 'plain', human, p.x, -0.2, p.z, p.rot, 0.03, tilt);
+  put(X, 'glow', glow, p.x, -0.2, p.z, p.rot, 0.03, tilt);
+  const L = (lx, lz) => [p.x + Math.cos(p.rot) * lx + Math.sin(p.rot) * lz, p.z - Math.sin(p.rot) * lx + Math.cos(p.rot) * lz];
+  { const [sx, sz] = L(3.62, -6); X.sign('FÊNIX', sx, Y + 0.1, sz, p.rot + Math.PI / 2, 3.2); }
+  col(X, p.x, p.z, 3.6, 16.5, p.rot, Y + 2.6);
+  for (const s of [1, -1]) { const span = s < 0 && p.broken ? 7.5 : 12.5; const [cx, cz] = L(s * (2.6 + span / 2), -3.5); col(X, cx, cz, span / 2 + 0.8, 4.5, p.rot + s * 0.28, Y + 0.1, Y - 1.1); }
+  for (const s of [1, -1]) { const [cx, cz] = L(s * 3.4, -12.5); col(X, cx, cz, 1.6, 3.8, p.rot, Y + 1); }
+  X.decal('scorch', ...L(-6, -12), 22); X.decal('crater', ...L(0, -20), 16);
+}
+// Baú de guardar itens (caixa militar grande com tampa e alças)
+function bau(p, X) {
+  const G = [0.24, 0.3, 0.22], D = [0.1, 0.11, 0.1], S = [0.55, 0.55, 0.52]; const parts = [], m = [];
+  parts.push(box(1.4, 0.62, 0.75, 0, 0, 0, 0, G, 0.6), box(1.44, 0.16, 0.79, 0, 0.62, 0, 0, sc(G, 0.85), 0.6));
+  for (const x of [-0.5, 0.5]) parts.push(box(0.08, 0.78, 0.8, x, 0, 0, 0, D, 0.6));
+  m.push(box(0.16, 0.12, 0.04, 0, 0.5, 0.39, 0, S, 1), box(0.06, 0.04, 0.3, -0.75, 0.42, 0, 0, S, 1), box(0.06, 0.04, 0.3, 0.75, 0.42, 0, 0, S, 1));
+  put(X, 'plain', parts, p.x, p.y || 0, p.z, p.rot); put(X, 'metal', m, p.x, p.y || 0, p.z, p.rot);
+  col(X, p.x, p.z, 0.72, 0.4, p.rot, 0.8);
+  X.sign && X.sign('BAÚ', p.x + Math.sin(p.rot) * 0.41, (p.y || 0) + 0.32, p.z + Math.cos(p.rot) * 0.41, p.rot, 0.5);
+}
+function barrier(p, X) {
+  const n = Math.max(2, Math.round((p.len || 6) / 2)); const parts = [];
+  for (let i = 0; i < n; i++) { const x = (i - (n - 1) / 2) * 2.05; parts.push(box(2.0, 0.8, 0.62, x, 0, 0, X.rng.range(-0.05, 0.05), [0.75, 0.74, 0.7], 0.25)); parts.push(box(2.0, 0.12, 0.64, x, 0.62, 0, 0, [0.8, 0.55, 0.1], 0.25)); }
+  put(X, 'concrete', parts, p.x, 0, p.z, p.rot);
+  col(X, p.x, p.z, n * 1.03, 0.35, p.rot, 0.85);
+}
+function sandbags(p, X) {
+  const len = p.len || 6; const parts = []; const rng = X.rng;
+  const n = Math.round(len / 0.6);
+  for (let r = 0; r < 3; r++) for (let i = 0; i < n; i++) {
+    const x = (i - n / 2) * 0.6 + (r % 2) * 0.3;
+    parts.push(box(0.58, 0.28, 0.42, x, r * 0.27, 0, rng.range(-0.08, 0.08), sc([0.62, 0.56, 0.4], rng.range(0.8, 1.05)), 0.5));
+  }
+  put(X, 'fabric', parts, p.x, 0, p.z, p.rot);
+  col(X, p.x, p.z, len / 2, 0.3, p.rot, 0.85);
+}
+function barricade(p, X) {
+  const rng = X.rng; const parts = [];
+  for (let i = 0; i < 4; i++) parts.push(box(1, 0.9, 1, (i - 1.5) * 1.3, 0, rng.range(-0.3, 0.3), rng.range(0, 1), [0.9, 0.85, 0.78], 0.5));
+  for (let i = 0; i < 3; i++) parts.push(box(4.5, 0.18, 0.2, 0, 1.0 + i * 0.3, 0, 0, [0.7, 0.6, 0.45], 0.5, { rz: rng.range(-0.3, 0.3) }));
+  put(X, 'wood', parts, p.x, 0, p.z, p.rot);
+  const t = []; for (let i = 0; i < 3; i++) t.push(cyl(0.45, 0.45, 0.3, 10, 3 + i * 0.1, i * 0.3, 0.5, TIRE, 0.5));
+  put(X, 'metal', t, p.x, 0, p.z, p.rot);
+  col(X, p.x, p.z, 2.8, 0.7, p.rot, 1.4);
+}
+function streetlight(p, X) {
+  const c = [0.35, 0.36, 0.37]; const parts = [];
+  if (p.fallen) {
+    parts.push(cyl(0.08, 0.12, 7, 6, 0, 0, 0, c, 0.5, { rz: Math.PI / 2 - 0.05 }));
+    put(X, 'metal', parts, p.x, 0.15, p.z, p.rot + X.rng.range(-0.6, 0.6));
+    return;
+  }
+  const lean = p.bent ? X.rng.range(0.15, 0.4) : 0;
+  parts.push(cyl(0.08, 0.13, 7, 6, 0, 0, 0, c, 0.5));
+  parts.push(box(0.1, 0.1, 2.2, 0, 6.9, -1.0, 0, c, 0.5, { rx: p.bent ? 0.5 : 0.08 }));
+  parts.push(box(0.35, 0.18, 0.6, 0, 6.75, -2.1, 0, sc(c, 0.7), 0.5));
+  put(X, 'metal', parts, p.x, 0, p.z, p.rot, 0, lean);
+  col(X, p.x, p.z, 0.15, 0.15, 0, 4);
+}
+function trafficlight(p, X) {
+  const c = [0.2, 0.21, 0.22]; const lean = p.bent ? 0.3 : 0;
+  const parts = [cyl(0.1, 0.12, 6, 6, 0, 0, 0, c, 0.5), box(0.12, 0.12, 4, 0, 5.8, -2, 0, c, 0.5), box(0.45, 1.2, 0.35, 0, 4.7, -3.6, 0, [0.1, 0.1, 0.1], 0.5)];
+  put(X, 'metal', parts, p.x, 0, p.z, p.rot, lean, 0);
+  col(X, p.x, p.z, 0.15, 0.15, 0, 4);
+}
+function pole(p, X) {
+  const c = [0.42, 0.33, 0.24];
+  const parts = [cyl(0.13, 0.17, 9, 7, 0, 0, 0, c, 0.5), box(2.2, 0.15, 0.15, 0, 8.3, 0, 0, c, 0.5)];
+  put(X, 'wood', parts, p.x, 0, p.z, p.rot, 0, p.lean || 0);
+  col(X, p.x, p.z, 0.2, 0.2, 0, 4);
+}
+function tree(p, X) {
+  const rng = X.rng; const s = p.s || 1;
+  const trunkC = p.burnt ? [0.12, 0.1, 0.09] : [0.55, 0.47, 0.4];
+  const parts = [cyl(0.16 * s, 0.3 * s, 4.2 * s, 7, 0, 0, 0, trunkC, 0.5)];
+  const tips = [];
+  const nb = rng.int(3, 5);
+  for (let i = 0; i < nb; i++) {
+    const a = (i / nb) * Math.PI * 2 + rng.range(-0.4, 0.4), tilt = rng.range(0.5, 1.0), l = rng.range(2.2, 3.6) * s, y = rng.range(2.6, 4.0) * s;
+    const b = cyl(0.04 * s, 0.11 * s, l, 5, 0, 0, 0, trunkC, 0.5); xform(b, 0, 0, 0, tilt, a, 0); xform(b, 0, y, 0); parts.push(b);
+    const tx = Math.sin(a) * Math.sin(tilt) * l, ty = y + Math.cos(tilt) * l, tz = Math.cos(a) * Math.sin(tilt) * l;
+    tips.push([tx, ty, tz]);
+    if (rng.chance(0.7)) { const b2 = cyl(0.02 * s, 0.05 * s, l * 0.6, 4, 0, 0, 0, trunkC, 0.5); xform(b2, 0, 0, 0, tilt * 0.6 + 0.4, a + rng.range(-0.8, 0.8), 0); xform(b2, tx * 0.7, y + (ty - y) * 0.7, tz * 0.7); parts.push(b2); }
+  }
+  put(X, 'bark', parts, p.x, 0, p.z, rng.range(0, 6));
+  if (!p.dead && !p.burnt) {
+    const lp = [];
+    for (const t of tips) lp.push(sphere(rng.range(1.3, 2.0) * s, t[0], t[1], t[2], [rng.range(0.35, 0.5), rng.range(0.42, 0.55), rng.range(0.2, 0.28)], { ico: true, detail: 1, jitter: 0.25, seed: rng.next() * 100 }));
+    lp.push(sphere(2.2 * s, 0, 5.2 * s, 0, [0.4, 0.5, 0.24], { ico: true, detail: 1, jitter: 0.25, seed: 7 }));
+    put(X, 'leaf', lp, p.x, 0, p.z, 0);
+  }
+  col(X, p.x, p.z, 0.3 * s, 0.3 * s, 0, 4);
+}
+function rubble(p, X) {
+  const rng = X.rng; const s = p.s || 1; const parts = [];
+  parts.push(sphere(3.2 * s, 0, -0.3, 0, [0.62, 0.6, 0.56], { ico: true, detail: 1, jitter: 0.3, seed: rng.next() * 100, sy: 0.42 }));
+  for (let i = 0; i < 9; i++) { const a = rng.range(0, 6.28), r = rng.range(0.5, 3.6) * s; parts.push(box(rng.range(0.5, 1.6), rng.range(0.2, 0.6), rng.range(0.4, 1.3), Math.cos(a) * r, rng.range(0, 0.6), Math.sin(a) * r, rng.range(0, 6), sc([0.7, 0.68, 0.64], rng.range(0.7, 1.1)), 0.3, { rx: rng.range(-0.5, 0.5), rz: rng.range(-0.5, 0.5) })); }
+  put(X, 'concrete', parts, p.x, 0, p.z, p.rot);
+  const rb = []; for (let i = 0; i < 3; i++) rb.push(cyl(0.025, 0.025, rng.range(1.2, 2.4), 4, rng.range(-1.5, 1.5) * s, 0.4, rng.range(-1.5, 1.5) * s, [0.35, 0.2, 0.12], 1, { rx: rng.range(-0.8, 0.8), rz: rng.range(-0.8, 0.8) }));
+  put(X, 'metal', rb, p.x, 0, p.z, 0);
+  col(X, p.x, p.z, 2.1 * s, 2.1 * s, p.rot, 1.1 * s);
+}
+function debris(p, X) {
+  const rng = X.rng; const s = p.s || 1; const parts = []; const k = rng.next();
+  if (k < 0.6) { for (let i = 0; i < rng.int(1, 3); i++) parts.push(box(rng.range(0.2, 0.7) * s, rng.range(0.1, 0.35) * s, rng.range(0.2, 0.6) * s, rng.range(-0.8, 0.8), 0, rng.range(-0.8, 0.8), rng.range(0, 6), sc([0.68, 0.66, 0.62], rng.range(0.6, 1.1)), 0.4, { rx: rng.range(-0.3, 0.3) })); put(X, 'concrete', parts, p.x, 0.15, p.z, p.rot); }
+  else if (k < 0.85) { parts.push(box(rng.range(1.5, 3) * s, 0.06, 0.25, 0, 0, 0, 0, [0.6, 0.5, 0.38], 0.5, { rz: rng.range(-0.15, 0.15) })); put(X, 'wood', parts, p.x, 0.16, p.z, p.rot); }
+  else { parts.push(box(0.5 * s, 0.01, 0.35 * s, 0, 0, 0, 0, [0.85, 0.83, 0.78], 1)); parts.push(box(0.4 * s, 0.01, 0.3 * s, 0.4, 0, 0.2, 0.7, [0.75, 0.72, 0.68], 1)); put(X, 'plain', parts, p.x, 0.17, p.z, p.rot); }
+}
+function crater(p, X) {
+  const rng = X.rng; const s = p.s || 8;
+  X.decal('crater', p.x, p.z, s * 2);
+  const parts = [];
+  const n = Math.round(s * 1.2);
+  for (let i = 0; i < n; i++) { const a = (i / n) * 6.28 + rng.range(-0.2, 0.2), r = s * rng.range(0.7, 0.95); parts.push(box(rng.range(0.4, 1.4), rng.range(0.15, 0.5), rng.range(0.3, 1.0), Math.cos(a) * r, 0, Math.sin(a) * r, a, sc([0.4, 0.38, 0.35], rng.range(0.6, 1)), 0.4, { rx: rng.range(-0.4, 0.4) })); }
+  put(X, 'concrete', parts, p.x, 0.1, p.z, 0);
+}
+function bench(p, X) {
+  const c = [0.55, 0.42, 0.3]; const parts = [box(1.8, 0.07, 0.48, 0, 0.45, 0, 0, c, 0.5), box(1.8, 0.4, 0.06, 0, 0.55, -0.22, 0, c, 0.5)];
+  for (const s of [-0.75, 0.75]) parts.push(box(0.08, 0.45, 0.45, s, 0, 0, 0, [0.2, 0.2, 0.2], 0.5));
+  put(X, 'wood', parts, p.x, 0.15, p.z, p.rot);
+  col(X, p.x, p.z, 0.9, 0.3, p.rot, 0.8);
+}
+function fenceLine(X, x0, z0, x1, z1, barbed) {
+  const dx = x1 - x0, dz = z1 - z0; const L = Math.hypot(dx, dz); if (L < 0.5) return;
+  const rot = Math.atan2(dx, dz); const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2;
+  const parts = []; const n = Math.max(1, Math.round(L / 2.6)); const c = [0.45, 0.46, 0.46];
+  for (let i = 0; i <= n; i++) parts.push(cyl(0.04, 0.05, 2.2, 5, 0, 0, -L / 2 + (i / n) * L, c, 0.5));
+  for (const y of [0.15, 1.0, 2.15]) parts.push(box(0.025, 0.04, L, 0, y, 0, 0, c, 0.5));
+  if (barbed) { parts.push(box(0.02, 0.02, L, 0.15, 2.35, 0, 0, [0.3, 0.28, 0.26], 0.5)); parts.push(box(0.02, 0.02, L, -0.15, 2.45, 0, 0, [0.3, 0.28, 0.26], 0.5)); }
+  put(X, 'metal', parts, cx, 0.15, cz, rot);
+  // malha: painel semitransparente
+  const fg = new THREE.PlaneGeometry(L, 2.1); const fu = fg.attributes.uv;
+  for (let i = 0; i < fu.count; i++) fu.setXY(i, fu.getX(i) * L * 2, fu.getY(i) * 4.2);
+  X.add('mesh', xform(prep(fg.translate(0, 1.15, 0).rotateY(Math.PI / 2)), cx, 0.15, cz, 0, rot, 0), cx, cz);
+  col(X, cx, cz, 0.08, L / 2, rot, 2.3, 0, { noRay: true, fence: true });
+}
+function fenceRing(p, X) {
+  const rng = X.rng; const h = (p.s || 60) / 2; const gaps = new Set();
+  while (gaps.size < (p.gaps ?? 1)) gaps.add(rng.int(0, 3));
+  const sides = [[[-h, -h], [h, -h]], [[h, -h], [h, h]], [[h, h], [-h, h]], [[-h, h], [-h, -h]]];
+  sides.forEach(([a, b], k) => {
+    const ax = p.x + a[0], az = p.z + a[1], bx = p.x + b[0], bz = p.z + b[1];
+    if (gaps.has(k)) {
+      const mx = (ax + bx) / 2, mz = (az + bz) / 2; const dx = (bx - ax), dz = (bz - az); const L = Math.hypot(dx, dz); const ux = dx / L, uz = dz / L;
+      fenceLine(X, ax, az, mx - ux * 4, mz - uz * 4, p.barbed); fenceLine(X, mx + ux * 4, mz + uz * 4, bx, bz, p.barbed);
+    } else if (rng.chance(0.25)) { // trecho derrubado
+      const t = rng.range(0.2, 0.7); const L = Math.hypot(bx - ax, bz - az); const ux = (bx - ax) / L, uz = (bz - az) / L;
+      fenceLine(X, ax, az, ax + ux * L * t, az + uz * L * t, p.barbed); fenceLine(X, ax + ux * (L * t + 6), az + uz * (L * t + 6), bx, bz, p.barbed);
+    } else fenceLine(X, ax, az, bx, bz, p.barbed);
+  });
+}
+function container(p, X) {
+  const rng = X.rng; const L = p.long ? 12.2 : 6.06; const c = CONT[p.color ?? rng.int(0, 5)];
+  for (let k = 0; k < (p.stack || 1); k++) {
+    const r = p.rot + (k ? rng.range(-0.15, 0.15) : 0); const off = k ? rng.range(-0.4, 0.4) : 0;
+    const g = box(2.44, 2.59, L, off, k * 2.6, 0, 0, sc(CONT[(p.color + k * 2) % 6] || c, rng.range(0.85, 1.05)), 0.25);
+    put(X, 'corr', [g], p.x, 0, p.z, r);
+  }
+  col(X, p.x, p.z, 1.25, L / 2, p.rot, 2.6 * (p.stack || 1));
+}
+function forklift(p, X) {
+  const parts = [box(1.2, 1.2, 2.2, 0, 0.3, 0, 0, [0.85, 0.6, 0.1], 0.5), box(1.1, 0.06, 1.2, 0, 2.2, -0.3, 0, [0.2, 0.2, 0.2], 0.5), box(0.1, 2.6, 0.1, 0.45, 0, 1.2, 0, [0.25, 0.25, 0.25], 0.5), box(0.1, 2.6, 0.1, -0.45, 0, 1.2, 0, [0.25, 0.25, 0.25], 0.5), box(1.0, 0.06, 1.1, 0, 0.15, 1.8, 0, [0.3, 0.3, 0.3], 0.5)];
+  wheels(parts, 1.3, [-0.7, 0.7], 0.3, 0.3);
+  put(X, 'metal', parts, p.x, 0, p.z, p.rot);
+  col(X, p.x, p.z, 0.7, 1.3, p.rot, 2.2);
+}
+function chimney(p, X) {
+  const h = p.h || 30; const parts = [cyl(1.1, 1.8, h, 12, 0, 0, 0, [0.62, 0.38, 0.3], 0.3), cyl(1.25, 1.25, 1.2, 12, 0, h - 1.2, 0, [0.5, 0.3, 0.24], 0.3)];
+  put(X, 'concrete', parts, p.x, 0, p.z, 0);
+  col(X, p.x, p.z, 1.5, 1.5, 0, h);
+}
+function storageTank(p, X) {
+  const r = p.r || 6, h = p.h || 10;
+  const parts = [cyl(r, r, h, 20, 0, 0, 0, [0.82, 0.82, 0.8], 0.15), cone(r * 1.02, r * 0.3, 20, 0, h, 0, [0.7, 0.7, 0.68]), box(0.5, h, 0.1, 0, 0, r + 0.05, 0, [0.4, 0.4, 0.4], 0.5)];
+  put(X, 'corr', parts, p.x, 0, p.z, X.rng.range(0, 6));
+  col(X, p.x, p.z, r * 0.88, r * 0.88, 0, h);
+  col(X, p.x, p.z, r * 0.88, r * 0.88, Math.PI / 4, h);
+}
+function barrels(p, X) {
+  const rng = X.rng; const parts = [];
+  const n = rng.int(3, 6);
+  for (let i = 0; i < n; i++) { const a = rng.range(0, 6.28), r = rng.range(0, 1.2); const c = rng.pick([[0.15, 0.25, 0.55], [0.6, 0.12, 0.08], [0.45, 0.3, 0.15], [0.25, 0.4, 0.2]]); parts.push(cyl(0.3, 0.3, 0.9, 10, Math.cos(a) * r, 0, Math.sin(a) * r, c, 0.5, rng.chance(0.15) ? { rz: Math.PI / 2 } : {})); }
+  put(X, 'metal', parts, p.x, 0.15, p.z, 0);
+  col(X, p.x, p.z, 1.3, 1.3, 0, 1);
+}
+function barrel(p, X) {
+  put(X, 'metal', [cyl(0.32, 0.32, 0.95, 12, 0, 0, 0, [0.42, 0.25, 0.14], 0.5, { open: true })], p.x, 0.15, p.z, 0);
+  col(X, p.x, p.z, 0.32, 0.32, 0, 1);
+}
+function hangar(p, X) {
+  const w = p.w || 30, l = p.l || 44, r = w / 2; const rng = X.rng;
+  const segs = 6; const parts = [];
+  for (let i = 0; i < segs; i++) {
+    if (p.broken && (i === 2 || (i === 4 && rng.chance(0.5)))) continue;
+    const g = new THREE.CylinderGeometry(r, r, l / segs, 24, 1, true, -Math.PI / 2, Math.PI);
+    prep(g, [0.62, 0.64, 0.6]); xform(g, 0, 0, -l / 2 + (i + 0.5) * (l / segs), Math.PI / 2, 0, 0);
+    const uv = g.attributes.uv; for (let k = 0; k < uv.count; k++) uv.setXY(k, uv.getX(k) * Math.PI * r * 0.25, uv.getY(k) * (l / segs) * 0.25);
+    parts.push(g);
+  }
+  const back = new THREE.CircleGeometry(r, 24, 0, Math.PI); prep(back, [0.55, 0.57, 0.53]); xform(back, 0, 0, -l / 2, 0, 0, 0); parts.push(back);
+  put(X, 'corr', parts, p.x, 0, p.z, p.rot);
+  const c = Math.cos(p.rot), s = Math.sin(p.rot);
+  for (const sx of [-1, 1]) col(X, p.x + c * sx * (r - 0.5), p.z - s * sx * (r - 0.5), 0.6, l / 2, p.rot, 4);
+  col(X, p.x - s * (l / 2), p.z - c * (l / 2), r, 0.4, p.rot, r);
+  col(X, p.x, p.z, r, l / 2, p.rot, r + 0.5, 6.5, { walk: false });
+}
+function watchtower(p, X) {
+  const c = [0.45, 0.38, 0.28]; const parts = [];
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) parts.push(cyl(0.1, 0.12, 6, 5, sx * 1.3, 0, sz * 1.3, c, 0.5));
+  parts.push(box(3.2, 0.2, 3.2, 0, 6, 0, 0, c, 0.4)); parts.push(box(3.2, 1.0, 0.1, 0, 6.2, 1.55, 0, c, 0.4)); parts.push(box(3.2, 1.0, 0.1, 0, 6.2, -1.55, 0, c, 0.4));
+  parts.push(box(3.6, 0.15, 3.6, 0, 8.4, 0, 0, sc(c, 0.7), 0.4));
+  put(X, 'wood', parts, p.x, 0, p.z, p.rot);
+  col(X, p.x, p.z, 1.4, 1.4, p.rot, 0.5, 5.9);
+}
+function heliPad(p, X) {
+  const w = [0.85, 0.85, 0.8]; const parts = [box(0.8, 0.02, 7, -2, 0, 0, 0, w, 1), box(0.8, 0.02, 7, 2, 0, 0, 0, w, 1), box(4, 0.02, 0.8, 0, 0, 0, 0, w, 1)];
+  const ring = new THREE.RingGeometry(9, 9.8, 40); ring.rotateX(-Math.PI / 2); parts.push(prep(ring, w));
+  put(X, 'plain', parts, p.x, 0.17, p.z, p.rot);
+}
+function flagpole(p, X) {
+  put(X, 'metal', [cyl(0.06, 0.08, 9, 6, 0, 0, 0, [0.6, 0.6, 0.6], 0.5)], p.x, 0, p.z, 0);
+  const f = new THREE.PlaneGeometry(2.4, 1.5, 6, 3); const pos = f.attributes.position;
+  for (let i = 0; i < pos.count; i++) pos.setZ(i, Math.sin(pos.getX(i) * 2.2) * 0.15);
+  f.translate(1.2, 0, 0); prep(f, [0.2, 0.42, 0.18]); xform(f, p.x, 8, p.z, 0, 0.6, 0);
+  X.add('fabric', f, p.x, p.z);
+}
+function station(p, X) {
+  const parts = [box(0.4, 3, 10, -3, 0, 0, 0, [0.7, 0.7, 0.68], 0.25), box(0.4, 3, 10, 3, 0, 0, 0, [0.7, 0.7, 0.68], 0.25), box(6.8, 0.3, 11, 0, 3, 0, 0, [0.6, 0.6, 0.58], 0.25), box(6.4, 3.3, 0.3, 0, 0, -5, 0, [0.6, 0.6, 0.58], 0.25)];
+  for (let i = 0; i < 8; i++) parts.push(box(5.6, 0.18, 1.1, 0, -0.2 - i * 0.22, 3.5 - i * 1.0, 0, [0.55, 0.55, 0.53], 0.25));
+  parts.push(box(5.6, 0.1, 9, 0, -2.0, -1, 0, [0.05, 0.05, 0.05], 0.25));
+  put(X, 'concrete', parts, p.x, 0, p.z, p.rot);
+  X.sign('METRÔ', p.x, 3.6, p.z + 5.6, p.rot, 3.2);
+  col(X, p.x - 3, p.z, 0.25, 5, 0, 3); col(X, p.x + 3, p.z, 0.25, 5, 0, 3); col(X, p.x, p.z - 5, 3.2, 0.25, 0, 3);
+  col(X, p.x, p.z + 1, 2.8, 4, 0, 0.4, -3, { walk: false, noRay: true });
+}
+function campfire(p, X) {
+  const parts = []; const rng = X.rng;
+  for (let i = 0; i < 9; i++) { const a = (i / 9) * 6.28; parts.push(sphere(0.22, Math.cos(a) * 0.8, 0.05, Math.sin(a) * 0.8, [0.45, 0.43, 0.4], { ico: true, detail: 0 })); }
+  put(X, 'concrete', parts, p.x, 0.15, p.z, 0);
+  const logs = []; for (let i = 0; i < 4; i++) logs.push(cyl(0.08, 0.1, 1.3, 5, 0, 0.1, 0, [0.2, 0.15, 0.1], 0.5, { rz: Math.PI / 2 - 0.4, ry: i * 0.8 }));
+  put(X, 'wood', logs, p.x, 0.15, p.z, 0);
+}
+function tent(p, X, med = false) {
+  const s = p.s || 1; const w = 3.0 * s, h = 2.2 * s, l = 4 * s;
+  const c = med ? [0.88, 0.88, 0.84] : X.rng.pick([[0.42, 0.45, 0.3], [0.25, 0.35, 0.55], [0.7, 0.45, 0.2], [0.55, 0.52, 0.45]]);
+  const pos = [-w / 2, 0, -l / 2, w / 2, 0, -l / 2, 0, h, -l / 2, -w / 2, 0, l / 2, w / 2, 0, l / 2, 0, h, l / 2];
+  // dois painéis inclinados + fundo
+  const P = [];
+  const quad = (a, b, c2, d) => { P.push(...a, ...b, ...c2, ...a, ...c2, ...d); };
+  const v = (i) => pos.slice(i * 3, i * 3 + 3);
+  quad(v(0), v(3), v(5), v(2)); quad(v(4), v(1), v(2), v(5));
+  P.push(...v(0), ...v(2), ...v(1));
+  const uv = []; for (let i = 0; i < P.length / 3; i++) uv.push(P[i * 3] * 0.3 + P[i * 3 + 2] * 0.3, P[i * 3 + 1] * 0.3);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.computeVertexNormals(); prep(g, c);
+  put(X, 'fabric', [g], p.x, 0.15, p.z, p.rot);
+  if (med) {
+    const cr = [box(0.15, 0.9, 0.9, 0, 0.9, 0, 0, [0.8, 0.08, 0.06], 1), box(0.15, 0.3, 0.9, 0, 1.2, 0, Math.PI / 2, [0.8, 0.08, 0.06], 1)];
+    put(X, 'plain', cr, p.x + Math.cos(p.rot) * (w * 0.26), 0.2, p.z - Math.sin(p.rot) * (w * 0.26), p.rot, 0, 0);
+  }
+  col(X, p.x, p.z, w * 0.45, l * 0.5, p.rot, h);
+}
+function table(p, X, kind) {
+  const parts = [box(2.0, 0.08, 1.0, 0, 0.8, 0, 0, [0.55, 0.45, 0.32], 0.5)];
+  for (const sx of [-0.9, 0.9]) for (const sz of [-0.4, 0.4]) parts.push(box(0.07, 0.8, 0.07, sx, 0, sz, 0, [0.3, 0.25, 0.2], 0.5));
+  put(X, 'wood', parts, p.x, 0.15, p.z, p.rot);
+  if (kind === 'radio') {
+    const r = [box(0.8, 0.45, 0.45, -0.4, 0.88, 0, 0, [0.15, 0.16, 0.15], 0.5), box(0.5, 0.3, 0.4, 0.4, 0.88, 0.1, 0, [0.25, 0.26, 0.22], 0.5), cyl(0.015, 0.015, 1.6, 4, 0.7, 0.88, -0.3, [0.3, 0.3, 0.3], 1)];
+    put(X, 'metal', r, p.x, 0.15, p.z, p.rot);
+    X.add('glow', xform(merge([box(0.06, 0.06, 0.02, -0.55, 1.1, 0.23, 0, [0.2, 3, 0.4], 1), box(0.06, 0.06, 0.02, -0.4, 1.1, 0.23, 0, [3, 0.4, 0.1], 1)]), p.x, 0.15, p.z, 0, p.rot, 0), p.x, p.z);
+  } else {
+    const it = [box(0.5, 0.3, 0.4, -0.5, 0.88, 0, 0.3, [0.6, 0.5, 0.35], 0.5), cyl(0.06, 0.06, 0.15, 6, 0.3, 0.88, 0.1, [0.6, 0.6, 0.62], 1), cyl(0.06, 0.06, 0.15, 6, 0.45, 0.88, -0.1, [0.7, 0.3, 0.2], 1)];
+    put(X, 'plain', it, p.x, 0.15, p.z, p.rot);
+  }
+  col(X, p.x, p.z, 1.0, 0.5, p.rot, 0.9);
+}
+function stall(p, X) {
+  table({ ...p }, X);
+  const parts = []; for (const sx of [-1.1, 1.1]) for (const sz of [-0.6, 0.6]) parts.push(cyl(0.04, 0.04, 2.4, 5, sx, 0, sz, [0.4, 0.4, 0.4], 0.5));
+  put(X, 'metal', parts, p.x, 0.15, p.z, p.rot);
+  put(X, 'fabric', [box(2.6, 0.05, 1.7, 0, 2.45, 0, 0, [0.7, 0.3, 0.15], 0.4, { rx: 0.12 })], p.x, 0.15, p.z, p.rot);
+  const cr = []; for (let i = 0; i < 3; i++) cr.push(box(0.7, 0.5, 0.6, -0.8 + i * 0.8, 0, 1.1, 0, [0.6, 0.5, 0.35], 0.5));
+  put(X, 'wood', cr, p.x, 0.15, p.z, p.rot);
+}
+function campwall(p, X) {
+  const rng = X.rng; const h = (p.s || 64) / 2;
+  const segs = [];
+  // lados N e S completos, L e O com abertura central (entradas)
+  segs.push([-h, -h, h, -h], [-h, h, h, h], [-h, -h, -h, -6], [-h, 6, -h, h], [h, -h, h, -6], [h, 6, h, h]);
+  for (const [ax, az, bx, bz] of segs) {
+    const L = Math.hypot(bx - ax, bz - az); const n = Math.max(1, Math.round(L / 7));
+    for (let i = 0; i < n; i++) {
+      const t0 = i / n, t1 = (i + 1) / n;
+      const x0 = p.x + ax + (bx - ax) * t0, z0 = p.z + az + (bz - az) * t0, x1 = p.x + ax + (bx - ax) * t1, z1 = p.z + az + (bz - az) * t1;
+      const cx = (x0 + x1) / 2, cz = (z0 + z1) / 2, rot = Math.atan2(x1 - x0, z1 - z0);
+      const k = rng.next();
+      if (k < 0.35) sandbags({ x: cx, z: cz, rot: rot + Math.PI / 2, len: L / n }, X);
+      else if (k < 0.55) car({ x: cx, z: cz, rot, burned: true, color: 0 }, X);
+      else if (k < 0.8) { // chapas metálicas
+        const g = box(0.12, 2.4, L / n, 0, 0, 0, 0, sc([0.55, 0.5, 0.45], rng.range(0.7, 1.1)), 0.25, { rz: rng.range(-0.06, 0.06) });
+        put(X, 'corr', [g], cx, 0.15, cz, rot); col(X, cx, cz, 0.15, L / n / 2, rot, 2.4);
+      } else barrier({ x: cx, z: cz, rot: rot + Math.PI / 2, len: L / n }, X);
+    }
+  }
+}
+function court(p, X) {
+  const w = [0.85, 0.85, 0.8]; const parts = [box(26, 0.02, 0.15, 0, 0, -7, 0, w, 1), box(26, 0.02, 0.15, 0, 0, 7, 0, w, 1), box(0.15, 0.02, 14, -13, 0, 0, 0, w, 1), box(0.15, 0.02, 14, 13, 0, 0, 0, w, 1), box(0.15, 0.02, 14, 0, 0, 0, 0, w, 1)];
+  put(X, 'plain', parts, p.x, 0.17, p.z, p.rot);
+  for (const s of [-1, 1]) { put(X, 'metal', [cyl(0.08, 0.08, 3.2, 6, 0, 0, 0, [0.4, 0.4, 0.4], 0.5), box(1.8, 1.1, 0.06, 0, 3, 0.25 * -s, 0, [0.9, 0.9, 0.9], 0.5)], p.x + s * 14.2, 0, p.z, Math.PI / 2 * s); col(X, p.x + s * 14.2, p.z, 0.15, 0.15, 0, 3); }
+}
+function radioTower(p, X) {
+  const h = p.h || 60; const c = [0.75, 0.2, 0.12], w = [0.85, 0.85, 0.82]; const parts = [];
+  const b0 = 4.2, b1 = 0.7;
+  const at = (y) => b0 + (b1 - b0) * (y / h);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+    const g = cyl(0.12, 0.2, h * 1.003, 5, 0, 0, 0, c, 0.5);
+    const lean = Math.atan2(b0 - b1, h);
+    xform(g, 0, 0, 0, sz * -lean, 0, sx * lean); xform(g, sx * b0, 0, sz * b0); parts.push(g);
+  }
+  for (let y = 5; y < h; y += 5) {
+    const a = at(y); const col2 = (y / 5) % 2 ? c : w;
+    for (let k = 0; k < 4; k++) { const ang = k * Math.PI / 2; const g = box(0.08, 0.08, a * 2, Math.sin(ang) * a, y, Math.cos(ang) * a, ang + Math.PI / 2, col2, 0.5); parts.push(g); }
+    for (let k = 0; k < 4; k++) { const ang = k * Math.PI / 2; const a2 = at(y - 2.5); const L = Math.hypot(a * 2, 5); const g = box(0.05, 0.05, L, 0, 0, 0, 0, col2, 0.5, { rx: Math.atan2(5, a * 2) }); xform(g, 0, 0, 0, 0, ang + Math.PI / 2, 0); xform(g, Math.sin(ang) * (a + a2) / 2, y - 2.5, Math.cos(ang) * (a + a2) / 2); parts.push(g); }
+  }
+  parts.push(cyl(0.08, 0.1, 10, 5, 0, h, 0, w, 0.5));
+  parts.push(cyl(1.4, 1.4, 0.3, 14, 1.0, h - 8, 0, w, 0.5, { rz: Math.PI / 2 }));
+  put(X, 'metal', parts, p.x, 0, p.z, 0);
+  X.add('glow', sphere(0.35, p.x, h + 10.2, p.z, [6, 0.3, 0.2]), p.x, p.z);
+  X.add('glow', sphere(0.25, p.x + 0.7, h - 20, p.z, [6, 0.3, 0.2]), p.x, p.z);
+  // Cabine de controle
+  put(X, 'concrete', [box(4, 3, 3.4, 0, 0, 0, 0, [0.7, 0.7, 0.66], 0.25), box(4.4, 0.25, 3.8, 0, 3, 0, 0, [0.55, 0.55, 0.52], 0.25)], p.x + 6.5, 0.15, p.z, 0);
+  put(X, 'metal', [box(0.6, 1.4, 1.2, 0, 0, 0, 0, [0.25, 0.27, 0.25], 0.5)], p.x + 4.2, 0.15, p.z, 0);
+  X.add('glow', box(0.05, 0.4, 0.8, p.x + 3.88, 1.0, p.z, 0, [0.3, 2.5, 1.5], 1), p.x, p.z);
+  col(X, p.x + 6.5, p.z, 2, 1.7, 0, 3.2); col(X, p.x + 4.2, p.z, 0.3, 0.6, 0, 1.6);
+  for (const sx of [-1, 1]) for (const sz of [-1, 1]) col(X, p.x + sx * b0, p.z + sz * b0, 0.35, 0.35, 0, 6);
+  X.sign('TORRE DE RÁDIO', p.x + 6.5, 3.5, p.z + 1.75, 0, 2.6);
+}
+function bunker(p, X) {
+  const c = [0.6, 0.6, 0.57];
+  // Corpo principal com abertura frontal (porta em +z)
+  const parts = [
+    box(24, 6, 2, 0, 0, -9, 0, c, 0.25), box(2, 6, 18, -11, 0, 0, 0, c, 0.25), box(2, 6, 18, 11, 0, 0, 0, c, 0.25),
+    box(9.5, 6, 2, -7.25, 0, 9, 0, c, 0.25), box(9.5, 6, 2, 7.25, 0, 9, 0, c, 0.25), box(5, 2.4, 2, 0, 3.6, 9, 0, c, 0.25),
+    box(24, 1.2, 20, 0, 6, 0, 0, sc(c, 0.9), 0.25),
+    box(26, 1.5, 3, 0, 0, 11, 0, sc(c, 0.85), 0.25, { rx: -0.5 }),
+    box(20, 0.15, 16, 0, 0.0, 0, 0, [0.45, 0.45, 0.43], 0.25),
+    box(6, 3.6, 0.3, 0, 0, -4, 0, sc(c, 0.85), 0.25),
+  ];
+  put(X, 'concrete', parts, p.x, 0.15, p.z, 0);
+  for (const [x, z, hx, hz] of [[0, -9, 12, 1], [-11, 0, 1, 9], [11, 0, 1, 9], [-7.25, 9, 4.75, 1], [7.25, 9, 4.75, 1], [0, -4, 3, 0.15]]) col(X, p.x + x, p.z + z, hx, hz, 0, 6.3);
+  col(X, p.x, p.z + 9, 2.5, 1, 0, 6.3, 3.75);
+  col(X, p.x, p.z, 12, 10, 0, 7.4, 6.2);
+  X.sign('BUNKER 7', p.x, 4.6, p.z + 10.05, 0, 3);
+  // Faixas de alerta
+  put(X, 'plain', [box(5.2, 0.3, 0.05, 0, 3.3, 10.02, 0, [0.85, 0.65, 0.05], 1)], p.x, 0.15, p.z, 0);
+  // Luzes internas
+  X.add('glow', box(0.8, 0.08, 0.3, p.x - 5, 5.85, p.z - 2, 0, [2.5, 2.2, 1.6], 1), p.x, p.z);
+  X.add('glow', box(0.8, 0.08, 0.3, p.x + 5, 5.85, p.z + 3, 0, [2.5, 2.2, 1.6], 1), p.x, p.z);
+}
+function crane(p, X) {
+  const c = [0.85, 0.6, 0.1]; const parts = [];
+  for (const sx of [-5, 5]) for (const sz of [-3, 3]) parts.push(box(0.6, 22, 0.6, sx, 0, sz, 0, c, 0.3));
+  parts.push(box(11, 1.6, 7, 0, 22, 0, 0, c, 0.3)); parts.push(box(2, 1.4, 40, 0, 22.2, 14, 0, c, 0.3)); parts.push(box(3, 2.5, 3, 0, 19.5, 0, 0, [0.3, 0.3, 0.3], 0.3));
+  put(X, 'metal', parts, p.x, 0, p.z, p.rot);
+  for (const sx of [-5, 5]) for (const sz of [-3, 3]) col(X, p.x + sx, p.z + sz, 0.4, 0.4, 0, 22);
+}
+function boat(p, X) {
+  const c = X.rng.pick([[0.8, 0.8, 0.78], [0.6, 0.15, 0.1], [0.15, 0.25, 0.45]]);
+  const parts = [box(3.5, 2.2, 12, 0, 0, 0, 0, c, 0.25), cone(1.75, 3, 4, 0, 0, 7.4, c, { rx: Math.PI / 2, sx: 1, sz: 0.8 }), box(2.6, 2.2, 4, 0, 2.2, -2.5, 0, [0.85, 0.85, 0.82], 0.25)];
+  put(X, 'metal', parts, p.x, p.sunk ? -2.6 : -1.4, p.z, p.rot, p.sunk ? 0.18 : 0, p.sunk ? 0.25 : 0);
+}
+function pier(p, X) {
+  const parts = [box(8, 0.3, 46, 0, -0.1, 0, 0, [0.5, 0.42, 0.32], 0.5)];
+  for (let z = -22; z <= 22; z += 4) for (const sx of [-3.6, 3.6]) parts.push(cyl(0.2, 0.2, 3, 6, sx, -3, z, [0.35, 0.3, 0.25], 0.5));
+  put(X, 'wood', parts, p.x, 0, p.z, 0);
+  const rails = [];
+  for (const sx of [-3.9, 3.9]) { for (let z = -22; z <= 22; z += 2.75) rails.push(box(0.08, 1.0, 0.08, sx, 0.2, z, 0, [0.3, 0.3, 0.3], 0.5)); rails.push(box(0.06, 0.06, 46, sx, 1.15, 0, 0, [0.3, 0.3, 0.3], 0.5)); }
+  rails.push(box(8, 0.06, 0.06, 0, 1.15, 23, 0, [0.3, 0.3, 0.3], 0.5));
+  put(X, 'metal', rails, p.x, 0, p.z, 0);
+  col(X, p.x, p.z, 4, 23, 0, 0.2, -4, { kind: 'ground' });
+  for (const sx of [-3.95, 3.95]) col(X, p.x + sx, p.z, 0.12, 23, 0, 1.3);
+  col(X, p.x, p.z + 23, 4, 0.12, 0, 1.3);
+}
+function hideout(p, X) {
+  put(X, 'metal', [cyl(0.05, 0.05, 2.2, 5, -1.4, 0, 1.2, [0.4, 0.4, 0.4], 0.5), cyl(0.05, 0.05, 2.2, 5, 1.4, 0, 1.2, [0.4, 0.4, 0.4], 0.5)], p.x, 0.15, p.z, p.rot);
+  put(X, 'fabric', [box(3.2, 0.04, 2.8, 0, 1.2, 0, 0, [0.25, 0.35, 0.55], 0.4, { rx: 0.7 })], p.x, 0.15, p.z, p.rot);
+  put(X, 'wood', [box(0.8, 0.6, 0.6, 1.8, 0, -0.4, 0.2, [0.6, 0.5, 0.35], 0.5), box(1.9, 0.15, 0.9, -0.3, 0, -0.5, 0, [0.6, 0.55, 0.5], 0.5)], p.x, 0.15, p.z, p.rot);
+}
+function nest(p, X) {
+  const rng = X.rng; const parts = [];
+  for (let i = 0; i < 7; i++) { const a = rng.range(0, 6.28), r = rng.range(4, 16); parts.push(sphere(rng.range(2.5, 5), Math.cos(a) * r, -0.5, Math.sin(a) * r, [1, 1, 1], { ico: true, detail: 2, jitter: 0.2, seed: i * 13, sy: rng.range(0.5, 0.9) })); }
+  for (let i = 0; i < 10; i++) { const a = rng.range(0, 6.28); const g = cyl(0.25, 0.6, rng.range(6, 12), 6, 0, 0, 0, [1, 1, 1], 0.3); xform(g, 0, 0, 0, rng.range(0.6, 1.2), a, 0); xform(g, Math.cos(a) * 3, 0, Math.sin(a) * 3); parts.push(g); }
+  put(X, 'alien', parts, p.x, 0, p.z, 0);
+  for (let i = 0; i < 4; i++) X.decal('creep', p.x + rng.range(-14, 14), p.z + rng.range(-14, 14), rng.range(14, 22));
+  col(X, p.x, p.z, 3.5, 3.5, 0, 4);
+}
+function crystal(p, X) {
+  const rng = X.rng; const s = p.s || 1; const parts = [];
+  for (let i = 0; i < rng.int(3, 6); i++) {
+    const g = new THREE.OctahedronGeometry(0.5 * s, 0); prep(g, [1, 1, 1]);
+    xform(g, rng.range(-0.6, 0.6) * s, rng.range(0.3, 1.0) * s, rng.range(-0.6, 0.6) * s, rng.range(-0.5, 0.5), rng.range(0, 6), rng.range(-0.5, 0.5), 1, rng.range(2, 4), 1);
+    parts.push(g);
+  }
+  put(X, p.c ? 'crystalB' : 'crystalA', parts, p.x, 0, p.z, p.rot);
+  if (s > 1) col(X, p.x, p.z, 0.6 * s, 0.6 * s, 0, 2 * s);
+}
+function spire(p, X) {
+  const rng = X.rng; const h = p.h || 16; const parts = [];
+  let y = 0, r = 1.8;
+  for (let i = 0; i < 4; i++) { const sh = h / 4; parts.push(cyl(r * 0.6, r, sh, 7, rng.range(-0.3, 0.3), y, rng.range(-0.3, 0.3), [1, 1, 1], 0.3, { ry: i * 0.7 })); y += sh * 0.95; r *= 0.6; }
+  parts.push(cone(r, h * 0.25, 6, 0, y, 0, [1, 1, 1]));
+  put(X, 'alien', parts, p.x, 0, p.z, p.rot, rng.range(-0.08, 0.08), rng.range(-0.08, 0.08));
+  col(X, p.x, p.z, 1.4, 1.4, 0, h);
+}
+function slab(p, X) {
+  const w = p.w || 16, h = p.h || 24, t = p.tilt || 0.6;
+  const g = box(w, h, 1.2, 0, -2, 0, 0, [0.85, 0.83, 0.8], 1 / 12.8, { rx: t });
+  put(X, 'facade' + (X.rng.int(0, 3)), [g], p.x, 0, p.z, p.rot);
+  const reach = Math.sin(t) * h * 0.5;
+  const c = Math.cos(p.rot), s = Math.sin(p.rot);
+  col(X, p.x + s * reach * 0.5, p.z + c * reach * 0.5, w / 2, Math.max(1, reach * 0.55), p.rot, Math.cos(t) * h * 0.5);
+}
+function craterRim(p, X) {
+  const rng = X.rng; const R = p.r;
+  for (let i = 0; i < 26; i++) { const a = (i / 26) * 6.28 + rng.range(-0.1, 0.1); rubble({ x: Math.cos(a) * (R + rng.range(-6, 8)), z: Math.sin(a) * (R + rng.range(-6, 8)), rot: rng.range(0, 6), s: rng.range(1.2, 2.2) }, X); }
+  for (let i = 0; i < 160; i++) { const a = rng.range(0, 6.28), r = rng.range(15, R); debris({ x: Math.cos(a) * r, z: Math.sin(a) * r, rot: rng.range(0, 6), s: rng.range(0.6, 1.6) }, X); }
+}
+function wreckShip(p, X) {
+  const rng = X.rng; const parts = [];
+  parts.push(sphere(2.2, 0, 1.5, 0, [1, 1, 1], { sx: 2.0, sy: 0.7, sz: 4.5, ws: 14, hs: 8 }));
+  for (const s of [-1, 1]) { const w = box(9, 0.35, 5, s * 6, 1.4, -1.5, 0, [0.85, 0.85, 0.9], 0.15, { rz: s * -0.25 }); parts.push(w); }
+  parts.push(box(2, 3, 4, 0, 2.2, -6, 0, [0.8, 0.8, 0.85], 0.15, { rx: -0.4 }));
+  put(X, 'hull', parts, p.x, -0.8, p.z, p.rot, 0.15, 0.2);
+  X.add('glow', xform(merge([sphere(0.7, 1.3, 1.4, -8.6, [0.3, 3, 2.6]), sphere(0.7, -1.3, 1.4, -8.6, [0.3, 3, 2.6])]), p.x, -0.8, p.z, 0.15, p.rot, 0.2), p.x, p.z);
+  X.decal('scorch', p.x, p.z, 22); X.decal('creep', p.x + 4, p.z - 3, 16);
+  col(X, p.x, p.z, 4.5, 9, p.rot, 3.2);
+  for (let i = 0; i < 8; i++) { const a = rng.range(0, 6.28), r = rng.range(8, 18); put(X, 'hull', [box(rng.range(1, 3), rng.range(0.2, 0.6), rng.range(1, 3), 0, 0, 0, 0, [0.8, 0.8, 0.85], 0.25, { rx: rng.range(-0.5, 0.5), rz: rng.range(-0.5, 0.5) })], p.x + Math.cos(a) * r, 0.15, p.z + Math.sin(a) * r, rng.range(0, 6)); }
+}
+function statue(p, X) {
+  put(X, 'concrete', [box(2.4, 2.2, 2.4, 0, 0, 0, 0, [0.7, 0.68, 0.64], 0.3), box(0.7, 1.4, 0.5, 0, 2.2, 0, 0, [0.55, 0.62, 0.55], 0.3), box(0.4, 0.4, 0.4, 0, 3.6, 0.05, 0, [0.55, 0.62, 0.55], 0.3), box(0.25, 1.0, 0.25, 0.5, 2.9, 0, 0, [0.55, 0.62, 0.55], 0.3, { rz: 0.8 })], p.x, 0.15, p.z, p.rot);
+  col(X, p.x, p.z, 1.25, 1.25, p.rot, 3);
+}
+function plaza(p, X) {
+  const g = []; for (let k = 0; k < 16; k++) { if (k === 5 || k === 11) continue; const a = (k / 16) * 6.28; g.push(box(2.0, 0.6, 0.4, Math.cos(a) * 5, 0, Math.sin(a) * 5, -a + Math.PI / 2, [0.72, 0.7, 0.66], 0.3)); }
+  put(X, 'concrete', g, p.x, 0.15, p.z, 0);
+}
+function pathProp(p, X) { X.add('dirt', plane(4, p.len || 60, p.x, 0.165, p.z, [0.9, 0.85, 0.75], 1 / 8, { ry: p.rot }), p.x, p.z); }
+
+// ---------- Mobiliário urbano ----------
+function trashbags(p, X) {
+  const rng = X.rng; const parts = []; const n = rng.int(3, 7);
+  const cols = [[0.025, 0.025, 0.028], [0.03, 0.05, 0.03], [0.06, 0.07, 0.1], [0.5, 0.5, 0.48]];
+  for (let i = 0; i < n; i++) { const r = rng.range(0.28, 0.42); const c = rng.pick(cols); parts.push(sphere(r, rng.range(-0.7, 0.7), r * 0.75, rng.range(-0.5, 0.5), c, { ico: true, detail: 1, jitter: 0.22, seed: rng.next() * 100, sy: 0.8 })); parts.push(cone(0.06, 0.16, 5, 0, 0, 0, c)); xform(parts[parts.length - 1], parts.length * 0 + rng.range(-0.6, 0.6), r * 1.4, rng.range(-0.4, 0.4)); }
+  put(X, 'plain', parts, p.x, 0, p.z, p.rot);
+}
+function dumpster(p, X) {
+  const rng = X.rng; const c = rng.pick([[0.12, 0.25, 0.14], [0.1, 0.16, 0.32], [0.35, 0.33, 0.3], [0.45, 0.18, 0.08]]);
+  const open = rng.chance(0.5); const parts = [box(1.9, 1.15, 1.1, 0, 0.12, 0, 0, c, 0.5), box(2.0, 0.08, 1.2, 0, 1.25, 0, 0, sc(c, 0.85), 0.5)];
+  parts.push(box(1.92, 0.06, 1.1, 0, 1.3, open ? -0.75 : 0, 0, sc(c, 0.6), 0.5, { rx: open ? -1.3 : 0.05 }));
+  for (const sx of [-0.8, 0.8]) for (const sz of [-0.4, 0.4]) parts.push(cyl(0.07, 0.07, 0.06, 8, sx, 0.05, sz, TIRE, 0.5, { rz: Math.PI / 2 }));
+  put(X, 'metal', parts, p.x, 0, p.z, p.rot);
+  if (open) put(X, 'plain', [sphere(0.5, -0.3, 1.1, 0, [0.04, 0.04, 0.045], { ico: true, detail: 1, jitter: 0.25, seed: 3, sy: 0.6 }), sphere(0.45, 0.4, 1.05, 0.1, [0.4, 0.38, 0.33], { ico: true, detail: 1, jitter: 0.3, seed: 9, sy: 0.5 })], p.x, 0, p.z, p.rot);
+  col(X, p.x, p.z, 1.0, 0.6, p.rot, 1.3);
+}
+function hydrant(p, X) {
+  const c = X.rng.chance(0.7) ? [0.6, 0.06, 0.04] : [0.75, 0.6, 0.08];
+  const parts = [cyl(0.17, 0.2, 0.08, 10, 0, 0, 0, c, 1), cyl(0.13, 0.14, 0.55, 10, 0, 0.08, 0, c, 1), sphere(0.135, 0, 0.63, 0, c, { half: true }), cyl(0.04, 0.04, 0.08, 6, 0, 0.75, 0, c, 1),
+    cyl(0.06, 0.06, 0.36, 8, 0, 0.42, 0, sc(c, 0.85), 1, { rz: Math.PI / 2 }), cyl(0.075, 0.075, 0.12, 8, 0, 0.36, 0.08, sc(c, 0.85), 1, { rx: Math.PI / 2 })];
+  put(X, 'plain', parts, p.x, 0, p.z, p.rot); col(X, p.x, p.z, 0.2, 0.2, 0, 0.8);
+}
+function streetsign(p, X) {
+  const rng = X.rng; const parts = [cyl(0.035, 0.035, 2.8, 6, 0, 0, 0, [0.5, 0.5, 0.5], 1)]; const k = rng.next();
+  if (k < 0.35) parts.push(cyl(0.38, 0.38, 0.03, 8, 0, 2.5, 0.04, [0.6, 0.04, 0.03], 1, { rx: Math.PI / 2, ry: Math.PI / 8 }));
+  else if (k < 0.65) { parts.push(box(0.95, 0.24, 0.02, 0, 2.62, 0.03, 0, [0.06, 0.32, 0.12], 1)); parts.push(box(0.24, 0.95, 0.02, 0.03, 2.45, 0, Math.PI / 2, [0.06, 0.32, 0.12], 1)); }
+  else parts.push(box(0.6, 0.6, 0.02, 0, 2.0, 0.03, 0, [0.85, 0.85, 0.82], 1));
+  put(X, 'metal', parts, p.x, 0, p.z, p.rot, 0, p.lean || 0);
+  if (!p.lean) col(X, p.x, p.z, 0.08, 0.08, 0, 2);
+}
+function newsbox(p, X) {
+  const c = X.rng.pick([[0.1, 0.18, 0.42], [0.55, 0.08, 0.06], [0.75, 0.68, 0.1]]);
+  put(X, 'plain', [box(0.48, 0.95, 0.42, 0, 0.12, 0, 0, c, 1), box(0.4, 0.3, 0.01, 0, 0.62, 0.215, 0, [0.04, 0.05, 0.06], 1), box(0.06, 0.12, 0.06, -0.17, 0, -0.15, 0, [0.2, 0.2, 0.2], 1), box(0.06, 0.12, 0.06, 0.17, 0, 0.15, 0, [0.2, 0.2, 0.2], 1)], p.x, 0, p.z, p.rot);
+  col(X, p.x, p.z, 0.25, 0.25, p.rot, 1);
+}
+function trashcan(p, X) {
+  const fallen = X.rng.chance(0.3); const c = [0.22, 0.24, 0.22];
+  const parts = [cyl(0.27, 0.24, 0.85, 12, 0, 0, 0, c, 1), cyl(0.29, 0.29, 0.05, 12, 0, 0.85, 0, sc(c, 0.7), 1)];
+  if (fallen) put(X, 'metal', parts, p.x, 0.27, p.z, p.rot, Math.PI / 2, 0); else { put(X, 'metal', parts, p.x, 0, p.z, p.rot); col(X, p.x, p.z, 0.3, 0.3, 0, 0.9); }
+}
+function cones(p, X) {
+  const rng = X.rng; const parts = [];
+  for (let i = 0, n = rng.int(2, 5); i < n; i++) {
+    const g = merge([cone(0.16, 0.6, 10, 0, 0.03, 0, [0.85, 0.28, 0.04]), box(0.38, 0.04, 0.38, 0, 0, 0, 0, [0.8, 0.25, 0.04], 1), cyl(0.105, 0.085, 0.1, 10, 0, 0.3, 0, [0.9, 0.9, 0.88], 1)]);
+    const down = rng.chance(0.35); xform(g, 0, 0, 0, down ? Math.PI / 2 : 0, 0, 0); xform(g, rng.range(-1.4, 1.4), down ? 0.16 : 0, rng.range(-0.6, 0.6), 0, rng.range(0, 6), 0); parts.push(g);
+  }
+  put(X, 'plain', parts, p.x, 0, p.z, p.rot);
+}
+// Fios elétricos entre dois postes, em catenária; alguns arrebentados caídos no chão
+function powerline(p, X) {
+  const rng = X.rng; const dx = p.x1 - p.x0, dz = p.z1 - p.z0; const L = Math.hypot(dx, dz) || 1; const px = -dz / L, pz = dx / L;
+  const parts = [];
+  for (const o of [-0.95, 0, 0.95]) {
+    const snap = rng.chance(p.snap || 0.08); const pts = [];
+    for (let i = 0; i <= 14; i++) {
+      const t = i / 14; let x = p.x0 + dx * t + px * o, z = p.z0 + dz * t + pz * o, y = 8.35 - 4 * (0.55 + L * 0.012) * t * (1 - t);
+      if (snap) { const s = t; y = 8.35 - s * 8.2 + 2.6 * s * (1 - s); if (s > 0.75) { y = 0.04; x += px * (s - 0.75) * 2; } }
+      pts.push(new THREE.Vector3(x, y, z));
+    }
+    const g = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 18, 0.018, 3, false); prep(g, [0.03, 0.03, 0.03]); parts.push(g);
+  }
+  X.add('metal', merge(parts), (p.x0 + p.x1) / 2, (p.z0 + p.z1) / 2);
+}
+// Moto: rodas, quadro, tanque, banco, guidão, farol e escapamento (frente em +z)
+function moto(p, X) {
+  const rng = X.rng; const burned = p.burned; const paint = burned ? sc(BURN, rng.range(0.8, 1.2)) : PAINT[p.color ?? rng.int(0, 7)];
+  const DK = burned ? BURN : [0.05, 0.05, 0.055], CH = burned ? BURN : [0.55, 0.56, 0.58];
+  const parts = [];
+  for (const z of [-0.68, 0.7]) {
+    const t = new THREE.TorusGeometry(0.3, 0.09, 8, 18); prep(t, TIRE); xform(t, 0, 0.39, z, 0, Math.PI / 2, 0); parts.push(t);
+    parts.push(cyl(0.17, 0.17, 0.06, 12, -0.03, 0.39, z, CH, 0.5, { rz: Math.PI / 2 }));
+  }
+  parts.push(box(0.12, 0.08, 1.2, 0, 0.5, -0.05, 0, DK, 0.5, { rx: -0.12 }));               // quadro
+  parts.push(box(0.2, 0.3, 0.42, 0, 0.42, 0.0, 0, DK, 0.5));                               // motor
+  for (const x of [-0.12, 0.12]) parts.push(cyl(0.06, 0.07, 0.14, 8, x, 0.62, 0.04, CH, 0.5, { rx: 0.5 }));
+  parts.push(sphere(0.2, 0, 0.86, 0.22, paint, { sx: 0.85, sy: 0.62, sz: 1.35, ws: 12, hs: 8 })); // tanque
+  parts.push(box(0.26, 0.09, 0.6, 0, 0.82, -0.32, 0, DK, 0.5, { rx: 0.06 }));               // banco
+  parts.push(box(0.22, 0.1, 0.42, 0, 0.74, -0.68, 0, paint, 0.5, { rx: -0.25 }));           // rabeta
+  for (const x of [-0.07, 0.07]) parts.push(cyl(0.025, 0.025, 0.7, 6, x, 0.4, 0.66, CH, 0.5, { rx: -0.4 })); // garfo
+  parts.push(cyl(0.018, 0.018, 0.7, 6, 0, 1.08, 0.46, DK, 0.5, { rz: Math.PI / 2 }));       // guidão
+  for (const x of [-0.33, 0.33]) parts.push(cyl(0.024, 0.024, 0.11, 6, x, 1.08, 0.46, DK, 0.5, { rz: Math.PI / 2 }));
+  parts.push(cyl(0.08, 0.09, 0.08, 12, 0, 0.92, 0.66, CH, 0.5, { rx: Math.PI / 2 }));       // farol
+  parts.push(cyl(0.035, 0.045, 0.75, 8, 0.17, 0.33, -0.35, CH, 0.5, { rx: Math.PI / 2 - 0.12 })); // escapamento
+  parts.push(box(0.18, 0.03, 0.32, 0, 0.72, 0.72, 0, paint, 0.5, { rx: 0.4 }));             // para-lama
+  if (burned || p.fallen) put(X, 'metal', parts, p.x, 0.2, p.z, p.rot, 0, Math.PI / 2 * (rng.chance(0.5) ? 1 : -1));
+  else put(X, 'metal', parts, p.x, 0, p.z, p.rot, 0, p.drive ? 0 : 0.12); // apoiada no descanso
+  if (!X.vehicle) col(X, p.x, p.z, 0.35, 1.0, p.rot, 1.0);
+}
+// ---------- Floresta e montanha ----------
+function pine(p, X) {
+  const rng = X.rng; const s = p.s || 1; const y = p.y || 0; const dead = p.dead;
+  const tc = [0.36, 0.27, 0.2]; const parts = [cyl(0.12 * s, 0.24 * s, 7.5 * s, 7, 0, 0, 0, tc, 0.5)];
+  put(X, 'bark', parts, p.x, y - 0.2, p.z, 0);
+  const lp = []; const n = dead ? 0 : 4;
+  for (let i = 0; i < n; i++) { const k = i / n; const r = (2.4 - k * 1.7) * s * rng.range(0.9, 1.1); const g = cone(r, 2.6 * s, 9, rng.range(-0.1, 0.1), (1.6 + k * 4.4) * s, rng.range(-0.1, 0.1), [rng.range(0.16, 0.22), rng.range(0.27, 0.34), rng.range(0.13, 0.17)]); lp.push(g); }
+  if (n) put(X, 'leaf', lp, p.x, y - 0.2, p.z, rng.range(0, 6));
+  else { const br = []; for (let i = 0; i < 6; i++) { const b = cyl(0.02 * s, 0.05 * s, 1.4 * s, 4, 0, 0, 0, tc, 0.5); xform(b, 0, 0, 0, 1.2, rng.range(0, 6.28), 0); xform(b, 0, (2.5 + i * 0.8) * s, 0); br.push(b); } put(X, 'bark', br, p.x, y - 0.2, p.z, 0); }
+  col(X, p.x, p.z, 0.3 * s, 0.3 * s, 0, y + 4, y);
+}
+function bush(p, X) {
+  const rng = X.rng; const s = p.s || 1; const y = p.y || 0; const parts = [];
+  for (let i = 0; i < rng.int(2, 4); i++) parts.push(sphere(rng.range(0.5, 0.9) * s, rng.range(-0.6, 0.6) * s, 0.35 * s, rng.range(-0.6, 0.6) * s, [rng.range(0.2, 0.32), rng.range(0.32, 0.42), rng.range(0.12, 0.18)], { ico: true, detail: 1, jitter: 0.3, seed: rng.next() * 100, sy: 0.75 }));
+  put(X, 'leaf', parts, p.x, y - 0.1, p.z, 0);
+}
+function log(p, X) {
+  const s = p.s || 1; const y = p.y || 0; const L = 5 * s;
+  put(X, 'bark', [cyl(0.28 * s, 0.32 * s, L, 8, 0, 0.28 * s, -L / 2, [0.33, 0.25, 0.18], 0.5, { rx: Math.PI / 2 }), cyl(0.05, 0.08, 0.9, 4, 0.2, 0.4, 0.6, [0.33, 0.25, 0.18], 0.5, { rz: -0.9 })], p.x, y, p.z, p.rot);
+  col(X, p.x, p.z, 0.3 * s, L / 2, p.rot, y + 0.55 * s, y);
+}
+function rock(p, X) {
+  const rng = X.rng; const s = p.s || 1; const y = p.y || 0; const c = [0.5, 0.48, 0.44];
+  put(X, 'concrete', [sphere(s, 0, s * 0.25, 0, sc(c, rng.range(0.75, 1.1)), { ico: true, detail: 1, jitter: 0.35, seed: rng.next() * 100, sy: rng.range(0.55, 0.9) }), sphere(s * 0.5, s * 0.8, 0.1, s * 0.3, sc(c, 0.85), { ico: true, detail: 0, jitter: 0.3, seed: rng.next() * 100, sy: 0.7 })], p.x, y - s * 0.3, p.z, rng.range(0, 6));
+  if (s > 0.6) col(X, p.x, p.z, s * 0.8, s * 0.8, 0, y + s * 0.6, y - 1);
+}
+const BUILDERS = {
+  naveCaida, fenix,
+  car: (p, X) => car(p, X), policeCar: (p, X) => car(p, X, 'police'), van: (p, X) => van(p, X), ambulance: (p, X) => van(p, X, true),
+  bus, truck, tankWreck, apc, heli, barrier, sandbags, barricade, streetlight, trafficlight, pole, tree, rubble, debris, crater,
+  bench, fence: (p, X) => { const c = Math.cos(p.rot), s = Math.sin(p.rot); const L = (p.len || 10) / 2; fenceLine(X, p.x - c * L, p.z + s * L, p.x + c * L, p.z - s * L); },
+  fenceRing, container, forklift, chimney, tank: storageTank, barrels, barrel, hangar, tower: watchtower, heliPad, flagpole, station, campfire,
+  bau: (p, X) => bau(p, X), tent: (p, X) => tent(p, X), medtent: (p, X) => tent({ ...p, s: 1.3 }, X, true), camptable: (p, X) => table(p, X), radiotable: (p, X) => table(p, X, 'radio'),
+  pine, bush, log, rock, moto, trashbags, dumpster, hydrant, streetsign, newsbox, trashcan, cones, powerline,
+  stall, campwall, court, radioTower, bunker, crane, boat, pier, hideout, nest, crystal, spire, slab, craterRim, wreckShip, statue, plaza, path: pathProp,
+};
+export function buildProp(p, X) { const f = BUILDERS[p.type]; if (f) f(p, X); }
+
+// ---------- Recipientes de saque ----------
+export const CONTAINER_INFO = {
+  armario: { name: 'Armário', h: 1.9 }, armario_armas: { name: 'Armário de armas', h: 2.0 }, armario_medico: { name: 'Armário médico', h: 1.8 },
+  gaveta: { name: 'Gaveteiro', h: 1.3 }, arquivo: { name: 'Arquivo', h: 1.3 }, geladeira: { name: 'Geladeira', h: 1.8 }, caixa: { name: 'Caixa de madeira', h: 0.8 },
+  caixa_militar: { name: 'Caixa militar', h: 0.6 }, ferramentas: { name: 'Caixa de ferramentas', h: 1.0 }, cofre: { name: 'Cofre', h: 0.9 },
+  mochila: { name: 'Mochila abandonada', h: 0.4 }, corpo: { name: 'Corpo', h: 0.3 }, porta_malas: { name: 'Porta-malas', h: 1.0 }, entulho: { name: 'Monte de entulho', h: 0.6 },
+  capsula: { name: 'Cápsula alienígena', h: 1.4 }, suprimento: { name: 'Caixa de suprimentos', h: 0.9 }, carga: { name: 'Carga perdida', h: 1.0 }, coronel: { name: 'Corpo do Coronel Barros', h: 0.3 },
+  ogiva: { name: 'Estojo da Ogiva Ômega', h: 1.0 }, remedios: { name: 'Estoque da farmácia', h: 1.8 },
+};
+export function buildContainer(c, X) {
+  const rng = X.rng; const t = c.type; const x = c.x, z = c.z, r = c.rot || 0, y = c.y ?? 0.15;
+  const P = (mat, parts, hx, hz, h) => { put(X, mat, parts, x, y, z, r); if (hx) col(X, x, z, hx, hz, r, y + h); };
+  switch (t) {
+    case 'armario': P('wood', [box(1.0, 1.9, 0.55, 0, 0, 0, 0, [0.62, 0.48, 0.34], 0.5), box(0.02, 1.7, 0.02, 0, 0.1, 0.28, 0, [0.2, 0.15, 0.1], 1)], 0.5, 0.3, 1.9); break;
+    case 'armario_armas': P('mil', [box(1.0, 2.0, 0.5, 0, 0, 0, 0, [0.85, 0.9, 0.8], 0.5), box(0.02, 1.8, 0.02, 0, 0.1, 0.26, 0, [0.15, 0.15, 0.15], 1)], 0.5, 0.28, 2); break;
+    case 'armario_medico': case 'remedios':
+      P('plain', [box(1.0, 1.8, 0.45, 0, 0, 0, 0, [0.92, 0.92, 0.9], 0.5), box(0.4, 0.12, 0.02, 0, 1.3, 0.235, 0, [0.8, 0.08, 0.06], 1), box(0.12, 0.4, 0.02, 0, 1.16, 0.235, 0, [0.8, 0.08, 0.06], 1)], 0.5, 0.25, 1.8); break;
+    case 'gaveta': case 'arquivo': P('metal', [box(0.55, 1.3, 0.6, 0, 0, 0, 0, [0.55, 0.57, 0.58], 0.5), box(0.5, 0.02, 0.02, 0, 0.4, 0.31, 0, [0.2, 0.2, 0.2], 1), box(0.5, 0.02, 0.02, 0, 0.85, 0.31, 0, [0.2, 0.2, 0.2], 1)], 0.3, 0.32, 1.3); break;
+    case 'geladeira': P('plain', [box(0.8, 1.8, 0.7, 0, 0, 0, 0, [0.9, 0.9, 0.88], 0.5), box(0.04, 0.5, 0.04, 0.3, 1.1, 0.37, 0, [0.6, 0.6, 0.6], 1)], 0.4, 0.37, 1.8); break;
+    case 'caixa': case 'carga': P('wood', [box(1.1, 0.85, 1.0, 0, 0, 0, 0, t === 'carga' ? [0.85, 0.55, 0.35] : [0.8, 0.68, 0.5], 0.5)], 0.55, 0.5, 0.85);
+      if (t === 'carga') put(X, 'plain', [box(1.12, 0.12, 1.02, 0, 0.45, 0, 0, [0.9, 0.75, 0.05], 1)], x, y, z, r); break;
+    case 'caixa_militar': P('mil', [box(1.2, 0.6, 0.7, 0, 0, 0, 0, [1, 1, 1], 0.6)], 0.6, 0.35, 0.6); break;
+    case 'ferramentas': P('metal', [box(0.9, 1.0, 0.5, 0, 0, 0, 0, [0.7, 0.12, 0.08], 0.5), box(0.92, 0.02, 0.52, 0, 0.5, 0, 0, [0.2, 0.2, 0.2], 1)], 0.45, 0.25, 1); break;
+    case 'cofre': P('metal', [box(0.8, 0.9, 0.7, 0, 0, 0, 0, [0.18, 0.2, 0.22], 0.5), cyl(0.1, 0.1, 0.05, 10, 0.15, 0.45, 0.36, [0.7, 0.65, 0.4], 1, { rx: Math.PI / 2 })], 0.4, 0.35, 0.9); break;
+    case 'mochila': P('fabric', [box(0.45, 0.25, 0.6, 0, 0, 0, 0.2, [0.35, 0.4, 0.25], 0.8), box(0.35, 0.2, 0.3, 0, 0.2, 0.1, 0.2, [0.3, 0.35, 0.22], 0.8)]); break;
+    case 'corpo': case 'coronel': {
+      const c1 = t === 'coronel' ? [0.3, 0.35, 0.22] : (c.soldier ? [0.32, 0.36, 0.24] : rng.pick([[0.3, 0.3, 0.45], [0.45, 0.3, 0.25], [0.4, 0.4, 0.38]]));
+      P('fabric', [box(0.5, 0.25, 0.75, 0, 0, 0, 0, c1, 0.8), box(0.2, 0.2, 0.85, -0.13, 0, -0.78, 0.1, [0.2, 0.2, 0.22], 0.8), box(0.2, 0.2, 0.85, 0.13, 0, -0.8, -0.1, [0.2, 0.2, 0.22], 0.8), box(0.65, 0.15, 0.15, 0.5, 0.05, 0.2, 0.7, c1, 0.8), sphere(0.15, 0, 0.12, 0.55, [0.55, 0.42, 0.33])]);
+      X.decal('scorch', x, z, 2.2); break;
+    }
+    case 'entulho': rubble({ x, z, rot: r, s: 0.45 }, X); break;
+    case 'capsula': P('alien', [sphere(0.8, 0, 0.7, 0, [1, 1, 1], { sy: 1.4, ws: 12, hs: 8 }), cyl(0.9, 1.1, 0.4, 8, 0, 0, 0, [0.6, 0.6, 0.6], 0.5)], 0.8, 0.8, 1.6);
+      X.add('glow', sphere(0.35, x, y + 1.2, z, [0.3, 2.8, 2.4]), x, z); break;
+    case 'suprimento': P('mil', [box(1.2, 0.9, 1.2, 0, 0, 0, 0, [1, 1, 1], 0.6)], 0.6, 0.6, 0.9);
+      put(X, 'fabric', [box(3, 0.03, 2.4, 1.6, 0.05, 0, 0.3, [0.85, 0.85, 0.82], 0.4, { rz: 0.05 })], x, y, z, r); break;
+    case 'ogiva': case 'porta_malas': case 'peca': break; // o próprio carro / objeto dinâmico
+    default: P('wood', [box(0.8, 0.8, 0.8, 0, 0, 0, 0, [0.8, 0.7, 0.5], 0.5)], 0.4, 0.4, 0.8);
+  }
+}
