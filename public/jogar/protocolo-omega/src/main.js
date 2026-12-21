@@ -270,6 +270,7 @@ function saveGame(kind) {
   if (P.mode === 'drive' || P.mode === 'para') return false;
   const ok = store.set(SAVE_KEY, snapshot());
   if (kind === 'manual') $('saveMsg').textContent = ok ? 'Jogo salvo.' : 'Não foi possível salvar neste navegador.';
+  else if (kind === 'settings') { $('setSaveMsg').textContent = ok ? 'Jogo salvo!' : 'Não foi possível salvar neste navegador.'; if (ok) Bus.notify('Jogo salvo', 'ok'); }
   else if (ok && kind !== 'silent') Bus.notify('Jogo salvo', 'ok');
   return ok;
 }
@@ -303,6 +304,7 @@ function bindMenus() {
   click('btnSettings', () => { $('menu').classList.add('hidden'); openSub('settings'); });
   click('btnCtrlBack', () => closeSub('controls'));
   click('btnSetBack', () => closeSub('settings'));
+  click('btnSetSave', () => { $('setSaveMsg').textContent = ''; if (!saveGame('settings')) $('setSaveMsg').textContent = $('setSaveMsg').textContent || 'Não dá para salvar agora (dirigindo, de paraquedas, na nave-mãe ou no fim do jogo).'; });
   click('btnResume', () => { ui.close(); });
   click('btnSave', () => saveGame('manual') || ($('saveMsg').textContent = $('saveMsg').textContent || 'Não é possível salvar agora.'));
   click('btnLoad', () => { const s = store.get(SAVE_KEY); if (s) startGame({ save: s }); else $('saveMsg').textContent = 'Nenhum jogo salvo.'; });
@@ -329,6 +331,7 @@ function bindMenus() {
 }
 function fillSettings() {
   const S = G.settings;
+  $('setSaveMsg').textContent = ''; $('btnSetSave').classList.toggle('hidden', !(started && G.state !== 'menu'));
   $('setQuality').value = S.quality; $('setSens').value = S.sens; $('setTouchSens').value = S.touchSens; $('setFov').value = S.fov; $('setVol').value = S.vol; $('setMusic').value = S.music;
   $('setInvert').checked = S.invert; $('setDyn').checked = S.dyn; $('setTouch').checked = S.touch === 'on';
 }
