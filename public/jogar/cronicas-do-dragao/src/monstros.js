@@ -11,6 +11,7 @@ import { som } from './som.js';
 import { cores } from './efeitos.js';
 
 const RESISTE_FOGO = 0.3;   // o fogo tira só 30% do dano normal
+const FRACA_AGUA = 2;      // a água tira o dobro
 let avisouFogo = false;
 
 function matAviso(opac) {
@@ -245,6 +246,10 @@ export class Salamandra {
         avisouFogo = true;
         this.jogo.aviso('O fogo quase não machuca as Salamandras de Lava. Use a garra ou a espada!', 3.2);
       }
+    } else if (tipo === 'agua') {
+      // a água esfria a lava: o dobro do dano, com vapor
+      k = FRACA_AGUA;
+      this.jogo.efeitos.fumaca({ x: this.pos.x, y: 0.9, z: this.pos.z }, 3, cores.branco, cores.fumacaClara, 0.7);
     }
     const dano = n * k;
     this.vida -= dano;

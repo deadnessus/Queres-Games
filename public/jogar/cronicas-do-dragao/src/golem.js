@@ -1,21 +1,26 @@
-// Tartaruga Vulcão: a chefona provisória do Templo 2 (o time pode trocar, como trocou o Guardião pela Cobra).
+// Golem de Magma: o chefão do Templo 2 (decidido pelo time; ele substituiu a Tartaruga Vulcão).
+// Regra do time: cada chefão tem mais vida que o anterior (Cobra 900, Golem 1300) e golpes diferentes.
 // Ataques (todos avisados antes):
-// - onda: levanta as patas da frente e bate no chão; sai uma onda de fogo em anel. Pule a onda!
-// - erupção: o vulcão do casco cospe bombas de lava nos círculos vermelhos (acertam até quem voa baixo).
-//   Depois ela fica cansada um pouco: hora de atacar.
-// - giro: esconde a cabeça e as patas e sai girando reto (faixa vermelha). Se bater numa coluna,
-//   fica de barriga para cima, equilibrada no vulcão, e leva o dobro de dano.
-// Na metade da vida ela ruge e chama Salamandras de Lava.
-// Quando é vencida, a lava dela esfria e ela volta a ser uma tartaruga calma (não some).
+// - soco no chão: levanta os dois punhos e bate no chão; sai uma onda de fogo em anel. Pule a onda!
+// - chuva de magma: junta uma bola de magma acima da cabeça e arremessa pedras de lava nos círculos
+//   vermelhos (acertam até quem voa baixo). Depois de gastar o magma, as placas do peito abrem e o
+//   núcleo fica à mostra: ele leva o dobro de dano. Hora de atacar!
+// - bola quicando: vira uma bola de pedra e rola (faixa vermelha). Ela quica nas paredes e nas colunas
+//   até 3 vezes; depois ele desenrola tonto.
+// O fogo machuca pouco (ele é feito de magma). A água (do Coral ou da Espada de Água) esfria o magma e machuca mais.
+// Na metade da vida ele ruge e chama Salamandras de Lava.
+// Quando é vencido, a lava dele esfria e ele volta a ser um golem de pedra calmo (não some).
 
 import * as THREE from '../vendor/three.module.min.js';
-import { tartarugaModelo } from './modelos.js';
+import { golemModelo } from './modelos.js';
 import { girarPara, rnd, suave, lerp, clamp } from './util.js';
 import { som } from './som.js';
 import { cores } from './efeitos.js';
 
-const VIDA = 1100;
+const VIDA = 1300;
 const RAIO = 3.1;
+const DANO_FOGO = 0.6;
+const DANO_AGUA = 1.6;
 
 function matAviso(opac) {
   return new THREE.MeshBasicMaterial({
@@ -24,15 +29,20 @@ function matAviso(opac) {
   });
 }
 
-export class TartarugaVulcao {
-  // area = onde dá para andar dentro do templo (para mirar as bombas); colunas = [{x, z, r}]
+export class GolemMagma {
+  // area = onde dá para andar dentro do templo (para mirar as pedras); colunas = [{x, z, r}]
   constructor(cena, jogo, x, z, colunas, area) {
     this.cena = cena;
     this.jogo = jogo;
-    const m = tartarugaModelo();
-    Object.assign(this, { grupo: m.grupo, corpo: m.corpo, cabeca: m.cabeca, mandibula: m.mandibula, pernas: m.pernas, vulcao: m.vulcao, mats: m.mats });
+    const m = golemModelo();
+    Object.assign(this, {
+      grupo: m.grupo, corpo: m.corpo, cabeca: m.cabeca, pernas: m.pernas, bracos: m.bracos,
+      placas: m.placas, nucleo: m.nucleo, magma: m.magma, bola: m.bola, mats: m.mats,
+    });
     this.coresOrig = {};
     for (const k in this.mats) this.coresOrig[k] = this.mats[k].color.clone();
+    this.emisOrig = {};
+    for (const k in this.mats) if (this.mats[k].emissive) this.emisOrig[k] = this.mats[k].emissive.clone();
     cena.add(this.grupo);
     this.pos = this.grupo.position;
     this.casa = new THREE.Vector3(x, 0, z);
@@ -43,9 +53,9 @@ export class TartarugaVulcao {
     this.raio = RAIO;
     this.ehChefe = true;
     this.vidaMax = VIDA;
-    this.nome = 'Tartaruga Vulcão';
+    this.nome = 'Golem de Magma';
 
-    // avisos no chão: círculo (onda), faixa (giro) e a onda de fogo
+    // avisos no chão: círculo (soco), faixa (rolar) e a onda de fogo
     const anel = new THREE.Group();
     const g1 = new THREE.RingGeometry(0.9, 1, 48); g1.rotateX(-Math.PI / 2);
     const g2 = new THREE.CircleGeometry(1, 48); g2.rotateX(-Math.PI / 2);
@@ -85,15 +95,15 @@ export class TartarugaVulcao {
     this.flash = 0;
     this.danoMult = 1;
     this.escolhaT = 1;
-    this.giroAng = 0;
+    this.rolarAng = 0;
     this.passo = 0;
     this.anel.visible = false;
     this.linha.visible = false;
     for (const k in this.mats) this.mats[k].color.copy(this.coresOrig[k]);
-    this.mats.brilho.emissive.set('#ff5a00');
-    this.mats.cratera.emissive.set('#ff4a00');
-    // pose: recolher (0 = para fora, 1 = escondida no casco), empinar, virar (de barriga para cima), boca, cratera
-    this.pose = { recolher: 1, empinar: 0, virar: 0, boca: 0, cratera: 0.5, olho: 0.3 };
+    for (const k in this.emisOrig) this.mats[k].emissive.copy(this.emisOrig[k]);
+    // pose: recolher (1 = bola), erguer (ângulo dos braços para a frente/cima), ajoelhar, abrir (placas do peito),
+    // inclinar (tronco para a frente), nucleo e olho (brilho), magma (bola de magma acima da cabeça)
+    this.pose = { recolher: 0, erguer: 0, ajoelhar: 1, abrir: 0, inclinar: 0.35, nucleo: 0.4, olho: 0.2, magma: 0 };
     this.atual = { ...this.pose };
     this.aplicar(0);
   }
@@ -133,11 +143,11 @@ export class TartarugaVulcao {
   escolherAtaque(dist) {
     const r = Math.random();
     const h = this.jogo.heroi;
-    if (h.voando && r < 0.7) this.mudar('erupcaoPrep');
-    else if (dist < 9) this.mudar(r < 0.55 ? 'ondaPrep' : 'giroPrep');
-    else this.mudar(r < 0.5 ? 'giroPrep' : 'erupcaoPrep');
-    if (this.estado === 'ondaPrep') this.anel.visible = true;
-    if (this.estado === 'erupcaoPrep') som('vulcao');
+    if (h.voando && r < 0.7) this.mudar('magmaPrep');
+    else if (dist < 9) this.mudar(r < 0.55 ? 'socoPrep' : 'rolarPrep');
+    else this.mudar(r < 0.5 ? 'rolarPrep' : 'magmaPrep');
+    if (this.estado === 'socoPrep') this.anel.visible = true;
+    if (this.estado === 'magmaPrep') som('vulcao');
   }
 
   // Coloca o modelo na pose atual.
@@ -145,25 +155,39 @@ export class TartarugaVulcao {
     const a = this.atual;
     this.grupo.position.copy(this.pos);
     this.grupo.rotation.y = this.ang;
+    // vira bola: o corpo encolhe e a bola de pedra cresce no lugar
+    const sCorpo = Math.max(0.001, 1 - a.recolher);
+    const sBola = Math.max(0.001, a.recolher);
+    this.bola.scale.setScalar(sBola);
+    this.bola.visible = a.recolher > 0.02;
+    this.bola.rotation.x = this.rolarAng;
+    const alturaQuadril = 2.0 - a.ajoelhar * 0.9;
     const c = this.corpo;
-    c.rotation.set(-a.empinar, this.giroAng, a.virar * Math.PI);
-    c.position.y = 1.7 + a.empinar * 0.9 + a.virar * 1.1 - a.recolher * 0.35;
-    const cab = this.cabeca;
-    cab.position.z = lerp(3.1, 1.4, a.recolher);
-    cab.scale.setScalar(1 - a.recolher * 0.35);
-    this.mandibula.rotation.x = a.boca * 0.6;
+    c.position.y = alturaQuadril;
+    c.rotation.x = a.inclinar;
+    c.scale.setScalar(sCorpo);
+    c.visible = a.recolher < 0.98;
     this.pernas.forEach((p, i) => {
-      const s = 1 - a.recolher * 0.7;
-      p.scale.set(1, s, 1);
-      p.position.y = -0.7 + (1 - s) * 0.3;
-      if (a.virar > 0.5) p.rotation.x = Math.sin(this.t * 14 + i) * 0.5;
-      else p.rotation.x = Math.sin(this.passo + (i === 0 || i === 3 ? 0 : Math.PI)) * 0.35;
+      p.position.y = alturaQuadril;
+      p.scale.set(sCorpo, sCorpo * (1 - a.ajoelhar * 0.45), sCorpo);
+      p.visible = a.recolher < 0.98;
+      p.rotation.x = Math.sin(this.passo + (i === 0 ? 0 : Math.PI)) * 0.35 * (1 - a.ajoelhar);
     });
+    this.bracos.forEach((b, i) => {
+      const balanco = Math.sin(this.passo + (i === 0 ? Math.PI : 0)) * 0.3 * Math.max(0, 1 - a.erguer);
+      b.rotation.x = -a.erguer + balanco;
+      b.rotation.z = b.userData.lado * (0.12 + Math.min(1, a.erguer / 2.8) * 0.18);
+    });
+    for (const p of this.placas) p.rotation.y = p.userData.lado * a.abrir * 1.4;
+    this.nucleo.scale.setScalar(1 + a.abrir * 0.45);
+    this.nucleo.rotation.y += dt * 1.5;
+    this.magma.scale.setScalar(Math.max(0.001, a.magma));
+    this.magma.visible = a.magma > 0.03;
+    this.magma.rotation.y += dt * 4;
     const f = this.flash * 5;
-    this.mats.casco.emissive.setRGB(f, f, f);
-    this.mats.pele.emissive.setRGB(f, f, f);
-    this.mats.casco2.emissive.setRGB(f, f, f);
-    this.mats.cratera.emissiveIntensity = a.cratera;
+    this.mats.rocha.emissive.setRGB(f, f, f);
+    this.mats.rocha2.emissive.setRGB(f, f, f);
+    this.mats.nucleo.emissiveIntensity = a.nucleo;
     this.mats.olho.emissiveIntensity = a.olho;
   }
 
@@ -182,20 +206,20 @@ export class TartarugaVulcao {
     this.ant.copy(this.pos);
     let usarResolver = true;
     let velPose = 8;
-    Object.assign(a, { recolher: 0, empinar: 0, virar: 0, boca: 0.1, cratera: 1.4 + Math.sin(this.t * 3) * 0.3, olho: 2.2 });
+    Object.assign(a, { recolher: 0, erguer: 0.15, ajoelhar: 0, abrir: 0, inclinar: 0.08, nucleo: 1.6 + Math.sin(this.t * 3) * 0.3, olho: 2.2, magma: 0 });
 
     switch (this.estado) {
       case 'dormindo': {
-        Object.assign(a, { recolher: 1, cratera: 0.5 + Math.sin(this.t * 1.2) * 0.2, olho: 0.3 });
+        Object.assign(a, { ajoelhar: 1, inclinar: 0.35, erguer: 0, nucleo: 0.4 + Math.sin(this.t * 1.2) * 0.2, olho: 0.2 });
         usarResolver = false;
-        if (Math.random() < 0.04) this.fumacaCratera(1);
+        if (Math.random() < 0.03) this.fumacaNucleo(1);
         break;
       }
       case 'acordando': {
         const k = Math.min(1, this.t / 2.0);
-        Object.assign(a, { recolher: 1 - k, boca: k > 0.7 ? 1 : 0, cratera: 0.5 + k * 2, olho: 0.3 + k * 2 });
+        Object.assign(a, { ajoelhar: 1 - k, inclinar: 0.35 * (1 - k) - 0.15 * k, erguer: k > 0.6 ? 2.4 : 0, nucleo: 0.4 + k * 2.5, olho: 0.2 + k * 2.5 });
         velPose = 4;
-        if (Math.random() < 0.5) this.fumacaCratera(1);
+        if (Math.random() < 0.4) this.fumacaNucleo(1);
         if (this.t > 2.0) { this.mudar('andar'); this.escolhaT = 1; }
         break;
       }
@@ -205,26 +229,30 @@ export class TartarugaVulcao {
           const v = 2.3 * rapido;
           this.pos.x += Math.sin(this.ang) * v * dt;
           this.pos.z += Math.cos(this.ang) * v * dt;
-          this.passo += dt * 6 * rapido;
-          if (Math.random() < 0.08) j.efeitos.poeira(this.pos, 3, 2);
+          const antes = this.passo;
+          this.passo += dt * 5 * rapido;
+          // um tremor a cada passo pesado
+          if (Math.floor(antes / Math.PI) !== Math.floor(this.passo / Math.PI)) {
+            j.efeitos.poeira(this.pos, 2.5, 6);
+            j.cam.tremer(0.12);
+          }
         }
         this.escolhaT -= dt;
         if (this.escolhaT <= 0 && heroi.vida > 0) this.escolherAtaque(dist);
         break;
       }
-      case 'ondaPrep': {
-        // levanta a frente... e bate no chão
+      case 'socoPrep': {
+        // levanta os dois punhos... e bate no chão
         const dur = 1.4 * prep;
         const k = Math.min(1, this.t / dur);
         this.ang = girarPara(this.ang, angHeroi, 1.2 * dt);
-        if (k < 0.85) { a.empinar = 0.42 * (k / 0.85); velPose = 6; } else { a.empinar = -0.05; velPose = 30; }
-        a.boca = 0.6;
+        if (k < 0.85) { a.erguer = 2.8 * (k / 0.85); a.inclinar = -0.12; velPose = 6; } else { a.erguer = 1.15; a.inclinar = 0.6; velPose = 30; }
         this.anel.position.set(this.pos.x, 0.12, this.pos.z);
         this.anel.scale.setScalar(RAIO + 1.8);
         this.anel.children[1].material.opacity = 0.15 + Math.sin(this.t * 20) * 0.08;
         if (this.t > dur) {
           this.anel.visible = false;
-          this.mudar('onda');
+          this.mudar('soco');
           som('pisao');
           j.cam.tremer(1.0);
           j.efeitos.poeira(this.pos, RAIO + 2, 36);
@@ -235,7 +263,8 @@ export class TartarugaVulcao {
         }
         break;
       }
-      case 'onda': {
+      case 'soco': {
+        if (this.t < 0.45) { a.erguer = 1.15; a.inclinar = 0.6; velPose = 20; }
         if (this.ondaExtra > 0) {
           this.ondaExtra -= dt;
           if (this.ondaExtra <= 0) { this.soltarOnda(); som('pisao'); j.cam.tremer(0.5); }
@@ -243,15 +272,14 @@ export class TartarugaVulcao {
         if (this.t > 1.2) { this.mudar('andar'); this.escolhaT = 1.0 * prep; }
         break;
       }
-      case 'erupcaoPrep': {
+      case 'magmaPrep': {
+        // junta uma bola de magma acima da cabeça
         const dur = 1.1 * prep;
         const k = Math.min(1, this.t / dur);
-        a.cratera = 2 + k * 5;
-        a.boca = 0.3;
-        this.giroAng = Math.sin(this.t * 30) * 0.03 * k;
-        if (Math.random() < 0.6) this.fumacaCratera(1);
+        this.ang = girarPara(this.ang, angHeroi, 1.5 * dt);
+        Object.assign(a, { erguer: 2.8, inclinar: -0.15, magma: 0.3 + k * 1.1, nucleo: 2 + k * 4 });
+        if (Math.random() < 0.5) j.efeitos.part(j.efeitos.luz, ...this.xyzMagma(rnd(-0.8, 0.8)), 0, rnd(0.5, 1.5), 0, 0.4, 0.4, 0.05, cores.fogoA, cores.fogoB);
         if (this.t > dur) {
-          this.giroAng = 0;
           const n = this.fase === 2 ? 7 : 4;
           for (let i = 0; i < n; i++) {
             const x = i === 0 ? heroi.pos.x : heroi.pos.x + rnd(-7, 7);
@@ -261,59 +289,73 @@ export class TartarugaVulcao {
           }
           som('investida');
           j.cam.tremer(0.5);
-          j.efeitos.faiscas(this.pontoCratera(), 30, cores.fogoA, cores.fogoB, 8, 0.4);
-          this.mudar('erupcao');
+          j.efeitos.faiscas(this.pontoMagma(), 30, cores.fogoA, cores.fogoB, 8, 0.4);
+          this.mudar('magma');
         }
         break;
       }
-      case 'erupcao': {
-        a.cratera = 5;
-        if (this.t > 0.6) this.mudar('cansada');
+      case 'magma': {
+        // arremessa para a frente
+        Object.assign(a, { erguer: 1.0, inclinar: 0.35, magma: 0, nucleo: 5 });
+        velPose = 14;
+        if (this.t > 0.6) this.mudar('cansado');
         break;
       }
-      case 'cansada': {
-        // o vulcão esfriou: ela fica cansada um pouco (leva mais dano)
-        Object.assign(a, { cratera: 0.3, boca: 0.5, olho: 0.8, empinar: -0.06 });
-        this.danoMult = 1.5;
-        if (Math.random() < 0.15) this.fumacaCratera(1);
-        if (this.t < 0.1) this.avisarUmaVez('cansada', 'O vulcão dela esfriou: ataque agora!', 2);
-        if (this.t > 2.3) { this.danoMult = 1; this.mudar('andar'); this.escolhaT = 0.8 * prep; }
+      case 'cansado': {
+        // gastou o magma: ajoelha, abre as placas do peito e o núcleo fica à mostra (leva o dobro de dano)
+        const fechando = this.t > 2.4;
+        Object.assign(a, { ajoelhar: fechando ? 0 : 0.7, inclinar: 0.15, erguer: 0.05, abrir: fechando ? 0 : 1, nucleo: 3.5 + Math.sin(this.t * 8) * 1, olho: 0.8 });
+        velPose = 6;
+        this.danoMult = fechando ? 1 : 2;
+        if (Math.random() < 0.12) this.fumacaNucleo(1);
+        if (Math.random() < dt * 8) {
+          const ang = this.t * 5;
+          j.efeitos.part(j.efeitos.luz, this.pos.x + Math.cos(ang) * 1.5, 5.0, this.pos.z + Math.sin(ang) * 1.5, 0, 0.3, 0, 0.5, 0.4, 0.1, cores.ouro, cores.laranja);
+        }
+        if (this.t < 0.1) this.avisarUmaVez('cansado', 'O peito dele abriu: acerte o núcleo agora!', 2.2);
+        if (this.t > 3.2) { this.danoMult = 1; this.mudar('andar'); this.escolhaT = 0.8 * prep; }
         break;
       }
-      case 'giroPrep': {
+      case 'rolarPrep': {
         const dur = 1.25 * prep;
         if (this.t < dur * 0.7) this.ang = girarPara(this.ang, angHeroi, 3 * dt);
         this.dirG.set(Math.sin(this.ang), 0, Math.cos(this.ang));
         a.recolher = 1;
-        velPose = 6;
+        velPose = 5;
         this.linha.visible = true;
         this.linha.position.set(this.pos.x, 0.12, this.pos.z);
         this.linha.rotation.y = this.ang;
         this.linha.material.opacity = 0.22 + Math.sin(this.t * 30) * 0.1;
-        this.giroAng += dt * 10 * Math.min(1, this.t / dur);
+        this.rolarAng += dt * 8 * Math.min(1, this.t / dur);
+        if (Math.random() < 0.2) j.efeitos.poeira(this.pos, 2.5, 2);
         if (this.t > dur) {
           this.linha.visible = false;
-          this.mudar('giro');
+          this.mudar('rolar');
           this.acertouG = false;
           this.percorrido = 0;
+          this.quiques = 0;
           som('investida');
         }
         break;
       }
-      case 'giro': {
+      case 'rolar': {
+        // bola de pedra: quica nas paredes e nas colunas até 3 vezes
         usarResolver = false;
         a.recolher = 1;
-        const passo = 15 * rapido * dt;
+        velPose = 20;
+        const passo = 14 * rapido * dt;
         const ix = this.pos.x + this.dirG.x * passo, iz = this.pos.z + this.dirG.z * passo;
         this.pos.x = ix; this.pos.z = iz;
-        this.giroAng += dt * 16;
-        // bateu numa coluna? vira de barriga para cima
-        let coluna = null;
+        this.rolarAng += passo / 2.6;
+        // normal da batida: numa coluna, aponta do centro dela para a bola; numa parede, é o empurrão do resolver
+        let nx = 0, nz = 0;
         for (const c of this.colunas) {
-          if (Math.hypot(this.pos.x - c.x, this.pos.z - c.z) < RAIO + c.r + 0.1) { coluna = c; break; }
+          const cx = this.pos.x - c.x, cz = this.pos.z - c.z, cd = Math.hypot(cx, cz);
+          if (cd < RAIO + c.r + 0.1) { nx = cx / cd; nz = cz / cd; break; }
         }
         j.mundo.resolver(this.pos, RAIO, this.ant);
-        const desvio = Math.hypot(this.pos.x - ix, this.pos.z - iz);
+        const ex = this.pos.x - ix, ez = this.pos.z - iz, desvio = Math.hypot(ex, ez);
+        if (!nx && !nz && desvio > passo * 0.3) { nx = ex / desvio; nz = ez / desvio; }
         this.percorrido += passo;
         if (Math.random() < 0.5) j.efeitos.poeira(this.pos, 2, 2);
         if (Math.random() < 0.5) j.efeitos.part(j.efeitos.luz, this.pos.x + rnd(-2, 2), 0.5, this.pos.z + rnd(-2, 2), 0, 2, 0, 0.3, 0.4, 0.05, cores.fogoA, cores.fogoB);
@@ -321,66 +363,42 @@ export class TartarugaVulcao {
           if (heroi.tomarDano(2, this.pos)) heroi.empurrao.addScaledVector(this.dirG, 12);
           this.acertouG = true;
         }
-        if (coluna) {
-          this.mudar('virada');
-          this.danoMult = 2;
+        const indo = this.dirG.x * nx + this.dirG.z * nz;
+        if ((nx || nz) && indo < 0 && this.t > 0.08) {
+          // quicou: reflete a direção
+          this.dirG.x -= 2 * indo * nx;
+          this.dirG.z -= 2 * indo * nz;
+          this.dirG.normalize();
+          this.ang = Math.atan2(this.dirG.x, this.dirG.z);
+          this.pos.x += nx * 0.3; this.pos.z += nz * 0.3;
+          this.quiques += 1;
+          this.acertouG = false;
           som('pedra');
-          som('pisao');
-          j.cam.tremer(0.9);
-          j.efeitos.poeira(this.pos, 3, 26);
-          this.avisarUmaVez('virada', 'Ela bateu na coluna e virou! Ataque agora!', 2);
-        } else if (desvio > passo * 0.5 && this.t > 0.1) {
-          this.mudar('tonta');
-          som('pedra');
-          j.cam.tremer(0.6);
-          j.efeitos.poeira(this.pos, 3, 18);
-        } else if (this.percorrido > 26 || this.t > 2) {
-          this.mudar('andar');
-          this.escolhaT = 1.0 * prep;
+          j.cam.tremer(0.5);
+          j.efeitos.poeira(this.pos, 3, 14);
+          j.efeitos.faiscas({ x: this.pos.x - nx * RAIO, y: 1.5, z: this.pos.z - nz * RAIO }, 14, cores.fogoA, cores.laranja, 6, 0.3);
+          if (this.quiques === 1) this.avisarUmaVez('quica', 'Cuidado: a bola quica nas paredes!', 1.8);
+          if (this.quiques >= 3) { this.mudar('tonto'); break; }
         }
+        if (this.percorrido > 60 || this.t > 4.5) this.mudar('tonto');
         break;
       }
-      case 'virada': {
-        // de barriga para cima, equilibrada no vulcão, balançando as patas
-        Object.assign(a, { recolher: 0, virar: 1, boca: 0.7, cratera: 0.3, olho: 0.8 });
-        velPose = 7;
-        this.giroAng *= Math.exp(-5 * dt);
-        if (Math.random() < dt * 8) {
-          const ang = this.t * 5;
-          j.efeitos.part(j.efeitos.luz, this.pos.x + Math.cos(ang) * 1.5, 4.8, this.pos.z + Math.sin(ang) * 1.5, 0, 0.3, 0, 0.5, 0.4, 0.1, cores.ouro, cores.laranja);
-        }
-        if (this.t > 3.6) this.mudar('desvirar');
-        break;
-      }
-      case 'desvirar': {
-        a.virar = 0;
-        velPose = 5;
-        this.giroAng *= Math.exp(-5 * dt);
-        if (this.t > 0.9) {
-          this.danoMult = 1;
-          this.giroAng = 0;
-          j.efeitos.poeira(this.pos, 3, 20);
-          som('pisao');
-          this.mudar('andar');
-          this.escolhaT = 0.7;
-        }
-        break;
-      }
-      case 'tonta': {
-        Object.assign(a, { recolher: Math.max(0, 1 - this.t * 1.5), boca: 0.5, olho: 1 });
+      case 'tonto': {
+        // desenrola tonto depois de rolar
+        Object.assign(a, { ajoelhar: 0.3, inclinar: 0.25, erguer: 0.05, olho: 1, nucleo: 1 });
+        velPose = 6;
         this.danoMult = 1.3;
-        this.giroAng *= Math.exp(-6 * dt);
         if (Math.random() < dt * 6) {
           const ang = this.t * 6;
-          j.efeitos.part(j.efeitos.luz, this.pos.x + Math.cos(ang) * 1.2, 4.6, this.pos.z + Math.sin(ang) * 1.2, 0, 0.3, 0, 0.5, 0.35, 0.1, cores.ouro, cores.laranja);
+          j.efeitos.part(j.efeitos.luz, this.pos.x + Math.cos(ang) * 1.2, 5.6, this.pos.z + Math.sin(ang) * 1.2, 0, 0.3, 0, 0.5, 0.35, 0.1, cores.ouro, cores.laranja);
         }
-        if (this.t > 1.3) { this.danoMult = 1; this.giroAng = 0; this.mudar('andar'); this.escolhaT = 0.8; }
+        if (this.t > 1.6) { this.danoMult = 1; this.mudar('andar'); this.escolhaT = 0.8; }
         break;
       }
       case 'rugido': {
-        Object.assign(a, { boca: 1, cratera: 6, empinar: 0.15, olho: 3.5 });
-        if (Math.random() < 0.7) this.fumacaCratera(2);
-        if (Math.random() < 0.5) j.efeitos.faiscas(this.pontoCratera(), 3, cores.fogoA, cores.fogoB, 7);
+        Object.assign(a, { erguer: 2.8, inclinar: -0.2, nucleo: 6, olho: 3.5 });
+        if (Math.random() < 0.6) this.fumacaNucleo(2);
+        if (Math.random() < 0.5) j.efeitos.faiscas({ x: this.pos.x, y: 4.5, z: this.pos.z }, 3, cores.fogoA, cores.fogoB, 7);
         if (!this.invocou && this.t > 0.7) {
           this.invocou = true;
           j.invocarSombras();
@@ -390,33 +408,34 @@ export class TartarugaVulcao {
       }
       case 'morrendo': {
         usarResolver = false;
-        Object.assign(a, { recolher: 0.3, boca: 1, cratera: 2 + Math.sin(this.t * 25) * 2, olho: 2, empinar: Math.sin(this.t * 9) * 0.08 });
-        this.giroAng = Math.sin(this.t * 13) * 0.08;
-        if (Math.random() < 0.6) j.efeitos.brilho({ x: this.pos.x + rnd(-2, 2), y: rnd(1, 4), z: this.pos.z + rnd(-2, 2) }, 2, cores.roxo, cores.roxoEsc, 4, 0.4);
+        Object.assign(a, { ajoelhar: 0.6 + Math.sin(this.t * 9) * 0.1, inclinar: 0.25, erguer: 0.3, abrir: 0.6, nucleo: 2 + Math.sin(this.t * 25) * 2, olho: 2 });
+        if (Math.random() < 0.6) j.efeitos.brilho({ x: this.pos.x + rnd(-2, 2), y: rnd(1, 5), z: this.pos.z + rnd(-2, 2) }, 2, cores.roxo, cores.roxoEsc, 4, 0.4);
         if (this.t > 2.6) this.esfriar();
         break;
       }
       case 'purificada': {
-        // calma: volta devagar para o lugar dela, vira para a porta e dorme com o casco esfriado
-        const dx = this.casa.x - this.pos.x, dz = this.casa.z - this.pos.z;
-        const longe = Math.hypot(dx, dz);
+        // calmo: volta devagar para o lugar dele, vira para a porta e se ajoelha, com a lava esfriada
+        const dx2 = this.casa.x - this.pos.x, dz2 = this.casa.z - this.pos.z;
+        const longe = Math.hypot(dx2, dz2);
         const andando = this.t > 1.2 && longe > 0.4;
         if (andando) {
-          this.ang = girarPara(this.ang, Math.atan2(dx, dz), 1.4 * dt);
+          this.ang = girarPara(this.ang, Math.atan2(dx2, dz2), 1.4 * dt);
           const v = Math.min(2, longe);
           this.pos.x += Math.sin(this.ang) * v * dt;
           this.pos.z += Math.cos(this.ang) * v * dt;
-          this.passo += dt * 5;
+          this.passo += dt * 4;
         } else if (this.t > 1.2) this.ang = girarPara(this.ang, 0, 1.2 * dt);
-        Object.assign(a, { recolher: andando ? 0.1 : 0.55, boca: 0, cratera: 0.15, olho: andando ? 0.5 : 0.15 });
+        const parado = this.t > 1.2 && !andando;
+        Object.assign(a, { ajoelhar: parado ? 1 : 0, inclinar: parado ? 0.15 : 0.05, erguer: 0, nucleo: 0.8, olho: andando ? 0.6 : 0.3 });
         velPose = 1.5;
-        this.giroAng = 0;
         usarResolver = false;
         const k = Math.min(1, dt * 0.8);
-        this.mats.casco.color.lerp(COR_CALMA.casco, k);
-        this.mats.casco2.color.lerp(COR_CALMA.casco2, k);
-        this.mats.pele.color.lerp(COR_CALMA.pele, k);
+        this.mats.rocha.color.lerp(COR_CALMA.rocha, k);
+        this.mats.rocha2.color.lerp(COR_CALMA.rocha2, k);
         this.mats.brilho.emissive.lerp(COR_CALMA.brilho, k);
+        this.mats.brilho.color.lerp(COR_CALMA.brilhoCor, k);
+        this.mats.nucleo.emissive.lerp(COR_CALMA.brilho, k);
+        this.mats.olho.emissive.lerp(COR_CALMA.brilho, k);
         break;
       }
       default: break;
@@ -429,16 +448,21 @@ export class TartarugaVulcao {
     if (this.estado !== 'morrendo') this.empurrarHeroi(heroi);
   }
 
-  pontoCratera() {
+  pontoMagma() {
     const v = new THREE.Vector3();
-    this.vulcao.getWorldPosition(v);
-    v.y += 1.6;
+    this.magma.getWorldPosition(v);
     return v;
   }
 
-  fumacaCratera(n) {
-    const c = this.pontoCratera();
-    this.jogo.efeitos.fumaca(c, n, cores.fumaca, cores.fumacaClara, 0.9);
+  xyzMagma(espalhar = 0) {
+    const v = this.pontoMagma();
+    return [v.x + espalhar, v.y, v.z + espalhar * 0.5];
+  }
+
+  fumacaNucleo(n) {
+    const v = new THREE.Vector3();
+    this.nucleo.getWorldPosition(v);
+    this.jogo.efeitos.fumaca(v, n, cores.fumaca, cores.fumacaClara, 0.9);
   }
 
   soltarOnda() {
@@ -451,7 +475,7 @@ export class TartarugaVulcao {
 
   lancarBomba(alvo, dur) {
     const me = new THREE.Mesh(this.geoBomba, this.matBomba);
-    const ini = this.pontoCratera();
+    const ini = this.pontoMagma();
     me.position.copy(ini);
     const marca = new THREE.Mesh(this.geoMarca, matAviso(0.75));
     marca.position.set(alvo.x, 0.12, alvo.z);
@@ -459,7 +483,7 @@ export class TartarugaVulcao {
     this.bombas.push({ me, marca, ini, fim: alvo, t: 0, dur });
   }
 
-  // Ondas de fogo, bombas de lava e poças (continuam mesmo se ela mudar de ataque).
+  // Ondas de fogo, pedras de magma e poças (continuam mesmo se ele mudar de ataque).
   atualizarAtaques(dt, heroi) {
     const j = this.jogo;
     const e = j.efeitos;
@@ -494,7 +518,7 @@ export class TartarugaVulcao {
         som('lava');
         j.cam.tremer(0.3);
         if (Math.hypot(heroi.pos.x - b.fim.x, heroi.pos.z - b.fim.z) < 1.6 + heroi.raio && heroi.pos.y < 4.6) heroi.tomarDano(1, b.fim);
-        // na segunda metade da luta, a bomba deixa uma poça de lava por um tempinho
+        // na segunda metade da luta, a pedra deixa uma poça de lava por um tempinho
         if (this.fase === 2) {
           const me = new THREE.Mesh(this.geoPoca, new THREE.MeshBasicMaterial({ color: '#ff6a1a', transparent: true, opacity: 0.9 }));
           me.position.set(b.fim.x, 0.13, b.fim.z);
@@ -515,9 +539,9 @@ export class TartarugaVulcao {
     });
   }
 
-  // O herói não atravessa o casco (voando alto passa por cima).
+  // O herói não atravessa o golem (ele é alto: só voando muito alto passa por cima).
   empurrarHeroi(heroi) {
-    const alto = this.atual.virar > 0.5 ? 5 : 3.4;
+    const alto = 5.2 - this.atual.ajoelhar * 1.2;
     if (heroi.pos.y > alto) return;
     const hx = heroi.pos.x - this.pos.x, hz = heroi.pos.z - this.pos.z;
     const hd = Math.hypot(hx, hz);
@@ -529,9 +553,18 @@ export class TartarugaVulcao {
     }
   }
 
-  receberDano(n, origem) {
+  receberDano(n, origem, tipo) {
     if (!this.atingivel()) return;
-    this.vida -= n * this.danoMult;
+    let k = 1;
+    if (tipo === 'fogo') {
+      k = DANO_FOGO;
+      this.avisarUmaVez('fogo', 'Ele é feito de magma: o fogo machuca pouco. Use a garra ou a espada!', 2.4);
+    } else if (tipo === 'agua') {
+      k = DANO_AGUA;
+      this.jogo.efeitos.fumaca({ x: this.pos.x + rnd(-1, 1), y: rnd(2, 4), z: this.pos.z + rnd(-1, 1) }, 3, cores.branco, cores.fumacaClara, 1);
+      this.avisarUmaVez('agua', 'A água esfria o magma do Golem!', 2.2);
+    }
+    this.vida -= n * k * this.danoMult;
     this.flash = Math.max(this.flash, n >= 15 ? 0.1 : 0.04);
     if (this.vida <= VIDA / 2 && !this.invocou && this.estado !== 'rugido' && this.vida > 0) {
       this.fase = 2;
@@ -554,7 +587,7 @@ export class TartarugaVulcao {
     }
   }
 
-  // Vencida: a corrupção sai do casco e a lava dela esfria. Ela volta, calma, para o lugar dela no templo.
+  // Vencido: a corrupção sai do núcleo e a lava dele esfria. Ele volta, calmo, para o lugar dele no templo.
   esfriar() {
     const j = this.jogo;
     this.mudar('purificada');
@@ -568,8 +601,8 @@ export class TartarugaVulcao {
 }
 
 const COR_CALMA = {
-  casco: new THREE.Color('#4f6b5a'),
-  casco2: new THREE.Color('#6d8a6a'),
-  pele: new THREE.Color('#8a9a62'),
+  rocha: new THREE.Color('#5d655b'),
+  rocha2: new THREE.Color('#7a8a70'),
   brilho: new THREE.Color('#1fa38a'),
+  brilhoCor: new THREE.Color('#7fe0c8'),
 };

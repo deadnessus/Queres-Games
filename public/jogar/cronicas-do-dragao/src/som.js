@@ -93,6 +93,7 @@ export function som(nome) {
     case 'rugido': tom(110, 65, 1.3, 'sawtooth', 0.18); chiado(1.3, 500, 180, 0.4, 'bandpass', 0.8); break;
     case 'investida': chiado(0.5, 200, 900, 0.3, 'bandpass', 1); break;
     case 'bolaFogo': chiado(0.25, 800, 2500, 0.16, 'bandpass', 2); break;
+    case 'agua': chiado(0.3, 1800, 500, 0.16, 'bandpass', 1.5); [880, 1175].forEach((f, i) => tom(f, f * 1.3, 0.08, 'sine', 0.1, i * 0.06)); break;
     case 'quebra': chiado(0.35, 2600, 500, 0.4, 'highpass', 1); tom(900, 300, 0.2, 'square', 0.07); break;
     case 'pedra': chiado(0.3, 900, 120, 0.4, 'lowpass', 1); break;
     case 'silvo': chiado(1.2, 5200, 3000, 0.3, 'bandpass', 2.5); chiado(1.0, 2600, 1800, 0.12, 'bandpass', 3, 0.1); break;
