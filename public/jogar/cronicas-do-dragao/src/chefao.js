@@ -4,6 +4,7 @@
 // - bote: abre a boca e dá um bote reto (faixa vermelha). Se bater a cabeça numa coluna ou parede, fica tonta.
 // - cuspe: cospe sementes de espinho que caem nos círculos vermelhos (acertam até quem voa baixo).
 // Na metade da vida ela silva e chama sombras.
+// Ela é de madeira: o fogo machuca mais (ver FRACA_FOGO).
 // O corpo é feito de gomos que seguem o caminho por onde a cabeça passou: por isso ela serpenteia.
 
 import * as THREE from '../vendor/three.module.min.js';
@@ -14,6 +15,7 @@ import { cores } from './efeitos.js';
 
 const RAIO_CABECADA = 6.5;
 const VIDA = 900;
+const FRACA_FOGO = 1.6;  // o fogo tira 60% a mais (decisão do time: a cobra é fraca contra fogo)
 const RAIO_CAB = 1.3;   // tamanho da cabeça para acertar e para bater nas colunas
 const DIST_CAB = 1.2;   // da cabeça até o primeiro gomo
 const ESP = 0.9;        // distância entre os gomos
@@ -90,6 +92,8 @@ export class CobraDeMadeira {
     this.fase = 1;
     this.invocou = false;
     this.flash = 0;
+    this.queimaT = 0;
+    this.avisouFogo = false;
     this.danoMult = 1;
     this.escolhaT = 1;
     this.anel.visible = false;
@@ -240,8 +244,15 @@ export class CobraDeMadeira {
     this.t += dt;
     this.flash = Math.max(0, this.flash - dt);
     const f = this.flash * 6;
-    this.mats.madeira.emissive.setRGB(f, f, f);
-    this.mats.madeira2.emissive.setRGB(f, f, f);
+    // pegando fogo: a madeira fica alaranjada e solta chamas
+    this.queimaT = Math.max(0, this.queimaT - dt);
+    const q = this.queimaT;
+    this.mats.madeira.emissive.setRGB(f + q * 0.9, f + q * 0.3, f);
+    this.mats.madeira2.emissive.setRGB(f + q * 0.9, f + q * 0.3, f);
+    if (q > 0 && this.estado !== 'morto' && Math.random() < 0.7) {
+      const g = Math.random() < 0.3 ? this.pos : this.gomosPos[Math.floor(Math.random() * this.gomosPos.length)];
+      j.efeitos.chama({ x: g.x + rnd(-0.4, 0.4), y: (g.y || 0) + 0.9, z: g.z + rnd(-0.4, 0.4) }, 0.9);
+    }
     this.atualizarSementes(dt, heroi);
     if (this.estado === 'morto') { this.atualizarPedacos(dt); return; }
 
@@ -305,7 +316,7 @@ export class CobraDeMadeira {
           j.efeitos.poeira(this.pos, RAIO_CABECADA, 36);
           this.lascas(this.pos, 16);
           // quem pula na hora certa escapa da cabeçada
-          if (dist < RAIO_CABECADA + heroi.raio && heroi.pos.y < 0.9) heroi.tomarDano(2, this.pos);
+          if (dist < RAIO_CABECADA + heroi.raio && heroi.pos.y < 0.9) heroi.tomarDano(2, this.pos, 'chefe');
         }
         break;
       }
@@ -350,7 +361,7 @@ export class CobraDeMadeira {
         velPose = 20;
         if (Math.random() < 0.5) j.efeitos.poeira(this.pos, 1, 2);
         if (!this.acertouI && dist < RAIO_CAB + heroi.raio + 0.5 && heroi.pos.y < 2.4) {
-          if (heroi.tomarDano(2, this.pos)) {
+          if (heroi.tomarDano(2, this.pos, 'chefe')) {
             heroi.empurrao.addScaledVector(this.dirI, 10);
           }
           this.acertouI = true;
@@ -497,15 +508,23 @@ export class CobraDeMadeira {
         som('madeira');
         j.cam.tremer(0.25);
         // as sementes acertam até quem está voando baixo
-        if (Math.hypot(heroi.pos.x - r.fim.x, heroi.pos.z - r.fim.z) < 1.5 + heroi.raio && heroi.pos.y < 4.6) heroi.tomarDano(1, r.fim);
+        if (Math.hypot(heroi.pos.x - r.fim.x, heroi.pos.z - r.fim.z) < 1.5 + heroi.raio && heroi.pos.y < 4.6) heroi.tomarDano(1, r.fim, 'chefe');
         return false;
       }
       return true;
     });
   }
 
-  receberDano(n, origem) {
+  receberDano(n, origem, tipo) {
     if (!this.atingivel()) return;
+    if (tipo === 'fogo') {
+      n *= FRACA_FOGO;
+      this.queimaT = 1;
+      if (!this.avisouFogo) {
+        this.avisouFogo = true;
+        this.jogo.aviso('A Cobra é de madeira: o fogo machuca muito!', 2.6);
+      }
+    }
     this.vida -= n * this.danoMult;
     this.flash = Math.max(this.flash, n >= 15 ? 0.1 : 0.04);
     if (this.vida <= VIDA / 2 && !this.invocou && this.estado !== 'rugido' && this.vida > 0) {

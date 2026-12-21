@@ -4,8 +4,14 @@ import { som } from './som.js';
 
 const $ = (id) => document.getElementById(id);
 
-function coracao(cheio) {
-  return `<svg viewBox="0 0 24 22" aria-hidden="true"><path d="M12 21 2.6 11.6A5.6 5.6 0 0 1 12 3.9a5.6 5.6 0 0 1 9.4 7.7Z" fill="${cheio ? '#e8283f' : '#3a2a2a'}" stroke="#1a0c0c" stroke-width="1.6"/>${cheio ? '<path d="M6.5 7.5a2.6 2.6 0 0 1 3-1.6" stroke="#ff9aa6" stroke-width="1.6" fill="none" stroke-linecap="round"/>' : ''}</svg>`;
+// k: 1 = coração cheio, 0.5 = meio coração, 0 = vazio
+const FORMA = 'M12 21 2.6 11.6A5.6 5.6 0 0 1 12 3.9a5.6 5.6 0 0 1 9.4 7.7Z';
+function coracao(k) {
+  const cheio = k >= 1;
+  const meio = !cheio && k > 0
+    ? `<defs><clipPath id="meioCoracao"><rect width="12" height="22"/></clipPath></defs><path d="${FORMA}" fill="#e8283f" clip-path="url(#meioCoracao)"/>`
+    : '';
+  return `<svg viewBox="0 0 24 22" aria-hidden="true"><path d="${FORMA}" fill="${cheio ? '#e8283f' : '#3a2a2a'}"/>${meio}<path d="${FORMA}" fill="none" stroke="#1a0c0c" stroke-width="1.6"/>${cheio ? '<path d="M6.5 7.5a2.6 2.6 0 0 1 3-1.6" stroke="#ff9aa6" stroke-width="1.6" fill="none" stroke-linecap="round"/>' : ''}</svg>`;
 }
 
 let ultimaVida = '';
@@ -13,6 +19,7 @@ let ultimaMissao = '';
 let avisoT = 0;
 let dicaT = 0;
 let flashT = 0;
+let ultimoRugido = null;
 let dlg = null;
 
 export const hud = {
@@ -22,8 +29,8 @@ export const hud = {
     const k = v + '/' + max;
     if (k === ultimaVida) return;
     ultimaVida = k;
-    $('vida').innerHTML = Array.from({ length: max }, (_, i) => coracao(i < v)).join('');
-    $('vida').setAttribute('aria-label', `Vida: ${v} de ${max}`);
+    $('vida').innerHTML = Array.from({ length: max }, (_, i) => coracao(Math.max(0, Math.min(1, v - i)))).join('');
+    $('vida').setAttribute('aria-label', `Vida: ${String(v).replace('.', ',')} de ${max}`);
   },
 
   energia(frac, cansado) {
@@ -63,6 +70,20 @@ export const hud = {
     $('bArma').textContent = curto;
     $('bArma').setAttribute('aria-label', `Trocar arma (agora: ${curto})`);
     $('bGarra').textContent = ehEspada ? 'Espada' : 'Garra';
+  },
+
+  // Rugido do Dragão: o botão (celular) e a etiqueta "Rugido E" (computador)
+  // só aparecem depois do Templo 2; enchem enquanto recarregam.
+  rugido(tem, carga) {
+    const k = tem ? Math.round(Math.max(0, Math.min(1, carga)) * 50) / 50 : -1;
+    if (k === ultimoRugido) return;
+    ultimoRugido = k;
+    for (const id of ['bRugido', 'rugidoInd']) {
+      const el = $(id);
+      el.classList.toggle('oculto', !tem);
+      el.classList.toggle('pronto', k >= 1);
+      el.style.setProperty('--carga', Math.max(0, k));
+    }
   },
 
   som(ligado) { $('bSom').textContent = ligado ? 'Som' : 'Mudo'; },

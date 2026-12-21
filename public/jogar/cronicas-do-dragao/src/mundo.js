@@ -26,6 +26,8 @@ export const PONTOS = {
   chefe: { x: 0, z: -112 },
   // Corações de Dragão do mundo (só 3): um escondido, um guardado por sombras e um no alto de uma rocha
   coracoes: [{ x: -24, z: -14 }, { x: 27, z: -37, guardado: true }, { x: -22, z: -62, alto: true }],
+  // Árvores Monstro: parecem árvores comuns até o herói chegar perto
+  arvores: [{ x: -17, z: -40 }, { x: 27, z: -56 }],
 };
 
 function altura(x, z) {
@@ -433,6 +435,7 @@ export function criarMundo(cena, efeitos) {
   const clareiras = [
     { ...PONTOS.grupo1, r: 9 }, { ...PONTOS.grupo2, r: 9 }, { ...PONTOS.gaiola, r: 7.5 },
     ...PONTOS.coracoes.map((e) => ({ x: e.x, z: e.z, r: e.guardado ? 8 : 5.5 })),
+    ...PONTOS.arvores.map((e) => ({ x: e.x, z: e.z, r: 7 })),
   ];
   function livre(x, z) {
     if (distEstrada(x, z) < 5.5) return false;

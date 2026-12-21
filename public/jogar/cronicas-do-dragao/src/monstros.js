@@ -148,7 +148,8 @@ export class Salamandra {
     let anda = 0;
     let cabecaX = 0, bocaX = 0;
 
-    switch (this.estado) {
+    if (this.tontoT > 0) this.tontear(dt);
+    else switch (this.estado) {
       case 'andar': {
         if (!vivo || dist > 32) break;
         this.ang = girarPara(this.ang, Math.atan2(dx, dz), 6 * dt);
@@ -235,6 +236,26 @@ export class Salamandra {
     this.corpo.position.y = 0.45 + Math.abs(Math.sin(this.fase * 6)) * 0.05 * anda;
     this.grupo.rotation.y = this.ang + this.giro;
     this.matOlho.emissiveIntensity = this.estado === 'cuspirPrep' ? 4 : 2.2;
+  }
+
+  // Rugido do Dragão: fica tonta um tempo, sem cuspir nem bater a cauda
+  atordoar(seg) {
+    if (!this.atingivel()) return;
+    this.tontoT = seg;
+    this.anel.visible = false;
+    this.corpo.scale.set(1, 1, 1);
+    this.matBrilho.emissiveIntensity = 1.6;
+    this.giro = 0;
+    this.cd = Math.max(this.cd, 1.2);
+    this.mudar('andar');
+  }
+
+  tontear(dt) {
+    this.tontoT -= dt;
+    if (Math.random() < 0.4) {
+      const a = this.fase * 7;
+      this.jogo.efeitos.part(this.jogo.efeitos.luz, this.pos.x + Math.cos(a) * 0.7, 1.6, this.pos.z + Math.sin(a) * 0.7, 0, 0.2, 0, 0.35, 0.26, 0.05, cores.ouro, cores.branco);
+    }
   }
 
   receberDano(n, origem, tipo) {

@@ -9,6 +9,7 @@ export const entrada = {
   pular: false,          // apertou pular neste quadro (no ar: voar)
   pausa: false,          // pediu pausa
   trocar: false,         // trocar de arma (tecla Q)
+  rugido: false,         // Rugido do Dragão (tecla E)
   avancar: false,        // avançar o diálogo
   toque: false,          // está usando tela de toque
 };
@@ -54,6 +55,7 @@ export function iniciarEntrada(alvo) {
       if (k === 'Enter' || k === 'Space' || k === 'KeyJ') entrada.avancar = true;
       if (k === 'Escape' || k === 'KeyP') entrada.pausa = true;
       if (k === 'KeyQ') entrada.trocar = true;
+      if (k === 'KeyE') entrada.rugido = true;
     }
     teclas.add(k);
     if (k === 'Space' || k.startsWith('Arrow')) e.preventDefault();
@@ -107,6 +109,7 @@ export function iniciarEntrada(alvo) {
   botao('bFogo', () => { fogoToque = true; }, () => { fogoToque = false; });
   botao('bEsquiva', () => { entrada.esquiva = true; });
   botao('bPular', () => { entrada.pular = true; entrada.avancar = true; });
+  botao('bRugido', () => { entrada.rugido = true; });
 
   document.getElementById('dialogo').addEventListener('pointerdown', (e) => {
     e.stopPropagation();
@@ -137,6 +140,7 @@ export function limparEntrada() {
   entrada.garra = false;
   entrada.esquiva = false;
   entrada.pular = false;
+  entrada.rugido = false;
   entrada.pausa = false;
   entrada.avancar = false;
   entrada.trocar = false;
