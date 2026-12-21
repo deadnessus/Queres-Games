@@ -90,6 +90,7 @@ export function som(nome) {
     case 'coracao': [523, 659, 784, 1046].forEach((f, i) => tom(f, f, 0.24, 'sine', 0.26, i * 0.08)); break;
     case 'porta': tom(90, 40, 1.4, 'sawtooth', 0.1); chiado(1.4, 300, 80, 0.3, 'lowpass', 1); break;
     case 'pisao': tom(80, 30, 0.6, 'sine', 0.8); chiado(0.6, 400, 60, 0.6, 'lowpass', 1); break;
+    case 'rugidoHeroi': tom(240, 95, 0.75, 'sawtooth', 0.2); tom(360, 150, 0.6, 'square', 0.07); chiado(0.8, 1100, 260, 0.35, 'bandpass', 0.9); break;
     case 'rugido': tom(110, 65, 1.3, 'sawtooth', 0.18); chiado(1.3, 500, 180, 0.4, 'bandpass', 0.8); break;
     case 'investida': chiado(0.5, 200, 900, 0.3, 'bandpass', 1); break;
     case 'bolaFogo': chiado(0.25, 800, 2500, 0.16, 'bandpass', 2); break;

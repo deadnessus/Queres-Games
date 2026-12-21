@@ -18,6 +18,14 @@ export const ASAS = {
 
 // Armas do herói. A garra ele sempre tem; as espadas o Velho Ferreiro (Mundo 2) forja.
 // tipo 'fogo' quase não machuca as Salamandras de Lava. (O time pode mudar os números aqui.)
+// Rugido do Dragão (poder do Templo 2): serve em todos os mundos.
+// Empurra e deixa tontos os inimigos em volta; no chefão, só machuca um pouco.
+// Dano dos inimigos em corações (o time pode ajustar aqui). Golpe de inimigo comum = 1 x mundo;
+// golpe de chefão = número do golpe x chefe. Lava e gêiser não mudam (são o chão, não inimigos).
+export const DANO = { mundo1: 1.5, mundo2: 2, chefe: 1.5 };
+
+export const RUGIDO = { cd: 9, raio: 9, dano: 22, danoChefe: 30, tonto: 2.6 };
+
 export const ARMAS = {
   garra: { nome: 'Garra', curto: 'Garra', dano: 25, alcance: 2.8, meia: 1.25, cd: 0.38, tipo: 'garra', corte: '#ffe2a8', som: 'garra' },
   ferro: {
@@ -70,6 +78,8 @@ export class Heroi {
     this.asasFixas = false;   // asas à mostra mesmo sem voar
     this.gastoVoo = 8;        // energia gasta por segundo voando
     this.arma = 'garra';      // garra ou uma das espadas (ver ARMAS lá em cima)
+    this.temRugido = false;   // Rugido do Dragão: poder do Templo 2 (ver RUGIDO lá em cima)
+    this.avisouSemRugido = false;
     this.avisouSemAsas = false;
     // sombrinha redonda no chão: mostra a altura do pulo e do voo
     this.sombraChao = new THREE.Mesh(
@@ -103,6 +113,8 @@ export class Heroi {
     this.garraAcertou = true;
     this.esquivaT = 0;
     this.esquivaCd = 0;
+    this.rugidoCd = 0;
+    this.rugidoT = 0;
     this.fogo = false;
     this.fase = 0;
     this.quedaT = 0;
@@ -200,6 +212,22 @@ export class Heroi {
       }
     }
 
+    // Rugido do Dragão: empurra e deixa tontos os inimigos em volta (recarrega sozinho)
+    this.rugidoCd = Math.max(0, this.rugidoCd - dt);
+    this.rugidoT = Math.max(0, this.rugidoT - dt);
+    if (e.rugido) {
+      if (!this.temRugido) {
+        if (!this.avisouSemRugido) {
+          this.avisouSemRugido = true;
+          j.aviso('O Rugido do Dragão é o poder do Templo 2!', 2.4);
+        }
+      } else if (this.rugidoCd <= 0 && this.esquivaT <= 0) {
+        this.rugidoCd = RUGIDO.cd;
+        this.rugidoT = 0.55;
+        j.rugido(this.pos);
+      }
+    }
+
     // Sopro de fogo
     if (this.cansado && this.energia >= 30) this.cansado = false;
     const fogoAgora = e.fogo && this.esquivaT <= 0 && !this.cansado && this.energia > 0;
@@ -289,8 +317,12 @@ export class Heroi {
     s.scale.setScalar(1 - Math.min(0.45, h / 9));
   }
 
-  tomarDano(n, origem) {
+  // tipo: 'inimigo' (comum), 'chefe' ou 'terreno' (lava, gêiser): ver DANO lá em cima
+  tomarDano(n, origem, tipo = 'inimigo') {
     if (this.invul > 0 || this.esquivaT > 0 || this.vida <= 0) return false;
+    const mult = tipo === 'terreno' ? 1 : tipo === 'chefe' ? DANO.chefe
+      : (this.jogo.noMundo2 && this.jogo.noMundo2() ? DANO.mundo2 : DANO.mundo1);
+    n = Math.round(n * mult * 2) / 2;   // meio coração é o menor pedaço
     this.vida = Math.max(0, this.vida - n);
     this.invul = 1.1;
     this.voando = false;   // levar um golpe derruba do voo
@@ -324,6 +356,16 @@ export class Heroi {
     } else {
       p.cabeca.rotation.x = 0;
     }
+    if (this.rugidoT > 0) {
+      // rugindo: cabeça para trás e braços abertos
+      const k = Math.sin(Math.min(1, this.rugidoT / 0.55) * Math.PI);
+      p.cabeca.rotation.x = -0.5 * k;
+      p.corpo.rotation.x = -0.25 * k;
+      p.bracoE.rotation.z = 0.9 * k;
+      p.bracoD.rotation.z = -0.9 * k;
+    } else {
+      p.bracoE.rotation.z = 0;
+    }
     // no ar: pernas encolhidas; voando: corpo deitado para a frente
     if (!this.noChao && this.vida > 0) {
       if (this.voando) {
@@ -337,7 +379,7 @@ export class Heroi {
       }
     }
     p.capa.rotation.x = 0.12 + v * 0.7 + Math.sin(this.fase * 0.5) * 0.05 + (this.voando ? 0.6 : 0);
-    this.matOlho.emissiveIntensity = this.fogo ? 4.5 : 1.6;
+    this.matOlho.emissiveIntensity = this.fogo || this.rugidoT > 0 ? 4.5 : 1.6;
     // asas: aparecem voando (e ficam para sempre depois do poder do templo)
     p.asas.visible = this.voando || this.asasFixas;
     if (p.asas.visible) {
@@ -500,6 +542,7 @@ export class Sombra {
     this.grupoId = grupoId;
     this.raio = 0.6;
     this.vida = 60;
+    this.veloc = 3.7;   // velocidade andando atrás do herói
     this.estado = 'surgindo';
     this.t = 0;
     this.cd = rnd(0.6, 1.4);
@@ -543,14 +586,15 @@ export class Sombra {
     const vivo = heroi.vida > 0;
     let estica = 1;
 
-    switch (this.estado) {
+    if (this.tontoT > 0) this.tontear(dt);
+    else switch (this.estado) {
       case 'perseguir':
         this.cd -= dt;
         if (vivo && dist < 26) {
           this.ang = girarPara(this.ang, Math.atan2(dx, dz), 8 * dt);
           if (dist > 1.7) {
-            this.pos.x += (dx / dist) * 3.7 * dt;
-            this.pos.z += (dz / dist) * 3.7 * dt;
+            this.pos.x += (dx / dist) * this.veloc * dt;
+            this.pos.z += (dz / dist) * this.veloc * dt;
           }
           if (dist < 2.2 && this.cd <= 0) { this.estado = 'preparar'; this.t = 0; }
         }
@@ -596,6 +640,25 @@ export class Sombra {
     this.corpo.scale.set(1 / Math.sqrt(estica), estica, 1 / Math.sqrt(estica));
     this.corpo.rotation.y = Math.sin(this.fase * 2) * 0.2;
     this.grupo.rotation.y = this.ang;
+  }
+
+  // Rugido do Dragão: fica tonta um tempo, sem atacar
+  atordoar(seg) {
+    if (!this.atingivel()) return;
+    this.tontoT = seg;
+    this.estado = 'perseguir';
+    this.t = 0;
+    this.cd = 1;
+    this.matOlho.emissiveIntensity = 2;
+  }
+
+  tontear(dt) {
+    this.tontoT -= dt;
+    // estrelinhas girando em cima da cabeça
+    if (Math.random() < 0.4) {
+      const a = this.fase * 7;
+      this.jogo.efeitos.part(this.jogo.efeitos.luz, this.pos.x + Math.cos(a) * 0.55, 2.15, this.pos.z + Math.sin(a) * 0.55, 0, 0.2, 0, 0.35, 0.24, 0.05, cores.ouro, cores.branco);
+    }
   }
 
   receberDano(n, origem) {

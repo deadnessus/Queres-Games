@@ -256,7 +256,7 @@ export class GolemMagma {
           som('pisao');
           j.cam.tremer(1.0);
           j.efeitos.poeira(this.pos, RAIO + 2, 36);
-          if (dist < RAIO + 1.8 + heroi.raio && heroi.pos.y < 0.9) heroi.tomarDano(2, this.pos);
+          if (dist < RAIO + 1.8 + heroi.raio && heroi.pos.y < 0.9) heroi.tomarDano(2, this.pos, 'chefe');
           this.soltarOnda();
           if (this.fase === 2) this.ondaExtra = 0.55;
           this.avisarUmaVez('onda', 'Pule a onda de fogo!', 1.8);
@@ -360,7 +360,7 @@ export class GolemMagma {
         if (Math.random() < 0.5) j.efeitos.poeira(this.pos, 2, 2);
         if (Math.random() < 0.5) j.efeitos.part(j.efeitos.luz, this.pos.x + rnd(-2, 2), 0.5, this.pos.z + rnd(-2, 2), 0, 2, 0, 0.3, 0.4, 0.05, cores.fogoA, cores.fogoB);
         if (!this.acertouG && dist < RAIO + heroi.raio + 0.2 && heroi.pos.y < 2.8) {
-          if (heroi.tomarDano(2, this.pos)) heroi.empurrao.addScaledVector(this.dirG, 12);
+          if (heroi.tomarDano(2, this.pos, 'chefe')) heroi.empurrao.addScaledVector(this.dirG, 12);
           this.acertouG = true;
         }
         const indo = this.dirG.x * nx + this.dirG.z * nz;
@@ -498,7 +498,7 @@ export class GolemMagma {
       const d = Math.hypot(heroi.pos.x - o.x, heroi.pos.z - o.z);
       if (!o.acertou && Math.abs(d - o.r) < 0.8 && heroi.pos.y < 0.9) {
         o.acertou = true;
-        heroi.tomarDano(1, { x: o.x, z: o.z });
+        heroi.tomarDano(1, { x: o.x, z: o.z }, 'chefe');
       }
       if (o.r > 19) { this.cena.remove(o.me); return false; }
       return true;
@@ -517,7 +517,7 @@ export class GolemMagma {
         e.fumaca({ x: b.fim.x, y: 0.3, z: b.fim.z }, 5);
         som('lava');
         j.cam.tremer(0.3);
-        if (Math.hypot(heroi.pos.x - b.fim.x, heroi.pos.z - b.fim.z) < 1.6 + heroi.raio && heroi.pos.y < 4.6) heroi.tomarDano(1, b.fim);
+        if (Math.hypot(heroi.pos.x - b.fim.x, heroi.pos.z - b.fim.z) < 1.6 + heroi.raio && heroi.pos.y < 4.6) heroi.tomarDano(1, b.fim, 'chefe');
         // na segunda metade da luta, a pedra deixa uma poça de lava por um tempinho
         if (this.fase === 2) {
           const me = new THREE.Mesh(this.geoPoca, new THREE.MeshBasicMaterial({ color: '#ff6a1a', transparent: true, opacity: 0.9 }));
@@ -533,7 +533,7 @@ export class GolemMagma {
       p.t += dt;
       p.me.material.opacity = 0.9 * Math.min(1, (4.5 - p.t) / 1);
       if (Math.random() < 0.15) e.part(e.luz, p.x + rnd(-1, 1), 0.2, p.z + rnd(-1, 1), 0, 1.5, 0, 0.4, 0.3, 0.05, cores.fogoA, cores.fogoB);
-      if (p.t < 4 && Math.hypot(heroi.pos.x - p.x, heroi.pos.z - p.z) < 1.5 + heroi.raio * 0.5 && heroi.pos.y < 0.3) heroi.tomarDano(1, p);
+      if (p.t < 4 && Math.hypot(heroi.pos.x - p.x, heroi.pos.z - p.z) < 1.5 + heroi.raio * 0.5 && heroi.pos.y < 0.3) heroi.tomarDano(1, p, 'chefe');
       if (p.t > 4.5) { this.cena.remove(p.me); p.me.material.dispose(); return false; }
       return true;
     });

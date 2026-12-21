@@ -62,6 +62,11 @@ button:focus-visible,input:focus-visible{outline:3px solid var(--ouro);outline-o
 #bGarra{right:104px;bottom:4px;width:78px;height:78px}
 #bEsquiva{right:98px;bottom:98px;width:64px;height:64px;background:#1f5f59d0}
 #bPular{right:10px;bottom:106px;width:74px;height:74px;background:#4b3a8cd0}
+#bRugido{right:46px;bottom:190px;width:64px;height:64px;font-size:12px;background:conic-gradient(#c98a12e6 calc(var(--carga,1) * 360deg),#2a2117d0 0)}
+#bRugido.pronto{border-color:#ffe08a;box-shadow:0 0 14px #ffc94aaa,0 3px 8px #0008}
+#rugidoInd{margin-left:10px;padding:2px 9px;border-radius:10px;font-size:12px;font-weight:800;border:1px solid #ffc94a66;background:linear-gradient(90deg,#c98a12 calc(var(--carga,1) * 100%),#0007 0);color:#fff}
+#rugidoInd.pronto{box-shadow:0 0 10px #ffc94a99}
+.toque #rugidoInd{display:none}
 
 #dialogo{position:fixed;left:50%;bottom:max(18px,calc(env(safe-area-inset-bottom) + 12px));transform:translateX(-50%);width:min(640px,calc(100vw - 24px));background:#1d1612f2;border:2px solid #ffc94a66;border-radius:14px;padding:14px 18px 12px;pointer-events:auto;box-shadow:0 8px 30px #000a;z-index:5}
 #dNome{color:var(--ouro);font-size:15px}
@@ -108,7 +113,7 @@ fieldset input{width:20px;height:20px;accent-color:var(--brasa)}
   <div id="topo">
     <div id="status">
       <div id="vida" role="img" aria-label="Vida"></div>
-      <div id="energiaLinha"><div id="energia" role="img" aria-label="Energia dracônica"><i id="energiaBarra"></i></div><span class="rotulo">Energia</span></div>
+      <div id="energiaLinha"><div id="energia" role="img" aria-label="Energia dracônica"><i id="energiaBarra"></i></div><span class="rotulo">Energia</span><span id="rugidoInd" class="oculto">Rugido <b>E</b></span></div>
       <div id="missao" aria-live="polite"></div>
     </div>
     <div id="acoesTopo">
@@ -126,6 +131,7 @@ fieldset input{width:20px;height:20px;accent-color:var(--brasa)}
     <button id="bEsquiva" class="bAcao" type="button">Esquiva</button>
     <button id="bGarra" class="bAcao" type="button">Garra</button>
     <button id="bFogo" class="bAcao" type="button">Fogo</button>
+    <button id="bRugido" class="bAcao oculto" type="button">Rugido</button>
   </div>
   <div id="dialogo" class="oculto" role="dialog" aria-live="polite"><b id="dNome"></b><p id="dTexto"></p><span id="dMais">Toque para continuar</span></div>
 </div>
@@ -140,8 +146,8 @@ fieldset input{width:20px;height:20px;accent-color:var(--brasa)}
       <button id="bContinuar" class="bGrande sec oculto" type="button">Continuar</button>
     </div>
     <div class="controles">
-      <p><b>Celular:</b> arraste no lado esquerdo para andar e use os botões da direita. Depois de ganhar as asas do templo, toque duas vezes em Pular para voar. Com uma espada, o botão lá em cima troca a arma.</p>
-      <p><b>Computador:</b> WASD ou setas para andar, Espaço pula (com as asas, duas vezes voa), J ataca (garra ou espada), K fogo (segure), L esquiva, Q troca a arma.</p>
+      <p><b>Celular:</b> arraste no lado esquerdo para andar e use os botões da direita. Depois de ganhar as asas do templo, toque duas vezes em Pular para voar. Com uma espada, o botão lá em cima troca a arma. Depois do Templo 2, aparece o botão Rugido.</p>
+      <p><b>Computador:</b> WASD ou setas para andar, Espaço pula (com as asas, duas vezes voa), J ataca (garra ou espada), K fogo (segure), L esquiva, Q troca a arma, E ruge (depois do Templo 2).</p>
     </div>
     <p class="nota">O herói e a aliada ainda são provisórios: o time decide os de verdade.</p>
   </div>
@@ -161,10 +167,12 @@ fieldset input{width:20px;height:20px;accent-color:var(--brasa)}
     <h2>Pausado</h2>
     <div class="botoesTela">
       <button id="bVoltar" class="bGrande" type="button">Continuar</button>
+      <button id="bSalvar" class="bGrande sec" type="button">Salvar</button>
     </div>
+    <p id="salvoMsg" class="nota" aria-live="polite"></p>
     <div class="controles">
-      <p><b>Celular:</b> arraste no lado esquerdo para andar e use os botões da direita. Depois de ganhar as asas do templo, toque duas vezes em Pular para voar. Com uma espada, o botão lá em cima troca a arma.</p>
-      <p><b>Computador:</b> WASD ou setas para andar, Espaço pula (com as asas, duas vezes voa), J ataca (garra ou espada), K fogo (segure), L esquiva, Q troca a arma.</p>
+      <p><b>Celular:</b> arraste no lado esquerdo para andar e use os botões da direita. Depois de ganhar as asas do templo, toque duas vezes em Pular para voar. Com uma espada, o botão lá em cima troca a arma. Depois do Templo 2, aparece o botão Rugido.</p>
+      <p><b>Computador:</b> WASD ou setas para andar, Espaço pula (com as asas, duas vezes voa), J ataca (garra ou espada), K fogo (segure), L esquiva, Q troca a arma, E ruge (depois do Templo 2).</p>
     </div>
   </div>
 </section>

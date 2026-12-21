@@ -268,6 +268,124 @@ export function sombraModelo() {
   return { grupo, corpo, matCorpo, matOlho };
 }
 
+// ---------- Árvore Monstro (monstro do Mundo 1) ----------
+// Parece uma árvore comum (olhos apagados, galhos caídos) até o herói chegar perto.
+export function arvoreMonstroModelo() {
+  const grupo = new THREE.Group();
+  const casca = mat('#5e4029', { unico: true });
+  const casca2 = mat('#47301e', { unico: true });
+  const folha = mat('#3f6e33', { unico: true });
+  const folha2 = mat('#4c7f3c', { unico: true });
+  const olho = mat('#3a2a1a', { emissivo: '#ffd000', intensidade: 0, unico: true });
+  const bocaM = mat('#1a0f08', { unico: true });
+  // raízes em volta do pé
+  const raizes = [];
+  for (let i = 0; i < 5; i++) {
+    const a = (i / 5) * Math.PI * 2 + 0.3;
+    const piv = new THREE.Group();
+    piv.position.set(Math.cos(a) * 0.55, 0.22, Math.sin(a) * 0.55);
+    piv.rotation.y = -a;
+    grupo.add(piv);
+    const r = caixa(1.1, 0.26, 0.3, casca2, 0.5, -0.08, 0);
+    r.rotation.z = -0.3;
+    piv.add(r);
+    raizes.push(piv);
+  }
+  const corpo = new THREE.Group();
+  grupo.add(corpo);
+  corpo.add(malha(new THREE.CylinderGeometry(0.62, 0.88, 3.3, 8), casca, 0, 1.65, 0));
+  // rosto
+  const rosto = new THREE.Group();
+  rosto.position.set(0, 2.35, 0.6);
+  corpo.add(rosto);
+  for (const lado of [-1, 1]) {
+    const o = caixa(0.26, 0.13, 0.1, olho, 0.22 * lado, 0.14, 0.06);
+    o.rotation.z = -0.25 * lado;
+    rosto.add(o);
+    const sob = caixa(0.36, 0.09, 0.12, casca2, 0.22 * lado, 0.3, 0.07);
+    sob.rotation.z = 0.35 * lado;
+    rosto.add(sob);
+  }
+  const boca = caixa(0.52, 0.12, 0.1, bocaM, 0, -0.3, 0.05);
+  rosto.add(boca);
+  // galhos-braços (giram no ombro)
+  const bracos = [];
+  for (const lado of [-1, 1]) {
+    const piv = new THREE.Group();
+    piv.position.set(0.55 * lado, 2.7, 0);
+    corpo.add(piv);
+    piv.add(caixa(1.6, 0.26, 0.26, casca, 0.8 * lado, 0, 0));
+    for (const [dx, rz] of [[1.5, 0.6], [1.55, -0.4], [1.3, 1.1]]) {
+      const d = caixa(0.6, 0.12, 0.12, casca2, (dx + 0.25) * lado, 0.08, 0);
+      d.rotation.z = rz * lado;
+      piv.add(d);
+    }
+    piv.add(malha(new THREE.IcosahedronGeometry(0.42, 0), folha2, 1.75 * lado, 0.35, 0));
+    bracos.push(piv);
+  }
+  // copa
+  const copa = new THREE.Group();
+  copa.position.y = 3.7;
+  corpo.add(copa);
+  [[0, 0.5, 0, 1.7], [-0.95, 0.1, 0.3, 1.1], [0.95, 0.2, -0.2, 1.15], [0.1, 1.35, -0.1, 1.1]].forEach(([x, y, z, s], i) => {
+    copa.add(malha(new THREE.IcosahedronGeometry(s, 0), i % 2 ? folha2 : folha, x, y, z));
+  });
+  return { grupo, corpo, rosto, boca, bracos, raizes, copa, mats: { casca, casca2, folha, folha2, olho, boca: bocaM } };
+}
+
+// ---------- Mini Golem de Magma (monstro do Mundo 2) ----------
+// Um golem pequeno, do tamanho do herói e meio: rocha com rachaduras de lava e punhos grandes.
+export function miniGolemModelo() {
+  const grupo = new THREE.Group();
+  const rocha = mat('#3a2e2b', { unico: true });
+  const rocha2 = mat('#56433c', { unico: true });
+  const brilho = mat('#ffb347', { emissivo: '#ff5a00', intensidade: 1.4, unico: true });
+  const olho = mat('#fff1a0', { emissivo: '#ffb000', intensidade: 2, unico: true });
+  const pedra = (r) => new THREE.DodecahedronGeometry(r, 0);
+  const rach = (pai, w, h, x, y, z, rz) => {
+    const c = caixa(w, h, 0.06, brilho, x, y, z);
+    c.rotation.z = rz;
+    c.castShadow = false;
+    pai.add(c);
+  };
+  const pernas = [];
+  for (const lado of [-1, 1]) {
+    const piv = new THREE.Group();
+    piv.position.set(0.42 * lado, 0.8, 0);
+    grupo.add(piv);
+    piv.add(caixa(0.5, 0.8, 0.55, rocha2, 0, -0.4, 0.05));
+    pernas.push(piv);
+  }
+  const corpo = new THREE.Group();
+  corpo.position.y = 0.8;
+  grupo.add(corpo);
+  const tronco = malha(pedra(0.85), rocha, 0, 0.75, 0);
+  tronco.scale.set(1.1, 0.95, 0.85);
+  corpo.add(tronco);
+  const nucleo = malha(new THREE.IcosahedronGeometry(0.24, 0), brilho, 0, 0.78, 0.66);
+  nucleo.castShadow = false;
+  corpo.add(nucleo);
+  rach(corpo, 0.07, 0.7, -0.42, 0.85, 0.6, 0.3);
+  rach(corpo, 0.07, 0.5, 0.44, 0.98, 0.58, -0.25);
+  const cabeca = new THREE.Group();
+  cabeca.position.set(0, 1.6, 0.15);
+  corpo.add(cabeca);
+  cabeca.add(caixa(0.62, 0.46, 0.52, rocha2, 0, 0, 0));
+  for (const lado of [-1, 1]) cabeca.add(caixa(0.15, 0.08, 0.05, olho, 0.15 * lado, 0.04, 0.27));
+  const bracos = [];
+  for (const lado of [-1, 1]) {
+    const piv = new THREE.Group();
+    piv.position.set(0.98 * lado, 1.2, 0);
+    corpo.add(piv);
+    piv.add(caixa(0.36, 0.8, 0.36, rocha, 0, -0.4, 0));
+    const punho = malha(pedra(0.38), rocha2, 0, -0.95, 0.05);
+    piv.add(punho);
+    rach(piv, 0.3, 0.06, 0, -0.95, 0.4, 0.2 * lado);
+    bracos.push(piv);
+  }
+  return { grupo, corpo, cabeca, pernas, bracos, nucleo, mats: { rocha, rocha2, brilho, olho } };
+}
+
 // ---------- Cobra de Madeira (chefona do Templo 1) ----------
 // A cabeça e cada gomo do corpo são peças separadas: o chefao.js coloca cada uma no lugar,
 // seguindo o caminho por onde a cabeça passou. Para mudar o tamanho da cobra, mude GOMOS.
@@ -705,20 +823,15 @@ export function pedraBrasaModelo() {
   return g;
 }
 
-// Prêmio do Templo 2: a Couraça de Lava (escamas de pedra quente em volta de uma esfera).
-export function couracaModelo() {
+// Prêmio do Templo 2: o Rugido do Dragão (uma esfera dourada com anéis, como ondas de som).
+export function rugidoModelo() {
   const g = new THREE.Group();
-  g.add(malha(new THREE.IcosahedronGeometry(0.45, 1), mat('#ffd27a', { emissivo: '#ff5a00', intensidade: 2.2, rugosidade: 0.3 })));
-  const placa = mat('#5a3a2e', { emissivo: '#ff3a00', intensidade: 0.35 });
-  const geo = new THREE.CylinderGeometry(0.32, 0.32, 0.1, 6);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    const p = malha(geo, placa, Math.cos(a) * 0.75, Math.sin(i * 1.7) * 0.2, Math.sin(a) * 0.75);
-    p.rotation.set(Math.PI / 2, 0, -a + Math.PI / 2);
-    p.rotation.order = 'YXZ';
-    p.lookAt(0, p.position.y, 0);
-    p.rotateX(Math.PI / 2);
-    g.add(p);
-  }
+  g.add(malha(new THREE.IcosahedronGeometry(0.42, 1), mat('#ffe9a8', { emissivo: '#ffb020', intensidade: 2.4, rugosidade: 0.3 })));
+  const anel = mat('#ffc94a', { emissivo: '#ff9a10', intensidade: 1.4, rugosidade: 0.4 });
+  [[0.68, 0.045, 0], [0.88, 0.04, 1.1], [1.06, 0.035, 2.2]].forEach(([r, e, a]) => {
+    const m = malha(new THREE.TorusGeometry(r, e, 8, 40), anel);
+    m.rotation.set(Math.PI / 2 + Math.sin(a) * 0.5, a, 0);
+    g.add(m);
+  });
   return g;
 }

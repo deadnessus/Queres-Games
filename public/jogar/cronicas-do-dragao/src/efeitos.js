@@ -26,6 +26,7 @@ export const cores = {
   poeiraEsc: new THREE.Color('#8a7556'),
   pedra: new THREE.Color('#8d877c'),
   madeira: new THREE.Color('#9a6a3c'),
+  folha: new THREE.Color('#4c7f3c'),
   madeiraEsc: new THREE.Color('#5e3b22'),
   folha: new THREE.Color('#6fae3f'),
   azul: new THREE.Color('#7fe8ff'),
@@ -96,6 +97,7 @@ class Reserva {
 
 export class Efeitos {
   constructor(cena) {
+    this.cena = cena;
     this.luz = new Reserva(cena, 1100, true);
     this.solido = new Reserva(cena, 500, false);
     this.acumulo = 0;
@@ -114,6 +116,36 @@ export class Efeitos {
       cena.add(me);
       this.cortes.push({ me, t: 0 });
     }
+  }
+
+  // Onda do Rugido do Dragão: um anel dourado que cresce em volta do herói e some.
+  onda(pos, raio, cor = '#ffc94a') {
+    if (!this.ondas) {
+      this.ondas = [];
+      const geo = new THREE.RingGeometry(0.8, 1, 48);
+      for (let i = 0; i < 3; i++) {
+        const m = new THREE.MeshBasicMaterial({
+          color: cor, transparent: true, opacity: 0, blending: THREE.AdditiveBlending,
+          depthWrite: false, side: THREE.DoubleSide, fog: false,
+        });
+        const me = new THREE.Mesh(geo, m);
+        me.rotation.x = -Math.PI / 2;
+        me.visible = false;
+        this.cena.add(me);
+        this.ondas.push({ me, t: 0, raio: 1, atraso: 0 });
+      }
+    }
+    // duas ondas, uma logo depois da outra
+    this.ondas.forEach((o, i) => {
+      if (i > 1) return;
+      o.t = 0.5 + i * 0.12;
+      o.atraso = i * 0.12;
+      o.raio = raio * (1 - i * 0.2);
+      o.me.material.color.set(cor);
+      o.me.position.set(pos.x, pos.y + 0.6, pos.z);
+      o.me.scale.setScalar(0.5);
+      o.me.visible = true;
+    });
   }
 
   part(reserva, x, y, z, vx, vy, vz, vida, s0, s1, c0, c1, g = 0, arrasto = 0, chao = -99) {
@@ -200,6 +232,17 @@ export class Efeitos {
       c.me.material.opacity = 0.9 * k;
       c.me.scale.setScalar((0.9 + (1 - k) * 0.25) * (c.esc || 1));
       if (c.t <= 0) c.me.visible = false;
+    }
+    for (const o of this.ondas || []) {
+      if (o.t <= 0) continue;
+      o.t -= dt;
+      const vida = 0.5;
+      const passou = (0.5 + o.atraso) - o.t - o.atraso;   // tempo desde que a onda começou
+      if (passou < 0) { o.me.material.opacity = 0; continue; }
+      const k = Math.min(1, passou / vida);
+      o.me.scale.setScalar(0.5 + (o.raio - 0.5) * (1 - (1 - k) * (1 - k)));
+      o.me.material.opacity = 0.85 * (1 - k);
+      if (o.t <= 0) o.me.visible = false;
     }
   }
 }
