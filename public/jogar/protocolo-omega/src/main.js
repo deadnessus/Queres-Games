@@ -220,6 +220,8 @@ function usePortal(p) {
     Bus.event('portal', { id: p.id });
     if (t.level === 'metro') Bus.notify('Metrô da Estação Aurora', 'ok');
     if (t.level === 'caverna') Bus.notify('Caverna da Serra do Vigia', 'ok');
+    // saiu do porão de casa: salva o jogo
+    if (p.id === 'porao_sair') saveGame('porao');
   });
   Audio.play('open');
 }
