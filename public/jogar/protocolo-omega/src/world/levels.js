@@ -58,6 +58,9 @@ export class Levels {
     Wd.push(box(0.08, 3.2, 0.08, sx - 0.62, Y, cz + HZ - 1.2, 0, [0.5, 0.36, 0.22], 1), box(0.08, 3.2, 0.08, sx - 0.62, Y, cz + HZ - 1.2 - steps * run, 0, [0.5, 0.36, 0.22], 1));
     Wd.push(box(0.06, 0.06, steps * run, sx - 0.62, Y + 1.1 + steps * rise * 0.5, cz + HZ - 1.2 - steps * run / 2, 0, [0.5, 0.36, 0.22], 1, { rx: Math.atan2(steps * rise, steps * run) }));
     this.col.add({ x: sx - 0.7, z: cz + HZ - 1.2 - steps * run / 2, hx: 0.05, hz: steps * run / 2, y0: Y - 1, y1: Y + 4, kind: 'rail', noRay: true });
+    // não dá para subir a escada do porão a pé: para sair, usa o botão "Sair do subsolo" no pé da escada
+    this.col.add({ x: sx, z: cz + HZ - 1.2 - (steps - 1) * run / 2, hx: 0.62, hz: steps * run / 2, y0: Y - 1, y1: Y + 4, kind: 'wall', noRay: true });
+    this.stairBase = { x: sx - 0.2, y: Y, z: cz + HZ - 0.55 };
     Wd.push(box(1.3, 0.08, 1.3, sx, Y + H + 0.05, cz + HZ - 1.2 - steps * run - 0.5, 0, [0.45, 0.32, 0.2], 1));
     // bancada, prateleiras, caldeira, colchão, caixas
     Wd.push(box(2.6, 0.08, 0.9, cx - 2, Y + 0.9, cz - HZ + 0.6, 0, [0.5, 0.36, 0.22], 1));
@@ -98,8 +101,8 @@ export class Levels {
     const hx = (inner.x0 + inner.x1) / 2, hz = (inner.z0 + inner.z1) / 2;
     const yaw = d ? Math.atan2(-(d.x - hx), -(d.z - hz)) : 0;
     this.house = { b, x: hx, z: hz, yaw };
-    this.portals.push({ id: 'porao_sair', level: 'basement', x: this.hatch.x, y: this.hatch.y, z: this.hatch.z, r: 1.6, label: 'Subir para a casa', to: { level: null, x: hx, y: 0.15, z: hz, yaw } });
-    this.portals.push({ id: 'porao_entrar', level: null, x: hx, y: 0.15, z: hz, r: 1.4, label: 'Descer ao porão', to: { level: 'basement', x: this.hatch.x - 0.1, y: BASE_Y + 2.6, z: this.hatch.z + 1.2, yaw: Math.PI } });
+    this.portals.push({ id: 'porao_sair', level: 'basement', x: this.stairBase.x, y: this.stairBase.y, z: this.stairBase.z, r: 1.9, label: 'Sair do subsolo', to: { level: null, x: hx, y: 0.15, z: hz, yaw } });
+    this.portals.push({ id: 'porao_entrar', level: null, x: hx, y: 0.15, z: hz, r: 1.4, label: 'Descer ao porão', to: { level: 'basement', x: this.stairBase.x - 1.3, y: BASE_Y, z: this.stairBase.z - 0.2, yaw: Math.PI / 2 } });
     // alçapão visível no chão da casa
     const m = new THREE.Mesh(box(1.2, 0.04, 1.2, hx, 0.16, hz, 0, [0.45, 0.32, 0.2], 1), this.M.wood); m.receiveShadow = true; this.world.group.add(m);
   }
