@@ -100,7 +100,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent)}
 .vbar.hp i{background:linear-gradient(90deg,#d8473a,#f06a4f);z-index:2}
 .vbar.hp em{background:#fff6;z-index:1;transition:width .6s .3s}
 .vbar.sh i{background:linear-gradient(90deg,#3aa8d8,#7fd8ff)}
-.vbar.st{height:5px}.vbar.st i{background:#e8e0c8}
+.vbar.st{height:5px}.vbar.st i{background:#e8e0c8;transition:background .3s}.vbar.st i.tired{background:#e05a3a;animation:tiredPulse .8s ease-in-out infinite}@keyframes tiredPulse{50%{opacity:.45}}
 .vrow b{font:700 14px var(--ui);width:40px;text-align:right;text-shadow:0 1px 2px #000}
 #weaponBox{position:absolute;right:16px;bottom:16px;text-align:right;text-shadow:0 1px 3px #000}
 #wName{font:600 15px var(--ui)}

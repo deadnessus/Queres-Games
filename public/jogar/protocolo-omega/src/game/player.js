@@ -19,7 +19,7 @@ export class Player {
     this.p = new THREE.Vector3(); this.vel = new THREE.Vector3();
     this.yaw = 0; this.pitch = 0; this.camYaw = 0; this.bodyYaw = 0;
     this.r = 0.35; this.h = 1.8;
-    this.hp = 100; this.maxHp = 100; this.stamina = 1; this.staminaT = 0;
+    this.hp = 100; this.maxHp = 100; this.stamina = 1; this.staminaT = 0; this.tired = false;
     this.onGround = true; this.crouch = false; this.sprint = false; this.mode = 'walk';
     this.fxs = { poison: 0, poisonDps: 0, poisonWho: '', bleed: 0, bleedN: 0, bleedDps: 0, bleedWho: '', burn: 0, burnDps: 0, burnWho: '', frost: 0, frozen: 0, frostWho: '', grab: null };
     this.level = null; this.fp = false; this.aim = 0; this.dead = false; this.deadT = 0; this.killer = '';
@@ -295,14 +295,17 @@ export class Player {
     let wx = f.x * mvIn.y + rgt.x * mvIn.x, wz = f.z * mvIn.y + rgt.z * mvIn.x;
     const mag = Math.min(1, Math.hypot(mvIn.x, mvIn.y));
     const busy = this.anim.heal > 0;
-    this.sprint = inp && Input.down('sprint') && mvIn.y > 0.2 && this.stamina > 0.05 && !this.crouch && this.aim < 0.5 && !busy && this.mode !== 'para';
+    this.sprint = inp && Input.down('sprint') && mvIn.y > 0.2 && !this.tired && this.stamina > 0.05 && !this.crouch && this.aim < 0.5 && !busy && this.mode !== 'para';
     let speed = this.mode === 'swim' ? (this.sprint ? 3.8 : 2.5) : this.crouch ? 2.2 : this.sprint ? 7.0 : 4.3;
     if (this.aim > 0.5 && this.mode === 'walk') speed *= 0.6;
     if (busy) speed *= 0.5;
     speed *= (1 + offSpeed) * (this.adren > 0 ? 1.3 : 1) * this.effSpeed();
     if (this.mode === 'para') speed = 6.5;
-    if (this.sprint && mag > 0.1) { this.stamina = Math.max(0, this.stamina - dt * (this.mode === 'swim' ? 0.1 : 0.12)); this.staminaT = 1; }
-    else { this.staminaT -= dt; if (this.staminaT <= 0) this.stamina = Math.min(1, this.stamina + dt * 0.22); }
+    // andar não gasta fôlego; correr gasta. Se o fôlego acabar, fica cansado e só volta a correr depois de recuperar andando
+    if (this.sprint && mag > 0.1) { this.stamina = Math.max(0, this.stamina - dt * (this.mode === 'swim' ? 0.1 : 0.12)); this.staminaT = 0.6; }
+    else { this.staminaT -= dt; if (this.staminaT <= 0) this.stamina = Math.min(1, this.stamina + dt * (this.tired ? 0.14 : 0.2)); }
+    if (!this.tired && this.stamina <= 0.05) { this.tired = true; this.sprint = false; Bus.toast('Você está cansado! Ande para recuperar o fôlego.'); }
+    else if (this.tired && this.stamina >= 0.6) { this.tired = false; Bus.toast('Fôlego recuperado. Já dá para correr.'); }
     if (this.mode === 'swim' && !this.sprint) this.stamina = Math.min(1, this.stamina + dt * 0.05);
     const tvx = wx * speed, tvz = wz * speed;
     if (this.slide) {
