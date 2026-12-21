@@ -1,0 +1,1027 @@
+// Aliens: 6 espécies com modelos procedurais, estilos de luta diferentes e IA de furtividade (? cinza, ? amarelo, ! vermelho).
+import * as THREE from 'three';
+import { TEX } from '../gfx/textures.js';
+import { box as gbox, cyl as gcyl, sphere as gsphere, cone as gcone, merge, prep, xform } from '../world/geom.js';
+
+// Formas orgânicas: mais segmentos e caixas com cantos arredondados (nada de bloco quadrado)
+const _v = new THREE.Vector3(), _c = new THREE.Vector3();
+function box(w, h, d, x, y, z, ry = 0, color = [1, 1, 1], uvm = 0.25, o = {}) {
+  const r = Math.min(w, h, d) * 0.42; const sg = 4;
+  const g = new THREE.BoxGeometry(w, h, d, sg, sg, sg); const p = g.attributes.position, n = g.attributes.normal;
+  for (let i = 0; i < p.count; i++) {
+    _v.fromBufferAttribute(p, i); _c.set(clamp(_v.x, -w / 2 + r, w / 2 - r), clamp(_v.y, -h / 2 + r, h / 2 - r), clamp(_v.z, -d / 2 + r, d / 2 - r));
+    _v.sub(_c); const L = _v.length() || 1; _v.multiplyScalar(1 / L); n.setXYZ(i, _v.x, _v.y, _v.z); _v.multiplyScalar(r).add(_c); p.setXYZ(i, _v.x, _v.y, _v.z);
+  }
+  const uv = g.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * Math.max(w, d) * uvm * 2, uv.getY(i) * h * uvm * 2);
+  g.translate(0, h / 2, 0); prep(g, color);
+  return xform(g, x, y, z, o.rx || 0, ry, o.rz || 0);
+}
+// membros: cilindro com as pontas arredondadas (juntas), nada de corte reto
+function scyl(rt, rb, h, sg, color, uvm = 1) { // cilindro aberto com vários anéis (para poder deformar)
+  const g = new THREE.CylinderGeometry(rt, rb, h, sg, Math.max(4, Math.round(h / 0.08)), true);
+  const uv = g.attributes.uv; const circ = Math.PI * 2 * Math.max(rt, rb); for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * circ * uvm, uv.getY(i) * h * uvm);
+  g.translate(0, h / 2, 0); return prep(g, color);
+}
+function cyl(rt, rb, h, seg, x, y, z, color, uvm, o = {}) {
+  const sg = Math.max(seg, 14);
+  if (o.open || h < Math.max(rt, rb) * 1.2 || Math.min(rt, rb) < 0.012) return gcyl(rt, rb, h, sg, x, y, z, color, uvm, o);
+  const parts = [scyl(rt, rb, h, sg, color, uvm), gsphere(rb, 0, 0, 0, color, { ws: sg, hs: 10 }), gsphere(rt, 0, h, 0, color, { ws: sg, hs: 10 })];
+  return xform(merge(parts), x, y, z, o.rx || 0, o.ry || 0, o.rz || 0);
+}
+const cone = (r, h, seg, x, y, z, color, o) => gcone(r, h, Math.max(seg, 12), x, y, z, color, o);
+const sphere = (r, x, y, z, color, o = {}) => o.ico ? gsphere(r, x, y, z, color, o) : gsphere(r, x, y, z, color, { ...o, ws: Math.max(o.ws || 10, 22), hs: Math.max(o.hs || 7, 15) });
+// Pele: manchas, veias escuras e sombra nas partes de baixo (oclusão falsa)
+function skinify(g) {
+  if (!g || !g.attributes || !g.attributes.color) return g;
+  const c = g.attributes.color, p = g.attributes.position, n = g.attributes.normal;
+  for (let i = 0; i < c.count; i++) {
+    const r = c.getX(i), gg = c.getY(i), b = c.getZ(i); if (Math.max(r, gg, b) > 1.15) continue; // partes que brilham ficam como estão
+    const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
+    const nz = Math.sin(x * 9.1 + y * 3.7) * Math.sin(z * 8.3 - y * 5.1) * 0.5 + Math.sin(x * 23 + z * 19 + y * 17) * 0.25;
+    const ao = 0.58 + 0.42 * clamp(n.getY(i) * 0.5 + 0.55, 0, 1);
+    const k = ao * (0.9 + nz * 0.16);
+    c.setXYZ(i, r * k * (1 + nz * 0.05), gg * k, b * k * (1 - nz * 0.04));
+    // relevo de músculos e caroços: desloca ao longo da normal com ruído suave
+    const lump = (Math.sin(x * 11.3 + z * 4.1) * Math.sin(y * 9.7 - x * 3.3) + Math.sin(z * 15.1 + y * 6.2) * 0.5) * 0.011;
+    p.setXYZ(i, x + n.getX(i) * lump, y + n.getY(i) * lump, z + n.getZ(i) * lump);
+  }
+  return g;
+}
+import { Audio } from '../core/audio.js';
+import { clamp, lerp, damp, dampAngle, angDiff, RNG } from '../core/utils.js';
+import { G, DIFF, Bus } from './ctx.js';
+import { rollAlienDrop } from './items.js';
+import { raySphere } from './combat.js';
+import { POI } from '../world/layout.js';
+
+export const SPECIES = {
+  rastejador: { name: 'Rastejador', who: 'um Rastejador', hp: 55, walk: 2.6, run: 8.0, radius: 0.5, height: 0.9, eye: 0.6, view: 22, fov: 2.6, night: 1.1, dmg: 9, reach: 1.9, cd: 0.85, rate: 1.0, color: [0.42, 0.36, 0.33], glow: [0.2, 1.5, 1.2], hits: [[0, 0.55, 0, 0.45, 'body'], [0, 0.6, -0.55, 0.4, 'body'], [0, 0.55, 0.65, 0.25, 'head']] },
+  sentinela: { name: 'Sentinela', who: 'uma Sentinela', hp: 150, shield: 60, walk: 2.0, run: 4.6, radius: 0.45, height: 2.3, eye: 2.1, view: 44, fov: 1.9, night: 0.6, dmg: 11, range: 36, prefer: 17, cd: 1.7, rate: 1.0, color: [0.52, 0.54, 0.56], glow: [0.4, 2.6, 3.0], hits: [[0, 0.65, 0, 0.32, 'body'], [0, 1.5, 0, 0.42, 'body'], [0, 2.15, 0.12, 0.2, 'head']] },
+  colosso: { name: 'Colosso', who: 'um Colosso', hp: 1000, walk: 1.7, run: 3.2, radius: 1.4, height: 4.4, eye: 3.6, view: 34, fov: 1.8, night: 0.6, dmg: 45, reach: 5.5, cd: 2.4, rate: 0.8, color: [0.42, 0.36, 0.34], glow: [3.0, 1.1, 0.4], hits: [[0, 2.6, 0, 1.25, 'body'], [0, 1.3, 0, 0.9, 'body'], [0, 2.5, 1.1, 0.42, 'head'], [0, 3.15, -1.0, 0.55, 'weak'], [1.25, 1.6, 0.4, 0.55, 'body'], [-1.25, 1.6, 0.4, 0.55, 'body']] },
+  espectro: { name: 'Espectro', who: 'um Espectro', hp: 120, walk: 2.4, run: 7.0, radius: 0.45, height: 2.6, eye: 2.4, view: 30, fov: 2.2, night: 1.2, dmg: 18, reach: 2.2, cd: 1.3, rate: 1.1, color: [0.5, 0.46, 0.58], glow: [2.2, 0.8, 3.0], hits: [[0, 1.0, 0, 0.32, 'body'], [0, 1.7, 0, 0.36, 'body'], [0, 2.35, 0.05, 0.21, 'head']] },
+  vigia: { name: 'Vigia', who: 'um Vigia', hp: 90, walk: 3.0, run: 5.0, radius: 0.6, height: 1.2, eye: 0, view: 50, fov: 0.95, night: 0.9, dmg: 24, range: 40, cd: 2.6, rate: 1.4, fly: 5, color: [0.5, 0.52, 0.56], glow: [0.4, 3.0, 2.6], hits: [[0, 0, 0, 0.62, 'body'], [0, 0, 0.46, 0.26, 'head']] },
+  ceifador: { name: 'Ceifador', who: 'um Ceifador', hp: 650, walk: 2.3, run: 6.2, radius: 1.3, height: 5.0, eye: 3.6, view: 42, fov: 2.4, night: 1.0, dmg: 28, reach: 4.4, cd: 1.5, rate: 0.8, color: [0.72, 0.66, 0.58], glow: [2.0, 3.0, 0.35], hits: [[0, 3.3, 0.1, 1.0, 'body'], [0, 2.35, -0.75, 0.75, 'weak'], [0, 3.35, 1.25, 0.45, 'head']] },
+  peconhento: { name: 'Peçonhento', who: 'o veneno de um Peçonhento', hp: 140, walk: 2.2, run: 6.6, radius: 0.7, height: 1.2, eye: 0.9, view: 30, fov: 2.4, night: 1.1, dmg: 10, reach: 2.3, cd: 1.2, rate: 1.0, color: [0.5, 0.56, 0.36], glow: [1.2, 3.0, 0.3], hits: [[0, 0.7, 0, 0.62, 'body'], [0, 0.75, 1.05, 0.32, 'head'], [0, 1.0, 0.62, 0.3, 'weak']] },
+  retalhador: { name: 'Retalhador', who: 'as garras de um Retalhador', hp: 160, walk: 2.6, run: 8.6, radius: 0.5, height: 2.2, eye: 2.0, view: 34, fov: 2.2, night: 1.2, dmg: 9, reach: 2.1, cd: 1.6, rate: 1.1, color: [0.66, 0.56, 0.54], glow: [3.0, 0.4, 0.3], hits: [[0, 1.35, 0.1, 0.42, 'body'], [0, 0.75, 0, 0.3, 'body'], [0, 2.0, 0.35, 0.22, 'head']] },
+  ferrao: { name: 'Ferrão', who: 'o ferrão de um Ferrão', hp: 45, walk: 4.0, run: 9.0, radius: 0.4, height: 0.8, eye: 0, view: 32, fov: 2.6, night: 0.9, dmg: 8, reach: 1.6, cd: 2.2, rate: 1.0, fly: 4, color: [0.8, 0.66, 0.3], glow: [3.0, 2.2, 0.2], hits: [[0, 0, 0, 0.42, 'body'], [0, 0, 0.42, 0.2, 'head']] },
+  incendiario: { name: 'Incendiário', who: 'as chamas de um Incendiário', hp: 260, walk: 1.8, run: 4.0, radius: 0.8, height: 2.4, eye: 2.1, view: 30, fov: 1.9, night: 0.7, dmg: 5, range: 9, prefer: 6, cd: 1.5, rate: 0.9, color: [0.36, 0.3, 0.28], glow: [3.0, 1.2, 0.2], hits: [[0, 1.3, 0, 0.65, 'body'], [0, 2.15, 0.3, 0.25, 'head'], [0, 1.6, -0.7, 0.45, 'weak']] },
+  criogenico: { name: 'Criogênico', who: 'o gelo de um Criogênico', hp: 170, walk: 2.0, run: 4.8, radius: 0.55, height: 2.6, eye: 2.4, view: 42, fov: 2.0, night: 0.8, dmg: 9, range: 32, prefer: 16, cd: 2.2, reach: 3, rate: 1.0, color: [0.7, 0.78, 0.86], glow: [0.6, 2.2, 3.0], hits: [[0, 1.4, 0, 0.45, 'body'], [0, 0.7, 0, 0.35, 'body'], [0, 2.3, 0.1, 0.24, 'head']] },
+  estrangulador: { name: 'Estrangulador', who: 'os tentáculos de um Estrangulador', hp: 300, walk: 1.5, run: 3.5, radius: 0.9, height: 1.9, eye: 1.6, view: 26, fov: 2.6, night: 1.2, dmg: 9, reach: 13, cd: 5, rate: 0.9, color: [0.56, 0.36, 0.42], glow: [2.6, 0.6, 2.8], hits: [[0, 1.1, 0, 0.85, 'body'], [0, 1.25, 0.75, 0.35, 'weak']] },
+  bombardeiro: { name: 'Bombardeiro', who: 'a explosão de um Bombardeiro', hp: 60, walk: 2.5, run: 9.5, radius: 0.55, height: 1.3, eye: 1.0, view: 30, fov: 2.6, night: 1.0, dmg: 45, reach: 2.2, cd: 0, rate: 1.2, color: [0.62, 0.5, 0.4], glow: [3.0, 0.9, 0.2], hits: [[0, 0.95, -0.1, 0.62, 'weak'], [0, 0.75, 0.6, 0.24, 'head']] },
+  cuspidor: { name: 'Cuspidor', who: 'um Cuspidor', hp: 130, walk: 1.9, run: 4.2, radius: 0.75, height: 1.6, eye: 1.3, view: 36, fov: 2.0, night: 0.8, dmg: 14, range: 30, prefer: 17, cd: 2.4, reach: 2.0, rate: 0.9, color: [0.44, 0.47, 0.32], glow: [1.6, 3.0, 0.3], hits: [[0, 1.0, 0, 0.68, 'body'], [0, 1.5, -0.22, 0.46, 'weak'], [0, 0.95, 0.78, 0.3, 'head']] },
+};
+
+// Tamanho de cada espécie (os aliens pequenos ficaram bem maiores e mais ameaçadores)
+const SCALE = { rastejador: 1.45, sentinela: 1.12, espectro: 1.15, vigia: 1.3, cuspidor: 1.3, peconhento: 1.7, retalhador: 1.3, ferrao: 1.9, incendiario: 1.3, criogenico: 1.18, estrangulador: 1.4, bombardeiro: 1.5 };
+for (const [k, d] of Object.entries(SPECIES)) {
+  const sc = SCALE[k] || 1; d.scale = sc; if (sc === 1) continue;
+  d.radius *= sc; d.height *= sc; d.eye *= sc; if (d.reach && d.reach < 4) d.reach *= Math.min(sc, 1.35);
+  d.hits = d.hits.map((h) => [h[0] * sc, h[1] * sc, h[2] * sc, h[3] * sc, h[4]]);
+}
+// ---------- Modelos ----------
+const GEO = {};
+const geo = (k, fn) => GEO[k] || (GEO[k] = skinify(fn()));
+let SHIELD_GEO = null, CONE_GEO = null;
+function baseMat(sp) {
+  // pele/carapaça orgânica, úmida, com relevo; as rachaduras brilham de leve na cor da espécie
+  const m = new THREE.MeshPhysicalMaterial({ map: TEX.flesh, normalMap: TEX.fleshN, normalScale: new THREE.Vector2(1.6, 1.6), emissiveMap: TEX.fleshE, emissive: new THREE.Color(sp.glow[0] / 14, sp.glow[1] / 14, sp.glow[2] / 14), emissiveIntensity: 1.0, vertexColors: true, roughness: 0.5, metalness: 0.03, clearcoat: 0.55, clearcoatRoughness: 0.28, sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color(sp.color[0] * 0.6, sp.color[1] * 0.6, sp.color[2] * 0.6) });
+  return m;
+}
+function chitinMat(emi = [0.05, 0.02, 0], o = {}) {
+  const sh = o.shell; // carapaça de inseto; o padrão é pele orgânica úmida
+  return new THREE.MeshPhysicalMaterial({ map: sh ? TEX.chitin : TEX.flesh, normalMap: sh ? TEX.chitinN : TEX.fleshN, normalScale: new THREE.Vector2(sh ? 1.2 : 1.6, sh ? 1.2 : 1.6), roughness: o.rough ?? (sh ? 0.5 : 0.48), metalness: 0.03, clearcoat: Math.min(o.cc ?? 0.5, 0.55), clearcoatRoughness: sh ? 0.32 : 0.38, sheen: sh ? 0 : 0.5, sheenRoughness: 0.55, sheenColor: new THREE.Color(0.35, 0.22, 0.2), emissive: new THREE.Color(...emi), emissiveMap: sh ? TEX.chitinE : TEX.fleshE, emissiveIntensity: sh ? 0.8 : 1.4, vertexColors: true, ...(o.extra || {}) });
+}
+function mk(g, mat, parent, x = 0, y = 0, z = 0) { const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; m.position.set(x, y, z); parent.add(m); return m; }
+function grp(parent, x = 0, y = 0, z = 0) { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; }
+
+function buildModel(species) {
+  const sp = SPECIES[species]; const root = new THREE.Group(); const B = { root };
+  const mat = baseMat(sp); const glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true });
+  const C = sp.color, D = C.map((c) => c * 0.6), GL = sp.glow;
+  B.mat = mat; B.glowMat = glowMat;
+  const body = grp(root); B.body = body;
+  if (species === 'rastejador') {
+    mk(geo('r_body', () => merge([sphere(0.35, 0, 0.55, 0.05, C, { sx: 1, sy: 0.62, sz: 1.5, ws: 12, hs: 8 }), sphere(0.34, 0, 0.62, -0.6, D, { sx: 1.1, sy: 0.85, sz: 1.35, ws: 12, hs: 8 }), box(0.5, 0.06, 0.9, 0, 0.78, -0.3, 0, D, 1, { rx: 0.1 })])), mat, body);
+    mk(geo('r_glow', () => merge([box(0.05, 0.03, 0.7, -0.12, 0.86, -0.4, 0, GL, 1), box(0.05, 0.03, 0.7, 0.12, 0.86, -0.4, 0, GL, 1), sphere(0.035, -0.08, 0.66, 0.78, GL, {}), sphere(0.035, 0.08, 0.66, 0.78, GL, {}), sphere(0.025, -0.13, 0.6, 0.74, GL, {}), sphere(0.025, 0.13, 0.6, 0.74, GL, {})])), glowMat, body);
+    const head = grp(body, 0, 0.55, 0.62); B.head = head; mk(geo('r_head', () => sphere(0.21, 0, 0, 0.05, C, { sx: 1.1, sy: 0.8, sz: 1.1, ws: 10, hs: 8 })), mat, head);
+    B.mand = [];
+    for (const s of [-1, 1]) { const m = grp(head, s * 0.1, -0.05, 0.18); mk(geo('r_mand', () => cone(0.05, 0.3, 6, 0, 0, 0, [0.2, 0.18, 0.16], { rx: Math.PI / 2 })), mat, m); m.rotation.y = -s * 0.3; B.mand.push(m); }
+    B.legs = [];
+    for (let i = 0; i < 6; i++) { const s = i < 3 ? 1 : -1; const z = [0.35, 0.0, -0.4][i % 3]; const g = grp(body, s * 0.24, 0.55, z); const gg = geo('r_leg' + s, () => merge([cyl(0.04, 0.05, 0.5, 6, 0, 0, 0, D, 1, { rz: -s * 1.05 }), cyl(0.02, 0.04, 0.75, 6, s * 0.45, 0.24, 0, D, 1, { rz: s * 2.55 })])); mk(gg, mat, g); g.userData.s = s; B.legs.push(g); }
+  } else if (species === 'sentinela') {
+    const hips = grp(body, 0, 1.15, 0); B.hips = hips;
+    mk(geo('s_pelvis', () => merge([box(0.36, 0.2, 0.24, 0, -0.1, 0, 0, D, 1)])), mat, hips);
+    const torso = grp(hips, 0, 0.05, 0); B.torso = torso;
+    mk(geo('s_torso', () => merge([box(0.3, 0.35, 0.2, 0, 0, 0, 0, C, 1), box(0.5, 0.36, 0.3, 0, 0.32, 0.02, 0, C, 1, { rx: 0.1 }), sphere(0.16, -0.32, 0.62, 0, D, { half: true, ws: 10, hs: 5, sx: 1.2 }), sphere(0.16, 0.32, 0.62, 0, D, { half: true, ws: 10, hs: 5, sx: 1.2 }), box(0.12, 0.2, 0.1, 0, 0.68, -0.06, 0, D, 1)])), mat, torso);
+    mk(geo('s_tglow', () => merge([box(0.18, 0.04, 0.02, 0, 0.45, 0.18, 0, GL, 1), box(0.03, 0.25, 0.02, 0, 0.2, 0.11, 0, GL, 1)])), glowMat, torso);
+    const head = grp(torso, 0, 0.82, 0.05); B.head = head;
+    mk(geo('s_head', () => merge([sphere(0.15, 0, 0.12, 0.05, C, { sx: 0.8, sy: 1.0, sz: 1.6, ws: 12, hs: 8 }), box(0.06, 0.1, 0.3, 0, 0.28, -0.08, 0, D, 1, { rx: -0.5 })])), mat, head);
+    mk(geo('s_visor', () => box(0.22, 0.04, 0.08, 0, 0.14, 0.24, 0, GL, 1)), glowMat, head);
+    B.arms = [];
+    for (const s of [1, -1]) {
+      const sh = grp(torso, s * 0.33, 0.55, 0); mk(geo('s_up', () => box(0.1, 0.44, 0.11, 0, -0.44, 0, 0, C, 1)), mat, sh);
+      const el = grp(sh, 0, -0.44, 0); mk(geo(s < 0 ? 's_cannon' : 's_fore', () => s < 0 ? merge([box(0.12, 0.38, 0.12, 0, -0.38, 0, 0, D, 1), cyl(0.07, 0.06, 0.32, 8, 0, -0.42, 0.0, C, 1, { rx: Math.PI })]) : merge([box(0.09, 0.4, 0.1, 0, -0.4, 0, 0, C, 1), cone(0.03, 0.14, 5, 0.03, -0.42, 0, D, { rx: Math.PI }), cone(0.03, 0.14, 5, -0.03, -0.42, 0, D, { rx: Math.PI })])), mat, el);
+      if (s < 0) { mk(geo('s_cglow', () => sphere(0.05, 0, -0.75, 0, GL, {})), glowMat, el); B.muzzle = grp(el, 0, -0.78, 0); }
+      B.arms.push({ sh, el, s });
+    }
+    B.legs = [];
+    for (const s of [1, -1]) { const th = grp(hips, s * 0.13, -0.1, 0); mk(geo('s_th', () => box(0.13, 0.55, 0.15, 0, -0.55, 0, 0, C, 1)), mat, th); const kn = grp(th, 0, -0.55, 0); mk(geo('s_sh', () => merge([box(0.1, 0.55, 0.11, 0, -0.52, 0, 0, D, 1), box(0.16, 0.06, 0.3, 0, -0.55, 0.06, 0, D, 1)])), mat, kn); B.legs.push({ th, kn, s }); }
+    if (!SHIELD_GEO) SHIELD_GEO = new THREE.SphereGeometry(1.35, 20, 14);
+    B.shieldMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 1.6, 2.2), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
+    B.shield = new THREE.Mesh(SHIELD_GEO, B.shieldMat); B.shield.position.y = 1.3; B.shield.scale.set(0.8, 1.1, 0.8); root.add(B.shield);
+  } else if (species === 'colosso') {
+    const torso = grp(body, 0, 2.4, 0); B.torso = torso;
+    mk(geo('c_torso', () => merge([sphere(1.05, 0, 0.2, 0, C, { sx: 1.25, sy: 1.0, sz: 1.05, ws: 16, hs: 12, jitter: 0.05, seed: 3 }), sphere(0.8, 0, -0.6, -0.2, D, { sx: 1.1, sy: 0.9, sz: 1.0, ws: 12, hs: 8 })])), mat, torso);
+    mk(geo('c_armor', () => merge([box(1.6, 0.9, 0.3, 0, 0.0, 0.95, 0, [0.22, 0.2, 0.2], 0.5, { rx: -0.2 }), box(1.4, 0.3, 1.2, 0, 1.05, 0.2, 0, [0.22, 0.2, 0.2], 0.5, { rx: 0.15 }), box(0.5, 0.5, 0.25, -0.9, 0.7, 0.6, 0.4, [0.2, 0.18, 0.18], 0.5), box(0.5, 0.5, 0.25, 0.9, 0.7, 0.6, -0.4, [0.2, 0.18, 0.18], 0.5)])), mat, torso);
+    B.weak = mk(geo('c_weak', () => sphere(0.5, 0, 0.75, -1.0, GL, { ws: 12, hs: 8 })), glowMat, torso);
+    const head = grp(torso, 0, 0.1, 1.05); B.head = head;
+    mk(geo('c_head', () => merge([sphere(0.36, 0, 0, 0.05, C, { sx: 1.2, sy: 0.85, sz: 1.0, ws: 10, hs: 8 }), box(0.6, 0.12, 0.3, 0, -0.22, 0.2, 0, D, 1)])), mat, head);
+    mk(geo('c_eyes', () => merge([sphere(0.06, -0.15, 0.06, 0.36, GL, {}), sphere(0.06, 0.15, 0.06, 0.36, GL, {})])), glowMat, head);
+    B.arms = [];
+    for (const s of [1, -1]) {
+      const sh = grp(torso, s * 1.15, 0.55, 0.3); mk(geo('c_up', () => merge([sphere(0.42, 0, -0.1, 0, C, { ws: 10, hs: 8 }), cyl(0.32, 0.26, 1.2, 10, 0, -1.25, 0, C, 0.5)])), mat, sh);
+      const el = grp(sh, 0, -1.25, 0); mk(geo('c_fore', () => merge([cyl(0.36, 0.28, 1.25, 10, 0, -1.25, 0, D, 0.5), box(0.62, 0.45, 0.62, 0, -1.6, 0.05, 0, [0.22, 0.2, 0.2], 0.5)])), mat, el);
+      B.arms.push({ sh, el, s });
+    }
+    B.legs = [];
+    for (const s of [1, -1]) { const th = grp(body, s * 0.55, 1.6, -0.3); mk(geo('c_th', () => cyl(0.36, 0.3, 0.85, 10, 0, -0.85, 0, C, 0.5)), mat, th); const kn = grp(th, 0, -0.85, 0); mk(geo('c_sh', () => merge([cyl(0.3, 0.34, 0.75, 10, 0, -0.75, 0, D, 0.5), box(0.6, 0.18, 0.75, 0, -0.75, 0.12, 0, D, 0.5)])), mat, kn); B.legs.push({ th, kn, s }); }
+  } else if (species === 'espectro') {
+    mat.transparent = true; mat.opacity = 0.15; mat.depthWrite = false;
+    const torso = grp(body, 0, 1.3, 0); B.torso = torso;
+    mk(geo('e_torso', () => merge([box(0.3, 0.75, 0.2, 0, 0, 0, 0, C, 1), box(0.5, 0.18, 0.22, 0, 0.7, 0, 0, C, 1), cone(0.16, 1.2, 6, 0, 0.02, 0, D, { rx: Math.PI })])), mat, torso);
+    const head = grp(torso, 0, 0.88, 0.02); B.head = head;
+    mk(geo('e_head', () => sphere(0.16, 0, 0.18, 0, C, { sx: 0.7, sy: 1.5, sz: 0.9, ws: 10, hs: 8 })), mat, head);
+    mk(geo('e_eyes', () => merge([sphere(0.03, 0, 0.32, 0.12, GL, {}), sphere(0.025, -0.05, 0.22, 0.12, GL, {}), sphere(0.025, 0.05, 0.22, 0.12, GL, {})])), glowMat, head);
+    B.arms = [];
+    for (const s of [1, -1]) { const sh = grp(torso, s * 0.27, 0.7, 0); mk(geo('e_up', () => box(0.07, 0.5, 0.07, 0, -0.5, 0, 0, C, 1)), mat, sh); const el = grp(sh, 0, -0.5, 0); mk(geo('e_blade', () => merge([box(0.06, 0.45, 0.06, 0, -0.45, 0, 0, C, 1), cone(0.05, 0.9, 4, 0, -0.45, 0, [0.85, 0.8, 1.0], { rx: Math.PI, sz: 0.3 })])), mat, el); B.arms.push({ sh, el, s }); }
+  } else if (species === 'vigia') {
+    const core = grp(body, 0, 0, 0); B.torso = core;
+    mk(geo('v_shell', () => merge([sphere(0.55, 0, 0, 0, C, { ws: 16, hs: 12 }), cyl(0.7, 0.7, 0.12, 20, 0, -0.06, 0, D, 1), box(0.1, 0.1, 0.5, 0.45, 0.2, -0.2, 0.3, D, 1), box(0.1, 0.1, 0.5, -0.45, 0.2, -0.2, -0.3, D, 1)])), mat, core);
+    B.eye = mk(geo('v_eye', () => sphere(0.26, 0, 0, 0.36, [1, 1, 1], { ws: 12, hs: 8, sz: 0.6 })), new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 3, 2.6) }), core);
+    B.tent = [];
+    for (let i = 0; i < 3; i++) { const a = (i / 3) * Math.PI * 2; const t = grp(core, Math.cos(a) * 0.3, -0.4, Math.sin(a) * 0.3); mk(geo('v_t', () => merge([cyl(0.04, 0.03, 0.5, 5, 0, -0.5, 0, D, 1), cyl(0.03, 0.01, 0.5, 5, 0, -1.0, 0, D, 1), sphere(0.04, 0, -1.02, 0, GL, {})])), mat, t); B.tent.push(t); }
+    if (!CONE_GEO) { CONE_GEO = new THREE.ConeGeometry(4.2, 16, 20, 1, true); CONE_GEO.translate(0, -8, 0); CONE_GEO.rotateX(-Math.PI / 2); }
+    B.coneMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.2, 0.9, 0.8), transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+    B.cone = new THREE.Mesh(CONE_GEO, B.coneMat); B.cone.position.z = 0.4; core.add(B.cone);
+  } else if (species === 'ceifador') {
+    // aracnídeo gigante: 4 pernas altas e espinhosas, 2 foices na frente, saco ventral brilhante
+    const BK = C, BD = D, BL = C.map((c) => c * 0.42); const sc = (c, k) => c.map((v) => v * k);
+    // quitina: textura de casca com rachaduras, relevo e verniz úmido (sem listras neon)
+    const cm = new THREE.MeshPhysicalMaterial({ map: TEX.chitin, normalMap: TEX.chitinN, normalScale: new THREE.Vector2(1.3, 1.3), roughness: 0.58, metalness: 0.04, clearcoat: 0.4, clearcoatRoughness: 0.45, emissive: new THREE.Color(0.05, 0.02, 0.0), emissiveMap: TEX.chitinE, emissiveIntensity: 0.8, vertexColors: true });
+    mat.dispose(); B.mat = cm; const matC = cm;
+    // segmento de perna: tubo afinando com placas sobrepostas, espinhos voltados para trás e nódulo na junta
+    const seg = (k, L, r0, r1, n) => geo(k, () => { const rr = new RNG(k.length * 31 + Math.round(L * 10)); const pts = [cyl(r1, r0, L, 12, 0, 0, 0, BK, 0.25), sphere(r0 * 1.12, 0, 0, 0, BD, { ws: 12, hs: 8, sy: 1.1 })];
+      for (let i = 1; i < n; i++) { const t = i / n, y = t * L, r = lerp(r0, r1, t);
+        pts.push(cyl(r * 1.13, r * 1.02, L / n * 0.55, 12, 0, y - L / n * 0.55, 0, i % 2 ? BK : sc(BK, 0.88), 0.25));
+        const a = rr.range(-0.35, 0.35); pts.push(cone(r * 0.42, r * rr.range(1.8, 3.0), 5, Math.sin(a) * r * 0.9, y - L / n * 0.3, Math.cos(a) * r * 0.9, BL, { rx: 0.55 + rr.range(-0.15, 0.2), ry: a }));
+        if (rr.chance(0.5)) pts.push(cone(r * 0.25, r * 1.3, 4, -Math.sin(a) * r * 0.9, y - L / n * 0.2, -Math.cos(a) * r * 0.9, BL, { rx: -0.6, ry: a })); }
+      return merge(pts).scale(1, 1, 1.45); });
+    const thorax = grp(body, 0, 3.3, 0); B.torso = thorax;
+    mk(geo('f_thorax', () => { const pts = [sphere(1.15, 0, 0, 0, BK, { sx: 1.05, sy: 0.75, sz: 1.25, ws: 24, hs: 16, jitter: 0.03, seed: 5 }), sphere(0.8, 0, -0.15, -1.15, BD, { sx: 1.0, sy: 0.8, sz: 0.9, ws: 18, hs: 12 }), sphere(0.6, 0, -0.35, -1.85, BK, { sx: 0.95, sy: 0.8, sz: 0.85, ws: 16, hs: 10 })]; const rr = new RNG(77);
+      for (let i = 0; i < 14; i++) { const a = rr.range(-1.2, 1.2), zz = rr.range(-0.9, 0.8); pts.push(cone(rr.range(0.12, 0.22), rr.range(0.5, 1.1), 4, Math.sin(a) * 0.7, 0.45 + Math.cos(a) * 0.15, zz, rr.chance(0.5) ? BD : BL, { rx: -0.9 + rr.range(-0.3, 0.3), rz: -a * 0.8 })); }
+      for (let i = 0; i < 5; i++) pts.push(box(1.3 - i * 0.12, 0.12, 0.42, 0, 0.62 - i * 0.03, 0.75 - i * 0.38, 0, i % 2 ? BD : BK, 0.5, { rx: -0.25 }));
+      return merge(pts); }), matC, thorax);
+    for (const t of [TEX.sac, TEX.sacE, TEX.sacN]) t.repeat.set(3, 2);
+    B.sacMat = new THREE.MeshPhysicalMaterial({ map: TEX.sac, emissiveMap: TEX.sacE, emissive: new THREE.Color(0.4, 0.8, 0.1), emissiveIntensity: 0.45, normalMap: TEX.sacN, roughness: 0.2, metalness: 0, clearcoat: 1, clearcoatRoughness: 0.08 });
+    B.weak = mk(geo('f_sac', () => sphere(0.78, 0, 0, 0, [1, 1, 1], { sx: 0.9, sy: 1.35, sz: 1.0, ws: 28, hs: 20 })), B.sacMat, thorax); B.weak.position.set(0, -0.95, -0.75);
+    mk(geo('f_sacarmor', () => merge([sphere(0.75, 0, -0.55, -0.95, BD, { sx: 1.0, sy: 0.6, sz: 1.1, half: true, ws: 12, hs: 6 }), box(0.18, 1.3, 0.12, 0.45, -1.7, -0.5, 0, BL, 0.5, { rz: 0.25 }), box(0.18, 1.3, 0.12, -0.45, -1.7, -0.5, 0, BL, 0.5, { rz: -0.25 })])), matC, thorax);
+    const head = grp(thorax, 0, 0.05, 1.15); B.head = head;
+    mk(geo('f_head', () => merge([sphere(0.42, 0, 0, 0.1, BK, { sx: 1.1, sy: 0.85, sz: 1.15, ws: 12, hs: 8, jitter: 0.1, seed: 9 }), cone(0.12, 0.6, 4, -0.25, 0.25, 0, BD, { rx: -1.1 }), cone(0.12, 0.6, 4, 0.25, 0.25, 0, BD, { rx: -1.1 })])), matC, head);
+    mk(geo('f_eyes', () => merge([sphere(0.06, -0.16, 0.16, 0.48, GL, {}), sphere(0.06, 0.16, 0.16, 0.48, GL, {}), sphere(0.04, -0.28, 0.08, 0.4, GL, {}), sphere(0.04, 0.28, 0.08, 0.4, GL, {}), sphere(0.13, 0, -0.18, 0.42, [3.0, 1.4, 0.2], { sy: 1.6 })])), glowMat, head);
+    B.mand = [];
+    for (const s of [-1, 1]) { const m = grp(head, s * 0.16, -0.2, 0.42); mk(geo('f_mand', () => merge([cone(0.09, 0.75, 5, 0, 0, 0, BL, { rx: Math.PI * 0.85 }), cone(0.04, 0.25, 4, 0, -0.35, 0.1, BD, { rx: 2.0 })])), matC, m); B.mand.push(m); }
+    // foices dianteiras
+    B.arms = [];
+    for (const s of [1, -1]) {
+      const sh = grp(thorax, s * 0.55, 0.0, 0.95); mk(seg('f_armU', 1.9, 0.2, 0.15, 4), matC, sh);
+      const el = grp(sh, 0, 1.9, 0); mk(geo('f_armL', () => merge([seg('f_armL0', 2.2, 0.15, 0.04, 5), cone(0.07, 0.9, 4, 0, 2.15, 0, BD, { sz: 0.35 })])), matC, el);
+      B.arms.push({ sh, el, s });
+    }
+    // pernas: quadril (gira p/ fora) -> coxa (sobe) -> joelho -> canela (desce até o chão)
+    B.legs = [];
+    const LEGS = [[1, 0.55, 1, 0.7], [-1, 0.55, -1, 0.7], [1, -0.6, 1, -0.85], [-1, -0.6, -1, -0.85]];
+    for (let i = 0; i < 4; i++) {
+      const [s, z, ox, oz] = LEGS[i];
+      const hip = grp(body, s * 0.75, 3.4, z); hip.rotation.y = Math.atan2(-oz, ox); hip.userData.y0 = hip.rotation.y;
+      const th = grp(hip, 0, 0, 0); th.rotation.z = -0.8; mk(seg('f_thigh', 3.2, 0.34, 0.22, 6), matC, th);
+      const kn = grp(th, 0, 3.2, 0); kn.rotation.z = -2.13; mk(seg('f_shin', 5.6, 0.24, 0.04, 9), matC, kn);
+      B.legs.push({ hip, th, kn, s, z, i, ox: ox / Math.hypot(ox, oz), oz: oz / Math.hypot(ox, oz), hx: s * 0.75, hz: z, foot: null, step: null });
+    }
+  } else if (species === 'peconhento') {
+    const cm = chitinMat([0.06, 0.12, 0.0]); mat.dispose(); B.mat = cm; const sc = (c, k) => c.map((v) => v * k); const DK = sc(C, 0.5);
+    mk(geo('pz_body', () => merge([sphere(0.55, 0, 0.72, 0, C, { sx: 1.1, sy: 0.75, sz: 1.6, ws: 18, hs: 12 }), sphere(0.4, 0, 0.78, 0.75, C, { sx: 1, sy: 0.8, sz: 1.1, ws: 14, hs: 10 }), box(0.18, 0.12, 1.6, 0, 1.12, -0.1, 0, DK, 0.5)].concat(Array.from({ length: 7 }, (_, i) => cone(0.07, 0.3, 4, 0, 1.12, -0.8 + i * 0.25, DK, { rx: -0.3 }))))), cm, body);
+    B.sac = mk(geo('pz_sac', () => merge([sphere(0.2, -0.22, 0, 0, [1, 1, 1], { ws: 12, hs: 8 }), sphere(0.2, 0.22, 0, 0, [1, 1, 1], { ws: 12, hs: 8 })])), new THREE.MeshPhysicalMaterial({ map: TEX.sac, emissiveMap: TEX.sacE, emissive: new THREE.Color(0.4, 0.9, 0.1), emissiveIntensity: 0.6, roughness: 0.2, clearcoat: 1 }), body); B.sac.position.set(0, 0.62, 0.72);
+    const head = grp(body, 0, 0.8, 1.15); B.head = head;
+    mk(geo('pz_head', () => merge([sphere(0.3, 0, 0, 0.15, C, { sx: 0.9, sy: 0.55, sz: 1.4, ws: 14, hs: 10 }), cone(0.04, 0.18, 4, -0.12, -0.08, 0.5, [0.9, 0.88, 0.8], { rx: Math.PI }), cone(0.04, 0.18, 4, 0.12, -0.08, 0.5, [0.9, 0.88, 0.8], { rx: Math.PI })])), cm, head);
+    mk(geo('pz_eyes', () => merge([sphere(0.05, -0.16, 0.1, 0.38, GL, {}), sphere(0.05, 0.16, 0.1, 0.38, GL, {})])), glowMat, head);
+    B.frill = [];
+    for (let i = 0; i < 9; i++) { const a = -1.3 + i * 0.325; const f = grp(head, Math.sin(a) * 0.28, Math.cos(a) * 0.18, -0.15); f.rotation.z = -a; mk(geo('pz_frill', () => merge([cone(0.09, 0.55, 4, 0, 0, 0, sc(C, 0.8), { sz: 0.3 }), sphere(0.035, 0, 0.55, 0, GL, {})])), cm, f); B.frill.push(f); }
+    B.tail = []; let par = body, z0 = -1.0;
+    for (let i = 0; i < 4; i++) { const t = grp(par, 0, i === 0 ? 0.7 : 0, z0); mk(geo('pz_tail' + i, () => cyl(0.24 - i * 0.05, 0.3 - i * 0.055, 0.6, 10, 0, 0, 0, C, 0.5, { rx: -Math.PI / 2 })), cm, t); B.tail.push(t); par = t; z0 = -0.58; }
+    B.legs = [];
+    for (let i = 0; i < 4; i++) { const s = i % 2 ? -1 : 1; const z = i < 2 ? 0.55 : -0.55; const g = grp(body, s * 0.45, 0.65, z); mk(geo('pz_leg' + s, () => merge([cyl(0.09, 0.12, 0.55, 8, 0, 0, 0, C, 1, { rz: -s * 1.2 }), cyl(0.06, 0.09, 0.7, 8, s * 0.5, 0.2, 0, DK, 1, { rz: s * 2.75 }), sphere(0.1, s * 0.62, -0.42, 0.05, DK, { sz: 1.6 })])), cm, g); g.userData.s = s; g.userData.i = i; B.legs.push(g); }
+  } else if (species === 'retalhador') {
+    const cm = chitinMat([0.12, 0.02, 0.01]); mat.dispose(); B.mat = cm; const sc = (c, k) => c.map((v) => v * k); const DK = sc(C, 0.45);
+    const hips = grp(body, 0, 1.05, 0); B.hips = hips; mk(geo('rt_pelvis', () => sphere(0.22, 0, 0, -0.05, C, { sx: 1.3, sy: 0.8, sz: 1, ws: 12, hs: 8 })), cm, hips);
+    const torso = grp(hips, 0, 0.1, 0.05); B.torso = torso; torso.rotation.x = 0.55;
+    mk(geo('rt_torso', () => merge([sphere(0.28, 0, 0.42, 0, C, { sx: 1.1, sy: 1.5, sz: 0.85, ws: 14, hs: 10 }), sphere(0.22, 0, 0.85, 0.05, C, { sx: 1.5, sy: 0.9, sz: 0.9, ws: 12, hs: 8 })].concat(Array.from({ length: 5 }, (_, i) => cone(0.05, 0.28, 4, 0, 0.3 + i * 0.16, -0.22, DK, { rx: -1.9 }))))), cm, torso);
+    // costelas, coluna, ombros musculosos
+    mk(geo('rt_anat', () => merge([
+      ...Array.from({ length: 5 }, (_, i) => { const y = 0.25 + i * 0.12, w = 0.27 - Math.abs(i - 1.5) * 0.02; return cyl(0.022, 0.022, w * 2, 8, -w, y, 0.17 - i * 0.01, sc(C, 0.8), 1, { rz: -Math.PI / 2 }); }),
+      sphere(0.14, -0.3, 0.86, 0, C, { sx: 1.1, sy: 0.9, sz: 1.0 }), sphere(0.14, 0.3, 0.86, 0, C, { sx: 1.1, sy: 0.9, sz: 1.0 }),
+      sphere(0.1, 0, 1.0, -0.02, C, { sx: 1.3, sy: 0.9, sz: 1.0 }),
+      ...Array.from({ length: 8 }, (_, i) => sphere(0.05, 0, 0.12 + i * 0.12, -0.2, DK, { sx: 1.2, sy: 0.7, sz: 0.8 }))])), cm, torso);
+    const head = grp(torso, 0, 1.05, 0.2); B.head = head;
+    // crânio alongado, arcada, mandíbula com fileira de dentes
+    mk(geo('rt_skull', () => merge([sphere(0.13, 0, 0.1, -0.05, sc(C, 0.85), { sx: 1.0, sy: 0.9, sz: 1.6 }), sphere(0.06, -0.09, 0.1, 0.27, DK, { sx: 1.3, sy: 0.6, sz: 1 }), sphere(0.06, 0.09, 0.1, 0.27, DK, { sx: 1.3, sy: 0.6, sz: 1 }),
+      sphere(0.1, 0, -0.1, 0.2, sc(C, 0.75), { sx: 0.9, sy: 0.45, sz: 1.5 }),
+      ...Array.from({ length: 10 }, (_, i) => { const t = (i / 9 - 0.5) * 2.2; return cone(0.014, 0.06, 6, Math.sin(t) * 0.1, -0.06, 0.2 + Math.cos(t) * 0.14, [0.78, 0.74, 0.6], { rx: Math.PI }); })])), cm, head);
+    mk(geo('rt_head', () => merge([sphere(0.17, 0, 0.02, 0.12, C, { sx: 0.85, sy: 0.8, sz: 1.7, ws: 12, hs: 8 }), cone(0.035, 0.16, 4, -0.07, -0.1, 0.36, [0.9, 0.88, 0.82], { rx: Math.PI }), cone(0.035, 0.16, 4, 0.07, -0.1, 0.36, [0.9, 0.88, 0.82], { rx: Math.PI })])), cm, head);
+    mk(geo('rt_eyes', () => merge([sphere(0.03, -0.08, 0.07, 0.34, GL, {}), sphere(0.03, 0.08, 0.07, 0.34, GL, {}), sphere(0.02, -0.11, 0.04, 0.28, GL, {}), sphere(0.02, 0.11, 0.04, 0.28, GL, {})])), glowMat, head);
+    B.arms = [];
+    for (const s of [1, -1]) {
+      const sh = grp(torso, s * 0.32, 0.85, 0); mk(geo('rt_up', () => merge([cyl(0.06, 0.08, 0.62, 8, 0, -0.62, 0, C, 1), sphere(0.085, 0, -0.25, 0.02, C, { sx: 1, sy: 2.2, sz: 1.1 })])), cm, sh);
+      const el = grp(sh, 0, -0.62, 0); mk(geo('rt_fore', () => merge([cyl(0.04, 0.06, 0.6, 8, 0, -0.6, 0, DK, 1)].concat([-0.06, 0, 0.06].map((x, k) => cone(0.035, 0.75 - k * 0.08, 4, x, -0.6, 0.02, [0.82, 0.8, 0.74], { rx: Math.PI + 0.25, sz: 0.4 }))))), cm, el);
+      B.arms.push({ sh, el, s });
+    }
+    B.legs = [];
+    for (const s of [1, -1]) { const th = grp(hips, s * 0.16, -0.05, 0); mk(geo('rt_th', () => merge([cyl(0.08, 0.11, 0.55, 8, 0, -0.55, 0, C, 1), sphere(0.12, 0, -0.2, 0.03, C, { sx: 1, sy: 2, sz: 1.1 })])), cm, th); const kn = grp(th, 0, -0.55, 0); mk(geo('rt_sh', () => merge([cyl(0.05, 0.08, 0.55, 8, 0, -0.55, 0, DK, 1), sphere(0.08, 0, -0.18, -0.04, DK, { sx: 1, sy: 2, sz: 1 }), cone(0.03, 0.18, 6, 0, -0.08, -0.08, [0.7, 0.66, 0.55], { rx: -2.4 })])), cm, kn); const an = grp(kn, 0, -0.55, 0); mk(geo('rt_ft', () => merge([box(0.1, 0.06, 0.3, 0, -0.03, 0.1, 0, DK, 1), cone(0.03, 0.12, 4, 0, -0.03, 0.25, [0.85, 0.82, 0.76], { rx: Math.PI / 2 })])), cm, an); B.legs.push({ th, kn, an, s }); }
+  } else if (species === 'ferrao') {
+    const cm = chitinMat([0.1, 0.07, 0.0], { cc: 0.8, rough: 0.35, shell: true }); mat.dispose(); B.mat = cm;
+    const core = grp(body, 0, 0, 0); B.torso = core;
+    mk(geo('fw_thorax', () => merge([sphere(0.24, 0, 0, 0.12, [0.3, 0.26, 0.15], { sx: 1, sy: 0.9, sz: 1.2, ws: 12, hs: 8 }), sphere(0.15, 0, 0.02, 0.42, [0.3, 0.26, 0.15], { ws: 10, hs: 8 })])), cm, core);
+    const abd = grp(core, 0, 0, -0.08); B.abd = abd;
+    mk(geo('fw_abd', () => merge([0, 1, 2, 3].map((i) => sphere(0.22 - i * 0.03, 0, -0.04 * i, -0.18 - i * 0.18, i % 2 ? [0.12, 0.1, 0.06] : [1.0, 0.75, 0.15], { ws: 12, hs: 8, sz: 0.85 })).concat([cone(0.05, 0.32, 6, 0, -0.16, -0.78, [0.15, 0.12, 0.1], { rx: -Math.PI / 2 - 0.3 })]))), cm, abd);
+    mk(geo('fw_eyes', () => merge([sphere(0.07, -0.1, 0.06, 0.5, [0.9, 0.2, 0.05], { sz: 0.6 }), sphere(0.07, 0.1, 0.06, 0.5, [0.9, 0.2, 0.05], { sz: 0.6 })])), glowMat, core);
+    B.wings = []; const wm = new THREE.MeshPhysicalMaterial({ color: 0xd8e4ff, transparent: true, opacity: 0.35, roughness: 0.1, side: THREE.DoubleSide, depthWrite: false, iridescence: 1 });
+    for (const s of [1, -1]) for (const k of [0, 1]) { const w = grp(core, s * 0.12, 0.18, 0.1 - k * 0.18); const g = geo('fw_wing' + k, () => { const pg = new THREE.PlaneGeometry(0.9 - k * 0.25, 0.28); pg.translate((0.9 - k * 0.25) / 2, 0, 0); pg.rotateX(-Math.PI / 2); return pg; }); const m = new THREE.Mesh(g, wm); m.scale.x = s; w.add(m); B.wings.push({ w, s, k }); }
+    B.legs = []; for (let i = 0; i < 6; i++) { const s = i % 2 ? -1 : 1; const g = grp(core, s * 0.1, -0.12, 0.25 - Math.floor(i / 2) * 0.14); mk(geo('fw_leg', () => cyl(0.012, 0.02, 0.4, 4, 0, -0.4, 0, [0.12, 0.1, 0.06], 1)), cm, g); g.rotation.z = s * 0.4; g.rotation.x = 0.4; B.legs.push(g); }
+  } else if (species === 'incendiario') {
+    const cm = chitinMat([0.15, 0.05, 0.0]); mat.dispose(); B.mat = cm; const sc = (c, k) => c.map((v) => v * k); const DK = sc(C, 0.45);
+    const hips = grp(body, 0, 1.0, 0); B.hips = hips; mk(geo('in_pelvis', () => sphere(0.38, 0, 0, 0, C, { sx: 1.2, sy: 0.7, sz: 0.9, ws: 12, hs: 8 })), cm, hips);
+    const torso = grp(hips, 0, 0.15, 0); B.torso = torso; torso.rotation.x = 0.3;
+    mk(geo('in_torso', () => merge([sphere(0.62, 0, 0.6, 0, C, { sx: 1.15, sy: 1.0, sz: 0.9, ws: 18, hs: 12 }), sphere(0.3, 0, 1.0, 0.45, DK, { sx: 1.4, sy: 0.6, sz: 0.7, ws: 12, hs: 8 })])), cm, torso);
+    // tanques nas costas (ponto fraco) e mangueira até o braço
+    const tm = new THREE.MeshPhysicalMaterial({ color: 0x3a2c22, map: TEX.chitin, normalMap: TEX.fleshN, emissive: 0xff5a10, emissiveMap: TEX.chitinE, emissiveIntensity: 0.4, roughness: 0.35, clearcoat: 0.8, metalness: 0.1 }); B.tankMat = tm;
+    mk(geo('in_tanks', () => merge([cyl(0.22, 0.22, 0.9, 14, -0.26, 0.35, -0.62, [1, 1, 1], 1), cyl(0.22, 0.22, 0.9, 14, 0.26, 0.35, -0.62, [1, 1, 1], 1), sphere(0.22, -0.26, 1.25, -0.62, [1, 1, 1], { ws: 12, hs: 8 }), sphere(0.22, 0.26, 1.25, -0.62, [1, 1, 1], { ws: 12, hs: 8 })])), tm, torso);
+    mk(geo('in_hose', () => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0.26, 1.1, -0.45), new THREE.Vector3(0.7, 1.3, -0.1), new THREE.Vector3(0.85, 0.9, 0.2)]), 12, 0.06, 6)), cm, torso);
+    const head = grp(torso, 0, 1.25, 0.35); B.head = head; mk(geo('in_head', () => merge([sphere(0.22, 0, 0, 0.1, C, { sx: 1.1, sy: 0.8, sz: 1.2 }), sphere(0.12, 0, 0.1, 0.25, DK, { sx: 2.0, sy: 0.5, sz: 0.8 }),
+      ...[1, -1].map((s) => cone(0.05, 0.28, 8, s * 0.12, -0.12, 0.25, [0.25, 0.2, 0.16], { rx: Math.PI / 2 + 0.5, rz: s * 0.35 })), sphere(0.1, 0, -0.14, 0.18, [0.1, 0.03, 0.02], { sx: 1.3, sy: 0.4, sz: 0.8 })])), cm, head);
+    // placas de couro grosso nos ombros e dobras na barriga
+    mk(geo('in_anat', () => merge([...[1, -1].map((s) => sphere(0.3, s * 0.62, 1.05, 0.02, sc(C, 0.8), { sx: 1.0, sy: 0.7, sz: 1.0 })), ...[0, 1, 2].map((i) => cyl(0.5 - i * 0.05, 0.5 - i * 0.05, 0.05, 20, 0, 0.12 + i * 0.16, 0.02, DK, 1, { open: true })),
+      ...Array.from({ length: 7 }, (_, i) => sphere(0.09, Math.sin(i * 2.3) * 0.35, 0.4 + (i % 4) * 0.2, 0.5, sc(C, 0.7), { sx: 1, sy: 0.8, sz: 0.6 }))])), cm, torso);
+    mk(geo('in_eyes', () => merge([sphere(0.04, -0.09, 0.03, 0.34, GL, {}), sphere(0.04, 0.09, 0.03, 0.34, GL, {})])), glowMat, head);
+    B.arms = [];
+    for (const s of [1, -1]) { const sh = grp(torso, s * 0.72, 1.0, 0.05); mk(geo('in_up', () => merge([cyl(0.14, 0.17, 0.65, 10, 0, -0.65, 0, C, 1), sphere(0.2, 0, -0.25, 0, C, { sx: 1, sy: 1.6, sz: 1 })])), cm, sh); const el = grp(sh, 0, -0.65, 0); mk(geo(s > 0 ? 'in_nozzle' : 'in_fore', () => s > 0 ? merge([cyl(0.12, 0.15, 0.6, 10, 0, -0.6, 0, DK, 1), cyl(0.08, 0.13, 0.35, 10, 0, -0.95, 0, [0.12, 0.1, 0.08], 1)]) : merge([cyl(0.11, 0.14, 0.6, 10, 0, -0.6, 0, DK, 1), cone(0.06, 0.25, 4, 0, -0.62, 0, DK, { rx: Math.PI })])), cm, el); if (s > 0) { B.muzzle = grp(el, 0, -1.0, 0); mk(geo('in_pilot', () => sphere(0.05, 0, 0, 0, [3, 1.4, 0.3], {})), glowMat, B.muzzle); } B.arms.push({ sh, el, s }); }
+    B.legs = [];
+    for (const s of [1, -1]) { const th = grp(hips, s * 0.3, -0.05, 0); mk(geo('in_th', () => merge([cyl(0.16, 0.2, 0.5, 10, 0, -0.5, 0, C, 1), sphere(0.22, 0, -0.2, 0.03, C, { sx: 1, sy: 1.5, sz: 1.05 })])), cm, th); const kn = grp(th, 0, -0.5, 0); mk(geo('in_sh', () => merge([cyl(0.13, 0.16, 0.48, 10, 0, -0.48, 0, DK, 1), box(0.3, 0.1, 0.4, 0, -0.5, 0.06, 0, DK, 1)])), cm, kn); B.legs.push({ th, kn, s }); }
+  } else if (species === 'criogenico') {
+    const cm = chitinMat([0.02, 0.06, 0.12], { cc: 0.9, rough: 0.3 }); mat.dispose(); B.mat = cm; const sc = (c, k) => c.map((v) => v * k); const DK = sc(C, 0.5);
+    const ice = new THREE.MeshPhysicalMaterial({ color: 0xbfe9ff, emissive: 0x3aa8ff, emissiveIntensity: 0.6, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.78, clearcoat: 1, ior: 1.31, vertexColors: true }); B.iceMat = ice;
+    const hips = grp(body, 0, 1.15, 0); B.hips = hips; mk(geo('cr_pelvis', () => sphere(0.2, 0, 0, 0, C, { sx: 1.3, sy: 0.8, ws: 12, hs: 8 })), cm, hips);
+    const torso = grp(hips, 0, 0.05, 0); B.torso = torso;
+    mk(geo('cr_torso', () => merge([sphere(0.24, 0, 0.35, 0, C, { sx: 1.0, sy: 1.6, sz: 0.75, ws: 14, hs: 10 }), sphere(0.2, 0, 0.75, 0, C, { sx: 1.7, sy: 0.7, sz: 0.8, ws: 12, hs: 8 })])), cm, torso);
+    mk(geo('cr_shards', () => { const rr = new RNG(41); const pts = []; for (let i = 0; i < 16; i++) { const a = rr.range(-1.3, 1.3), y = rr.range(0.3, 0.95); pts.push(cone(rr.range(0.05, 0.11), rr.range(0.35, 0.9), 5, Math.sin(a) * 0.2, y, -0.12 - Math.cos(a) * 0.05, [1, 1, 1], { rx: -1.1 + rr.range(-0.3, 0.3), rz: -a * 0.9 })); } return merge(pts); }), ice, torso);
+    const head = grp(torso, 0, 0.95, 0.03); B.head = head;
+    mk(geo('cr_head', () => merge([sphere(0.15, 0, 0.12, 0.04, C, { sx: 0.8, sy: 1.3, sz: 1.0 }), sphere(0.1, 0, 0.2, -0.1, C, { sx: 0.9, sy: 1.2, sz: 1.6 }), sphere(0.07, 0, 0.02, 0.12, DK, { sx: 1.2, sy: 0.7, sz: 0.9 }),
+      ...[1, -1].map((s) => sphere(0.05, s * 0.08, 0.06, 0.1, sc(C, 0.9), { sx: 0.8, sy: 1.4, sz: 0.9 }))])), cm, head);
+    mk(geo('cr_anat', () => merge([...Array.from({ length: 4 }, (_, i) => cyl(0.018, 0.018, 0.4 - i * 0.03, 8, -(0.2 - i * 0.015), 0.28 + i * 0.12, 0.15, sc(C, 0.85), 1, { rz: -Math.PI / 2 })),
+      ...[1, -1].map((s) => sphere(0.11, s * 0.3, 0.76, 0, C, { sx: 1.1, sy: 0.8, sz: 1 })), sphere(0.08, 0, 0.88, 0, C, { sx: 1.6, sy: 0.8, sz: 1 })])), cm, torso);
+    mk(geo('cr_crown', () => merge([0, 1, 2, 3, 4].map((i) => cone(0.035, 0.3 + (i === 2 ? 0.15 : 0), 4, (i - 2) * 0.06, 0.26, -0.03, [1, 1, 1], { rz: (2 - i) * 0.3 })))), ice, head);
+    mk(geo('cr_eyes', () => merge([sphere(0.03, -0.06, 0.14, 0.17, GL, {}), sphere(0.03, 0.06, 0.14, 0.17, GL, {})])), glowMat, head);
+    B.arms = [];
+    for (const s of [1, -1]) { const sh = grp(torso, s * 0.33, 0.75, 0); mk(geo('cr_up', () => merge([cyl(0.05, 0.07, 0.5, 8, 0, -0.5, 0, C, 1), sphere(0.07, 0, -0.2, 0.01, C, { sy: 2.2 })])), cm, sh); const el = grp(sh, 0, -0.5, 0); mk(geo('cr_fore', () => cyl(0.04, 0.05, 0.48, 8, 0, -0.48, 0, DK, 1)), cm, el); const hand = grp(el, 0, -0.5, 0); mk(geo('cr_hand', () => cone(0.07, 0.4, 5, 0, 0, 0, [1, 1, 1], { rx: Math.PI })), ice, hand); B.arms.push({ sh, el, s }); if (s > 0) B.muzzle = hand; }
+    B.legs = [];
+    for (const s of [1, -1]) { const th = grp(hips, s * 0.13, -0.08, 0); mk(geo('cr_th', () => merge([cyl(0.06, 0.08, 0.56, 8, 0, -0.56, 0, C, 1), sphere(0.09, 0, -0.2, 0.02, C, { sy: 2.0 })])), cm, th); const kn = grp(th, 0, -0.56, 0); mk(geo('cr_sh', () => merge([cyl(0.04, 0.06, 0.52, 8, 0, -0.52, 0, DK, 1), cone(0.06, 0.18, 4, 0, -0.52, 0.05, DK, { rx: Math.PI / 2 })])), cm, kn); B.legs.push({ th, kn, s }); }
+  } else if (species === 'estrangulador') {
+    const cm = chitinMat([0.08, 0.02, 0.1], { cc: 1.0, rough: 0.3 }); mat.dispose(); B.mat = cm; const sc = (c, k) => c.map((v) => v * k); const DK = sc(C, 0.5);
+    const core = grp(body, 0, 0, 0); B.torso = core;
+    mk(geo('st_body', () => merge([sphere(0.85, 0, 1.15, 0, C, { sx: 1.05, sy: 0.85, sz: 1.1, ws: 22, hs: 16, jitter: 0.06, seed: 12 }), sphere(0.5, 0, 1.6, -0.3, DK, { sx: 1.2, sy: 0.6, sz: 1.0, ws: 14, hs: 10 })])), cm, core);
+    B.maw = mk(geo('st_maw', () => merge([sphere(0.4, 0, 0, 0.02, [0.48, 0.24, 0.26], { sz: 0.4 }), sphere(0.29, 0, 0, 0.08, [0.06, 0.01, 0.015], { sz: 0.35 })].concat(Array.from({ length: 22 }, (_, i) => { const a = (i / 11) * 3.1416 + (i >= 11 ? 0.15 : 0); const rr = i >= 11 ? 0.17 : 0.27; const t = cone(0.028, 0.13, 6, 0, 0, 0, [0.72, 0.66, 0.5], {}); return xform(t, Math.cos(a) * rr, Math.sin(a) * rr, 0.16, -Math.PI / 2 + 0.9, 0, 0).applyMatrix4(new THREE.Matrix4().makeRotationZ(a - Math.PI / 2)); })))), cm, core); B.maw.position.set(0, 1.25, 0.85);
+    B.tent = [];
+    for (const s of [1, -1]) { const t = grp(core, s * 0.4, 1.0, 0.7); const g = geo('st_tent', () => { const pts = []; for (let i = 0; i < 6; i++) pts.push(cyl(0.09 - i * 0.012, 0.1 - i * 0.012, 1 / 6, 8, 0, i / 6, 0, i % 2 ? C : DK, 1)); return merge(pts).rotateX(Math.PI / 2); }); mk(g, cm, t); t.userData.s = s; B.tent.push(t); }
+    B.legs = [];
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * 6.28 + 0.2; const g = grp(core, Math.cos(a) * 0.55, 0.6, Math.sin(a) * 0.55); g.rotation.y = -a; mk(geo('st_leg', () => merge([cyl(0.08, 0.12, 0.6, 8, 0, 0, 0, C, 1, { rz: -1.4 }), cyl(0.04, 0.08, 0.6, 8, 0.58, 0.12, 0, DK, 1, { rz: 2.6 })])), cm, g); g.userData.i = i; B.legs.push(g); }
+  } else if (species === 'bombardeiro') {
+    const cm = chitinMat([0.1, 0.04, 0.0], { shell: true }); mat.dispose(); B.mat = cm; const sc = (c, k) => c.map((v) => v * k); const DK = sc(C, 0.45);
+    B.sacMat = new THREE.MeshPhysicalMaterial({ map: TEX.sac, emissiveMap: TEX.sacE, color: 0xffb070, emissive: new THREE.Color(1.0, 0.45, 0.05), emissiveIntensity: 0.8, roughness: 0.15, clearcoat: 1 });
+    B.weak = mk(geo('bb_sac', () => sphere(0.62, 0, 0, 0, [1, 1, 1], { sx: 1.0, sy: 0.9, sz: 1.15, ws: 22, hs: 16 })), B.sacMat, body); B.weak.position.set(0, 0.95, -0.1);
+    mk(geo('bb_frame', () => merge([sphere(0.3, 0, 0.75, 0.5, C, { sx: 1.1, sy: 0.8, sz: 1.0, ws: 12, hs: 8 }), box(0.08, 0.08, 1.2, 0.35, 1.45, -0.1, 0, DK, 1), box(0.08, 0.08, 1.2, -0.35, 1.45, -0.1, 0, DK, 1)])), cm, body);
+    const head = grp(body, 0, 0.75, 0.72); B.head = head; mk(geo('bb_head', () => sphere(0.17, 0, 0, 0.05, C, { sx: 1, sy: 0.8, sz: 1.2, ws: 10, hs: 8 })), cm, head);
+    mk(geo('bb_eyes', () => merge([sphere(0.03, -0.07, 0.05, 0.22, GL, {}), sphere(0.03, 0.07, 0.05, 0.22, GL, {})])), glowMat, head);
+    B.legs = [];
+    for (let i = 0; i < 4; i++) { const s = i % 2 ? -1 : 1; const z = i < 2 ? 0.35 : -0.45; const g = grp(body, s * 0.38, 0.75, z); mk(geo('bb_leg' + s, () => merge([cyl(0.04, 0.06, 0.45, 6, 0, 0, 0, DK, 1, { rz: -s * 1.0 }), cyl(0.03, 0.04, 0.85, 6, s * 0.38, 0.24, 0, DK, 1, { rz: s * 2.8 })])), cm, g); g.userData.s = s; g.userData.i = i; B.legs.push(g); }
+  } else if (species === 'cuspidor') {
+    mk(geo('k_body', () => merge([sphere(0.55, 0, 1.0, 0, C, { sx: 1, sy: 0.72, sz: 1.3, ws: 14, hs: 10 }), box(0.5, 0.25, 0.42, 0, 0.82, 0.72, 0, D, 1)])), mat, body);
+    B.sac = mk(geo('k_sac', () => sphere(0.46, 0, 0, 0, GL, { ws: 12, hs: 10 })), glowMat, body); B.sac.position.set(0, 1.5, -0.22);
+    const head = grp(body, 0, 0.95, 0.78); B.head = head; mk(geo('k_mouth', () => merge([cyl(0.14, 0.18, 0.12, 10, 0, 0, 0.1, GL.map((c) => c * 0.6), 1, { rx: Math.PI / 2 })])), glowMat, head);
+    B.legs = [];
+    for (let i = 0; i < 4; i++) { const s = i % 2 ? -1 : 1; const z = i < 2 ? 0.55 : -0.5; const g = grp(body, s * 0.4, 0.95, z); mk(geo('k_leg' + s, () => merge([cyl(0.08, 0.09, 0.55, 6, 0, 0, 0, D, 1, { rz: -s * 0.9 }), cyl(0.05, 0.08, 0.95, 6, s * 0.44, 0.3, 0, D, 1, { rz: s * 2.75 })])), mat, g); g.userData.s = s; g.userData.i = i; B.legs.push(g); }
+  }
+  root.scale.setScalar(sp.scale || 1);
+  return B;
+}
+
+// ---------- Sistema ----------
+const MAX_ACTIVE = 26;
+export class Aliens {
+  constructor(scene, world, fx, plan) {
+    this.scene = scene; this.world = world; this.fx = fx; this.rng = new RNG(1234);
+    this.groups = []; this.list = []; this.dead = new Set(); this.revealT = 0; this.paths = 0;
+    this.player = null; this.combat = null; this.companions = null; this.loot = null;
+    for (const s of plan.spawns) this.addGroup({ id: s.id, species: Array.isArray(s.species) ? s.species : [s.species], x: s.x, z: s.z, r: s.r || 14, guard: !!s.guard, level: null });
+    this.checkT = 0; this.nightT = 40; this.tmpV = new THREE.Vector3();
+  }
+  addGroup(g) { const grp = { members: g.species.map(() => ({ alive: true })), active: false, ...g }; grp.members.forEach((m, i) => { if (this.dead.has(grp.id + ':' + i)) m.alive = false; }); this.groups.push(grp); return grp; }
+  markDead(ids) { for (const id of ids) this.dead.add(id); for (const g of this.groups) g.members.forEach((m, i) => { if (this.dead.has(g.id + ':' + i)) m.alive = false; }); }
+  // onda de ataque de missão (aliens já alertados)
+  wave(species, x, z, opts = {}) { const g = this.addGroup({ id: 'w' + Math.random().toString(36).slice(2, 7), species, x, z, r: 6, temp: true, level: opts.level ?? null, y: opts.y, hunt: true }); this.activate(g, true); return g; }
+  activate(g, force = false) {
+    if (g.active) return; g.active = true;
+    g.members.forEach((m, i) => {
+      if (!m.alive) return; if (!force && this.list.length >= MAX_ACTIVE) return;
+      let x = g.x, z = g.z;
+      for (let k = 0; k < 8; k++) { const a = this.rng.range(0, 6.28), r = this.rng.range(0, g.r * 0.5); const px = g.x + Math.cos(a) * r, pz = g.z + Math.sin(a) * r; if (g.level || this.world.nav.isFree(px, pz)) { x = px; z = pz; break; } }
+      const a = this.spawn(g.species[i], x, z, g, i);
+      if (g.hunt) this.setAlert(a, this.player.p, false);
+    });
+  }
+  deactivate(g) { g.active = false; for (const a of this.list) if (a.group === g && a.alive) { a.remove = true; } }
+  spawn(species, x, z, g, idx) {
+    const def = SPECIES[species]; const B = buildModel(species);
+    const y = g.level ? (g.y ?? this.player.p.y) : this.world.groundBase(x, z);
+    const a = {
+      species, def, B, group: g, idx, p: new THREE.Vector3(x, y, z), vel: new THREE.Vector3(), yaw: this.rng.range(0, 6.28), alive: true, hp: def.hp * DIFF[G.diff].alienHp, maxHp: def.hp * DIFF[G.diff].alienHp,
+      shield: def.shield ? def.shield : 0, shieldT: 0, state: 'patrol', aw: 0, lastSeen: new THREE.Vector3(x, y, z), seenT: 99, t: this.rng.range(0, 5), cd: 1 + this.rng.range(0, 1), phase: this.rng.range(0, 6),
+      wp: null, path: null, pathT: 0, idle: this.rng.range(0, 3), stun: 0, reveal: 0, deadT: 0, hitT: 0, pop: 0, lookT: 0, burst: 0, burstT: 0, act: null, actT: 0, level: g.level, perceiveT: this.rng.range(0, 0.2), target: null, visible: false, cloak: species === 'espectro' ? 1 : 0, home: { x: g.x, z: g.z },
+    };
+    a.B.root.position.copy(a.p); this.scene.add(a.B.root);
+    this.list.push(a);
+    return a;
+  }
+  removeAlien(a) { this.scene.remove(a.B.root); a.B.root.traverse((o) => { if (o.material && o.material !== this.sharedMat) o.material.dispose?.(); }); }
+
+  // ---------- interface para o combate ----------
+  raycast(o, d, maxD) {
+    let best = null;
+    for (const a of this.list) {
+      if (!a.alive) continue;
+      const dx = a.p.x - o.x, dz = a.p.z - o.z; if (dx * dx + dz * dz > (maxD + 6) * (maxD + 6)) continue;
+      const c = Math.cos(a.yaw + Math.PI), s = Math.sin(a.yaw + Math.PI);
+      for (const h of a.def.hits) {
+        const hx = a.p.x + h[0] * c + h[2] * s, hy = a.p.y + h[1] + (a.def.fly ? 0 : 0), hz = a.p.z - h[0] * s + h[2] * c;
+        const r = raySphere(o, d, this.tmpV.set(hx, hy, hz), h[3] * (a.species === 'espectro' && a.cloak > 0.5 ? 0.9 : 1));
+        if (r !== null && r <= maxD && (!best || r < best.dist)) best = { dist: r, alien: a, part: h[4] };
+      }
+    }
+    if (best) best.point = new THREE.Vector3(o.x + d.x * best.dist, o.y + d.y * best.dist, o.z + d.z * best.dist);
+    return best;
+  }
+  inRadius(pos, R) { return this.list.filter((a) => a.alive && a.p.distanceTo(pos) < R + a.def.radius); }
+  meleeTarget(p, yaw, R) {
+    let best = null, bd = 1e9; const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    for (const a of this.list) { if (!a.alive) continue; const dx = a.p.x - p.x, dz = a.p.z - p.z; const d = Math.hypot(dx, dz) - a.def.radius; if (d > R || Math.abs(a.p.y - p.y) > 2.5 && !a.def.fly) continue; if (a.def.fly && Math.abs(a.p.y - p.y) > 3) continue; if ((dx * fx + dz * fz) / (Math.hypot(dx, dz) || 1) < 0.35 && d > 0.6) continue; if (d < bd) { bd = d; best = a; } }
+    return best;
+  }
+  canTakedown(a, P) {
+    if (!a.alive || a.species === 'colosso' || a.def.fly && a.stun <= 0) return false;
+    const dx = P.p.x - a.p.x, dz = P.p.z - a.p.z; const d = Math.hypot(dx, dz); if (d > 2.4 + a.def.radius) return false;
+    const fx = -Math.sin(a.yaw), fz = -Math.cos(a.yaw); const behind = (dx * fx + dz * fz) / (d || 1) < -0.2;
+    return a.stun > 0 || (a.state !== 'alert' && (behind || a.aw < 0.6)) || (behind && a.act === null && a.seenT > 1.5);
+  }
+  takedown(a) { a.hp = 0; this.kill(a, { silent: true, from: this.player.p }); }
+  stun(a, t, emp) { a.stun = Math.max(a.stun, t); if (emp) { a.shield = 0; a.shieldT = 8; } a.act = null; this.setAlertQuiet(a); }
+  setAlertQuiet(a) { if (a.state !== 'alert') { a.state = 'alert'; a.aw = 1; a.lastSeen.copy(this.player.p); a.seenT = 0; } }
+  reveal(t) { this.revealT = t; for (const a of this.list) if (a.alive && a.p.distanceTo(this.player.p) < 90) a.reveal = t; }
+  alertLevel() { let lv = 0; for (const a of this.list) { if (!a.alive) continue; if (a.state === 'alert') return 2; if (a.state === 'suspicious' || a.state === 'search') lv = 1; } return lv; }
+  damage(a, dmg, o = {}) {
+    if (!a.alive) return null;
+    let mult = 1, crit = false;
+    if (o.part === 'head') { mult = a.species === 'colosso' ? 1.4 : 2; crit = true; }
+    if (o.part === 'weak') { mult = a.species === 'colosso' ? 2.6 : 2.2; crit = true; }
+    if (a.species === 'colosso' && o.part === 'body' && o.kind !== 'explosion' && o.from) { const dx = o.from.x - a.p.x, dz = o.from.z - a.p.z; const L = Math.hypot(dx, dz) || 1; if ((dx * -Math.sin(a.yaw) + dz * -Math.cos(a.yaw)) / L > 0.3) { mult *= 0.4; if (o.point) this.fx.impact(o.point, null, 'hard'); } }
+    if (a.stun > 0 && o.kind === 'melee') mult *= 1.5;
+    let d = dmg * mult;
+    if (a.shield > 0 && o.kind !== 'melee') { const s = Math.min(a.shield, d); a.shield -= s; d -= s; a.B.shieldMat.opacity = 0.55; a.shieldT = 4; Audio.play('shield', { pos: a.p, vol: 0.5 }); if (a.shield <= 0) this.fx.emp(a.p.clone().setY(a.p.y + 1.3), 1.5); }
+    a.hp -= d; a.hitT = 0.12; if (a.species === 'espectro') a.reveal = Math.max(a.reveal, 2);
+    if (o.knock && a.species !== 'colosso' && o.from) { const dx = a.p.x - o.from.x, dz = a.p.z - o.from.z; const L = Math.hypot(dx, dz) || 1; a.vel.x += dx / L * o.knock; a.vel.z += dz / L * o.knock; }
+    Bus.dmgNum(o.point || a.p.clone().setY(a.p.y + a.def.height), dmg * mult, crit);
+    if (o.part === 'weak' && (a.species === 'cuspidor' || a.species === 'incendiario' || a.species === 'bombardeiro') && a.hp > 0 && this.combat) { a.hp = 0; }
+    if (a.species === 'estrangulador' && a.act === 'squeeze') { a.grabDmg = (a.grabDmg || 0) + d; if (a.grabDmg > 45 || o.part === 'weak') { this.releaseGrab(a); a.stun = 0.8; Bus.hint('Ele te soltou!', 1.5); } }
+    if (a.hp <= 0) { this.kill(a, o); return { kill: true, crit }; }
+    // reação: fica alerta e sabe de onde veio
+    if (o.kind !== 'explosion' || a.p.distanceTo(this.player.p) < 60) this.setAlert(a, this.player.p, true);
+    if (Math.random() < 0.3) Audio.play('alienVoice', { kind: a.species, pos: a.p, vol: 0.5 });
+    return { kill: false, crit };
+  }
+  kill(a, o = {}) {
+    a.alive = false; a.state = 'dead'; a.deadT = 0; a.act = null;
+    a.group.members[a.idx].alive = false; if (!a.group.temp) this.dead.add(a.group.id + ':' + a.idx);
+    G.stats.kills++; Bus.event('kill', { species: a.species, silent: !!o.silent, x: a.p.x, z: a.p.z });
+    Audio.play('alienDeath', { pos: a.p, big: a.species === 'colosso' });
+    if (a.species === 'estrangulador') this.releaseGrab(a);
+    if ((a.species === 'incendiario' || a.species === 'bombardeiro') && this.combat && !(o.silent && a.species === 'bombardeiro')) { const pos = a.p.clone().setY(a.p.y + 1.1); const big = a.species === 'incendiario'; setTimeout(() => this.combat.explode(pos, big ? 6 : 5.5, big ? 80 : a.def.dmg, 'alien', a.def.who), a.boom ? 0 : 140); if (big) this.fx.addFire?.(a.p.x, a.p.y + 0.2, a.p.z, 1.2, true); }
+    if (a.species === 'cuspidor' && this.combat) this.combat.spawnAcid(a.p.clone().setY(a.p.y + 0.3), { dmg: 10, dps: 8, who: 'o ácido de um Cuspidor' });
+    if (a.B.cone) a.B.cone.visible = false; if (a.B.shield) a.B.shield.visible = false;
+    if (this.loot) { const drops = rollAlienDrop(a.species, this.rng); if (drops.length) this.loot.dropItems(a.p.clone(), drops, a.level); }
+  }
+
+  releaseGrab(a) { const P = this.player; if (P && P.fxs && P.fxs.grab && P.fxs.grab.src === a) P.fxs.grab = null; if (a.act === 'squeeze') { a.act = null; a.cd = 5; } a.grabDmg = 0; }
+  // ---------- percepção ----------
+  setAlert(a, pos, loud) {
+    if (!a.alive) return;
+    const was = a.state;
+    a.state = 'alert'; a.aw = 1; a.lastSeen.copy(pos); a.seenT = 0; a.path = null;
+    if (was !== 'alert') {
+      a.pop = 0.4; Audio.play('alienVoice', { kind: a.species, pos: a.p });
+      if (a.p.distanceTo(this.player.p) < 60) Audio.play('alert');
+      // avisa os vizinhos
+      const R = a.species === 'vigia' ? 60 : 22;
+      if (a.species === 'vigia') { Audio.play('alienVoice', { kind: 'vigia', pos: a.p, vol: 1 }); Bus.notify('Um Vigia deu o alarme!', 'bad'); }
+      for (const b of this.list) if (b !== a && b.alive && b.state !== 'alert' && b.level === a.level && b.p.distanceTo(a.p) < R) { b.state = 'alert'; b.aw = 1; b.lastSeen.copy(pos); b.seenT = 0.5; b.pop = 0.4; }
+    }
+  }
+  perceive(a, dt) {
+    const P = this.player; if (P.dead) return false;
+    const def = a.def; const night = G.night || 0;
+    const nightMul = lerp(1, def.night, night);
+    const view = def.view * nightMul * (P.indoor && !a.level ? 0.75 : 1);
+    const eye = this.tmpV.set(a.p.x, a.p.y + (def.fly ? 0 : def.eye), a.p.z);
+    const tx = P.p.x, ty = (P.mode === 'swim' ? -1.3 : P.p.y + (P.crouch ? 0.9 : 1.4)), tz = P.p.z;
+    const dx = tx - eye.x, dy = ty - eye.y, dz = tz - eye.z; const d = Math.sqrt(dx * dx + dy * dy + dz * dz);
+    if (d > view * 1.3 || P.level !== a.level) return false;
+    const fx = -Math.sin(a.yaw), fz = -Math.cos(a.yaw);
+    const cosA = (dx * fx + dz * fz) / (Math.hypot(dx, dz) || 1);
+    const close = d < 2.2;
+    let fov = def.fov; if (a.state === 'alert') fov = 3.6;
+    if (!close && cosA < Math.cos(fov / 2)) return false;
+    if (def.fly) { const down = -dy / (d || 1); if (a.state !== 'alert' && down < 0.12 && d > 8) return false; }
+    if (!this.world.col.segmentClear(eye, { x: tx, y: ty, z: tz })) return false;
+    const vis = P.vis * DIFF[G.diff].detect * (P.mode === 'drive' ? 1.8 : 1);
+    const k = clamp(1 - d / (view * clamp(vis, 0.35, 1.6)), 0, 1);
+    if (k <= 0 && !close) return false;
+    return { d, k: close ? 1 : k, vis };
+  }
+  hear(noises) {
+    for (const n of noises) {
+      for (const a of this.list) {
+        if (!a.alive || a.stun > 0 || a.level !== this.player.level) continue;
+        const d = Math.hypot(a.p.x - n.x, a.p.z - n.z); const hr = n.r * (a.species === 'rastejador' ? 1.25 : 1);
+        if (d > hr) continue;
+        if (this.inCamp(n.x, n.z)) continue;
+        if (n.kind === 'bolinha') { if (a.state !== 'alert') { a.state = 'suspicious'; a.aw = Math.max(a.aw, 0.55); a.lastSeen.set(n.x, n.y, n.z); a.investigate = 6 + this.rng.range(0, 3); a.path = null; a.ball = n.src; } continue; }
+        if (n.kind === 'tiro' || n.kind === 'explosão' || n.kind === 'luta') {
+          if (d < hr * 0.55 && n.kind !== 'explosão') this.setAlert(a, this.player.p, true);
+          else if (a.state !== 'alert') { a.state = 'suspicious'; a.aw = Math.max(a.aw, 0.75); a.lastSeen.set(n.x, n.y, n.z); a.investigate = 8; a.path = null; a.pop = 0.3; Audio.play('suspicious', { pos: a.p }); }
+        } else if (a.state === 'patrol' || a.state === 'suspicious') {
+          a.aw = Math.min(0.9, a.aw + (n.kind === 'passos' ? 0.22 : 0.15) * (1 - d / hr));
+          if (a.aw > 0.4) { if (a.state === 'patrol') { a.pop = 0.3; Audio.play('suspicious', { pos: a.p, vol: 0.4 }); } a.state = 'suspicious'; a.lastSeen.set(n.x, n.y, n.z); a.investigate = 5; a.path = null; }
+        }
+      }
+    }
+  }
+  inCamp(x, z) { return Math.hypot(x - POI.camp.x, z - POI.camp.z) < 40; }
+
+  // ---------- atualização ----------
+  update(dt, P) {
+    this.player = P; this.paths = 0; this.revealT = Math.max(0, this.revealT - dt);
+    this.hear(G.noises);
+    // ativação por distância
+    this.checkT -= dt;
+    if (this.checkT <= 0) {
+      this.checkT = 0.5;
+      const actR = P.level ? 90 : 170, deR = P.level ? 120 : 235;
+      for (const g of this.groups) {
+        if (g.level !== P.level) { if (g.active && !g.temp) this.deactivate(g); continue; }
+        const d = Math.hypot(g.x - P.p.x, g.z - P.p.z);
+        if (!g.active && d < actR && g.members.some((m) => m.alive) && this.list.length < MAX_ACTIVE) this.activate(g);
+        else if (g.active && d > deR && !g.temp && !this.list.some((a) => a.group === g && a.alive && a.state === 'alert')) this.deactivate(g);
+      }
+      this.groups = this.groups.filter((g) => !(g.temp && !g.members.some((m) => m.alive) && !this.list.some((a) => a.group === g)));
+      // caçadores noturnos
+      if (!P.level && (G.night || 0) > 0.6 && !this.inCamp(P.p.x, P.p.z)) {
+        this.nightT -= 0.5;
+        if (this.nightT <= 0 && this.list.filter((a) => a.alive).length < 10) {
+          this.nightT = 70 + this.rng.range(0, 60);
+          const a = this.rng.range(0, 6.28), r = this.rng.range(75, 110); const x = P.p.x + Math.cos(a) * r, z = P.p.z + Math.sin(a) * r;
+          if (Math.abs(x) < 540 && z > -540 && z < 480 && this.world.nav.isFree(x, z) && !this.inCamp(x, z)) {
+            const g = this.addGroup({ id: 'n' + Math.random().toString(36).slice(2, 7), species: this.rng.pick([['rastejador', 'rastejador', 'rastejador'], ['espectro'], ['rastejador', 'espectro']]), x, z, r: 30, temp: true, level: null });
+            g.roamTo = { x: P.p.x + this.rng.range(-30, 30), z: P.p.z + this.rng.range(-30, 30) };
+            this.activate(g);
+          }
+        }
+      }
+    }
+    for (let i = this.list.length - 1; i >= 0; i--) {
+      const a = this.list[i];
+      if (a.remove) { this.removeAlien(a); this.list.splice(i, 1); continue; }
+      if (!a.alive) { a.deadT += dt; this.animDeath(a, dt); if (a.deadT > 12) { this.removeAlien(a); this.list.splice(i, 1); } continue; }
+      this.think(a, dt);
+      this.animate(a, dt);
+    }
+  }
+  think(a, dt) {
+    const P = this.player, def = a.def;
+    a.t += dt; a.cd -= dt; a.hitT = Math.max(0, a.hitT - dt); a.pop = Math.max(0, a.pop - dt); a.reveal = Math.max(0, a.reveal - dt);
+    if (a.shieldT > 0) { a.shieldT -= dt; if (a.shieldT <= 0 && def.shield) a.shield = Math.min(def.shield, a.shield + def.shield); }
+    if (a.B.shieldMat) a.B.shieldMat.opacity = Math.max(0, a.B.shieldMat.opacity - dt * 1.5);
+    if (a.stun > 0) {
+      a.stun -= dt; a.vel.multiplyScalar(0.9);
+      if (def.fly) a.p.y = Math.max(this.groundY(a) + 0.6, a.p.y - dt * 6);
+      this.move(a, 0, 0, dt); return;
+    }
+    // percepção (escalonada)
+    a.perceiveT -= dt;
+    if (a.perceiveT <= 0) {
+      a.perceiveT = 0.12;
+      const s = this.perceive(a, dt);
+      a.sees = !!s;
+      if (s) {
+        if (a.state === 'alert') { a.lastSeen.copy(P.p); a.seenT = 0; }
+        else {
+          const rate = def.rate * (0.35 + 1.9 * s.k) * (a.state === 'suspicious' || a.state === 'search' ? 1.7 : 1) * (s.d < 6 ? 2 : 1);
+          a.aw = Math.min(1, a.aw + rate * 0.12 * clamp(s.vis, 0.3, 1.6));
+          a.lastSeen.copy(P.p);
+          if (a.aw >= 1) this.setAlert(a, P.p, false);
+          else if (a.aw > 0.45 && a.state === 'patrol') { a.state = 'suspicious'; a.investigate = 6; a.path = null; a.pop = 0.3; Audio.play('suspicious', { pos: a.p, vol: 0.6 }); }
+        }
+      }
+      // aliados humanos também chamam atenção
+      if (!s && a.state !== 'alert' && this.companions) for (const c of this.companions.active()) { if (c.p.distanceTo(a.p) < 14 && this.world.col.segmentClear({ x: a.p.x, y: a.p.y + 1.2, z: a.p.z }, { x: c.p.x, y: c.p.y + 1.4, z: c.p.z })) { this.setAlert(a, c.p, false); break; } }
+    }
+    if (!a.sees) { a.seenT += dt; if (a.state === 'patrol') a.aw = Math.max(0, a.aw - dt * 0.12); }
+    if (a.state === 'alert') {
+      if (a.seenT > 7) { a.state = 'search'; a.searchT = 12; a.path = null; a.aw = 0.8; }
+      this.combat_(a, dt);
+    } else if (a.state === 'suspicious' || a.state === 'search') {
+      // vai até o ponto e olha em volta
+      const tgt = a.lastSeen; const d = Math.hypot(tgt.x - a.p.x, tgt.z - a.p.z);
+      if (d > 1.6) this.goTo(a, tgt.x, tgt.z, def.walk * 1.35, dt);
+      else {
+        this.move(a, 0, 0, dt); a.lookT += dt; a.yaw += Math.sin(a.lookT * 1.3) * dt * 1.2;
+        if (a.state === 'search' && a.lookT > 2.5) { a.lookT = 0; a.lastSeen.set(tgt.x + this.rng.range(-8, 8), tgt.y, tgt.z + this.rng.range(-8, 8)); }
+      }
+      if (a.state === 'search') { a.searchT -= dt; if (a.searchT <= 0) { a.state = 'patrol'; a.aw = 0.35; } }
+      else { a.investigate -= dt; a.aw = Math.max(0.2, a.aw - dt * 0.04); if (a.investigate <= 0 && d < 3) { a.state = 'patrol'; a.aw = 0.3; a.lookT = 0; } else if (a.investigate < -10) { a.state = 'patrol'; a.aw = 0.3; } }
+    } else this.patrol(a, dt);
+  }
+  groundY(a) { return a.level ? (a.group.y ?? a.p.y) : this.world.groundBase(a.p.x, a.p.z); }
+  patrol(a, dt) {
+    const g = a.group;
+    if (g.roamTo && !a.wp) a.wp = { x: g.roamTo.x + this.rng.range(-10, 10), z: g.roamTo.z + this.rng.range(-10, 10) };
+    if (!a.wp) {
+      a.idle -= dt; this.move(a, 0, 0, dt);
+      if (a.idle <= 0) {
+        for (let k = 0; k < 6; k++) { const ang = this.rng.range(0, 6.28), r = this.rng.range(2, g.r); const x = g.x + Math.cos(ang) * r, z = g.z + Math.sin(ang) * r; if (a.level || (this.world.nav.isFree(x, z) && !this.inCamp(x, z))) { a.wp = { x, z }; break; } }
+        a.idle = this.rng.range(2, 6);
+      }
+      a.yaw += Math.sin(a.t * 0.7) * dt * 0.4;
+      return;
+    }
+    const d = Math.hypot(a.wp.x - a.p.x, a.wp.z - a.p.z);
+    if (d < 1.2) { a.wp = null; a.path = null; if (g.roamTo) g.roamTo = null; return; }
+    this.goTo(a, a.wp.x, a.wp.z, a.def.walk, dt);
+  }
+  // segue um caminho (A*) quando não há linha reta
+  goTo(a, x, z, speed, dt) {
+    if (this.inCamp(x, z) && !a.level) { const ang = Math.atan2(z - POI.camp.z, x - POI.camp.x); x = POI.camp.x + Math.cos(ang) * 44; z = POI.camp.z + Math.sin(ang) * 44; }
+    let tx = x, tz = z;
+    if (!a.level && !a.def.fly) {
+      a.pathT -= dt;
+      const direct = this.world.nav.lineFree(a.p.x, a.p.z, x, z);
+      if (direct) a.path = null;
+      else {
+        if ((!a.path || a.pathT <= 0 || !a.pathGoal || Math.hypot(a.pathGoal.x - x, a.pathGoal.z - z) > 4) && this.paths < 3) { this.paths++; a.path = this.world.nav.findPath(a.p.x, a.p.z, x, z, 5000); a.pathT = 1.2; a.pathGoal = { x, z }; }
+        if (a.path && a.path.length) { const w = a.path[0]; if (Math.hypot(w.x - a.p.x, w.z - a.p.z) < 0.9) a.path.shift(); if (a.path.length) { tx = a.path[0].x; tz = a.path[0].z; } }
+      }
+    }
+    const dx = tx - a.p.x, dz = tz - a.p.z; const L = Math.hypot(dx, dz);
+    if (L < 0.05) { this.move(a, 0, 0, dt); return; }
+    a.yaw = dampAngle(a.yaw, Math.atan2(-dx, -dz), 7, dt);
+    this.move(a, dx / L * speed, dz / L * speed, dt);
+  }
+  move(a, vx, vz, dt) {
+    a.vel.x = damp(a.vel.x, vx, 8, dt); a.vel.z = damp(a.vel.z, vz, 8, dt);
+    a.p.x += a.vel.x * dt; a.p.z += a.vel.z * dt;
+    a.speedNow = Math.hypot(a.vel.x, a.vel.z);
+    if (a.def.fly) { const gy = a.flyY ?? (this.groundY(a) + a.def.fly + Math.sin(a.t * 1.4) * 0.3); if (a.stun <= 0) a.p.y = damp(a.p.y, gy, a.flyY != null ? 7 : 2, dt); return; }
+    const base = a.level ? a.p.y - 30 : 0;
+    const gnd = this.world.col.resolve(a.p, a.def.radius, a.def.height, 0.6, base);
+    if (a.leap) { a.leap.t += dt; a.p.y = Math.max(gnd, a.leap.y0 + Math.sin(Math.min(1, a.leap.t / a.leap.dur) * Math.PI) * (a.leap.h || 1.4)); if (a.leap.t >= a.leap.dur) { if (a.leap.land) a.landNow = true; a.leap = null; } }
+    else a.p.y = damp(a.p.y, gnd, 14, dt);
+    if (!a.level) { a.p.x = clamp(a.p.x, -552, 552); a.p.z = clamp(a.p.z, -552, 552); }
+  }
+  pickTarget(a) {
+    const P = this.player; let t = P, best = a.p.distanceTo(P.p);
+    if (P.dead) best = 1e9, t = null;
+    if (this.companions) for (const c of this.companions.active()) { const d = a.p.distanceTo(c.p); if (d < best * 0.7) { best = d; t = c; } }
+    return t;
+  }
+  // ---------- combate por espécie ----------
+  combat_(a, dt) {
+    const def = a.def; const tgt = this.pickTarget(a) || this.player; const isP = tgt === this.player;
+    const tp = isP ? (a.seenT < 0.5 ? tgt.p : a.lastSeen) : tgt.p;
+    const dx = tp.x - a.p.x, dz = tp.z - a.p.z; const d = Math.hypot(dx, dz); const face = Math.atan2(-dx, -dz);
+    const sees = a.sees || !isP;
+    const hurt = (amt, who, o = {}) => tgt.damage(amt * DIFF[G.diff].alienDmg, { from: a.p, who, ...o });
+    const inCampT = this.inCamp(tp.x, tp.z);
+    switch (a.species) {
+      case 'rastejador': {
+        if (a.act === 'bite') { a.actT -= dt; this.move(a, 0, 0, dt); a.yaw = dampAngle(a.yaw, face, 10, dt); if (a.actT <= 0) { a.act = null; if (d < def.reach + 0.6 && Math.abs(tp.y - a.p.y) < 2) { hurt(def.dmg, def.who, { melee: true }); Audio.play('hitFlesh', { pos: tp, vol: 0.6 }); } } break; }
+        if (d < def.reach && a.cd <= 0) { a.act = 'bite'; a.actT = 0.25; a.cd = def.cd; break; }
+        if (d > 3.5 && d < 7 && a.cd <= 0 && sees && !a.leap && this.rng.chance(0.03)) { a.leap = { t: 0, dur: 0.55, y0: a.p.y }; a.vel.x = dx / d * 11; a.vel.z = dz / d * 11; a.cd = 1.2; Audio.play('alienVoice', { kind: 'rastejador', pos: a.p }); }
+        if (a.leap) { this.move(a, a.vel.x, a.vel.z, dt); break; }
+        if (inCampT) { this.move(a, 0, 0, dt); a.yaw = dampAngle(a.yaw, face, 6, dt); break; }
+        this.goTo(a, tp.x, tp.z, def.run * (a.seenT > 2 ? 0.7 : 1), dt);
+        break;
+      }
+      case 'sentinela': {
+        a.yaw = dampAngle(a.yaw, face, 6, dt);
+        if (sees && d < def.range) {
+          // mantém distância e anda de lado
+          const pref = def.prefer; const side = Math.sin(a.t * 0.6 + a.idx) > 0 ? 1 : -1;
+          let mx = 0, mz = 0; const nx = dx / d, nz = dz / d;
+          if (d > pref + 4) { mx += nx; mz += nz; } else if (d < pref - 6) { mx -= nx; mz -= nz; }
+          mx += -nz * side * 0.7; mz += nx * side * 0.7;
+          const L = Math.hypot(mx, mz) || 1; this.move(a, mx / L * def.walk, mz / L * def.walk, dt);
+          if (a.burst > 0) { a.burstT -= dt; if (a.burstT <= 0) { a.burst--; a.burstT = 0.17; this.shoot(a, tgt, 'plasma'); } }
+          else if (a.cd <= 0) { a.burst = 3; a.burstT = 0.35; a.cd = def.cd + this.rng.range(0, 1); }
+        } else this.goTo(a, tp.x, tp.z, def.run, dt);
+        break;
+      }
+      case 'colosso': {
+        if (a.act === 'slam') {
+          a.actT -= dt; this.move(a, 0, 0, dt);
+          if (a.actT <= 0) {
+            a.act = null; const pos = a.p.clone().addScaledVector(new THREE.Vector3(-Math.sin(a.yaw), 0, -Math.cos(a.yaw)), 2.2);
+            this.fx.dustBurst(pos, 6); Audio.play('slam', { pos }); G.fxShake = Math.max(G.fxShake || 0, clamp(1 - pos.distanceTo(this.player.p) / 30, 0, 1));
+            const pd = pos.distanceTo(this.player.p); if (pd < 6.5) { this.player.damage((def.dmg * (1 - pd / 9)) * DIFF[G.diff].alienDmg, { from: pos, who: def.who, melee: true }); this.player.vel.y = 5; this.player.onGround = false; }
+            if (this.companions) for (const c of this.companions.active()) if (c.p.distanceTo(pos) < 6.5) c.damage(def.dmg * 0.6, { from: pos });
+            if (this.combat && this.combat.vehicles) this.combat.vehicles.explosion(pos, 5, 60);
+          }
+          break;
+        }
+        if (a.act === 'charge') {
+          a.actT -= dt; const sp = 10; const fx = -Math.sin(a.yaw), fz = -Math.cos(a.yaw);
+          this.move(a, fx * sp, fz * sp, dt);
+          if (this.world.col.lastHitWall && a.actT < 2.2) { a.act = null; a.stun = 1.2; this.fx.dustBurst(a.p, 3); Audio.play('slam', { pos: a.p, vol: 0.6 }); }
+          if (tgt.p.distanceTo(a.p) < 2.4 && !a.hitDone) { a.hitDone = true; hurt(35, def.who, { melee: true }); if (isP) { this.player.vel.x += fx * 9; this.player.vel.z += fz * 9; this.player.vel.y = 4; this.player.onGround = false; } }
+          if (a.actT <= 0) a.act = null;
+          break;
+        }
+        a.yaw = dampAngle(a.yaw, face, 2.5, dt);
+        if (d < def.reach && a.cd <= 0) { a.act = 'slam'; a.actT = 0.9; a.cd = def.cd; Audio.play('roar', { pos: a.p }); break; }
+        if (d > 9 && d < 26 && sees && a.cd <= 0 && this.rng.chance(0.02) && !inCampT) { a.act = 'charge'; a.actT = 2.5; a.cd = 4; a.hitDone = false; a.yaw = face; Audio.play('roar', { pos: a.p }); break; }
+        if (inCampT) { this.move(a, 0, 0, dt); break; }
+        this.goTo(a, tp.x, tp.z, d > 12 ? def.run : def.walk, dt);
+        break;
+      }
+      case 'espectro': {
+        if (a.act === 'slash') {
+          a.actT -= dt; this.move(a, 0, 0, dt); a.yaw = dampAngle(a.yaw, face, 12, dt); a.reveal = Math.max(a.reveal, 1);
+          if ((a.actT < 0.35 && !a.h1) || (a.actT < 0.05 && !a.h2)) { if (a.actT < 0.35 && !a.h1) a.h1 = true; else a.h2 = true; if (d < def.reach + 0.5) { hurt(def.dmg, def.who, { melee: true }); Audio.play('hitFlesh', { pos: tp }); } }
+          if (a.actT <= 0) { a.act = 'retreat'; a.actT = 1.6; }
+          break;
+        }
+        if (a.act === 'retreat') { a.actT -= dt; this.move(a, -dx / d * def.run, -dz / d * def.run, dt); if (a.actT <= 0) a.act = null; break; }
+        if (d < def.reach && a.cd <= 0) { a.act = 'slash'; a.actT = 0.6; a.h1 = a.h2 = false; a.cd = def.cd; Audio.play('alienVoice', { kind: 'espectro', pos: a.p }); break; }
+        if (d < 16 && d > 4 && a.cd <= 0 && sees && this.rng.chance(0.04) && !inCampT) {
+          // teleporte para perto do alvo
+          const ang = Math.atan2(dz, dx) + Math.PI + this.rng.range(-1, 1); const nx = tp.x + Math.cos(ang) * 2.2, nz = tp.z + Math.sin(ang) * 2.2;
+          if (a.level || this.world.nav.isFree(nx, nz)) { this.fx.teleport(a.p.clone()); a.p.x = nx; a.p.z = nz; this.fx.teleport(a.p.clone()); Audio.play('whoosh', { pos: a.p }); a.cd = 0.4; a.yaw = Math.atan2(-(tp.x - nx), -(tp.z - nz)); }
+          break;
+        }
+        if (inCampT) { this.move(a, 0, 0, dt); break; }
+        this.goTo(a, tp.x, tp.z, def.run, dt);
+        break;
+      }
+      case 'vigia': {
+        const want = 14; const nx = dx / (d || 1), nz = dz / (d || 1);
+        let mx = 0, mz = 0; if (d > want + 6) { mx = nx; mz = nz; } else if (d < want - 4) { mx = -nx; mz = -nz; }
+        mx += -nz * 0.6; mz += nx * 0.6; const L = Math.hypot(mx, mz) || 1;
+        if (!sees && d > 6) this.goTo(a, tp.x, tp.z, def.run, dt); else this.move(a, mx / L * def.walk, mz / L * def.walk, dt);
+        a.yaw = dampAngle(a.yaw, face, 5, dt);
+        if (a.act === 'laser') {
+          a.actT -= dt; const from = a.p.clone().add(new THREE.Vector3(-Math.sin(a.yaw) * 0.5, 0, -Math.cos(a.yaw) * 0.5));
+          const to = new THREE.Vector3(tgt.p.x, (tgt.p.y || 0) + 1.2, tgt.p.z);
+          this.fx.tracer(from, to, 0xff2a20, 0.012, 0.03, 0);
+          if (a.actT <= 0) {
+            a.act = null;
+            if (this.world.col.segmentClear(from, to)) { hurt(def.dmg, def.who); }
+            this.fx.tracer(from, to, 0xff5040, 0.12, 0.15, 0); this.fx.impact(to, null, 'shield'); Audio.play('laser', { pos: a.p });
+          }
+        } else if (sees && a.cd <= 0 && d < def.range) { a.act = 'laser'; a.actT = 1.1; a.cd = def.cd; Audio.play('laserCharge', { pos: a.p }); }
+        break;
+      }
+      case 'ceifador': {
+        if (a.landNow) { // aterrissagem do salto: onda de choque
+          a.landNow = false; this.fx.dustBurst(a.p, 7); Audio.play('slam', { pos: a.p }); G.fxShake = Math.max(G.fxShake || 0, clamp(1 - a.p.distanceTo(this.player.p) / 28, 0, 1));
+          const pd = Math.hypot(this.player.p.x - a.p.x, this.player.p.z - a.p.z); if (pd < 5.5 && Math.abs(this.player.p.y - a.p.y) < 3) { this.player.damage(22 * (1 - pd / 8) * DIFF[G.diff].alienDmg, { from: a.p, who: def.who, melee: true }); this.player.vel.y = 4.5; this.player.onGround = false; }
+          if (this.companions) for (const c of this.companions.active()) if (c.p.distanceTo(a.p) < 5.5) c.damage(14, { from: a.p });
+          a.stun = 0.5; break;
+        }
+        if (a.leap) { this.move(a, a.vel.x, a.vel.z, dt); break; }
+        if (a.act === 'stab') {
+          a.actT -= dt; this.move(a, 0, 0, dt); a.yaw = dampAngle(a.yaw, face, 4, dt);
+          if (a.actT <= 0.18 && !a.hitDone) { a.hitDone = true; if (d < def.reach + 0.8 && Math.abs(tp.y - a.p.y) < 3.5) { hurt(def.dmg, def.who, { melee: true }); Audio.play('hitFlesh', { pos: tp }); if (isP) { this.player.vel.x += dx / d * 6; this.player.vel.z += dz / d * 6; } } else this.fx.dustBurst(a.p.clone().add(new THREE.Vector3(-Math.sin(a.yaw) * 4, 0, -Math.cos(a.yaw) * 4)), 2); }
+          if (a.actT <= 0) a.act = null;
+          break;
+        }
+        a.yaw = dampAngle(a.yaw, face, 3, dt);
+        if (d < def.reach && a.cd <= 0) { a.act = 'stab'; a.actT = 0.7; a.hitDone = false; a.cd = def.cd; Audio.play('alienVoice', { kind: 'colosso', pos: a.p, vol: 0.6 }); break; }
+        if (d > 9 && d < 26 && sees && a.cd <= 0 && !inCampT && this.rng.chance(0.015)) {
+          const dur = 1.15; const tx = tp.x - dx / d * 2.5, tz = tp.z - dz / d * 2.5; a.vel.x = (tx - a.p.x) / dur; a.vel.z = (tz - a.p.z) / dur;
+          a.leap = { t: 0, dur, y0: a.p.y, h: 6, land: true }; a.cd = 3; a.yaw = face; Audio.play('roar', { pos: a.p }); break;
+        }
+        if (inCampT) { this.move(a, 0, 0, dt); break; }
+        this.goTo(a, tp.x, tp.z, d > 10 ? def.run : def.walk, dt);
+        break;
+      }
+      case 'peconhento': {
+        if (a.act === 'bite') { a.actT -= dt; this.move(a, 0, 0, dt); a.yaw = dampAngle(a.yaw, face, 10, dt); if (a.actT <= 0) { a.act = null; if (d < def.reach + 0.6 && Math.abs(tp.y - a.p.y) < 2) { hurt(def.dmg, def.who, { melee: true, effect: { kind: 'poison', dur: 8, dps: 4 } }); Audio.play('hitFlesh', { pos: tp, vol: 0.6 }); } } break; }
+        if (a.act === 'gas') {
+          a.actT -= dt; this.move(a, 0, 0, dt); a.yaw = dampAngle(a.yaw, face, 6, dt);
+          if (a.actT <= 0.35 && !a.hitDone && this.combat) { a.hitDone = true; const k = Math.min(1, (d - 1) / Math.max(1, d)); const pos = new THREE.Vector3(a.p.x + dx * k * 0.85, a.p.y, a.p.z + dz * k * 0.85); this.combat.spawnAcid(pos, { dmg: 0, dps: 2, r: 3.4, life2: 6, gas: true, who: def.who, effect: { kind: 'poison', dur: 6, dps: 3 } }); Audio.play('spit', { pos: a.p }); }
+          if (a.actT <= 0) a.act = null; break;
+        }
+        if (d < def.reach && a.cd <= 0) { a.act = 'bite'; a.actT = 0.3; a.cd = def.cd; break; }
+        if (d > 3.5 && d < 10 && sees && a.cd <= 0 && this.rng.chance(0.03)) { a.act = 'gas'; a.actT = 0.9; a.hitDone = false; a.cd = 4.5; Audio.play('alienVoice', { kind: 'cuspidor', pos: a.p }); break; }
+        if (inCampT) { this.move(a, 0, 0, dt); a.yaw = dampAngle(a.yaw, face, 6, dt); break; }
+        this.goTo(a, tp.x, tp.z, d > 6 ? def.run : def.walk, dt); break;
+      }
+      case 'retalhador': {
+        if (a.leap) { this.move(a, a.vel.x, a.vel.z, dt); break; }
+        if (a.act === 'claws') {
+          a.actT += dt; this.move(a, dx / (d || 1) * (d > 1.5 ? 3 : 0), dz / (d || 1) * (d > 1.5 ? 3 : 0), dt); a.yaw = dampAngle(a.yaw, face, 12, dt);
+          for (const [k, tt] of [[0, 0.22], [1, 0.48], [2, 0.78]]) if (a.actT >= tt && !(a.hits & (1 << k))) { a.hits |= 1 << k; a.swipe = k; if (d < def.reach + 0.7 && Math.abs(tp.y - a.p.y) < 2) { hurt(def.dmg, def.who, { melee: true, effect: { kind: 'bleed', dur: 7, dps: 1.6 } }); Audio.play('hitFlesh', { pos: tp }); } else Audio.play('whoosh', { pos: a.p, vol: 0.5 }); }
+          if (a.actT > 1.0) { a.act = 'strafe'; a.actT = 1.2; a.side = this.rng.chance(0.5) ? 1 : -1; }
+          break;
+        }
+        if (a.act === 'strafe') { a.actT -= dt; const nx = dx / (d || 1), nz = dz / (d || 1); this.move(a, (-nz * a.side - nx * 0.6) * def.run * 0.7, (nx * a.side - nz * 0.6) * def.run * 0.7, dt); a.yaw = dampAngle(a.yaw, face, 8, dt); if (a.actT <= 0) a.act = null; break; }
+        if (d < def.reach + 0.3 && a.cd <= 0) { a.act = 'claws'; a.actT = 0; a.hits = 0; a.cd = def.cd; Audio.play('alienVoice', { kind: 'espectro', pos: a.p }); break; }
+        if (d > 4.5 && d < 12 && sees && a.cd <= 0 && this.rng.chance(0.05) && !inCampT) { const dur = 0.5; a.vel.x = (dx - dx / d * 1.6) / dur; a.vel.z = (dz - dz / d * 1.6) / dur; a.leap = { t: 0, dur, y0: a.p.y, h: 1.3 }; a.yaw = face; a.cd = 0.2; Audio.play('whoosh', { pos: a.p }); break; }
+        if (inCampT) { this.move(a, 0, 0, dt); break; }
+        this.goTo(a, tp.x, tp.z, def.run, dt); break;
+      }
+      case 'ferrao': {
+        const gy = this.groundY(a);
+        if (a.act === 'dive') {
+          a.actT -= dt; const ty = (tgt.p.y || 0) + 1.1; a.flyY = ty; const dy = ty - a.p.y; const L = Math.hypot(dx, dz, dy) || 1;
+          this.move(a, dx / d * 13, dz / d * 13, dt); a.yaw = dampAngle(a.yaw, face, 12, dt);
+          if (L < 1.5 || d < 1.2) { a.act = 'flee'; a.actT = 1.4; if (Math.abs(dy) < 1.6) { hurt(def.dmg, def.who, { melee: true, effect: { kind: 'poison', dur: 5, dps: 3 } }); Audio.play('hitFlesh', { pos: tp, vol: 0.6 }); } }
+          else if (a.actT <= 0) { a.act = 'flee'; a.actT = 1.0; }
+          break;
+        }
+        if (a.act === 'flee') { a.actT -= dt; a.flyY = gy + def.fly + 1.5; this.move(a, -dx / (d || 1) * 7, -dz / (d || 1) * 7, dt); if (a.actT <= 0) { a.act = null; a.flyY = null; } break; }
+        a.flyY = null;
+        const orbit = 7, ang = a.t * 0.9 + a.idx * 2.1; const ox = tp.x + Math.cos(ang) * orbit - a.p.x, oz = tp.z + Math.sin(ang) * orbit - a.p.z; const oL = Math.hypot(ox, oz) || 1;
+        this.move(a, ox / oL * Math.min(def.run, oL * 2), oz / oL * Math.min(def.run, oL * 2), dt); a.yaw = dampAngle(a.yaw, face, 6, dt);
+        if (sees && a.cd <= 0 && d < 16 && !inCampT) { a.act = 'dive'; a.actT = 1.6; a.cd = def.cd + this.rng.range(0, 1.5); Audio.play('alienVoice', { kind: 'rastejador', pos: a.p, vol: 0.5 }); }
+        break;
+      }
+      case 'incendiario': {
+        if (a.act === 'flame') {
+          a.actT -= dt; this.move(a, 0, 0, dt); a.yaw = dampAngle(a.yaw, face, 2.2, dt);
+          const from = a.B.muzzle.getWorldPosition(new THREE.Vector3()); const fx = -Math.sin(a.yaw), fz = -Math.cos(a.yaw);
+          for (let k = 0; k < 2; k++) { const sp = 11 + Math.random() * 4, j = 0.12; this.fx.add.spawn(from.x, from.y, from.z, (fx + (Math.random() - 0.5) * j * 2) * sp, (Math.random() - 0.3) * 1.5, (fz + (Math.random() - 0.5) * j * 2) * sp, 0.6, 0.18, 0.9, 1.3, 0.45 + Math.random() * 0.25, 0.08, 0.45, -2, 1.2); }
+          if (Math.random() < 0.2) this.fx.flash(from.x + fx * 3, from.y, from.z + fz * 3, 0xff7a20, 1.5, 9, 0.1);
+          a.tick = (a.tick || 0) - dt;
+          if (a.tick <= 0) { a.tick = 0.2; const cosA = (dx * fx + dz * fz) / (d || 1); if (d < def.range + 0.5 && cosA > 0.9 && this.world.col.segmentClear(from, { x: tp.x, y: (tp.y || 0) + 1, z: tp.z })) hurt(def.dmg, def.who, { effect: { kind: 'burn', dur: 4, dps: 5 } }); }
+          if (a.actT <= 0) { a.act = null; a.cd = def.cd + this.rng.range(0, 1); }
+          break;
+        }
+        a.yaw = dampAngle(a.yaw, face, 4, dt);
+        if (sees && d < def.range && a.cd <= 0) { a.act = 'flame'; a.actT = 2.2; Audio.play('alienVoice', { kind: 'colosso', pos: a.p, vol: 0.5 }); break; }
+        if (inCampT) { this.move(a, 0, 0, dt); break; }
+        if (d > def.prefer) this.goTo(a, tp.x, tp.z, d > 14 ? def.run : def.walk, dt); else this.move(a, 0, 0, dt);
+        break;
+      }
+      case 'criogenico': {
+        a.yaw = dampAngle(a.yaw, face, 6, dt);
+        if (a.act === 'nova') { a.actT -= dt; this.move(a, 0, 0, dt); if (a.actT <= 0) { a.act = null; this.fx.ring(a.p.clone().setY(a.p.y + 0.3), 4, 0x9fe8ff, 0.6); this.fx.emp?.(a.p.clone().setY(a.p.y + 1), 3); if (d < 4) hurt(12, def.who, { effect: { kind: 'frost', amt: 1.2, freeze: 1.8 } }); } break; }
+        if (d < def.reach && a.cd <= 0) { a.act = 'nova'; a.actT = 0.55; a.cd = 3.5; break; }
+        if (sees && d < def.range) {
+          let mx = 0, mz = 0; const nx = dx / d, nz = dz / d; const side = Math.sin(a.t * 0.5 + a.idx) > 0 ? 1 : -1;
+          if (d > def.prefer + 4) { mx += nx; mz += nz; } else if (d < def.prefer - 6) { mx -= nx; mz -= nz; } mx += -nz * side * 0.6; mz += nx * side * 0.6;
+          const L = Math.hypot(mx, mz) || 1; this.move(a, mx / L * def.walk, mz / L * def.walk, dt);
+          if (a.burst > 0) { a.burstT -= dt; if (a.burstT <= 0) { a.burst--; a.burstT = 0.22; this.shootIce(a, tgt); } }
+          else if (a.cd <= 0) { a.burst = 3; a.burstT = 0.4; a.cd = def.cd + this.rng.range(0, 1); }
+        } else this.goTo(a, tp.x, tp.z, def.run, dt);
+        break;
+      }
+      case 'estrangulador': {
+        if (a.act === 'squeeze') { this.move(a, 0, 0, dt); a.yaw = dampAngle(a.yaw, face, 8, dt); if (!this.player.fxs.grab || this.player.fxs.grab.src !== a) { a.act = null; a.cd = 5; } break; }
+        if (a.act === 'whip') {
+          a.actT -= dt; this.move(a, 0, 0, dt); a.yaw = dampAngle(a.yaw, face, 8, dt);
+          if (a.actT <= 0) {
+            a.act = null; const eye = { x: a.p.x, y: a.p.y + 1.3, z: a.p.z };
+            if (isP && d < def.reach + 0.5 && this.player.mode === 'walk' && !this.player.fxs.grab && !(this.player.roll && this.player.roll.t < 0.4) && this.world.col.segmentClear(eye, { x: tp.x, y: tp.y + 1, z: tp.z })) {
+              a.act = 'squeeze'; a.grabDmg = 0; const self = this;
+              this.player.fxs.grab = { src: a, x: () => a.p.x, z: () => a.p.z, hold: 1.7, pull: 6, dps: def.dmg * DIFF[G.diff].alienDmg, who: def.who, t: 0, max: 6, esc: 0, alive: () => a.alive && a.stun <= 0 && a.act === 'squeeze' };
+              Audio.play('hitFlesh', { pos: tp }); this.player.shake = 1;
+            } else a.cd = 2.5;
+          }
+          break;
+        }
+        a.yaw = dampAngle(a.yaw, face, 4, dt);
+        if (sees && d < def.reach && d > 2 && a.cd <= 0) { a.act = 'whip'; a.actT = 0.6; Audio.play('alienVoice', { kind: 'cuspidor', pos: a.p }); break; }
+        if (d < 2.4 && a.cd <= 0) { a.act = 'whip'; a.actT = 0.3; break; }
+        if (inCampT) { this.move(a, 0, 0, dt); break; }
+        this.goTo(a, tp.x, tp.z, d > 8 ? def.run : def.walk, dt); break;
+      }
+      case 'bombardeiro': {
+        if (a.act === 'fuse') { a.actT -= dt; this.move(a, dx / (d || 1) * 2, dz / (d || 1) * 2, dt); if (a.actT <= 0) { a.boom = true; a.hp = 0; this.kill(a, {}); } break; }
+        if (d < def.reach && isP) { a.act = 'fuse'; a.actT = 0.65; Audio.play('beep', { pos: a.p, vol: 1 }); Audio.play('alienVoice', { kind: 'rastejador', pos: a.p }); break; }
+        if (inCampT) { this.move(a, 0, 0, dt); break; }
+        this.goTo(a, tp.x, tp.z, def.run, dt); break;
+      }
+      case 'cuspidor': {
+        a.yaw = dampAngle(a.yaw, face, 5, dt);
+        if (a.act === 'swipe') { a.actT -= dt; this.move(a, 0, 0, dt); if (a.actT <= 0) { a.act = null; if (d < def.reach + 0.5) hurt(12, def.who, { melee: true }); } break; }
+        if (d < def.reach && a.cd <= 0) { a.act = 'swipe'; a.actT = 0.35; a.cd = 1.4; break; }
+        if (sees && d < def.range) {
+          let mx = 0, mz = 0; const nx = dx / d, nz = dz / d;
+          if (d < 8) { mx = -nx; mz = -nz; } else if (d > def.prefer + 6) { mx = nx; mz = nz; }
+          const L = Math.hypot(mx, mz); this.move(a, L ? mx / L * def.run : 0, L ? mz / L * def.run : 0, dt);
+          if (a.cd <= 0) { a.cd = def.cd + this.rng.range(0, 0.8); a.spitT = 0.35; }
+          if (a.spitT > 0) { a.spitT -= dt; if (a.spitT <= 0) this.shoot(a, tgt, 'acid'); }
+        } else this.goTo(a, tp.x, tp.z, def.run, dt);
+        break;
+      }
+    }
+  }
+  shootIce(a, tgt) {
+    if (!this.combat) return; const from = a.B.muzzle.getWorldPosition(new THREE.Vector3());
+    const to = new THREE.Vector3(tgt.p.x, (tgt.p.y || 0) + 1.2, tgt.p.z); const err = 0.6 + from.distanceTo(to) * 0.025 + (this.player.roll ? 1.4 : 0);
+    to.x += this.rng.range(-err, err); to.y += this.rng.range(-err * 0.4, err * 0.4); to.z += this.rng.range(-err, err);
+    const v = to.sub(from).normalize().multiplyScalar(36);
+    this.combat.spawnProjectile({ owner: 'alien', pos: from, vel: v, dmg: a.def.dmg * DIFF[G.diff].alienDmg, color: 0xaeeaff, size: 0.2, life: 2.5, who: a.def.who, effect: { kind: 'frost', amt: 0.38, freeze: 1.6 } });
+    Audio.play('alienPlasma', { pos: from });
+  }
+  shoot(a, tgt, kind) {
+    if (!this.combat) return;
+    const from = a.B.muzzle ? a.B.muzzle.getWorldPosition(new THREE.Vector3()) : a.p.clone().setY(a.p.y + a.def.height * 0.75);
+    const to = new THREE.Vector3(tgt.p.x, (tgt.p.y || 0) + (tgt.crouch ? 0.8 : 1.25), tgt.p.z);
+    if (this.player.mode === 'swim' && tgt === this.player) to.y = -1.4;
+    if (kind === 'plasma') {
+      const sp = 42; const t = from.distanceTo(to) / sp; to.addScaledVector(tgt.vel || new THREE.Vector3(), t * 0.5);
+      const err = 0.9 + from.distanceTo(to) * 0.03 + (this.player.roll ? 1.5 : 0);
+      to.x += this.rng.range(-err, err); to.y += this.rng.range(-err * 0.5, err * 0.5); to.z += this.rng.range(-err, err);
+      const v = to.sub(from).normalize().multiplyScalar(sp);
+      this.combat.spawnProjectile({ owner: 'alien', pos: from, vel: v, dmg: a.def.dmg * DIFF[G.diff].alienDmg, color: 0x66e8ff, size: 0.16, life: 3, who: a.def.who });
+      Audio.play('alienPlasma', { pos: from });
+    } else {
+      const g = 14; const dx = to.x - from.x, dz = to.z - from.z; const D = Math.hypot(dx, dz); const T = clamp(D / 16, 0.6, 2.2);
+      const vy = (to.y - from.y + 0.5 * g * T * T) / T;
+      this.combat.spawnProjectile({ owner: 'alien', pos: from, vel: new THREE.Vector3(dx / T + this.rng.range(-1, 1), vy, dz / T + this.rng.range(-1, 1)), grav: g, dmg: a.def.dmg * DIFF[G.diff].alienDmg, color: 0x9cff3a, size: 0.28, life: 5, acid: true, dps: 9, who: a.def.who });
+      Audio.play('spit', { pos: from });
+    }
+  }
+  // ---------- animação ----------
+  animate(a, dt) {
+    const B = a.B, def = a.def; const sp = a.speedNow || 0;
+    a.phase += dt * (1.5 + sp * (a.species === 'rastejador' ? 3.2 : a.species === 'colosso' ? 1.3 : a.species === 'ceifador' ? 0.9 : a.species === 'retalhador' ? 2.6 : a.species === 'bombardeiro' ? 3.2 : a.species === 'estrangulador' ? 1.4 : 2.0));
+    const ph = a.phase, sw = Math.sin(ph), mv = Math.min(1, sp / Math.max(1, def.walk));
+    B.root.position.copy(a.p); B.root.rotation.y = a.yaw + Math.PI;
+    const flash = a.hitT > 0 ? 3 : a.stun > 0 ? 1.6 + Math.sin(a.t * 20) * 0.6 : 0.8;
+    B.mat.emissiveIntensity = flash;
+    if (a.species === 'rastejador') {
+      for (let i = 0; i < 6; i++) { const L = B.legs[i]; const grpA = (i === 0 || i === 2 || i === 4) ? 0 : Math.PI; const s = Math.sin(ph + grpA); L.rotation.y = s * 0.45 * mv * L.userData.s; L.rotation.z = Math.max(0, Math.cos(ph + grpA)) * 0.35 * mv * L.userData.s; }
+      B.body.position.y = Math.abs(Math.sin(ph * 2)) * 0.03 * mv;
+      const bite = a.act === 'bite' ? 1 : 0; for (let k = 0; k < 2; k++) B.mand[k].rotation.y = (k ? 1 : -1) * (0.3 + bite * 0.5 + Math.sin(a.t * 12) * 0.05);
+      B.body.rotation.x = a.leap ? -0.4 : 0;
+    } else if (a.species === 'sentinela') {
+      B.hips.position.y = 1.15 - Math.abs(Math.cos(ph)) * 0.05 * mv;
+      for (const L of B.legs) { const s = L.s; L.th.rotation.x = Math.sin(ph) * 0.55 * mv * s; L.kn.rotation.x = Math.max(0, Math.cos(ph) * s) * 0.8 * mv; }
+      const aiming = a.state === 'alert';
+      for (const A of B.arms) { if (A.s < 0 && aiming) { A.sh.rotation.x = damp(A.sh.rotation.x, -1.5, 10, dt); A.el.rotation.x = damp(A.el.rotation.x, -0.1, 10, dt); } else { A.sh.rotation.x = Math.sin(ph) * 0.4 * mv * A.s; A.el.rotation.x = -0.3; } }
+      B.torso.rotation.y = Math.sin(ph) * 0.06 * mv; B.head.rotation.y = a.state === 'suspicious' ? Math.sin(a.t * 1.5) * 0.6 : 0;
+    } else if (a.species === 'colosso') {
+      B.body.position.y = -Math.abs(Math.cos(ph)) * 0.12 * mv;
+      for (const L of B.legs) { L.th.rotation.x = Math.sin(ph) * 0.4 * mv * L.s; L.kn.rotation.x = Math.max(0, Math.cos(ph) * L.s) * 0.5 * mv; }
+      const slam = a.act === 'slam' ? 1 - a.actT / 0.9 : 0;
+      for (const A of B.arms) {
+        if (slam > 0) { A.sh.rotation.x = slam < 0.75 ? -2.8 * (slam / 0.75) : -2.8 + (slam - 0.75) * 12; A.el.rotation.x = -0.4; }
+        else { A.sh.rotation.x = -Math.sin(ph) * 0.5 * mv * A.s - 0.2; A.el.rotation.x = -0.3 - Math.max(0, Math.sin(ph * A.s)) * 0.3; }
+      }
+      B.torso.rotation.x = 0.35 + (a.act === 'charge' ? 0.3 : 0); B.weak.scale.setScalar(1 + Math.sin(a.t * 4) * 0.08);
+    } else if (a.species === 'espectro') {
+      B.body.position.y = 0.3 + Math.sin(a.t * 2) * 0.12;
+      const slash = a.act === 'slash'; for (const A of B.arms) { A.sh.rotation.x = slash ? -1.8 + Math.sin(a.t * 18 + A.s) * 0.8 : -0.2 + Math.sin(a.t * 1.6 + A.s) * 0.15; A.sh.rotation.z = A.s * 0.25; A.el.rotation.x = slash ? -0.6 : -0.4; }
+      const reveal = a.reveal > 0 || a.act === 'slash' || a.stun > 0 || a.p.distanceTo(this.player.p) < 3.5;
+      a.cloak = damp(a.cloak, reveal ? 0 : 1, 4, dt); B.mat.opacity = lerp(0.92, 0.07, a.cloak); B.glowMat.opacity = lerp(1, 0.35, a.cloak);
+      B.mat.depthWrite = a.cloak < 0.3;
+    } else if (a.species === 'vigia') {
+      for (let i = 0; i < 3; i++) { B.tent[i].rotation.x = Math.sin(a.t * 2 + i * 2) * 0.3 - mv * 0.4; B.tent[i].rotation.z = Math.cos(a.t * 1.6 + i) * 0.25; }
+      const c = a.state === 'alert' ? [3, 0.3, 0.2] : a.state === 'suspicious' || a.state === 'search' ? [3, 2.4, 0.3] : [0.4, 3, 2.6];
+      B.eye.material.color.setRGB(c[0], c[1], c[2]); B.coneMat.color.setRGB(c[0] * 0.3, c[1] * 0.3, c[2] * 0.3); B.coneMat.opacity = a.stun > 0 ? 0 : 0.08;
+      B.torso.rotation.x = 0.35; // olha para baixo
+    } else if (a.species === 'ceifador') {
+      const air = !!a.leap; const stab = a.act === 'stab' ? 1 - a.actT / 0.7 : -1;
+      // pés plantados no chão (IK de 2 ossos) com passada em pares diagonais
+      const ry = a.yaw + Math.PI, cr = Math.cos(ry), sr = Math.sin(ry);
+      const toW = (lx, lz) => [a.p.x + lx * cr + lz * sr, a.p.z - lx * sr + lz * cr];
+      const spd = a.speedNow || 0;
+      const stepping = (pair) => B.legs.some((L) => L.step && ((L.i === 0 || L.i === 3) ? 0 : 1) === pair);
+      const L1 = 3.2, L2 = 5.6;
+      B.body.position.y = Math.sin(ph * 2) * 0.06 * mv - (stab > 0 && stab < 0.75 ? stab * 0.5 : 0) + (air ? 0 : 0);
+      for (const L of B.legs) {
+        if (air || a.stun > 0.6) { L.foot = null; L.step = null; L.th.rotation.z = damp(L.th.rotation.z, -1.3, 12, dt); L.kn.rotation.z = damp(L.kn.rotation.z, -1.6, 12, dt); L.hip.rotation.y = L.hip.userData.y0; continue; }
+        const R = 3.7; const [rx, rz] = toW(L.hx + L.ox * R, L.hz + L.oz * R);
+        const lk = spd > 0.01 ? Math.min(1.6, spd * 0.3) / spd : 0; const lvx = a.vel.x * lk, lvz = a.vel.z * lk; const tx = rx + lvx, tz = rz + lvz;
+        if (!L.foot) L.foot = new THREE.Vector3(tx, this.world.groundBase(tx, tz), tz);
+        const pair = (L.i === 0 || L.i === 3) ? 0 : 1;
+        if (!L.step && Math.hypot(L.foot.x - tx, L.foot.z - tz) > 1.3 + (spd < 0.3 ? -0.6 : 0) && !stepping(1 - pair)) {
+          L.step = { fx: L.foot.x, fz: L.foot.z, fy: L.foot.y, tx: tx + lvx * 0.5, tz: tz + lvz * 0.5, t: 0, dur: clamp(0.5 - spd * 0.04, 0.24, 0.5) };
+          L.step.ty = this.world.groundBase(L.step.tx, L.step.tz);
+        }
+        if (L.step) {
+          const S = L.step; S.t += dt / S.dur; const k = Math.min(1, S.t); const e = k * k * (3 - 2 * k);
+          L.foot.set(lerp(S.fx, S.tx, e), lerp(S.fy, S.ty, e) + Math.sin(k * Math.PI) * 0.9, lerp(S.fz, S.tz, e));
+          if (k >= 1) { L.step = null; if (spd > 2.5 && a.p.distanceTo(this.player.p) < 40) this.fx.dustBurst(L.foot, 0.5); }
+        }
+        // alvo do pé no espaço local da raiz
+        const wx = L.foot.x - a.p.x, wz = L.foot.z - a.p.z; const lx = wx * cr - wz * sr, lz = wx * sr + wz * cr;
+        const vxl = lx - L.hx, vzl = lz - L.hz; const vy = (L.foot.y - a.p.y) - (B.body.position.y + 3.4);
+        const h = Math.hypot(vxl, vzl); L.hip.rotation.y = Math.atan2(-vzl, vxl);
+        const D = clamp(Math.hypot(h, vy), Math.abs(L1 - L2) + 0.05, L1 + L2 - 0.05);
+        const phi = Math.atan2(vy, h); const al = Math.acos(clamp((L1 * L1 + D * D - L2 * L2) / (2 * L1 * D), -1, 1));
+        const t1 = phi + al; const kx = L1 * Math.cos(t1), ky = L1 * Math.sin(t1);
+        const t2 = Math.atan2(vy - ky, h - kx);
+        L.th.rotation.z = t1 - Math.PI / 2; L.kn.rotation.z = t2 - t1;
+      }
+      B.torso.rotation.z = Math.sin(ph) * 0.05 * mv;
+      B.torso.rotation.x = stab > 0 ? (stab < 0.75 ? -0.15 * stab : 0.25) : air ? -0.25 : Math.sin(a.t * 0.9) * 0.03;
+      for (const A of B.arms) {
+        let sx = 0.6 + Math.sin(a.t * 1.3 + A.s) * 0.08 + Math.sin(ph) * 0.12 * mv * A.s, ex = 2.2;
+        if (stab >= 0) { if (stab < 0.7) { const k = stab / 0.7; sx = 0.6 - k * 0.5; ex = 2.2 + k * 0.6; } else { const k = Math.min(1, (stab - 0.7) / 0.15); sx = 0.1 + k * 1.5; ex = 2.8 - k * 2.3; } }
+        if (air) { sx = -0.2; ex = 2.6; }
+        A.sh.rotation.x = damp(A.sh.rotation.x, sx, stab >= 0.7 ? 30 : 10, dt); A.el.rotation.x = damp(A.el.rotation.x, ex, stab >= 0.7 ? 30 : 10, dt); A.sh.rotation.z = -A.s * 0.2;
+      }
+      for (let k = 0; k < 2; k++) B.mand[k].rotation.z = (k ? 1 : -1) * (0.15 + Math.max(0, Math.sin(a.t * 9)) * (a.state === 'alert' ? 0.35 : 0.08));
+      B.weak.scale.setScalar(1 + Math.sin(a.t * 2.5) * 0.06); B.sacMat.emissiveIntensity = a.hitT > 0 ? 2.2 : 0.42 + Math.sin(a.t * 2.5) * 0.15;
+      B.head.rotation.y = a.state === 'suspicious' ? Math.sin(a.t * 1.2) * 0.5 : 0;
+    } else if (a.species === 'peconhento') {
+      for (const L of B.legs) { const off = (L.userData.i === 0 || L.userData.i === 3) ? 0 : Math.PI; const s = Math.sin(ph + off); L.rotation.y = s * 0.5 * mv * L.userData.s; L.rotation.z = Math.max(0, Math.cos(ph + off)) * 0.35 * mv * L.userData.s; }
+      B.body.rotation.y = Math.sin(ph) * 0.12 * mv; B.body.position.y = Math.abs(Math.sin(ph)) * 0.03 * mv;
+      B.tail.forEach((t, i) => { t.rotation.y = Math.sin(ph - i * 0.7 + a.t * (mv < 0.1 ? 1.5 : 0)) * (0.25 + 0.1 * i) * Math.max(0.3, mv); t.rotation.x = i === 0 ? 0.1 : -0.05; });
+      const open = a.act === 'gas' ? 1 : a.state === 'alert' ? 0.55 : 0.1; B.frillOpen = damp(B.frillOpen || 0, open, 8, dt); for (const f of B.frill) f.scale.set(1, 0.3 + B.frillOpen * 0.9, 1);
+      B.head.rotation.x = a.act === 'bite' ? -0.4 : a.act === 'gas' ? -0.25 : 0; B.sac.scale.setScalar(1 + Math.sin(a.t * 3) * 0.06 + (a.act === 'gas' ? 0.35 : 0));
+    } else if (a.species === 'retalhador') {
+      const air = !!a.leap; B.hips.position.y = 1.05 - Math.abs(Math.cos(ph)) * 0.06 * mv - (a.act === 'claws' ? 0.12 : 0);
+      for (const L of B.legs) { const s = L.s; const k = air ? 1 : 0; L.th.rotation.x = air ? -0.9 : Math.sin(ph) * 0.7 * mv * s - 0.35; L.kn.rotation.x = air ? 1.6 : 0.9 + Math.max(0, Math.cos(ph) * s) * 0.6 * mv; L.an.rotation.x = -0.6 - k * 0.3; }
+      for (const A of B.arms) {
+        let sx = -0.3 + Math.sin(ph) * 0.4 * mv * A.s, ex = -0.6, sz = A.s * 0.25;
+        if (a.act === 'claws') { const mine = (a.swipe ?? 0) % 2 === (A.s > 0 ? 0 : 1); const t = a.actT; sx = mine ? -2.4 + Math.min(1, (t % 0.3) / 0.15) * 2.6 : -0.8; ex = mine ? -0.2 : -1.0; sz = A.s * (mine ? 0.7 : 0.3); }
+        if (air) { sx = -2.2; ex = -0.3; sz = A.s * 0.6; }
+        A.sh.rotation.x = damp(A.sh.rotation.x, sx, 22, dt); A.el.rotation.x = damp(A.el.rotation.x, ex, 22, dt); A.sh.rotation.z = sz;
+      }
+      B.torso.rotation.x = 0.55 + (a.act === 'claws' ? 0.25 : 0) + (air ? 0.3 : 0); B.head.rotation.x = -0.5;
+    } else if (a.species === 'ferrao') {
+      for (const W of B.wings) { const f = Math.sin(a.t * 60 + W.k * 1.2) * 0.6; W.w.rotation.z = W.s * f; W.w.rotation.y = -W.s * 0.3; }
+      B.torso.rotation.x = a.act === 'dive' ? 0.5 : 0.15 + Math.sin(a.t * 2) * 0.05; B.abd.rotation.x = a.act === 'dive' ? -0.9 : -0.2 + Math.sin(a.t * 3) * 0.1;
+      B.body.position.y = Math.sin(a.t * 9) * 0.04;
+    } else if (a.species === 'incendiario') {
+      B.hips.position.y = 1.0 - Math.abs(Math.cos(ph)) * 0.08 * mv;
+      for (const L of B.legs) { L.th.rotation.x = Math.sin(ph) * 0.5 * mv * L.s; L.kn.rotation.x = Math.max(0, Math.cos(ph) * L.s) * 0.7 * mv; }
+      const fl = a.act === 'flame';
+      for (const A of B.arms) { if (A.s > 0) { A.sh.rotation.x = damp(A.sh.rotation.x, fl || a.state === 'alert' ? -1.35 : -0.2 + Math.sin(ph) * 0.3 * mv, 8, dt); A.el.rotation.x = damp(A.el.rotation.x, fl ? -0.25 : -0.4, 8, dt); } else { A.sh.rotation.x = -Math.sin(ph) * 0.4 * mv - 0.2; A.el.rotation.x = -0.5; } }
+      B.tankMat.emissiveIntensity = (fl ? 2.2 : 0.5) + Math.sin(a.t * 6) * 0.2 + (a.hitT > 0 ? 2 : 0);
+    } else if (a.species === 'criogenico') {
+      B.hips.position.y = 1.15 - Math.abs(Math.cos(ph)) * 0.05 * mv;
+      for (const L of B.legs) { L.th.rotation.x = Math.sin(ph) * 0.55 * mv * L.s; L.kn.rotation.x = Math.max(0, Math.cos(ph) * L.s) * 0.8 * mv; }
+      const throwing = a.burst > 0; const nova = a.act === 'nova';
+      for (const A of B.arms) { if (nova) { A.sh.rotation.x = damp(A.sh.rotation.x, -2.6, 12, dt); A.sh.rotation.z = A.s * 0.6; } else if (A.s > 0 && throwing) { A.sh.rotation.x = damp(A.sh.rotation.x, -1.6 + Math.sin(a.t * 14) * 0.5, 14, dt); A.sh.rotation.z = 0.1; } else { A.sh.rotation.x = damp(A.sh.rotation.x, Math.sin(ph) * 0.4 * mv * A.s - 0.1, 8, dt); A.sh.rotation.z = A.s * 0.15; } A.el.rotation.x = -0.4; }
+      B.iceMat.emissiveIntensity = 0.5 + Math.sin(a.t * 2.4) * 0.15 + (nova ? 1.5 : 0);
+    } else if (a.species === 'estrangulador') {
+      B.body.position.y = Math.sin(a.t * 1.6) * 0.06; B.torso.scale.set(1 + Math.sin(a.t * 1.6) * 0.03, 1 - Math.sin(a.t * 1.6) * 0.03, 1);
+      for (const L of B.legs) { const i = L.userData.i; L.rotation.z = Math.sin(ph + i * 0.8) * 0.25 * Math.max(0.2, mv); }
+      const P = this.player; const grabbing = a.act === 'squeeze' || a.act === 'whip';
+      for (const T of B.tent) {
+        if (grabbing && P) { const tgt = this.tmpV.set(P.p.x + T.userData.s * 0.15, P.p.y + 1.0, P.p.z); const wp = T.getWorldPosition(new THREE.Vector3()); const dd = wp.distanceTo(tgt); T.lookAt(tgt); T.scale.set(1, 1, damp(T.scale.z, (a.act === 'whip' ? dd * (1 - a.actT / 0.6) : dd) / (a.def.scale || 1), 18, dt)); }
+        else { T.rotation.set(0.6 + Math.sin(a.t * 2 + T.userData.s) * 0.4, T.userData.s * 0.5 + Math.sin(a.t * 1.3) * 0.3, 0); T.scale.set(1, 1, damp(T.scale.z, 1.4, 6, dt)); }
+      }
+      B.maw.scale.setScalar(1 + (a.act === 'squeeze' ? 0.25 + Math.sin(a.t * 10) * 0.08 : 0));
+    } else if (a.species === 'bombardeiro') {
+      for (const L of B.legs) { const off = (L.userData.i === 0 || L.userData.i === 3) ? 0 : Math.PI; const s = Math.sin(ph + off); L.rotation.y = s * 0.5 * mv * L.userData.s; L.rotation.z = Math.max(0, Math.cos(ph + off)) * 0.4 * mv * L.userData.s; }
+      const fuse = a.act === 'fuse'; const k = 1 + Math.sin(a.t * (fuse ? 30 : 4)) * (fuse ? 0.12 : 0.05) + (fuse ? 0.25 * (1 - a.actT / 0.65) : 0);
+      B.weak.scale.set(k, k, k); B.sacMat.emissiveIntensity = fuse ? (Math.sin(a.t * 30) > 0 ? 3 : 0.8) : 0.7 + (a.hitT > 0 ? 2 : 0);
+      B.body.position.y = Math.abs(Math.sin(ph * 2)) * 0.05 * mv;
+    } else if (a.species === 'cuspidor') {
+      for (const L of B.legs) { const off = (L.userData.i === 0 || L.userData.i === 3) ? 0 : Math.PI; const s = Math.sin(ph + off); L.rotation.y = s * 0.4 * mv * L.userData.s; L.rotation.z = Math.max(0, Math.cos(ph + off)) * 0.3 * mv * L.userData.s; }
+      const k = 1 + Math.sin(a.t * 3) * 0.06 + (a.spitT > 0 ? 0.25 : 0); B.sac.scale.setScalar(k);
+      B.head.rotation.x = a.spitT > 0 ? -0.5 : 0;
+    }
+    if (B.shield) B.shield.visible = B.shieldMat.opacity > 0.01;
+  }
+  animDeath(a, dt) {
+    const B = a.B; const t = Math.min(1, a.deadT * 2.2);
+    if (a.def.fly) { a.p.y = Math.max(this.groundY(a) + 0.4, a.p.y - dt * 9); B.root.position.copy(a.p); B.root.rotation.z = t * 1.2; }
+    else if (a.species === 'ceifador') { B.body.position.y = -t * 2.6; for (const L of B.legs) { L.th.rotation.z = lerp(-0.8, -1.45, t); L.kn.rotation.z = lerp(-2.13, -1.3, t); } B.torso.rotation.z = t * 0.25; for (const A of B.arms) A.sh.rotation.x = lerp(0.6, 1.4, t); }
+    else { B.body.rotation.z = t * (a.idx % 2 ? 1.4 : -1.4) * (a.species === 'colosso' ? 0.8 : 1); B.body.position.y = -t * (a.species === 'rastejador' ? 0.2 : 0.4); }
+    B.mat.emissiveIntensity = Math.max(0, 0.8 - a.deadT * 0.3);
+    if (a.deadT > 9) B.root.position.y = a.p.y - (a.deadT - 9) * 0.6;
+  }
+  save() { return [...this.dead]; }
+  load(ids) { this.dead = new Set(ids || []); this.markDead(this.dead); }
+}

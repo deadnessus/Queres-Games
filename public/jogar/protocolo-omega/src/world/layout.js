@@ -1,0 +1,587 @@
+// Planta da cidade destruída de Porto Aurora: distritos, pontos de interesse e distribuição de tudo.
+import { RNG, clamp } from '../core/utils.js';
+
+export const MAP = { N: 14, B: 80, ROAD: 14, HALF: 560, SW: 3, COAST: 500 };
+export const roadX = (k) => -MAP.HALF + k * MAP.B;
+export const blockCenter = (i, j) => ({ x: -MAP.HALF + MAP.B * i + MAP.B / 2, z: -MAP.HALF + MAP.B * j + MAP.B / 2 });
+export const blockOf = (x, z) => ({ i: Math.floor((x + MAP.HALF) / MAP.B), j: Math.floor((z + MAP.HALF) / MAP.B) });
+
+const DMAP = [
+  'TTRRRPPPPRIIII',
+  'TTRRRPPPPRIIII',
+  'RRRRCCCCCCIIII',
+  'RRRCCCCCCCIIII',
+  'RRCCCCCCCCCIII',
+  'RRCCCXXXXCCIII',
+  'RRCCCXXXXCCIII',
+  'MMMCCXXXXCCCII',
+  'MMMCCXXXXCCCDD',
+  'MMMCCCCCCCCDDD',
+  'MMMARCCCCCDDDD',
+  'MMMRRRCCCDDDDD',
+  'MMMRRRRCDDDDDD',
+  'WWWWWWWWWWWWWW',
+];
+export const DISTRICTS = {
+  R: { name: 'Vila Esperança', danger: 1, ground: 'grass' },
+  C: { name: 'Centro', danger: 2, ground: 'plaza' },
+  I: { name: 'Distrito Industrial', danger: 3, ground: 'concrete' },
+  M: { name: 'Base Militar Delta', danger: 1, ground: 'asphalt' },
+  P: { name: 'Parque da Cidade', danger: 2, ground: 'grass' },
+  D: { name: 'Porto', danger: 2, ground: 'concrete' },
+  X: { name: 'Zona de Impacto', danger: 3, ground: 'scorched' },
+  W: { name: 'Orla', danger: 1, ground: 'plaza' },
+  A: { name: 'Estação Aurora — Acampamento', danger: 0, ground: 'dirt' },
+  T: { name: 'Serra do Vigia', danger: 1, ground: 'grass' },
+};
+// Montanha (Serra do Vigia) no canto noroeste, com uma ravina que leva até a boca da caverna
+export const MOUNT = { x: -480, z: -480, cave: { x: -480, z: -451.5 } };
+export const inMount = (x, z) => x < -405 && z < -405;
+const _ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+const _n = (x, z) => Math.sin(x * 0.11 + Math.sin(z * 0.07) * 2) * Math.cos(z * 0.09 - Math.sin(x * 0.05) * 1.5) + 0.5 * Math.sin(x * 0.23 + z * 0.19) * Math.cos(z * 0.21 - x * 0.13);
+export function terrainH(x, z) {
+  if (x > -395 || z > -395) return 0;
+  const dx = x - MOUNT.x, dz = z - MOUNT.z, r = Math.hypot(dx, dz);
+  if (r > 86) return 0;
+  const f = Math.exp(-(r / 40) * (r / 40)) * (1 - _ss(68, 86, r));
+  let h = 46 * f + 5.5 * _n(x, z) * Math.min(1, f * 3) + 3 * Math.exp(-(((r - 52) / 9) ** 2)) * (0.6 + 0.4 * _n(x * 1.7, z * 1.7));
+  const ax = Math.max(0, Math.abs(x - MOUNT.cave.x) - 4); // fundo plano de 8 m
+  const rv = Math.exp(-((ax / 6) ** 2)) * _ss(-452.6, -452.0, z); // ravina até a caverna (termina num paredão)
+  h *= 1 - rv;
+  return Math.max(0, h);
+}
+// chão para colisão: igual ao relevo, mas com o túnel da entrada da caverna aberto
+export function terrainG(x, z) {
+  if (Math.abs(x - MOUNT.cave.x) < 3.1 && z < MOUNT.cave.z + 8 && z > MOUNT.cave.z - 1) return 0;
+  return terrainH(x, z);
+}
+export function districtKey(i, j) {
+  if (i < 0 || j < 0 || i >= MAP.N || j >= MAP.N) return 'R';
+  return DMAP[j][i];
+}
+export function districtAt(x, z) { const b = blockOf(x, z); return districtKey(b.i, b.j); }
+
+// Pontos de interesse
+export const POI = {
+  start: { x: -440, z: 285, name: 'QG da Base Delta' },
+  camp: { x: -280, z: 280, r: 34, name: 'Acampamento (Estação Aurora)' },
+  baseExit: { x: -322, z: 280, r: 10 },
+  radio: { x: -440, z: -360, name: 'Torre de Rádio' },
+  school: { x: -360, z: -520, name: 'Escola Municipal' },
+  police: { x: -280, z: -200, name: 'Delegacia' },
+  electronics: { x: 200, z: -280, name: 'Loja de Eletrônicos' },
+  hospital: { x: 280, z: 40, name: 'Hospital Santa Luz' },
+  pharmacy: { x: 40, z: 360, name: 'Farmácia Popular' },
+  bunker: { x: 440, z: -360, name: 'Bunker 7' },
+  park: { x: 0, z: -480, name: 'Ninho no Parque' },
+  heli: { x: -200, z: 40, name: 'Helicóptero caído' },
+  beam: { x: 0, z: 0, name: 'Pilar Gravitacional' },
+  gens: [{ x: 0, z: -96 }, { x: -83, z: 48 }, { x: 83, z: 48 }],
+  cargo: [{ x: 360, z: 285 }, { x: 520, z: 200 }, { x: 440, z: 440 }],
+  survivors: [{ x: -520, z: -120 }, { x: 360, z: -120 }, { x: 440, z: 280 }, { x: 200, z: 200 }],
+};
+export const CRATER_R = 158;
+
+const STYLE = { house: [1, 3, 2], apartment: [1, 2, 3], tower: [0, 0, 1, 3], shop: [3, 1, 2], warehouse: [4], military: [1], hospital: [1], school: [2] };
+const TINTS = {
+  plaster: [[0.93, 0.9, 0.82], [0.88, 0.86, 0.8], [0.95, 0.88, 0.72], [0.8, 0.86, 0.88], [0.92, 0.8, 0.74], [0.86, 0.9, 0.8], [0.75, 0.74, 0.72]],
+  glass: [[0.85, 0.9, 1.0], [0.8, 0.85, 0.9], [0.95, 0.95, 0.95]],
+  brick: [[1, 1, 1], [0.92, 0.88, 0.86], [1.0, 0.92, 0.85]],
+  metal: [[0.85, 0.85, 0.85], [0.7, 0.78, 0.86], [0.85, 0.75, 0.65], [0.72, 0.8, 0.72]],
+  military: [[0.72, 0.74, 0.62], [0.8, 0.8, 0.72]],
+};
+function tintFor(style, rng) {
+  if (style === 0) return rng.pick(TINTS.glass);
+  if (style === 2) return rng.pick(TINTS.brick);
+  if (style === 4) return rng.pick(TINTS.metal);
+  return rng.pick(TINTS.plaster);
+}
+
+export function generatePlan(seed = 1337) {
+  const rng = new RNG(seed);
+  const P = { buildings: [], props: [], containers: [], ground: [], npcs: [], spawns: [], fires: [], columns: [], decals: [], special: {}, blocks: [] };
+  let cid = 0, sid = 0, bid = 0;
+  const C = (type, x, z, rot = 0, extra = {}) => { const c = { id: 'c' + (cid++), type, x, y: extra.y || 0, z, rot, tier: extra.tier || 1, ...extra }; P.containers.push(c); return c; };
+  const prop = (type, x, z, rot = 0, extra = {}) => { const p = { type, x, z, rot, ...extra }; P.props.push(p); return p; };
+  const spawn = (species, x, z, r = 14, extra = {}) => { P.spawns.push({ id: 's' + (sid++), species, x, z, r, ...extra }); };
+  const B = (x, z, w, d, floors, opts = {}) => {
+    const style = opts.style ?? rng.pick(STYLE[opts.kind || 'house'] || [1]);
+    const damage = opts.damage ?? rng.weighted([[0, 16], [1, 36], [2, 36], [3, 12]]);
+    const b = {
+      id: 'b' + (bid++), x, z, w, d, floors, h: 4 + (floors - 1) * 3.2, style, tint: opts.tint || tintFor(style, rng), damage,
+      enterable: damage < 3 && opts.enterable !== 'never', _er: opts.enterable ?? rng.chance(0.4), door: opts.door ?? 0, kind: opts.kind || 'house', district: opts.district || 'R',
+      breach: opts.breach ?? rng.chance(0.5), seed: rng.int(0, 1e6), ...opts.extra,
+    };
+    if (b.damage === 3) b.enterable = false;
+    P.buildings.push(b);
+    return b;
+  };
+  // Contêineres dentro de prédios são posicionados no builder (precisam da geometria interna).
+  const lotOf = (i, j) => { const c = blockCenter(i, j); const h = MAP.B / 2 - 7 - MAP.SW; return { x0: c.x - h, x1: c.x + h, z0: c.z - h, z1: c.z + h, cx: c.x, cz: c.z, s: h * 2 }; };
+  const doorToward = (x, z, lot) => { // lado do lote mais próximo
+    const dN = z - lot.z0, dS = lot.z1 - z, dW = x - lot.x0, dE = lot.x1 - x;
+    const m = Math.min(dN, dS, dW, dE);
+    return m === dN ? 0 : m === dE ? 1 : m === dS ? 2 : 3;
+  };
+  const inCrater = (x, z) => Math.hypot(x, z) < CRATER_R;
+  const groundLoot = (x, z, tier = 1) => P.ground.push({ id: 'g' + P.ground.length, x, z, tier });
+
+  // ---------- Geradores por distrito ----------
+  function residential(i, j, lot, dk) {
+    const sub = rng.chance(0.5) ? 2 : 3;
+    const ps = lot.s / sub;
+    for (let a = 0; a < sub; a++) for (let b = 0; b < sub; b++) {
+      if (sub === 3 && a === 1 && b === 1) { // pátio central
+        if (rng.chance(0.6)) prop('tree', lot.x0 + ps * 1.5, lot.z0 + ps * 1.5, 0, { dead: rng.chance(0.6), s: rng.range(0.9, 1.3) });
+        continue;
+      }
+      const cx = lot.x0 + ps * (a + 0.5), cz = lot.z0 + ps * (b + 0.5);
+      if (rng.chance(0.12)) { // terreno vazio
+        prop('rubble', cx, cz, rng.range(0, 6), { s: rng.range(0.8, 1.4) });
+        if (rng.chance(0.4)) C('entulho', cx + rng.range(-3, 3), cz + rng.range(-3, 3));
+        continue;
+      }
+      const apt = sub === 2 && rng.chance(0.4);
+      const w = apt ? rng.range(16, 20) : rng.range(9, Math.min(15, ps - 5)), d = apt ? rng.range(16, 20) : rng.range(9, Math.min(15, ps - 5));
+      const x = cx + rng.range(-1, 1) * (ps - w - 4) * 0.4, z = cz + rng.range(-1, 1) * (ps - d - 4) * 0.4;
+      B(x, z, w, d, apt ? rng.int(4, 7) : rng.int(1, 3), { kind: apt ? 'apartment' : 'house', door: doorToward(x, z, lot), district: dk, enterable: rng.chance(apt ? 0.6 : 0.75) });
+      if (rng.chance(0.35)) prop('tree', x + (w / 2 + 2.5) * rng.sign(), z + rng.range(-d / 2, d / 2), 0, { dead: rng.chance(0.7), s: rng.range(0.7, 1.2) });
+      if (rng.chance(0.25)) prop('car', x + (w / 2 + 3.5) * rng.sign(), z + rng.range(-3, 3), rng.range(-0.4, 0.4) + Math.PI / 2, { burned: rng.chance(0.6), trunk: rng.chance(0.4) ? C('porta_malas', 0, 0) : null });
+      if (rng.chance(0.2)) prop('fence', x, z + (d / 2 + 3) * rng.sign(), 0, { len: w + 4 });
+    }
+    if (rng.chance(0.4)) prop('pole', lot.x0 - 1.2, lot.z0 + rng.range(5, lot.s - 5), 0, { lean: rng.range(-0.3, 0.3) });
+  }
+  function centro(i, j, lot, dk) {
+    const r = rng.next();
+    if (r < 0.32) { // torre única
+      const w = rng.range(30, 44), d = rng.range(30, 44);
+      const b = B(lot.cx + rng.range(-3, 3), lot.cz + rng.range(-3, 3), w, d, rng.int(9, 26), { kind: 'tower', door: rng.int(0, 3), district: dk, damage: rng.weighted([[0, 15], [1, 35], [2, 38], [3, 12]]), enterable: rng.chance(0.5) });
+      if (b.damage >= 1 && rng.chance(0.5)) P.columns.push({ x: b.x, y: b.h * 0.8, z: b.z, s: rng.range(0.8, 1.4) });
+    } else if (r < 0.62) { // dois prédios médios
+      const vert = rng.chance(0.5);
+      for (const k of [-1, 1]) {
+        const w = vert ? rng.range(22, 26) : rng.range(44, 54), d = vert ? rng.range(44, 54) : rng.range(22, 26);
+        const x = lot.cx + (vert ? k * 15 : rng.range(-2, 2)), z = lot.cz + (vert ? rng.range(-2, 2) : k * 15);
+        const b = B(x, z, w, d, rng.int(4, 12), { kind: rng.chance(0.5) ? 'shop' : 'tower', door: doorToward(x, z, lot), district: dk, enterable: rng.chance(0.7) });
+        if (b.damage === 2 && rng.chance(0.25)) P.columns.push({ x: b.x, y: b.h * 0.7, z: b.z, s: 0.9 });
+      }
+    } else if (r < 0.8) { // quatro lojas
+      for (const a of [-1, 1]) for (const c of [-1, 1]) {
+        if (rng.chance(0.15)) { prop('rubble', lot.cx + a * 15, lot.cz + c * 15, rng.range(0, 6), { s: 1.3 }); continue; }
+        const w = rng.range(20, 26), d = rng.range(20, 26);
+        const x = lot.cx + a * 15, z = lot.cz + c * 15;
+        B(x, z, w, d, rng.int(2, 6), { kind: 'shop', door: doorToward(x, z, lot), district: dk, enterable: rng.chance(0.75) });
+      }
+    } else { // praça destruída
+      prop('plaza', lot.cx, lot.cz, 0, { s: lot.s });
+      prop('statue', lot.cx, lot.cz, rng.range(0, 6));
+      for (let k = 0; k < 4; k++) prop('tree', lot.cx + rng.range(-24, 24), lot.cz + rng.range(-24, 24), 0, { dead: true, s: rng.range(0.9, 1.3) });
+      for (let k = 0; k < 3; k++) prop('bench', lot.cx + rng.range(-20, 20), lot.cz + rng.range(-20, 20), rng.range(0, 6));
+      if (rng.chance(0.5)) { prop('crater', lot.cx + rng.range(-15, 15), lot.cz + rng.range(-15, 15), 0, { s: rng.range(8, 14) }); }
+      if (rng.chance(0.6)) C(rng.chance(0.3) ? 'corpo' : 'mochila', lot.cx + rng.range(-20, 20), lot.cz + rng.range(-20, 20), rng.range(0, 6));
+      if (rng.chance(0.3)) C('suprimento', lot.cx + rng.range(-18, 18), lot.cz + rng.range(-18, 18), rng.range(0, 6), { tier: 2 });
+    }
+  }
+  function industrial(i, j, lot, dk) {
+    const r = rng.next();
+    if (r < 0.55) { // galpão grande
+      const w = rng.range(42, 54), d = rng.range(26, 34);
+      const rot = rng.chance(0.5);
+      const x = lot.cx + rng.range(-3, 3), z = lot.cz + (rot ? 0 : rng.range(-8, 8));
+      B(x, z, rot ? d : w, rot ? w : d, rng.int(3, 4), { kind: 'warehouse', style: 4, door: rng.int(0, 3), district: dk, enterable: rng.chance(0.75), damage: rng.weighted([[0, 30], [1, 40], [2, 25], [3, 5]]) });
+      for (let k = 0; k < rng.int(1, 3); k++) prop('barrels', lot.cx + rng.range(-26, 26), lot.z1 - rng.range(2, 6), 0);
+    } else if (r < 0.8) { // fábrica com chaminé e tanques
+      const x = lot.cx - 10, z = lot.cz;
+      B(x, z, 30, 40, rng.int(3, 5), { kind: 'warehouse', style: rng.pick([4, 1]), door: 3, district: dk, enterable: rng.chance(0.6) });
+      prop('chimney', lot.cx + 14, lot.cz - 18, 0, { h: rng.range(26, 40), broken: rng.chance(0.4) });
+      prop('tank', lot.cx + 18, lot.cz + 4, 0, { r: rng.range(5, 7), h: rng.range(8, 12) });
+      if (rng.chance(0.6)) prop('tank', lot.cx + 18, lot.cz + 20, 0, { r: rng.range(4, 6), h: rng.range(6, 10) });
+      if (rng.chance(0.3)) P.columns.push({ x: lot.cx + 14, y: 30, z: lot.cz - 18, s: 1.2 });
+    } else { // pátio de contêineres/caminhões
+      for (let k = 0; k < rng.int(4, 8); k++) prop('container', lot.cx + rng.range(-24, 24), lot.cz + rng.range(-24, 24), rng.chance(0.5) ? 0 : Math.PI / 2, { stack: rng.int(1, 2), color: rng.int(0, 5) });
+      prop('truck', lot.cx + rng.range(-15, 15), lot.cz + rng.range(-15, 15), rng.range(0, 6), { burned: rng.chance(0.5) });
+      C('ferramentas', lot.cx + rng.range(-20, 20), lot.cz + rng.range(-20, 20), rng.range(0, 6), { tier: 2 });
+    }
+    prop('fenceRing', lot.cx, lot.cz, 0, { s: lot.s + 2, gaps: rng.int(1, 3) });
+  }
+  function porto(i, j, lot, dk) {
+    if (rng.chance(0.55)) {
+      const vert = rng.chance(0.5);
+      for (let a = -2; a <= 2; a++) for (let b = -1; b <= 1; b++) {
+        if (rng.chance(0.3)) continue;
+        const x = lot.cx + (vert ? b * 9 : a * 12.5), z = lot.cz + (vert ? a * 12.5 : b * 9);
+        prop('container', x, z, vert ? Math.PI / 2 : 0, { stack: rng.int(1, 3), color: rng.int(0, 5), long: true });
+      }
+      if (rng.chance(0.5)) C('caixa', lot.cx + rng.range(-25, 25), lot.cz + rng.range(-25, 25), 0, { tier: 2 });
+    } else {
+      const x = lot.cx, z = lot.cz;
+      B(x, z, rng.range(40, 50), rng.range(24, 30), 3, { kind: 'warehouse', style: 4, door: doorToward(x, z + 20, lot), district: dk, enterable: rng.chance(0.7) });
+    }
+    if (rng.chance(0.4)) prop('forklift', lot.cx + rng.range(-22, 22), lot.cz + rng.range(-22, 22), rng.range(0, 6));
+  }
+  function park(i, j, lot, dk) { // floresta densa: pinheiros, árvores, arbustos, troncos caídos e pedras, cortada por uma trilha
+    const horizPath = rng.chance(0.5); const cabin = rng.chance(0.4);
+    const cab = cabin ? { x: lot.cx + rng.pick([-18, 18]), z: lot.cz + rng.pick([-18, 18]) } : null;
+    if (cab) B(cab.x, cab.z, 8, 7, 1, { kind: 'house', style: 2, door: doorToward(cab.x, cab.z, lot), district: dk, damage: 1, extra: { cabin: true } });
+    const free = (x, z, r) => { const off = horizPath ? Math.abs(z - lot.cz) : Math.abs(x - lot.cx); if (off < 3 + r) return false; if (cab && Math.abs(x - cab.x) < 7 + r && Math.abs(z - cab.z) < 7 + r) return false; if (Math.hypot(x - POI.park.x, z - POI.park.z - 20) < 14) return false; return true; };
+    for (let k = 0; k < 85; k++) {
+      const x = lot.cx + rng.range(-31, 31), z = lot.cz + rng.range(-31, 31); if (!free(x, z, 1)) continue;
+      const t = rng.next();
+      if (t < 0.5) prop('pine', x, z, 0, { s: rng.range(0.75, 1.35), dead: rng.chance(0.12) });
+      else if (t < 0.78) prop('tree', x, z, 0, { dead: rng.chance(0.2), burnt: rng.chance(0.08), s: rng.range(0.9, 1.5) });
+      else if (t < 0.92) prop('bush', x, z, 0, { s: rng.range(0.7, 1.3) });
+      else if (t < 0.96) prop('log', x, z, rng.range(0, 6), { s: rng.range(0.7, 1.1) });
+      else prop('rock', x, z, 0, { s: rng.range(0.5, 1.4) });
+    }
+    prop('path', lot.cx, lot.cz, horizPath ? 0 : Math.PI / 2, { len: lot.s });
+    for (let k = 0; k < 2; k++) prop('bench', lot.cx + (horizPath ? rng.range(-25, 25) : 3.2), lot.cz + (horizPath ? 3.2 : rng.range(-25, 25)), horizPath ? Math.PI : -Math.PI / 2);
+    if (rng.chance(0.5)) C(rng.pick(['mochila', 'corpo']), lot.cx + rng.range(-20, 20), lot.cz + rng.range(-20, 20), rng.range(0, 6));
+  }
+  function military(i, j, lot, dk) {
+    const r = rng.next();
+    if (r < 0.35) { // hangar
+      prop('hangar', lot.cx, lot.cz, rng.chance(0.5) ? 0 : Math.PI / 2, { w: 30, l: 44, broken: rng.chance(0.5) });
+      C('caixa_militar', lot.cx + rng.range(-8, 8), lot.cz + rng.range(-12, 12), 0, { tier: 2 });
+      prop(rng.chance(0.5) ? 'heli' : 'truck', lot.cx + rng.range(-6, 6), lot.cz + rng.range(-8, 8), rng.range(0, 6), { burned: true });
+    } else if (r < 0.7) { // alojamentos
+      for (const k of [-1, 1]) {
+        const x = lot.cx + k * 15, z = lot.cz;
+        B(x, z, 16, 44, 1, { kind: 'military', style: 1, tint: rng.pick(TINTS.military), door: k < 0 ? 3 : 1, district: dk, enterable: rng.chance(0.7), damage: rng.weighted([[0, 30], [1, 40], [2, 30]]) });
+      }
+    } else { // pátio com veículos
+      prop(rng.chance(0.5) ? 'tankWreck' : 'apc', lot.cx + rng.range(-12, 12), lot.cz + rng.range(-12, 12), rng.range(0, 6));
+      prop('truck', lot.cx + rng.range(-20, 20), lot.cz + rng.range(-20, 20), rng.range(0, 6), { burned: rng.chance(0.7), military: true });
+      prop('sandbags', lot.cx + rng.range(-20, 20), lot.cz + rng.range(-20, 20), rng.range(0, 6), { len: 8 });
+      C('caixa_militar', lot.cx + rng.range(-20, 20), lot.cz + rng.range(-20, 20), rng.range(0, 6), { tier: 2 });
+      if (rng.chance(0.5)) C('corpo', lot.cx + rng.range(-20, 20), lot.cz + rng.range(-20, 20), rng.range(0, 6), { soldier: true, tier: 2 });
+    }
+    prop('fenceRing', lot.cx, lot.cz, 0, { s: lot.s + 2, gaps: 2, barbed: true });
+    if (rng.chance(0.4)) prop('tower', lot.x0 + 3, lot.z0 + 3, 0);
+  }
+  function waterfront(i, lot) {
+    for (let k = 0; k < 4; k++) prop('bench', lot.x0 + rng.range(4, lot.s - 4), 492, 0);
+    if (i >= 9 && i % 2 === 0) prop('pier', lot.cx, 525, 0);
+    if (i >= 9 && rng.chance(0.5)) prop('crane', lot.cx + rng.range(-15, 15), 495, 0);
+    if (rng.chance(0.5)) prop('boat', lot.cx + rng.range(-25, 25), 535 + rng.range(-5, 10), rng.range(0, 6), { sunk: rng.chance(0.6) });
+  }
+
+  // ---------- Blocos ----------
+  const SPECIAL = new Set(['1,10', '0,10', '1,11', '2,10', '3,10', '1,2', '2,0', '3,4', '9,3', '10,7', '7,11', '12,2', '4,7', '12,4', '7,1', '5,3', '1,8']);
+  for (let j = 0; j < MAP.N; j++) for (let i = 0; i < MAP.N; i++) {
+    const dk = districtKey(i, j);
+    const lot = lotOf(i, j);
+    P.blocks.push({ i, j, dk, lot });
+    if (dk === 'X' || dk === 'T') continue;
+    if (dk === 'W') { waterfront(i, lot); continue; }
+    if (SPECIAL.has(i + ',' + j)) continue;
+    if (dk === 'R') residential(i, j, lot, dk);
+    else if (dk === 'C') centro(i, j, lot, dk);
+    else if (dk === 'I') industrial(i, j, lot, dk);
+    else if (dk === 'D') porto(i, j, lot, dk);
+    else if (dk === 'P') park(i, j, lot, dk);
+    else if (dk === 'M') military(i, j, lot, dk);
+  }
+
+  // ---------- Pontos de interesse ----------
+  { // QG (início) (1,10)
+    const lot = lotOf(1, 10);
+    B(lot.cx, lot.cz + 2, 34, 26, 3, { kind: 'hq', style: 1, tint: TINTS.military[1], door: 1, district: 'M', enterable: true, damage: 2, breach: true, extra: { start: true } });
+    prop('flagpole', lot.cx + 22, lot.cz - 16, 0);
+    prop('sandbags', lot.cx + 24, lot.cz + 6, Math.PI / 2, { len: 10 });
+    prop('tankWreck', lot.cx - 14, lot.cz - 24, 0.4);
+    prop('fenceRing', lot.cx, lot.cz, 0, { s: lot.s + 2, gaps: 3, barbed: true });
+  }
+  { // Arsenal (0,10)
+    const lot = lotOf(0, 10);
+    B(lot.cx + 4, lot.cz, 24, 20, 1, { kind: 'armory', style: 1, tint: TINTS.military[0], door: 1, district: 'M', enterable: true, damage: 1, breach: false });
+    B(lot.cx - 2, lot.cz + 24, 30, 12, 1, { kind: 'military', style: 1, tint: TINTS.military[1], door: 0, district: 'M', enterable: false, damage: 2 });
+    prop('apc', lot.cx - 18, lot.cz - 18, 1.2);
+    prop('fenceRing', lot.cx, lot.cz, 0, { s: lot.s + 2, gaps: 2, barbed: true });
+  }
+  { // Alojamento (1,11)
+    const lot = lotOf(1, 11);
+    B(lot.cx, lot.cz - 6, 40, 16, 2, { kind: 'barracks', style: 1, tint: TINTS.military[0], door: 0, district: 'M', enterable: true, damage: 1, breach: true });
+    prop('heliPad', lot.cx, lot.cz + 18, 0);
+    prop('heli', lot.cx + 6, lot.cz + 18, 2.2, { burned: true });
+    prop('fenceRing', lot.cx, lot.cz, 0, { s: lot.s + 2, gaps: 2, barbed: true });
+    C('corpo', lot.cx - 12, lot.cz + 14, 1, { soldier: true, tier: 2 });
+  }
+  { // Bloco de transição com aliens tutoriais (2,10)
+    const lot = lotOf(2, 10);
+    prop('tankWreck', lot.cx - 6, lot.cz - 10, 2.6);
+    prop('sandbags', lot.cx + 10, lot.cz + 14, 0.3, { len: 9 });
+    prop('truck', lot.cx + 14, lot.cz - 16, 1.7, { burned: true, military: true });
+    prop('crater', lot.cx, lot.cz + 6, 0, { s: 12 });
+    C('caixa_militar', lot.cx - 18, lot.cz + 18, 0.5, { tier: 1 });
+    prop('fenceRing', lot.cx, lot.cz, 0, { s: lot.s + 2, gaps: 3, barbed: true });
+    spawn(['rastejador', 'rastejador'], lot.cx, lot.cz - 2, 12, { tutorial: true });
+  }
+  { // Acampamento (3,10)
+    const lot = lotOf(3, 10);
+    P.special.camp = { x: lot.cx, z: lot.cz };
+    prop('station', lot.cx - 18, lot.cz - 20, 0);
+    prop('campfire', lot.cx, lot.cz + 2, 0);
+    P.fires.push({ x: lot.cx, y: 0.3, z: lot.cz + 2, s: 1.0, smoke: true });
+    for (const [dx, dz] of [[-22, 14], [22, 14], [22, -14], [-6, 24], [14, 24]]) P.fires.push({ x: lot.cx + dx, y: 1.0, z: lot.cz + dz, s: 0.45, smoke: false, barrel: true }), prop('barrel', lot.cx + dx, lot.cz + dz, 0, { fire: true });
+    const tents = [[-14, 10, 0.2], [14, 8, -0.3], [16, -8, 1.6], [-4, 16, 0.1], [6, -12, 0]];
+    for (const [dx, dz, r] of tents) prop('tent', lot.cx + dx, lot.cz + dz, r, { s: 1 });
+    prop('camptable', lot.cx - 8, lot.cz - 6, 0.3);
+    prop('bau', lot.cx + 4, lot.cz - 9, 0); P.special.stash = { x: lot.cx + 4, z: lot.cz - 9 + 0.9 };
+    prop('radiotable', lot.cx + 10, lot.cz - 2, -0.4);
+    prop('stall', lot.cx - 20, lot.cz + 2, Math.PI / 2);
+    prop('medtent', lot.cx + 20, lot.cz + 18, -Math.PI / 2);
+    prop('campwall', lot.cx, lot.cz, 0, { s: lot.s + 4 });
+    C('caixa', lot.cx - 10, lot.cz - 12, 0.2, { tier: 1, camp: true });
+    P.npcs.push({ id: 'marta', x: lot.cx - 6, z: lot.cz - 3, rot: 2.6 });
+    P.npcs.push({ id: 'rafa', x: lot.cx + 10, z: lot.cz - 4.2, rot: 0.2 });
+    P.npcs.push({ id: 'caio', x: lot.cx + 18, z: lot.cz + 15, rot: -2.2 });
+    P.npcs.push({ id: 'tonico', x: lot.cx - 17.5, z: lot.cz + 2, rot: -Math.PI / 2 });
+    P.npcs.push({ id: 'joana', x: lot.cx - 12, z: lot.cz + 7, rot: 2.2 });
+    P.npcs.push({ id: 'bruno', x: lot.cx + 4, z: lot.cz + 6, rot: 3.6 });
+  }
+  { // Torre de rádio (1,2)
+    const lot = lotOf(1, 2);
+    prop('radioTower', lot.cx, lot.cz, 0, { h: 62 });
+    B(lot.cx - 18, lot.cz + 18, 14, 12, 1, { kind: 'military', style: 1, door: 1, district: 'R', enterable: true, damage: 1, breach: false });
+    prop('fenceRing', lot.cx, lot.cz, 0, { s: 46, gaps: 1, barbed: true });
+    P.special.radioPanel = { x: lot.cx + 3.2, z: lot.cz, rot: -Math.PI / 2 };
+    spawn(['vigia'], lot.cx, lot.cz, 26, { guard: true });
+    spawn(['sentinela', 'sentinela'], lot.cx + 10, lot.cz + 14, 14, { guard: true });
+    for (let k = 0; k < 3; k++) prop('tree', lot.cx + rng.range(-28, 28), lot.z1 - 4, 0, { dead: true, s: 1.1 });
+  }
+  { // Escola (2,0)
+    const lot = lotOf(2, 0);
+    B(lot.cx, lot.cz - 4, 46, 26, 3, { kind: 'school', style: 2, door: 2, district: 'R', enterable: true, damage: 1, breach: true });
+    prop('court', lot.cx, lot.cz + 20, 0);
+    P.npcs.push({ id: 'lia', x: lot.cx + 14, z: lot.cz - 10, rot: 0, hidden: true });
+    spawn(['rastejador', 'rastejador', 'rastejador'], lot.cx - 10, lot.cz + 24, 12, { guard: true });
+  }
+  { // Delegacia (3,4)
+    const lot = lotOf(3, 4);
+    B(lot.cx, lot.cz, 34, 26, 3, { kind: 'police', style: 3, tint: [0.88, 0.9, 0.95], door: 2, district: 'C', enterable: true, damage: 1, breach: true });
+    prop('policeCar', lot.cx - 12, lot.cz + 20, 0.3, { burned: true });
+    prop('policeCar', lot.cx + 10, lot.cz + 22, -0.6, { burned: false });
+    prop('barrier', lot.cx, lot.cz + 26, 0, { len: 12 });
+    spawn(['rastejador', 'rastejador', 'rastejador', 'sentinela'], lot.cx, lot.cz + 22, 14, { guard: true });
+  }
+  { // Loja de eletrônicos (9,3)
+    const lot = lotOf(9, 3);
+    B(lot.cx - 10, lot.cz, 30, 40, 4, { kind: 'electronics', style: 3, tint: [0.92, 0.92, 0.9], door: 3, district: 'C', enterable: true, damage: 2, breach: true });
+    B(lot.cx + 20, lot.cz - 14, 16, 24, 7, { kind: 'shop', district: 'C', enterable: false });
+    spawn(['sentinela', 'sentinela'], lot.cx - 20, lot.cz, 14, { guard: true });
+    spawn(['vigia'], lot.cx, lot.cz + 10, 30, { guard: true });
+  }
+  { // Hospital (10,7)
+    const lot = lotOf(10, 7);
+    B(lot.cx, lot.cz - 14, 50, 26, 6, { kind: 'hospital', style: 1, tint: [0.95, 0.95, 0.93], door: 2, district: 'C', enterable: true, damage: 2, breach: true });
+    prop('ambulance', lot.cx - 16, lot.cz + 14, 0.8, { burned: false });
+    prop('ambulance', lot.cx + 8, lot.cz + 20, -0.4, { burned: true });
+    P.special.colonel = { x: lot.cx + 16, z: lot.cz + 16 };
+    P.npcs.push({ id: 'vieira', x: lot.cx - 14, z: lot.cz - 18, rot: 0.3, sitting: true });
+    spawn(['colosso'], lot.cx + 12, lot.cz + 14, 10, { guard: true });
+    spawn(['rastejador', 'rastejador', 'rastejador'], lot.cx - 10, lot.cz + 20, 12, { guard: true });
+  }
+  { // Farmácia (7,11)
+    const lot = lotOf(7, 11);
+    B(lot.cx - 12, lot.cz - 10, 22, 18, 2, { kind: 'pharmacy', style: 3, tint: [0.9, 0.95, 0.9], door: 2, district: 'C', enterable: true, damage: 1, breach: false });
+    B(lot.cx + 14, lot.cz + 10, 24, 30, 8, { kind: 'tower', district: 'C', enterable: false });
+    spawn(['rastejador', 'rastejador', 'rastejador', 'cuspidor'], lot.cx - 6, lot.cz + 16, 14, { guard: true });
+  }
+  { // Bunker 7 (12,2)
+    const lot = lotOf(12, 2);
+    prop('bunker', lot.cx, lot.cz, 0);
+    P.special.bunker = { x: lot.cx, z: lot.cz };
+    B(lot.cx - 20, lot.cz + 20, 16, 14, 2, { kind: 'military', style: 1, tint: TINTS.military[0], door: 1, district: 'I', enterable: true, damage: 2 });
+    prop('fenceRing', lot.cx, lot.cz, 0, { s: lot.s + 2, gaps: 1, barbed: true });
+    prop('tankWreck', lot.cx + 18, lot.cz + 20, 2.2);
+    spawn(['colosso', 'sentinela', 'sentinela'], lot.cx, lot.cz + 16, 12, { guard: true });
+    spawn(['vigia'], lot.cx, lot.cz, 24, { guard: true });
+  }
+  { // Naves alienígenas caídas: dá para entrar pelo rasgo do casco
+    const sites = [[12, 4, 0.4], [7, 1, 2.2], [5, 3, -1.1]];
+    P.ships = [];
+    for (const [i, j, rot] of sites) {
+      const lot = lotOf(i, j); const R = 10;
+      prop('naveCaida', lot.cx, lot.cz, rot, { s: R });
+      const L = (lx, lz) => [lot.cx + Math.cos(rot) * lx + Math.sin(rot) * lz, lot.cz - Math.sin(rot) * lx + Math.cos(rot) * lz];
+      for (const [lx, lz] of [[-6, 3], [-4, -5], [3, -6]]) { const [x, z] = L(lx, lz); C('capsula', x, z, rng.range(0, 6), { tier: 3 }); }
+      { const [x, z] = L(-9, 0); C('caixa_militar', x, z, rot, { tier: 2 }); }
+      if (P.ships.length === 0) { const [x, z] = L(-2, 4); C('cofre', x, z, rot, { id: 'fenix2', name: 'Computador da Fênix (roubado pelos aliens)', tier: 3 }); }
+      const [ex, ez] = L(R * 1.35 + 4, 1.5);
+      P.ships.push({ x: lot.cx, z: lot.cz, door: { x: ex, z: ez } });
+      spawn(['sentinela', 'rastejador', 'rastejador'], lot.cx, lot.cz, 6, { guard: true });
+      spawn(['ceifador', 'ceifador'], lot.cx + 18, lot.cz - 14, 8, { guard: true });
+      spawn(['vigia', 'cuspidor'], ex, ez, 16, { guard: true });
+      for (let k = 0; k < 10; k++) { const a = rng.range(0, 6.28), r = rng.range(16, 26); prop(rng.pick(['debris', 'debris', 'rubble']), lot.cx + Math.cos(a) * r, lot.cz + Math.sin(a) * r, rng.range(0, 6)); }
+      P.fires.push({ x: lot.cx + rng.range(-12, 12), y: 0.5, z: lot.cz + 15, s: 1.4, smoke: true });
+    }
+  }
+  { // Base Aérea: a nave Fênix caída (1,8)
+    const lot = lotOf(1, 8);
+    prop('heliPad', lot.cx - 14, lot.cz + 14, 0);
+    prop('fenix', lot.cx, lot.cz, 0.5, { broken: true });
+    P.special.fenix = { x: lot.cx, z: lot.cz };
+    prop('fenceRing', lot.cx, lot.cz, 0, { s: lot.s + 2, gaps: 2, barbed: true });
+    for (const [dx, dz, r] of [[12, -10, 0.3], [-12, -12, 1.2], [14, 8, 2.1]]) prop('sandbags', lot.cx + dx, lot.cz + dz, r, { len: 6 });
+    prop('tankWreck', lot.cx - 18, lot.cz - 18, 0.8); prop('crater', lot.cx + 6, lot.cz - 14, 0, { s: 7 });
+    C('caixa_militar', lot.cx + 9, lot.cz + 6, 0.4, { tier: 2 }); C('ferramentas', lot.cx - 6, lot.cz + 8, 1.2, { tier: 2 });
+    P.fires.push({ x: lot.cx - 3, y: 0.5, z: lot.cz - 6, s: 1.0, smoke: true });
+    spawn(['ceifador', 'sentinela', 'sentinela'], lot.cx + 8, lot.cz - 8, 10, { guard: true });
+  }
+  { // célula de combustível no pico da Serra do Vigia
+    const x = MOUNT.x + 6.5, z = MOUNT.z + 4.5; C('caixa_militar', x, z, 0.3, { id: 'fenix3', name: 'Caixa da Força Aérea (célula de combustível)', tier: 3, y: terrainH(x, z) });
+    spawn(['ceifador', 'vigia'], MOUNT.x + 14, MOUNT.z + 22, 8, { guard: true });
+  }
+  { // Helicóptero caído (4,7)
+    const lot = lotOf(4, 7);
+    prop('heli', lot.cx, lot.cz, 0.7, { burned: true, crashed: true });
+    P.special.heli = { x: lot.cx + 3.5, z: lot.cz + 2.5 };
+    P.fires.push({ x: lot.cx - 2, y: 0.5, z: lot.cz - 1, s: 1.2, smoke: true });
+    prop('crater', lot.cx - 3, lot.cz - 2, 0, { s: 14 });
+    B(lot.cx - 20, lot.cz - 18, 18, 20, 5, { kind: 'shop', district: 'C', enterable: false, damage: 2 });
+    B(lot.cx + 18, lot.cz + 18, 20, 20, 6, { kind: 'tower', district: 'C', enterable: true, damage: 2 });
+    spawn(['cuspidor', 'cuspidor', 'rastejador', 'rastejador'], lot.cx + 6, lot.cz + 10, 14, { guard: true });
+  }
+
+  // Ninho no parque
+  P.special.nest = [];
+  for (const [dx, dz] of [[-14, 6], [10, -8], [4, 14], [-6, -14]]) P.special.nest.push({ x: POI.park.x + dx, z: POI.park.z + 20 + dz });
+  prop('nest', POI.park.x, POI.park.z + 20, 0, { s: 1 });
+  spawn(['rastejador', 'rastejador', 'rastejador', 'rastejador', 'cuspidor'], POI.park.x, POI.park.z + 20, 18, { guard: true });
+  spawn(['cuspidor', 'rastejador', 'rastejador'], POI.park.x - 60, POI.park.z, 16, { guard: true });
+
+  // Carga perdida no porto
+  P.special.cargo = POI.cargo.map((c) => ({ ...c }));
+  for (const c of POI.cargo) spawn(['sentinela', 'sentinela'], c.x + 8, c.z + 8, 12, { guard: true });
+  // Sobreviventes escondidos
+  POI.survivors.forEach((s, k) => P.npcs.push({ id: 'sobrevivente' + (k + 1), x: s.x, z: s.z, rot: rng.range(0, 6), hidden: true }));
+  for (const s of POI.survivors) prop('hideout', s.x, s.z, 0);
+
+  // Zona de impacto
+  P.special.gens = POI.gens.map((g, k) => ({ ...g, id: 'gerador' + (k + 1) }));
+  spawn(['colosso', 'sentinela', 'sentinela'], POI.gens[0].x, POI.gens[0].z - 10, 12, { guard: true });
+  spawn(['espectro', 'espectro', 'rastejador', 'rastejador'], POI.gens[1].x - 8, POI.gens[1].z, 12, { guard: true });
+  spawn(['cuspidor', 'cuspidor', 'sentinela', 'vigia'], POI.gens[2].x + 8, POI.gens[2].z, 14, { guard: true });
+  spawn(['sentinela', 'sentinela', 'sentinela'], 0, 22, 10, { guard: true });
+  for (let k = 0; k < 7; k++) {
+    const a = rng.range(0, Math.PI * 2), r = rng.range(60, 140);
+    spawn(rng.pick([['sentinela', 'sentinela'], ['rastejador', 'rastejador', 'rastejador'], ['vigia'], ['colosso'], ['cuspidor', 'sentinela']]), Math.cos(a) * r, Math.sin(a) * r, 16);
+  }
+  for (let k = 0; k < 40; k++) { const a = rng.range(0, 6.28), r = rng.range(20, CRATER_R - 10); prop('crystal', Math.cos(a) * r, Math.sin(a) * r, rng.range(0, 6), { s: rng.range(0.6, 2.2), c: rng.int(0, 1) }); }
+  for (let k = 0; k < 14; k++) { const a = rng.range(0, 6.28), r = rng.range(40, CRATER_R - 5); prop('spire', Math.cos(a) * r, Math.sin(a) * r, rng.range(0, 6), { h: rng.range(10, 26) }); }
+  for (let k = 0; k < 9; k++) { const a = rng.range(0, 6.28), r = rng.range(45, CRATER_R - 15); prop('slab', Math.cos(a) * r, Math.sin(a) * r, rng.range(0, 6), { w: rng.range(12, 22), h: rng.range(16, 34), tilt: rng.range(0.3, 0.9) }); }
+  for (let k = 0; k < 10; k++) { const a = rng.range(0, 6.28), r = rng.range(30, CRATER_R); C('capsula', Math.cos(a) * r, Math.sin(a) * r, rng.range(0, 6), { tier: 3 }); }
+  for (let k = 0; k < 18; k++) { const a = rng.range(0, 6.28), r = rng.range(30, CRATER_R); P.fires.push({ x: Math.cos(a) * r, y: 0.3, z: Math.sin(a) * r, s: rng.range(0.8, 1.8), smoke: true }); }
+  for (let k = 0; k < 5; k++) { const a = rng.range(0, 6.28), r = rng.range(70, 140); P.columns.push({ x: Math.cos(a) * r, y: 2, z: Math.sin(a) * r, s: rng.range(1, 1.6) }); }
+  prop('craterRim', 0, 0, 0, { r: CRATER_R });
+  // Naves alienígenas abatidas
+  for (const [x, z, r] of [[150, -330, 0.6], [-330, 120, 2.2], [330, 380, -0.8]]) {
+    prop('wreckShip', x, z, r, {});
+    P.fires.push({ x: x + 6, y: 1, z: z + 3, s: 1.8, smoke: true });
+    P.columns.push({ x, y: 4, z, s: 1.5 });
+    spawn(['sentinela', 'cuspidor'], x + 12, z + 10, 14);
+    C('capsula', x - 8, z - 6, r, { tier: 3 });
+  }
+
+  // ---------- Ruas: carros, barricadas, postes, crateras ----------
+  for (let k = 1; k <= 13; k++) {
+    for (let m = 0; m < 14; m++) {
+      for (const horiz of [true, false]) {
+        if (!horiz && k === 13 && false) continue;
+        const along0 = -MAP.HALF + m * MAP.B + 7, along1 = along0 + 66;
+        const c = roadX(k);
+        if (!horiz && along0 > MAP.COAST - 30) continue; // ruas verticais terminam na orla
+        const mid = (along0 + along1) / 2;
+        const mx = horiz ? mid : c, mz = horiz ? c : mid;
+        if (inCrater(mx, mz) || inMount(mx, mz)) continue;
+        const camp = Math.hypot(mx - POI.camp.x, mz - POI.camp.z) < 60;
+        const nCars = camp ? 0 : rng.weighted([[0, 25], [1, 40], [2, 25], [3, 10]]);
+        for (let q = 0; q < nCars; q++) {
+          const t = rng.range(along0 + 5, along1 - 5), lane = rng.pick([-3.5, -1.5, 1.5, 3.5]);
+          const x = horiz ? t : c + lane, z = horiz ? c + lane : t;
+          const base = horiz ? Math.PI / 2 : 0;
+          const r = base + (rng.chance(0.75) ? rng.range(-0.35, 0.35) : rng.range(0, Math.PI * 2)) + (rng.chance(0.5) ? Math.PI : 0);
+          const burned = rng.chance(0.55);
+          const type = rng.weighted([['car', 80], ['bus', 6], ['truck', 8], ['van', 10], ['moto', 12]]);
+          prop(type, x, z, r, { burned: burned || type === 'moto', flipped: type === 'car' && rng.chance(0.08), color: rng.int(0, 7), trunk: type === 'car' && rng.chance(0.25) ? C('porta_malas', x, z, r) : null });
+          if (burned && rng.chance(0.12)) P.fires.push({ x, y: 0.9, z, s: 0.9, smoke: true });
+        }
+        if (rng.chance(0.18)) prop('crater', mx + rng.range(-20, 20) * (horiz ? 1 : 0), mz + rng.range(-20, 20) * (horiz ? 0 : 1), 0, { s: rng.range(6, 11) });
+        if (rng.chance(0.12)) C(rng.weighted([['mochila', 3], ['corpo', 2], ['entulho', 4]]), horiz ? mid + rng.range(-25, 25) : c + rng.range(-5, 5), horiz ? c + rng.range(-5, 5) : mid + rng.range(-25, 25), rng.range(0, 6));
+        if (rng.chance(0.08)) groundLoot(horiz ? mid + rng.range(-25, 25) : c + rng.range(-5, 5), horiz ? c + rng.range(-5, 5) : mid + rng.range(-25, 25), 1);
+        // postes de luz
+        for (let t = along0 + 10; t < along1 - 5; t += 22) {
+          if (rng.chance(0.35)) continue;
+          const side = 6.4;
+          prop('streetlight', horiz ? t : c + side, horiz ? c + side : t, horiz ? 0 : Math.PI / 2, { bent: rng.chance(0.4), fallen: rng.chance(0.15) });
+        }
+        if (camp) continue;
+        // postes de madeira com fios elétricos do outro lado da rua
+        const P2 = (t, o) => (horiz ? [t, c + o] : [c + o, t]);
+        if (rng.chance(0.75)) {
+          const ts = [along0 + 4, along0 + 33, along1 - 4]; let prev = null;
+          for (const t of ts) {
+            const [x, z] = P2(t, -6.5); const down = rng.chance(0.08);
+            if (!down) prop('pole', x, z, horiz ? Math.PI / 2 : 0, { lean: rng.chance(0.25) ? rng.range(-0.18, 0.18) : 0 });
+            if (prev && !down && !prev.down) prop('powerline', (prev.x + x) / 2, (prev.z + z) / 2, 0, { x0: prev.x, z0: prev.z, x1: x, z1: z, snap: 0.12 });
+            prev = { x, z, down };
+          }
+        }
+        // calçada: lixo, caçambas, hidrantes, placas, bancas, cones
+        for (const sd of [-1, 1]) {
+          const n = rng.int(3, 7);
+          for (let q = 0; q < 4; q++) { const [x, z] = P2(rng.range(along0 + 4, along1 - 4), sd * rng.range(7.6, 13)); prop('debris', x, z, rng.range(0, 6), { s: rng.range(0.3, 0.9) }); }
+          for (let q = 0; q < n; q++) {
+            const t = rng.range(along0 + 6, along1 - 6), off = sd * rng.range(8.0, 11.5); const [x, z] = P2(t, off); const ry = (horiz ? 0 : Math.PI / 2) + (sd < 0 ? Math.PI : 0);
+            const type = rng.weighted([['trashbags', 30], ['dumpster', 10], ['hydrant', 14], ['streetsign', 14], ['newsbox', 8], ['trashcan', 14], ['cones', 6], ['bench', 6]]);
+            prop(type, x, z, type === 'trashbags' || type === 'cones' ? rng.range(0, 6) : ry + (type === 'dumpster' ? rng.range(-0.3, 0.3) : 0), { lean: type === 'streetsign' && rng.chance(0.25) ? rng.range(-0.5, 0.5) : 0 });
+          }
+        }
+      }
+    }
+  }
+  // Barricadas em alguns cruzamentos
+  for (let k = 1; k <= 13; k++) for (let m = 1; m <= 13; m++) {
+    const x = roadX(k), z = roadX(m);
+    if (inCrater(x, z) || z > MAP.COAST || inMount(x, z)) continue;
+    if (Math.hypot(x - POI.camp.x, z - POI.camp.z) < 70) continue;
+    if (rng.chance(0.12)) prop(rng.pick(['barrier', 'sandbags', 'barricade']), x + rng.range(-4, 4), z + rng.range(-4, 4), rng.range(0, 6), { len: rng.range(6, 10) });
+    if (rng.chance(0.15)) prop('trafficlight', x + 6.5, z + 6.5, rng.range(0, 6), { bent: rng.chance(0.5) });
+  }
+  // Destroços espalhados (sem colisão) e entulho nos lotes
+  for (let n = 0; n < 900; n++) {
+    const x = rng.range(-MAP.HALF + 5, MAP.HALF - 5), z = rng.range(-MAP.HALF + 5, MAP.COAST - 5); if (inMount(x, z)) continue;
+    prop('debris', x, z, rng.range(0, 6), { s: rng.range(0.3, 1.2) });
+  }
+  // Solo: itens raros caídos e montes de entulho para revirar
+  for (let n = 0; n < 50; n++) {
+    const b = P.blocks[rng.int(0, P.blocks.length - 1)];
+    if (b.dk === 'X' || b.dk === 'W' || b.dk === 'A' || b.dk === 'T') continue;
+    groundLoot(b.lot.cx + rng.range(-28, 28), b.lot.cz + rng.range(-28, 28), DISTRICTS[b.dk].danger);
+  }
+
+  // ---------- Grupos de aliens aleatórios ----------
+  const GROUPS = {
+    R: [[['retalhador', 'retalhador'], 22], [['bombardeiro', 'bombardeiro'], 12], [['peconhento'], 14], [['estrangulador'], 10], [['rastejador', 'rastejador', 'rastejador'], 55], [['cuspidor'], 15], [['sentinela', 'sentinela'], 30], [['ceifador'], 18]],
+    C: [[['retalhador', 'retalhador'], 18], [['incendiario'], 14], [['criogenico', 'criogenico'], 12], [['ferrao', 'ferrao', 'ferrao'], 14], [['bombardeiro', 'bombardeiro', 'bombardeiro'], 10], [['estrangulador'], 10], [['sentinela', 'sentinela'], 35], [['rastejador', 'rastejador', 'rastejador', 'rastejador'], 28], [['vigia'], 15], [['cuspidor', 'cuspidor'], 10], [['colosso'], 8], [['espectro'], 4], [['ceifador'], 22], [['ceifador', 'ceifador'], 8]],
+    I: [[['incendiario'], 22], [['incendiario', 'bombardeiro'], 12], [['criogenico'], 14], [['ferrao', 'ferrao'], 12], [['estrangulador'], 12], [['sentinela', 'sentinela', 'sentinela'], 28], [['colosso', 'rastejador', 'rastejador'], 22], [['vigia'], 20], [['cuspidor', 'cuspidor'], 22], [['espectro'], 8], [['ceifador'], 24], [['ceifador', 'ceifador'], 10]],
+    P: [[['peconhento', 'peconhento'], 30], [['ferrao', 'ferrao', 'ferrao'], 25], [['retalhador'], 15], [['rastejador', 'rastejador', 'rastejador', 'rastejador'], 50], [['cuspidor', 'cuspidor'], 50], [['ceifador'], 25]],
+    D: [[['criogenico', 'criogenico'], 22], [['peconhento'], 18], [['ferrao', 'ferrao'], 16], [['estrangulador'], 12], [['cuspidor', 'cuspidor'], 40], [['sentinela', 'sentinela'], 40], [['vigia'], 20], [['ceifador'], 22]],
+    M: [[['incendiario'], 16], [['criogenico'], 14], [['retalhador', 'retalhador'], 16], [['bombardeiro', 'bombardeiro'], 12], [['rastejador', 'rastejador', 'rastejador'], 70], [['sentinela', 'sentinela'], 30], [['ceifador'], 15]],
+  };
+  const CH = { R: 0.32, C: 0.5, I: 0.62, P: 0.5, D: 0.5, M: 0.22 };
+  for (const b of P.blocks) {
+    const g = GROUPS[b.dk]; if (!g) continue;
+    if (SPECIAL.has(b.i + ',' + b.j)) continue;
+    const c = blockCenter(b.i, b.j);
+    if (Math.hypot(c.x - POI.start.x, c.z - POI.start.z) < 150 || Math.hypot(c.x - POI.camp.x, c.z - POI.camp.z) < 130) continue;
+    if (rng.chance(CH[b.dk])) {
+      // patrulha na rua ao lado do bloco ou no próprio lote
+      const onRoad = rng.chance(0.5);
+      const x = onRoad ? c.x + (rng.chance(0.5) ? 40 : -40) : c.x + rng.range(-15, 15);
+      const z = onRoad ? c.z + rng.range(-25, 25) : c.z + rng.range(-15, 15);
+      spawn(rng.weighted(g), x, z, rng.range(14, 24));
+    }
+  }
+  return P;
+}

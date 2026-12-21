@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Protocolo Ômega</title>
+<meta name="claude:search" content="Jogo de tiro e furtividade em 3D, em português, num mundo aberto destruído por uma invasão alienígena. O jogador é um soldado de elite que explora a cidade em ruínas, saqueia armas e armaduras, conversa com refugiados, cumpre missões e leva uma bomba nuclear até a nave-mãe. Tem ciclo de dia e noite, indicadores de alerta ? e ! sobre os inimigos e controles de teclado, mouse e toque.">
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">
+{ "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
+</script>
+</head>
+<body>
+<canvas id="game"></canvas>
+
+<div id="ui">
+  <!-- Carregamento -->
+  <section id="loading" class="screen">
+    <div class="logo"><span class="l1">PROTOCOLO</span><span class="l2">ÔMEGA</span></div>
+    <div class="bar"><i id="loadBar"></i></div>
+    <p id="loadText">Carregando…</p>
+  </section>
+
+  <!-- Menu principal -->
+  <section id="menu" class="screen hidden">
+    <div class="menuBox">
+      <div class="logo"><span class="l1">PROTOCOLO</span><span class="l2">ÔMEGA</span></div>
+      <p class="tag">A última elite contra a invasão</p>
+      <div class="btns">
+        <button id="btnContinue" class="hidden">Continuar</button>
+        <button id="btnNew">Novo jogo</button>
+        <button id="btnControls">Controles</button>
+        <button id="btnSettings">Configurações</button>
+      </div>
+      <p class="foot">Mundo aberto · Furtividade · Saque · Dia e noite</p>
+    </div>
+  </section>
+
+  <!-- Novo jogo -->
+  <section id="newgame" class="screen hidden">
+    <div class="menuBox">
+      <h2>Escolha a dificuldade</h2>
+      <div class="diffs">
+        <button class="diff" data-d="0"><b>Recruta</b><span>Aliens causam menos dano e demoram mais para te ver.</span></button>
+        <button class="diff sel" data-d="1"><b>Soldado</b><span>A experiência equilibrada. Aliens perigosos.</span></button>
+        <button class="diff" data-d="2"><b>Elite</b><span>Aliens fortes, atentos e implacáveis.</span></button>
+      </div>
+      <div class="btns row">
+        <button id="btnStart" class="primary">Começar</button>
+        <button id="btnNewBack">Voltar</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Introdução -->
+  <section id="intro" class="screen hidden">
+    <div id="introText"></div>
+    <button id="btnSkip">Pular ›</button>
+  </section>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div id="vignette"></div>
+    <div id="indicators"></div>
+    <div id="dmgDir"></div>
+
+    <div id="topLeft">
+      <div id="mmWrap"><canvas id="minimap" width="180" height="180"></canvas><i id="mmPlayer"></i></div>
+      <div id="clockRow"><span id="sunIcon"></span><span id="clock">06:30</span></div>
+      <div id="district">Base Militar Delta</div>
+    </div>
+
+    <div id="compass"><div id="compassStrip"></div><div id="compassMark" class="hidden"><i></i><span></span></div><div id="compassNeedle"></div></div>
+    <div id="stealth" class="s0"><span id="stealthIcon"></span><b id="stealthText">OCULTO</b></div>
+
+    <div id="tracker" class="hidden"><div id="trkTitle"></div><div id="trkObj"></div></div>
+
+    <div id="vitals">
+      <div class="vrow"><span class="vlab">Vida</span><div class="vbar hp"><i id="hpBar"></i><em id="hpGhost"></em></div><b id="hpNum">100</b></div>
+      <div class="vrow" id="shieldRow"><span class="vlab">Escudo</span><div class="vbar sh"><i id="shBar"></i></div><b id="armNum">0%</b></div>
+      <div class="vrow"><span class="vlab">Fôlego</span><div class="vbar st"><i id="stBar"></i></div></div>
+    </div>
+
+    <div id="weaponBox">
+      <div id="wName">Desarmado</div>
+      <div id="wAmmo"><b id="wMag">–</b><span id="wRes"></span></div>
+      <div id="wAlt"></div>
+      <div id="quick">
+        <span class="q" title="Bolinha de distração"><i class="k">G</i><span id="qBall">0</span> bolinhas</span>
+        <span class="q" title="Granada"><i class="k">H</i><span id="qGren">0</span> granadas</span>
+        <span class="q" title="Kit médico / bandagem"><i class="k">X</i><span id="qMed">0</span> curas</span>
+        <span class="q" title="Abrir o inventário"><i class="k">Tab</i><span id="qBag">0/24</span> inventário</span>
+      </div>
+    </div>
+
+    <div id="crosshair"><i class="c t"></i><i class="c b"></i><i class="c l"></i><i class="c r"></i><i class="dot"></i></div>
+    <div id="hitmarker"></div>
+    <div id="scope" class="hidden"></div>
+
+    <div id="prompt" class="hidden"><span class="key" id="promptKey">E</span><span id="promptText"></span><svg viewBox="0 0 36 36" id="promptRing"><circle cx="18" cy="18" r="15" /></svg></div>
+    <div id="notifs"></div>
+    <div id="banner" class="hidden"><div id="bannerSub"></div><div id="bannerTitle"></div></div>
+    <div id="hint" class="hidden"></div>
+    <div id="timer" class="hidden"></div>
+    <div id="radio" class="hidden"><b id="radioWho"></b><span id="radioText"></span></div>
+    <div id="lowAmmo" class="hidden">Recarregue [R]</div>
+  </div>
+
+  <!-- Controles de toque -->
+  <div id="touch" class="hidden">
+    <div id="joyZone"></div>
+    <div id="joyBase"><div id="joyKnob"></div></div>
+    <button class="tb big" data-act="fire" id="tFire">Atirar</button>
+    <button class="tb" data-act="aim" id="tAim">Mirar</button>
+    <button class="tb" data-act="jump" id="tJump">Pular</button>
+    <button class="tb" data-act="crouch" id="tCrouch">Agachar</button>
+    <button class="tb" data-act="reload" id="tReload">Recarregar</button>
+    <button class="tb" data-act="melee" id="tMelee">Faca</button>
+    <button class="tb sm" data-act="ball" id="tBall">Bolinha</button>
+    <button class="tb sm" data-act="grenade" id="tGren">Granada</button>
+    <button class="tb sm" data-act="heal" id="tHeal">Curar</button>
+    <button class="tb sm" data-act="swap" id="tSwap">Trocar</button>
+    <button class="tb sm" data-act="light" id="tLight">Lanterna</button>
+    <button class="tb sm" data-act="gadget" id="tGadget">Equip.</button>
+    <button class="tb sm" data-act="dodge" id="tDodge">Rolar</button>
+    <button class="tb sm" data-act="block" id="tBlock">Bloquear</button>
+    <button class="tb act hidden" data-act="interact" id="tInteract">Usar</button>
+    <div id="tTop">
+      <button class="tb xs" data-act="inventory">Inventário</button>
+      <button class="tb xs" data-act="map">Mapa</button>
+      <button class="tb xs" data-act="journal">Missões</button>
+      <button class="tb xs" data-act="pause">Pausa</button>
+    </div>
+  </div>
+
+  <!-- Inventário -->
+  <section id="inventory" class="panel hidden">
+    <header><h2>Inventário</h2><span id="invSucata"></span><button class="close" data-close="inventory">Fechar ✕</button></header>
+    <div class="invBody">
+      <div class="equip">
+        <h3>Equipamento</h3>
+        <div class="eslot" data-slot="primary"><small>Arma principal [1]</small><div class="ebody"></div></div>
+        <div class="eslot" data-slot="secondary"><small>Arma secundária [2]</small><div class="ebody"></div></div>
+        <div class="eslot" data-slot="offhand"><small>Segunda mão [T]</small><div class="ebody"></div></div>
+        <div class="eslot" data-slot="head"><small>Capacete</small><div class="ebody"></div></div>
+        <div class="eslot" data-slot="body"><small>Colete / armadura</small><div class="ebody"></div></div>
+        <div id="ammoList"></div>
+      </div>
+      <div class="bag">
+        <h3>Itens <span id="invCount"></span></h3>
+        <div id="invGrid"></div>
+      </div>
+      <div class="details" id="invDetails"><p class="muted">Selecione um item para ver detalhes.</p></div>
+    </div>
+  </section>
+
+  <!-- Baú -->
+  <section id="stash" class="panel hidden">
+    <header><h2>Baú</h2><span class="muted">Clique num item para mover entre o inventário e o baú. O baú do porão e o do acampamento são o mesmo.</span><button class="close" data-close="stash">Fechar ✕</button></header>
+    <div class="stashBody">
+      <div><h3>Inventário <span id="stBagCount"></span></h3><div id="stBag" class="sgrid"></div>
+        <div class="btns row"><button data-st="junk">Guardar sucata e peças</button><button data-st="all">Guardar tudo</button></div></div>
+      <div><h3>Baú <span id="stCount"></span></h3><div id="stBox" class="sgrid"></div>
+        <div class="btns row"><button data-st="sort">Organizar</button><button data-st="takeAll" class="primary">Pegar tudo</button></div></div>
+    </div>
+    <p id="stInfo" class="muted" style="padding:0 16px 12px"></p>
+  </section>
+
+  <!-- Saque -->
+  <section id="loot" class="panel hidden">
+    <header><h2 id="lootTitle">Caixa</h2><button class="close" data-close="loot">Fechar ✕</button></header>
+    <div id="lootList"></div>
+    <div class="btns row"><button id="lootAll" class="primary">Pegar tudo [E]</button></div>
+  </section>
+
+  <!-- Diálogo -->
+  <div id="subtitle" class="hidden"></div>
+  <section id="dialogue" class="hidden">
+    <div class="dlgBox">
+      <div id="dlgName"></div>
+      <div id="dlgText"></div>
+      <div id="dlgOpts"></div>
+    </div>
+  </section>
+
+  <!-- Troca -->
+  <section id="trade" class="panel hidden">
+    <header><h2>Seu Tonico — Trocas</h2><span id="tradeSucata"></span><button class="close" data-close="trade">Fechar ✕</button></header>
+    <div class="tradeBody">
+      <div><h3>Comprar</h3><div id="buyList"></div></div>
+      <div><h3>Vender</h3><div id="sellList"></div></div>
+    </div>
+  </section>
+
+  <!-- Mapa -->
+  <section id="mapScreen" class="panel hidden">
+    <header><h2>Mapa — Porto Aurora</h2><span class="muted">Clique para marcar um destino</span><button class="close" data-close="mapScreen">Fechar ✕</button></header>
+    <div class="mapBody"><canvas id="bigmap" width="900" height="900"></canvas></div>
+  </section>
+
+  <!-- Missões -->
+  <section id="journal" class="panel hidden">
+    <header><h2>Missões</h2><button class="close" data-close="journal">Fechar ✕</button></header>
+    <div class="jBody"><div id="jList"></div><div id="jDetails"></div></div>
+  </section>
+
+  <!-- Pausa -->
+  <section id="pause" class="screen hidden">
+    <div class="menuBox">
+      <h2>Pausado</h2>
+      <div class="btns">
+        <button id="btnResume" class="primary">Continuar</button>
+        <button id="btnSave">Salvar jogo</button>
+        <button id="btnLoad">Carregar último save</button>
+        <button id="btnPSettings">Configurações</button>
+        <button id="btnPControls">Controles</button>
+        <button id="btnFull">Tela cheia</button>
+        <button id="btnQuit">Sair para o menu</button>
+      </div>
+      <p id="saveMsg" class="muted"></p>
+    </div>
+  </section>
+
+  <!-- Configurações -->
+  <section id="settings" class="screen hidden">
+    <div class="menuBox wide">
+      <h2>Configurações</h2>
+      <div class="form">
+        <label>Qualidade gráfica
+          <select id="setQuality"><option value="0">Baixa (celular)</option><option value="1">Média</option><option value="2">Alta</option><option value="3">Ultra</option></select></label>
+        <label>Sensibilidade do mouse <input id="setSens" type="range" min="0.2" max="3" step="0.1" value="1"></label>
+        <label>Sensibilidade do toque <input id="setTouchSens" type="range" min="0.2" max="3" step="0.1" value="1"></label>
+        <label>Campo de visão <input id="setFov" type="range" min="55" max="95" step="1" value="72"></label>
+        <label>Volume geral <input id="setVol" type="range" min="0" max="1" step="0.05" value="0.8"></label>
+        <label>Música <input id="setMusic" type="range" min="0" max="1" step="0.05" value="0.5"></label>
+        <label class="chk"><input id="setInvert" type="checkbox"> Inverter eixo vertical</label>
+        <label class="chk"><input id="setDyn" type="checkbox" checked> Resolução dinâmica (mantém o jogo fluido)</label>
+        <label class="chk"><input id="setTouch" type="checkbox"> Forçar controles de toque</label>
+      </div>
+      <div class="btns row"><button id="btnSetBack" class="primary">Voltar</button></div>
+    </div>
+  </section>
+
+  <!-- Controles -->
+  <section id="controls" class="screen hidden">
+    <div class="menuBox wide">
+      <h2>Controles</h2>
+      <div class="ctrlGrid">
+        <div><b>W A S D</b> mover</div><div><b>Mouse</b> olhar e mirar</div>
+        <div><b>Botão esq.</b> atirar</div><div><b>Botão dir.</b> mirar</div>
+        <div><b>Shift</b> correr</div><div><b>C</b> agachar (furtivo)</div><div><b>Shift + C</b> deslizar correndo</div>
+        <div><b>Espaço</b> pular</div><div><b>E</b> abrir, pegar, falar</div>
+        <div><b>F</b> faca / eliminação silenciosa</div><div><b>G</b> jogar bolinha de distração</div>
+        <div><b>H</b> jogar granada</div><div><b>Q</b> trocar tipo de granada</div>
+        <div><b>R</b> recarregar</div><div><b>1 / 2 / roda</b> trocar arma</div>
+        <div><b>X</b> usar cura</div><div><b>L</b> lanterna</div>
+        <div><b>T</b> item da segunda mão</div><div><b>V</b> 1ª / 3ª pessoa</div>
+        <div><b>Z / Alt</b> rolar para o lado</div><div><b>B</b> bloquear com a arma / guarda</div><div><b>B + Espaço</b> (ou B + Z) mortal para trás</div>
+        <div><b>3</b> lutar com as mãos</div><div><b>Espaço no ar</b> abrir paraquedas</div>
+        <div><b>Espaço na parede</b> escalar / sair da água</div><div><b>E no carro</b> entrar / sair do veículo</div>
+        <div><b>Tab / I</b> inventário</div><div><b>M</b> mapa</div>
+        <div><b>J</b> missões</div><div><b>Esc / P</b> pausa</div>
+      </div>
+      <p class="muted">Furtividade: <b class="g">?</b> cinza — o alien não te viu. <b class="y">?</b> amarelo — está procurando. <b class="r">!</b> vermelho — te encontrou. Agachado e no escuro você é mais difícil de ver; tiros sem silenciador fazem barulho. Chegue por trás de um alien desatento e aperte F para eliminá-lo em silêncio.</p>
+      <div class="btns row"><button id="btnCtrlBack" class="primary">Voltar</button></div>
+    </div>
+  </section>
+
+  <!-- Morte -->
+  <section id="death" class="screen hidden">
+    <div class="menuBox">
+      <h2 class="red">VOCÊ MORREU</h2><p id="deathKiller"></p>
+      <p id="deathText" class="muted"></p>
+      <div class="btns">
+        <button id="btnRetry" class="primary">Voltar ao último save</button>
+        <button id="btnDeathMenu">Menu principal</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Vitória -->
+  <section id="victory" class="screen hidden">
+    <div class="menuBox wide">
+      <h2 id="vicTitle">Missão cumprida</h2>
+      <div id="vicText"></div>
+      <div id="vicStats"></div>
+      <div class="btns row"><button id="btnVicMenu" class="primary">Menu principal</button></div>
+    </div>
+  </section>
+
+  <div id="fade"></div>
+  <div id="toast"></div>
+  <div id="lockHint" class="hidden">Clique para continuar</div>
+</div>
+
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
