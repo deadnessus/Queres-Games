@@ -235,7 +235,7 @@ export class Missions {
     const obj = t.objs.find((o) => !o.done); if (!obj) return null;
     const sp = this.c.plan.special, L = this.c.loot.byId, npc = (id) => { const n = this.c.npcs.get(id); return n ? { x: n.p.x, z: n.p.z, level: n.level, y: n.p.y } : null; }, cont = (id) => { const c = L.get(id); return c ? { x: c.x, z: c.z, level: c.level || null, y: c.y } : null; };
     const m = {
-      m1: { equip: cont('inicio'), sair: this.c.levels.hatch && { ...this.c.levels.hatch, level: 'basement' }, camp: { x: POI.camp.x, z: POI.camp.z } },
+      m1: { equip: cont('inicio'), sair: this.c.levels.stairBase && { ...this.c.levels.stairBase, level: 'basement' }, camp: { x: POI.camp.x, z: POI.camp.z } },
       m2: { marta: npc('marta'), rafa: npc('rafa') },
       m3: { p1: cont('peca1'), p2: cont('peca2'), p3: cont('peca3'), entregar: npc('rafa'), torre: sp.radioPanel, defender: sp.radioPanel },
       m4: { hosp: POI.hospital, vieira: npc('vieira'), cartao: cont('coronel') },
