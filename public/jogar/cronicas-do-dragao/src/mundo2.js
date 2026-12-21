@@ -1,6 +1,7 @@
 // Mundo 2: as Terras de Lava. É umas 3 vezes maior que o Mundo 1:
 // rios e um lago de lava, pontes (uma quebrada: só dá para passar voando), gêiseres,
-// os 3 Selos de Sombra, as 5 Pedras de Brasa e o Templo de Lava no norte, com o vulcão atrás.
+// os 3 Selos de Sombra, as 8 Pedras de Brasa, a gaiola do Coral, a fonte secreta (Espada de Água)
+// e o Templo de Lava no norte, com o vulcão atrás.
 // Coordenadas: x = leste/oeste, z = norte (negativo) / sul (positivo). O chão é y = 0.
 
 import * as THREE from '../vendor/three.module.min.js';
@@ -48,7 +49,12 @@ export const PONTOS2 = {
   frenteTemplo: { x: 0, z: -185, ang: Math.PI },
   porta: { x: 0, z: -192 },
   chefe: { x: 0, z: -221 },
-  // colunas de dentro do templo (a Tartaruga vira de barriga para cima se bater numa girando)
+  // Coral, da linhagem do Kraken: preso numa gaiola de obsidiana a oeste, depois da primeira ponte
+  gaiolaCoral: { x: -30, z: -56 },
+  // fonte secreta do povo do Kraken (Espada de Água): no canto leste, perto do começo,
+  // dentro de um anel de pedras com uma passagem escondida virada para a borda do mundo
+  fonteSecreta: { x: 100, z: 30 },
+  // colunas de dentro do templo (a bola do Golem quica nelas)
   colunas: [[-10.5, -203], [10.5, -203], [-10.5, -216], [10.5, -216], [-10.5, -229], [10.5, -229]].map(([x, z]) => ({ x, z, r: 1.25 })),
 };
 
@@ -568,7 +574,7 @@ export function criarMundoLava(cena, efeitos) {
     templo.add(caixa(3.4, 1.2, 1.6, basalto2, 0, 1.2, -235.6));
     templo.add(malha(new THREE.CylinderGeometry(1.2, 0.9, 0.3, 8), new THREE.MeshBasicMaterial({ color: '#ff7a1a' }), 0, 1.92, -235.6));
     mundo.tochas.push(new THREE.Vector3(0, 2.1, -235.6));
-    // rachaduras roxas da corrupção em volta da Tartaruga
+    // rachaduras roxas da corrupção em volta do Golem
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2 + rng() * 0.3;
       const comp = r(3, 9);
@@ -659,7 +665,7 @@ export function criarMundoLava(cena, efeitos) {
     });
   });
 
-  // ---------- Pedras de Brasa (5 escondidas) ----------
+  // ---------- Pedras de Brasa (8 escondidas) ----------
   PONTOS2.pedras.forEach((e, i) => {
     const g = pedraBrasaModelo();
     const base = e.alto ? 4.0 : 1.0;
@@ -701,6 +707,91 @@ export function criarMundoLava(cena, efeitos) {
     });
   }
 
+  // ---------- Gaiola de obsidiana com o Coral preso ----------
+  {
+    const gc = PONTOS2.gaiolaCoral;
+    const g = new THREE.Group();
+    g.position.set(gc.x, 0, gc.z);
+    const matBarra = mat('#241a2c', { emissivo: '#7b2cff', intensidade: 0.7, unico: true });
+    const barras = [];
+    const geoBarra = new THREE.CylinderGeometry(0.08, 0.08, 2.9, 5);
+    for (let i = 0; i < 11; i++) {
+      const a = (i / 11) * Math.PI * 2;
+      const b = malha(geoBarra, matBarra, Math.cos(a) * 1.25, 1.45, Math.sin(a) * 1.25);
+      g.add(b);
+      barras.push(b);
+    }
+    const geoAro = new THREE.TorusGeometry(1.25, 0.11, 5, 14);
+    for (const y of [0.1, 2.9]) {
+      const a = malha(geoAro, matBarra, 0, y, 0);
+      a.rotation.x = Math.PI / 2;
+      g.add(a);
+      barras.push(a);
+    }
+    const topo = malha(new THREE.ConeGeometry(1.45, 1.0, 11), matBarra, 0, 3.4, 0);
+    g.add(topo);
+    barras.push(topo);
+    // poça seca embaixo (vira água quando ele é solto)
+    const matPoca = mat('#4a3a30', { unico: true });
+    const poca = malha(new THREE.CylinderGeometry(2.4, 2.4, 0.06, 16), matPoca, 0, 0.04, 0);
+    poca.castShadow = false;
+    g.add(poca);
+    const placa = placaSprite('!', '#5fe6ff');
+    placa.position.set(0, 4.5, 0);
+    g.add(placa);
+    cena.add(g);
+    mundo.gaiolaCoral = { grupo: g, barras, matBarra, matPoca, placa, pos: g.position, vida: 3, quebrada: false, piscar: 0 };
+  }
+
+  // ---------- Fonte secreta do povo do Kraken (Espada de Água) ----------
+  // Fica seca até o Coral ser solto; aí enche de água e a espada aparece. Sem feixe de luz: é segredo.
+  {
+    const fs = PONTOS2.fonteSecreta;
+    const g = new THREE.Group();
+    g.position.set(fs.x, 0, fs.z);
+    cena.add(g);
+    // anel de pedras altas, com a passagem virada para o leste (para a borda do mundo)
+    const pedraM = mat('#3d3540');
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      if (Math.abs(Math.atan2(Math.sin(a), Math.cos(a))) < 0.3) continue; // a passagem (lado +x)
+      const x = Math.cos(a) * 6.2, z = Math.sin(a) * 6.2;
+      const h = 2.6 + (i % 3) * 0.5;
+      const pd = malha(new THREE.DodecahedronGeometry(1.25, 0), pedraM, x, h / 2 - 0.2, z);
+      pd.scale.set(1, h / 2.2, 1);
+      pd.rotation.y = i * 1.7;
+      g.add(pd);
+      mundo.circulos.push({ x: fs.x + x, z: fs.z + z, r: 1.1, alt: h + 0.3 });
+    }
+    // bacia de pedra
+    const matBorda = mat('#6a6f7a');
+    const borda = malha(new THREE.CylinderGeometry(2.6, 2.8, 0.5, 14, 1, true), matBorda, 0, 0.25, 0);
+    g.add(borda);
+    g.add(malha(new THREE.CylinderGeometry(2.9, 2.9, 0.08, 14), matBorda, 0, 0.04, 0));
+    const matFundo = mat('#4a3f38', { unico: true });
+    const fundo = malha(new THREE.CylinderGeometry(2.6, 2.6, 0.06, 14), matFundo, 0, 0.12, 0);
+    fundo.castShadow = false;
+    g.add(fundo);
+    const matAgua = new THREE.MeshBasicMaterial({ color: '#3fc6ff', transparent: true, opacity: 0.85 });
+    const agua = malha(new THREE.CylinderGeometry(2.55, 2.55, 0.05, 14), matAgua, 0, 0.42, 0);
+    agua.castShadow = false;
+    agua.visible = false;
+    g.add(agua);
+    // pedra do meio, com a espada enfiada
+    g.add(malha(new THREE.DodecahedronGeometry(0.6, 0), pedraM, 0, 0.45, 0));
+    const espada = new THREE.Group();
+    espada.position.set(0, 0.7, 0);
+    const lamina = mat('#6fdcff', { emissivo: '#1a8cff', intensidade: 1.2, unico: true });
+    espada.add(caixa(0.12, 1.3, 0.05, lamina, 0, 0.65, 0));
+    espada.add(caixa(0.5, 0.08, 0.12, mat('#1f4f7a'), 0, 1.32, 0));
+    espada.add(caixa(0.08, 0.36, 0.08, mat('#2b2b3a'), 0, 1.54, 0));
+    espada.add(malha(new THREE.IcosahedronGeometry(0.08, 0), lamina, 0, 1.76, 0));
+    espada.rotation.z = 0.12;
+    espada.visible = false;
+    g.add(espada);
+    mundo.fonte = { grupo: g, agua, matFundo, espada, lamina, pos: new THREE.Vector3(fs.x, 0, fs.z), cheia: false, pega: false };
+  }
+
   // ---------- Clareiras: lugares que não podem ter árvores nem pedras ----------
   const clareiras = [
     { x: 0, z: 18, r: 24 },
@@ -709,6 +800,7 @@ export function criarMundoLava(cena, efeitos) {
     ...PONTOS2.pedras.map((e) => ({ ...e, r: 4 })),
     ...mundo.geiseres.map((g) => ({ x: g.x, z: g.z, r: 4 })),
     { x: 0, z: -95, r: 9 }, { x: 0, z: -45, r: 8 },
+    { ...PONTOS2.gaiolaCoral, r: 7 }, { ...PONTOS2.fonteSecreta, r: 9 },
   ];
   function livre(x, z, margemLava = 2.2, margemEstrada = 4.5) {
     if (distEstrada(x, z) < margemEstrada) return false;
@@ -899,6 +991,22 @@ export function criarMundoLava(cena, efeitos) {
     po.disco.rotation.z += dt * 1.2;
     po.disco2.rotation.z -= dt * 2;
     po.matDisco.opacity = 0.5 + Math.sin(tempo * 3) * 0.15;
+    // gaiola do Coral piscando
+    const gc = mundo.gaiolaCoral;
+    if (!gc.quebrada) {
+      gc.placa.position.y = 4.5 + Math.sin(tempo * 3) * 0.12;
+      gc.piscar = Math.max(0, gc.piscar - dt);
+      gc.matBarra.emissiveIntensity = 0.7 + Math.sin(tempo * 4) * 0.25 + gc.piscar * 8;
+    }
+    // fonte secreta: a água ondula e a espada brilha
+    const fo2 = mundo.fonte;
+    if (fo2.cheia) {
+      fo2.agua.position.y = 0.42 + Math.sin(tempo * 2) * 0.02;
+      if (!fo2.pega) {
+        fo2.lamina.emissiveIntensity = 1.0 + Math.sin(tempo * 3) * 0.4;
+        if (Math.random() < dt * 6) efeitos.part(efeitos.luz, fo2.pos.x + rnd(-0.3, 0.3), rnd(1, 2.4), fo2.pos.z + rnd(-0.3, 0.3), 0, 0.5, 0, 0.8, 0.25, 0.05, cores.branco, cores.azul);
+      }
+    }
     // Pedras de Brasa
     for (const e of mundo.pedras) {
       if (e.pega) continue;
@@ -1015,6 +1123,43 @@ export function criarMundoLava(cena, efeitos) {
     mundo.porta.y = mundo.portaAberta ? -5.7 : 0;
     mundo.porta.grupo.position.y = mundo.porta.y;
     mundo.ferreiro.placa.visible = m2.etapa === 0;
+    const gc = mundo.gaiolaCoral;
+    gc.quebrada = !!m2.coral;
+    gc.vida = 3;
+    gc.placa.visible = !gc.quebrada;
+    for (const b of gc.barras) b.visible = !gc.quebrada;
+    gc.matPoca.color.set(gc.quebrada ? '#2f9ccf' : '#4a3a30');
+    const fo = mundo.fonte;
+    fo.cheia = !!m2.coral;
+    fo.pega = prog.espadas.includes('agua');
+    fo.agua.visible = fo.cheia;
+    fo.espada.visible = fo.cheia && !fo.pega;
+  };
+
+  mundo.quebrarGaiolaCoral = () => {
+    const gc = mundo.gaiolaCoral;
+    gc.quebrada = true;
+    gc.placa.visible = false;
+    for (const b of gc.barras) b.visible = false;
+    gc.matPoca.color.set('#2f9ccf');
+    const centro = { x: gc.pos.x, y: 1.5, z: gc.pos.z };
+    efeitos.brilho(centro, 40, cores.roxo, cores.roxoEsc, 6, 0.4);
+    efeitos.faiscas(centro, 30, cores.branco, cores.azul, 6, 0.4);
+  };
+
+  // Quando o Coral é solto, a fonte secreta enche de água e a Espada de Água aparece.
+  mundo.encherFonte = () => {
+    const fo = mundo.fonte;
+    fo.cheia = true;
+    fo.agua.visible = true;
+    fo.espada.visible = !fo.pega;
+  };
+
+  mundo.pegarEspadaAgua = () => {
+    const fo = mundo.fonte;
+    fo.pega = true;
+    fo.espada.visible = false;
+    efeitos.faiscas({ x: fo.pos.x, y: 1.5, z: fo.pos.z }, 40, cores.branco, cores.azul, 7, 0.4);
   };
 
   mundo.pegarPedra = (e) => {

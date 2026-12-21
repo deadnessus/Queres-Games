@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>Crônicas do Dragão: As Sombras dos Templos</title>
-<meta name="claude:search" content="Protótipo de jogo de aventura em 3D no navegador, com dois mundos. O jogador controla um herói com sangue de dragão, usa garras, espadas, sopro de fogo e esquiva. No Mundo 1 enfrenta sombras numa floresta, liberta uma aliada e vence a Cobra de Madeira para ganhar asas. No Mundo 2, as Terras de Lava, quebra Selos de Sombra, foge de rios de lava e gêiseres, luta contra Salamandras de Lava, junta Pedras de Brasa para um ferreiro forjar espadas e vence a Tartaruga Vulcão. Visual low poly, com controles de toque no celular e teclado no computador.">
+<meta name="claude:search" content="Protótipo de jogo de aventura em 3D no navegador, com dois mundos. O jogador controla um herói com sangue de dragão, usa garras, espadas, sopro de fogo e esquiva. No Mundo 1 enfrenta sombras numa floresta, liberta uma aliada e vence a Cobra de Madeira para ganhar asas. No Mundo 2, as Terras de Lava, quebra Selos de Sombra, foge de rios de lava e gêiseres, luta contra Salamandras de Lava, junta Pedras de Brasa para um ferreiro forjar espadas, liberta Coral, da linhagem do Kraken, acha uma espada secreta de água e vence o Golem de Magma. Visual low poly, com controles de toque no celular e teclado no computador.">
 <link rel="stylesheet" href="fonts/fontes.css">
 <style>
 :root{color-scheme:dark;--fundo:#120d0a;--painel:#1d1612;--osso:#f7ecd8;--suave:#d8c9b0;--brasa:#ff6a2b;--ouro:#ffc94a;--linha:#ffffff22}
@@ -14,6 +14,9 @@ canvas#tela{position:fixed;inset:0;width:100%;height:100%;display:block}
 button{font:inherit;color:inherit;cursor:pointer}
 button:focus-visible,input:focus-visible{outline:3px solid var(--ouro);outline-offset:2px}
 .oculto{display:none!important}
+#erro{position:fixed;left:50%;top:max(12px,env(safe-area-inset-top));transform:translateX(-50%);width:min(520px,calc(100vw - 24px));display:flex;flex-direction:column;gap:6px;background:#3a0f0cf2;border:2px solid #ff8a6a;border-radius:14px;padding:14px 16px;z-index:60;font-size:14px;box-shadow:0 10px 40px #000c}
+#erro span{font-family:ui-monospace,monospace;font-size:12px;opacity:.85;word-break:break-word}
+#erro .bGrande{align-self:flex-start;margin-top:4px}
 
 #carregando{position:fixed;inset:0;display:grid;place-items:center;background:var(--fundo);font-weight:800;font-size:18px;z-index:50}
 
@@ -89,9 +92,6 @@ fieldset input{width:20px;height:20px;accent-color:var(--brasa)}
 .controles p{margin:0 0 6px}
 .controles b{color:var(--osso)}
 .nota{font-size:13px;color:var(--suave)}
-#placar{display:grid;grid-template-columns:auto 1fr;gap:4px 16px;margin:0 0 14px;font-size:16px}
-#placar dt{color:var(--suave)}
-#placar dd{margin:0;font-weight:800}
 @media (max-height:520px){.sub{font-size:16px;margin-bottom:10px}.controles{display:none}h1{font-size:34px}
   #dialogo{width:min(560px,64vw);padding:10px 14px 8px}#dTexto{font-size:15px;min-height:2.4em}}
 @media (max-width:520px){#topo{gap:8px}#vida svg{width:22px;height:21px}#energia{width:110px}
@@ -138,7 +138,6 @@ fieldset input{width:20px;height:20px;accent-color:var(--brasa)}
     <div class="botoesTela">
       <button id="bJogar" class="bGrande" type="button">Jogar</button>
       <button id="bContinuar" class="bGrande sec oculto" type="button">Continuar</button>
-      <button id="bJogarMundo2" class="bGrande sec" type="button">Mundo 2: Terras de Lava</button>
     </div>
     <div class="controles">
       <p><b>Celular:</b> arraste no lado esquerdo para andar e use os botões da direita. Depois de ganhar as asas do templo, toque duas vezes em Pular para voar. Com uma espada, o botão lá em cima troca a arma.</p>
@@ -162,7 +161,6 @@ fieldset input{width:20px;height:20px;accent-color:var(--brasa)}
     <h2>Pausado</h2>
     <div class="botoesTela">
       <button id="bVoltar" class="bGrande" type="button">Continuar</button>
-      <button id="bReiniciar" class="bGrande sec" type="button">Recomeçar este mundo</button>
     </div>
     <div class="controles">
       <p><b>Celular:</b> arraste no lado esquerdo para andar e use os botões da direita. Depois de ganhar as asas do templo, toque duas vezes em Pular para voar. Com uma espada, o botão lá em cima troca a arma.</p>
@@ -179,19 +177,9 @@ fieldset input{width:20px;height:20px;accent-color:var(--brasa)}
   </div>
 </section>
 
-<section id="telaVitoria" class="tela oculto">
-  <div class="painel">
-    <p id="vSelo" class="selo">Templo 1 completo</p>
-    <h2 id="vTitulo">Asas de Dragão</h2>
-    <p id="vTexto">A Cobra de Madeira está livre da escuridão. Você ganhou as Asas de Dragão e mais um Coração de Dragão. Para voar, pule e aperte Pular de novo no ar. As Asas de Fogo, que voam mais alto, esperam no Templo 3.</p>
-    <dl id="placar"></dl>
-    <p id="vNota" class="nota">Fim do protótipo. Os outros 4 templos, o Dragão Corrompido e o Lorde Místico estão esperando o time inventar.</p>
-    <div class="botoesTela"><button id="bIrMundo2" class="bGrande" type="button">Ir para o Mundo 2</button><button id="bExplorar" class="bGrande sec" type="button">Explorar voando</button><button id="bDeNovo" class="bGrande sec" type="button">Jogar de novo</button></div>
-  </div>
-</section>
-
 <div id="fade"></div>
 <div id="carregando">Acendendo o mundo…</div>
+<div id="erro" class="oculto" role="alert"><b>Ops! O jogo travou.</b><span id="erroTexto"></span><small>Tire uma foto desta tela e mande para o time. Depois recarregue: o botão Continuar leva de volta para onde você estava.</small><button id="bRecarregar" class="bGrande" type="button">Recarregar</button></div>
 <noscript><p style="padding:20px">Este jogo precisa de JavaScript ligado.</p></noscript>
 <script type="module" src="src/main.js"></script>
 </body>

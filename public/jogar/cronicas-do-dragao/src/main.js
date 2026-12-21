@@ -1,6 +1,6 @@
 // Crônicas do Dragão: As Sombras dos Templos. Protótipo dos Templos 1 e 2.
 // Este arquivo junta tudo: cena 3D, os dois mundos, missões, diálogos e telas.
-// Mundo 1: floresta e Templo de Madeira (Cobra de Madeira). Mundo 2: Terras de Lava (Tartaruga Vulcão).
+// Mundo 1: floresta e Templo de Madeira (Cobra de Madeira). Mundo 2: Terras de Lava (Golem de Magma).
 
 import * as THREE from '../vendor/three.module.min.js';
 import { iniciarEntrada, lerEntrada, limparEntrada, entrada, soltarTudo, usarToque } from './entrada.js';
@@ -11,13 +11,32 @@ import { criarMundoLava, PONTOS2 } from './mundo2.js';
 import { Heroi, Aliada, Sombra, BolaDeFogo, ARMAS } from './personagens.js';
 import { Salamandra, atualizarLava, limparLava } from './monstros.js';
 import { CobraDeMadeira } from './chefao.js';
-import { TartarugaVulcao } from './tartaruga.js';
+import { GolemMagma } from './golem.js';
 import { CameraJogo } from './camera.js';
 import { hud } from './hud.js';
-import { coracaoModelo, coracaoGrandeModelo, orbeModelo, feixeModelo, couracaModelo, portalModelo } from './modelos.js';
+import { coracaoModelo, coracaoGrandeModelo, orbeModelo, feixeModelo, couracaModelo, portalModelo, coralModelo } from './modelos.js';
 import { dist2d, girarPara } from './util.js';
 
 const $ = (id) => document.getElementById(id);
+
+// ---------------- Se der erro, mostra na tela (para o time tirar uma foto e contar) ----------------
+let erroMostrado = false;
+function mostrarErro(texto) {
+  if (erroMostrado) return;
+  erroMostrado = true;
+  $('erroTexto').textContent = texto;
+  $('erro').classList.remove('oculto');
+  $('carregando').classList.add('oculto');
+}
+addEventListener('error', (e) => mostrarErro(`${e.message || 'erro'} (${(e.filename || '').split('/').pop()}:${e.lineno || '?'})`));
+addEventListener('unhandledrejection', (e) => mostrarErro(String((e.reason && e.reason.message) || e.reason)));
+$('bRecarregar').addEventListener('click', () => location.reload());
+
+// ---------------- Progresso guardado no aparelho (só o andamento do jogo, nada pessoal) ----------------
+const CHAVE_SALVO = 'cronicas-do-dragao:progresso';
+function lerSalvoLocal() {
+  try { return JSON.parse(localStorage.getItem(CHAVE_SALVO) || 'null'); } catch (e) { return null; }
+}
 
 // ---------------- Falas (o time pode reescrever tudo aqui) ----------------
 const FALAS = {
@@ -55,12 +74,13 @@ const FALAS = {
   // ----- Mundo 2 -----
   ferreiro: [
     ['Velho Ferreiro', 'Ora, ora! Um humano com sangue de dragão... e com asas! Você veio pelo portal do Templo 1?'],
-    ['Velho Ferreiro', 'Estas são as Terras de Lava. O Anti-Herói chegou aqui também e corrompeu a Tartaruga Vulcão, a guardiã do Templo de Lava.'],
+    ['Velho Ferreiro', 'Estas são as Terras de Lava. O Anti-Herói chegou aqui também e corrompeu o Golem de Magma, o guardião do Templo de Lava.'],
     ['Velho Ferreiro', 'Ele trancou a porta do templo com três Selos de Sombra: um no campo dos gêiseres, a leste; um na ilha do lago de lava, a oeste; e um na floresta queimada, ao norte.'],
     ['Velho Ferreiro', 'Cada selo tem um escudo. Vença os guardas e o escudo cai. Aí é só quebrar o cristal!'],
     ['Velho Ferreiro', 'Cuidado com as Salamandras de Lava: elas cospem lava de longe, e o fogo quase não machuca elas.'],
     ['Velho Ferreiro', 'Por isso eu forjei uma coisa para você. Tome: uma Espada de Ferro!'],
     ['Velho Ferreiro', 'E não pise na lava! Use as pontes... ou as suas asas.'],
+    ['Velho Ferreiro', 'Ah, e ouvi gritos a oeste, depois da primeira ponte. Parece que as sombras prenderam alguém por lá...'],
     ['Velho Ferreiro', 'Ah: se achar Pedras de Brasa por aí, traga para mim. Elas brilham laranja e têm um feixe de luz em cima. São 8 espalhadas por aí. Com 3 delas, eu forjo uma Espada de Brasa. Com as outras 5, uma Espada de Obsidiana!'],
   ],
   forjaBrasa: [
@@ -73,19 +93,32 @@ const FALAS = {
     ['Velho Ferreiro', '(TÃ! TÃ! TÃ!)'],
     ['Velho Ferreiro', 'A Espada de Obsidiana! É pesada e mais lenta, mas bate muito forte e alcança mais longe.'],
   ],
+  socorroCoral: [['Voz a oeste', 'Ei! Aqui! Me tira desta gaiola de obsidiana! A lava está secando a minha água!']],
+  coral: [
+    ['Coral', 'Uau, valeu! Eu sou o Coral, da linhagem do Kraken, o grande polvo dos mares antigos.'],
+    ['Coral', 'As sombras do Anti-Herói me prenderam e secaram todas as fontes do meu povo.'],
+    ['Coral', 'Mas agora que estou livre, a água vai voltar! A minha água esfria a lava: as Salamandras e o Golem odeiam!'],
+    ['Coral', 'Vou com você. E guarde este segredo do meu povo:'],
+    ['Coral', '"Onde o sol nasce, perto de onde você chegou, as pedras guardam uma fonte. Quem achar a passagem escondida, ganha a lâmina da água."'],
+  ],
+  espadaAgua: [
+    ['Coral', 'Você achou a fonte secreta! A Espada de Água do meu povo... ela é sua agora.'],
+    ['Coral', 'A água dela esfria a lava: as Salamandras e o Golem de Magma levam muito mais dano!'],
+  ],
   chefe2(comKira) {
     const l = [
-      ['Tartaruga Vulcão', 'Hmmmm... Faz mil anos que eu durmo neste templo...'],
-      ['Tartaruga Vulcão', 'E agora a escuridão do Anti-Herói ferve dentro do meu casco! Saia daqui, ou vai virar cinza!'],
+      ['Golem de Magma', 'GRRRMMM... Faz mil anos que eu guardo este templo, feito de pedra e fogo...'],
+      ['Golem de Magma', 'E agora a escuridão do Anti-Herói ferve dentro do meu núcleo! Saia daqui, ou vai virar cinza!'],
     ];
-    if (comKira) l.push(['Kira', 'Quando ela bater no chão, pule a onda de fogo! E se ela girar e bater numa coluna, vira de barriga para cima!']);
-    else l.push(['Você', '(Quando ela bater no chão, é melhor pular a onda de fogo...)']);
+    if (comKira) l.push(['Kira', 'Quando ele socar o chão, pule a onda de fogo! E depois que ele joga as pedras de magma, o peito dele abre: acerte o núcleo!']);
+    else l.push(['Você', '(Quando ele socar o chão, é melhor pular a onda de fogo...)']);
+    if (prog.m2.coral) l.push(['Coral', 'E a minha água esfria o magma dele! Deixa comigo!']);
     return l;
   },
   fim2: [
-    ['Voz da Tartaruga', 'Ahhh... o meu casco esfriou. Obrigada, herói.'],
-    ['Voz da Tartaruga', 'Leve o meu Coração de Dragão e o poder deste templo: a Couraça de Lava. Com ela, a lava não te queima mais.'],
-    ['Voz da Tartaruga', 'O Anti-Herói fica mais forte a cada templo... O terceiro templo te espera.'],
+    ['Voz do Golem', 'Ahhh... o meu magma esfriou. Obrigado, herói.'],
+    ['Voz do Golem', 'Leve o meu Coração de Dragão e o poder deste templo: a Couraça de Lava. Com ela, a lava não te queima mais.'],
+    ['Voz do Golem', 'O Anti-Herói fica mais forte a cada templo... O terceiro templo te espera.'],
   ],
 };
 
@@ -102,6 +135,12 @@ const toqueProvavel = matchMedia('(pointer: coarse)').matches;
 if (toqueProvavel) usarToque();
 renderer.setPixelRatio(Math.min(devicePixelRatio || 1, toqueProvavel ? 1.5 : 1.75));
 renderer.shadowMap.enabled = true;
+// se o aparelho ficar sem memória para o 3D, avisa em vez de ficar com a tela preta
+renderer.domElement.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault();
+  salvarLocal();
+  mostrarErro('O aparelho ficou sem memória para o 3D (WebGL context lost).');
+});
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.05;
@@ -170,6 +209,8 @@ const cam = new CameraJogo(camera);
 const jogo = { cena, efeitos, mundo, cam };
 jogo.heroi = new Heroi(cena, jogo);
 jogo.kira = new Aliada(cena, jogo);
+// Coral, da linhagem do Kraken (Mundo 2): anda do outro lado do herói e joga bolas de água
+jogo.coral = new Aliada(cena, jogo, { modelo: coralModelo, chave: 'gaiolaCoral', tipo: 'agua', lado: -1 });
 jogo.chefe = new CobraDeMadeira(cena, jogo, PONTOS.chefe.x, PONTOS.chefe.z);
 const heroi = jogo.heroi;
 
@@ -200,7 +241,7 @@ let seloAlvos = [];
 
 const m2Novo = () => ({
   etapa: 0, selos: [false, false, false], brasas: PONTOS2.pedras.map(() => false),
-  coracaoChefe: false, couraca: false, quedas: 0, tempo: 0,
+  coracaoChefe: false, couraca: false, coral: false, quedas: 0, tempo: 0,
 });
 const progNovo = () => ({
   mundo: 1,
@@ -242,6 +283,34 @@ const gaiolaAlvo = {
     if (g.vida <= 0) libertarKira();
   },
 };
+
+// A gaiola do Coral (Mundo 2) também é um alvo.
+let gaiolaCoralAlvo = null;
+function criarGaiolaCoralAlvo() {
+  const g = mundo2.gaiolaCoral;
+  gaiolaCoralAlvo = {
+    pos: g.pos,
+    raio: 1.35,
+    ehChefe: false,
+    acc: 0,
+    atingivel: () => !g.quebrada,
+    receberDano(n) {
+      if (n >= 15) this.golpe();
+      else {
+        this.acc += n;
+        if (this.acc >= 22) { this.acc = 0; this.golpe(); }
+      }
+    },
+    golpe() {
+      if (g.quebrada) return;
+      g.vida--;
+      g.piscar = 0.15;
+      efeitos.faiscas({ x: g.pos.x, y: 1.5, z: g.pos.z }, 10, cores.roxo, cores.roxoEsc, 5);
+      som('quebra');
+      if (g.vida <= 0) libertarCoral();
+    },
+  };
+}
 
 // Os Selos de Sombra do Mundo 2 também são alvos (com escudo, não levam dano).
 function criarSeloAlvos() {
@@ -291,7 +360,10 @@ function alvos(incExtras) {
   for (const s of sombras) if (s.atingivel()) L.push(s);
   if (jogo.chefe.atingivel()) L.push(jogo.chefe);
   if (incExtras) {
-    if (noMundo2()) { for (const a of seloAlvos) if (a.atingivel()) L.push(a); }
+    if (noMundo2()) {
+      for (const a of seloAlvos) if (a.atingivel()) L.push(a);
+      if (gaiolaCoralAlvo.atingivel()) L.push(gaiolaCoralAlvo);
+    }
     else if (gaiolaAlvo.atingivel()) L.push(gaiolaAlvo);
   }
   return L;
@@ -351,7 +423,7 @@ jogo.danoCone = (origem, ang, alcance, meia, dano) => {
   }
 };
 
-jogo.lancarBolaFogo = (origem, alvo, dano) => bolas.push(new BolaDeFogo(cena, jogo, origem, alvo, dano));
+jogo.lancarBolaFogo = (origem, alvo, dano, tipo) => bolas.push(new BolaDeFogo(cena, jogo, origem, alvo, dano, tipo));
 jogo.aviso = (t, d) => hud.aviso(t, d);
 
 jogo.aoHeroiFerido = (n) => {
@@ -380,7 +452,7 @@ jogo.aoMorrerSombra = (s) => {
 jogo.invocarSombras = () => {
   if (noMundo2()) {
     for (const [x, z] of [[-14.5, -207], [14.5, -227], [-14.5, -227]]) sombras.push(new Salamandra(cena, jogo, x, z, 'chefe'));
-    hud.aviso('A Tartaruga chamou Salamandras de Lava!', 2.2);
+    hud.aviso('O Golem chamou Salamandras de Lava!', 2.2);
     return;
   }
   for (const [x, z] of [[-9, -100], [9, -100], [0, -116]]) sombras.push(new Sombra(cena, jogo, x, z, 'chefe'));
@@ -394,7 +466,7 @@ jogo.aoChefeCair = () => {
 jogo.aoChefeDesmoronar = (pos) => {
   if (noMundo2()) {
     prog.m2.etapa = 4;
-    // a Tartaruga volta devagar para o lugar dela: o coração aparece do lado oposto a ela,
+    // o Golem volta devagar para o lugar dele: o coração aparece do lado oposto a ele,
     // perto da porta, e a couraça no altar do fundo
     premio = criarBrilhante(coracaoGrandeModelo(), '#ff4a6a', pos.x <= 0 ? 6.5 : -6.5, -205, 1.3);
     orbe = criarBrilhante(couracaModelo(), '#ff8a1f', 0, -232.5, 1.5);
@@ -491,6 +563,26 @@ function libertarKira() {
   hud.falar(FALAS.kira, () => {
     som('amizade');
     hud.aviso('Nova amizade: Kira, da linhagem da fênix', 3.2);
+  });
+}
+
+function libertarCoral() {
+  mundo2.quebrarGaiolaCoral();
+  prog.m2.coral = true;
+  jogo.coral.libertar();
+  mundo2.encherFonte();
+  hud.falar(FALAS.coral, () => {
+    som('amizade');
+    hud.aviso('Nova amizade: Coral, da linhagem do Kraken', 3.2);
+  });
+}
+
+function pegarEspadaAgua() {
+  mundo2.pegarEspadaAgua();
+  som('agua');
+  hud.falar(FALAS.espadaAgua, () => {
+    ganharEspada('agua');
+    hud.aviso('Você achou a espada secreta: a Espada de Água!', 3.4);
   });
 }
 
@@ -707,9 +799,10 @@ function entrarNoTemplo2() {
   mundo2.fecharPorta();
   som('porta');
   if (prog.kira && !mundo2.dentro(jogo.kira.pos)) jogo.kira.colocarPerto(heroi);
+  if (prog.m2.coral && !mundo2.dentro(jogo.coral.pos)) jogo.coral.colocarPerto(heroi);
   hud.falar(FALAS.chefe2(prog.kira), () => {
     jogo.chefe.acordar();
-    hud.aviso('Pule a onda de fogo! E use as colunas.', 3);
+    hud.aviso('Pule a onda de fogo! E acerte o núcleo quando o peito dele abrir.', 3.4);
   });
 }
 
@@ -812,6 +905,23 @@ function gatilhosMundo2() {
     }
     if (d < 1.9) pegarPedraBrasa(e);
   }
+  // Coral preso: salamandras guardam a gaiola
+  const gc = PONTOS2.gaiolaCoral;
+  if (!grupos.gaiolaCoral && !m2.coral && dist2d(h, gc) < 17) {
+    grupos.gaiolaCoral = true;
+    sombras.push(new Salamandra(cena, jogo, gc.x - 4, gc.z + 4, 'gaiolaCoral'));
+    sombras.push(new Salamandra(cena, jogo, gc.x + 4, gc.z + 3, 'gaiolaCoral'));
+    hud.falar(FALAS.socorroCoral);
+    return;
+  }
+  // fonte secreta: seca até o Coral ser solto; cheia, a Espada de Água está lá
+  const fo = mundo2.fonte;
+  const dFo = dist2d(h, fo.pos);
+  if (!fo.cheia && dFo < 4 && !grupos.fonteSeca) {
+    grupos.fonteSeca = true;
+    hud.aviso('Uma fonte seca, escondida entre as pedras... parece que falta água aqui.', 3.4);
+  }
+  if (fo.cheia && !fo.pega && dFo < 1.9 && h.y < 2.5) { pegarEspadaAgua(); return; }
   // gêiseres jorrando
   for (const g of mundo2.geiseres) {
     if (g.estado === 'jorro' && dist2d(h, g.pos) < 1.9 && h.y < 7) heroi.tomarDano(1, g.pos);
@@ -847,7 +957,7 @@ function objetivoMundo2() {
       break;
     }
     case 2: principal = 'Voe sobre a ponte quebrada e entre no Templo de Lava'; pos = PONTOS2.porta; break;
-    case 3: principal = 'Vença a Tartaruga Vulcão'; break;
+    case 3: principal = 'Vença o Golem de Magma'; break;
     case 4: {
       principal = premio && orbe ? 'Pegue o coração e a Couraça de Lava' : premio ? 'Pegue o Coração de Dragão' : 'Pegue a Couraça de Lava';
       const alvo = [premio, orbe].filter(Boolean).sort((a, b) => dist2d(heroi.pos, a.pos) - dist2d(heroi.pos, b.pos))[0];
@@ -870,19 +980,28 @@ function objetivoMundo2() {
   }
   const sec = [brasa];
   if (m2.etapa >= 1 && m2.etapa <= 2) sec.push('A lava queima: use as pontes ou voe');
+  if (m2.etapa >= 1) {
+    if (!m2.coral) sec.push('Alguém pede socorro a oeste, depois da primeira ponte');
+    else if (!prog.espadas.includes('agua')) sec.push('Segredo do Coral: onde o sol nasce, perto de onde você chegou...');
+    else sec.push('Coral, da linhagem do Kraken, está com você');
+  }
   if (m2.etapa === 5) sec.push('O portal do acampamento leva de volta ao Mundo 1');
   return { principal, sec, pos };
 }
 
 // ---------------- Ciclo do jogo ----------------
+let salvarT = 0;
 function atualizarJogo(dt) {
   if (noMundo2()) prog.m2.tempo += dt; else prog.tempo += dt;
+  salvarT += dt;
+  if (salvarT > 5) { salvarT = 0; salvarLocal(); }
   timers = timers.filter((t) => { t.t -= dt; if (t.t <= 0) { t.fn(); return false; } return true; });
   if (entrada.trocar) trocarArma();
   heroi.atualizar(dt, entrada, cam);
   if (noMundo2()) verificarLava();
   if (!dicaMostrada && (entrada.mx || entrada.my)) { dicaMostrada = true; setTimeout(() => hud.esconderDica(), 2500); }
   if (jogo.kira.grupo.visible) jogo.kira.atualizar(dt, heroi, tempo);
+  if (jogo.coral.grupo.visible) jogo.coral.atualizar(dt, heroi, tempo);
   for (const s of sombras) s.atualizar(dt, heroi, sombras);
   sombras = sombras.filter((s) => s.estado !== 'morto');
   jogo.chefe.atualizar(dt, heroi);
@@ -930,7 +1049,7 @@ function atualizarJogo(dt) {
   } else quedaT = 0;
   if (vitoriaT > 0) {
     vitoriaT -= dt;
-    if (vitoriaT <= 0) mostrarVitoria();
+    if (vitoriaT <= 0) celebrarTemplo();
   }
 }
 
@@ -938,7 +1057,7 @@ function atualizarHud() {
   hud.vida(heroi.vida, heroi.vidaMax);
   hud.energia(heroi.energia / 100, heroi.cansado);
   const lutando = etapaAtual() === 3 && jogo.chefe.ativo();
-  hud.chefe(lutando, jogo.chefe.vida / jogo.chefe.vidaMax, noMundo2() ? 'Tartaruga Vulcão' : 'Cobra de Madeira');
+  hud.chefe(lutando, jogo.chefe.vida / jogo.chefe.vidaMax, noMundo2() ? 'Golem de Magma' : 'Cobra de Madeira');
   const o = noMundo2() ? objetivoMundo2() : objetivoMundo1();
   hud.missao(o.principal, o.sec, lutando);
   // na etapa 4 os prêmios já têm o próprio feixe de luz
@@ -983,7 +1102,7 @@ function quadro(agora) {
 }
 
 // ---------------- Telas e estados ----------------
-const telas = ['telaTitulo', 'telaHistoria', 'telaPausa', 'telaCaiu', 'telaVitoria'];
+const telas = ['telaTitulo', 'telaHistoria', 'telaPausa', 'telaCaiu'];
 function mostrarTela(id) {
   for (const t of telas) $(t).classList.toggle('oculto', t !== id);
   const alvo = id && $(id).querySelector('.bGrande:not(.oculto)');
@@ -993,7 +1112,7 @@ function mostrarTela(id) {
 function recriarChefe() {
   jogo.chefe.destruir();
   jogo.chefe = noMundo2()
-    ? new TartarugaVulcao(cena, jogo, PONTOS2.chefe.x, PONTOS2.chefe.z, PONTOS2.colunas, { x0: -15.5, x1: 15.5, z0: -236.5, z1: -197 })
+    ? new GolemMagma(cena, jogo, PONTOS2.chefe.x, PONTOS2.chefe.z, PONTOS2.colunas, { x0: -15.5, x1: 15.5, z0: -236.5, z1: -197 })
     : new CobraDeMadeira(cena, jogo, PONTOS.chefe.x, PONTOS.chefe.z);
 }
 
@@ -1013,6 +1132,7 @@ function garantirMundo2() {
   cena.add(grupoM2);
   mundo2 = criarMundoLava(grupoM2, efeitos);
   criarSeloAlvos();
+  criarGaiolaCoralAlvo();
 }
 
 function limparTudo() {
@@ -1040,7 +1160,7 @@ function prepararMundo(chegada) {
   recriarChefe();
   if (noMundo2()) {
     mundo2.reiniciar(prog);
-    grupos = { emb: EMBOSCADAS.map(() => false), guardas: [false, false, false], avisoPonte: false, avisoLava: false, dicaAlto: false };
+    grupos = { emb: EMBOSCADAS.map(() => false), guardas: [false, false, false], avisoPonte: false, avisoLava: false, dicaAlto: false, gaiolaCoral: prog.m2.coral, fonteSeca: false };
   } else {
     mundo1.reiniciar(prog);
     grupos = { g1: prog.etapa >= 2, g2: prog.etapa >= 2, gaiola: prog.kira, guarda: prog.coracoes[1], dicaAlto: false };
@@ -1067,6 +1187,12 @@ function prepararKira() {
   k.grupo.visible = !noMundo2() || prog.kira;
   if (prog.kira) { k.libertar(); k.colocarPerto(heroi); } else if (!noMundo2()) k.prender();
   else k.ativa = false;
+  // Coral: só existe no Mundo 2 (preso na gaiola até ser solto)
+  const c = jogo.coral;
+  c.grupo.visible = noMundo2();
+  if (noMundo2()) {
+    if (prog.m2.coral) { c.libertar(); c.colocarPerto(heroi); } else c.prender();
+  } else c.ativa = false;
 }
 
 // Onde o herói volta (ao recomeçar ou cair).
@@ -1105,17 +1231,19 @@ function jogarMundo2Direto() {
   prepararMundo();
 }
 
-// Recomeça só o mundo onde o herói está.
-function recomecarMundo() {
-  if (noMundo2()) {
-    prog.m2 = m2Novo();
-    prog.espadas = [];
-    prog.arma = 'garra';
-    prepararMundo();
-  } else novoJogo();
+// Guarda o progresso no aparelho (quando dá para continuar dele).
+// (com o Templo 1 completo também dá: o herói volta perto do portal)
+function podeContinuar(p) { return !!p && (p.mundo === 2 || p.etapa > 0); }
+function salvarLocal() {
+  try {
+    if (podeContinuar(prog)) localStorage.setItem(CHAVE_SALVO, JSON.stringify(prog));
+    else localStorage.removeItem(CHAVE_SALVO);
+  } catch (e) { /* sem espaço ou bloqueado: tudo bem */ }
 }
 
 // Viaja pelo portal (a tela escurece, troca o mundo e clareia).
+// Montar o Mundo 2 pela primeira vez é pesado (no celular pode levar alguns segundos):
+// aparece "Abrindo o portal…" e, se der algum erro, o herói fica no mundo onde estava.
 function irParaMundo(n) {
   if (estado === 'viajando') return;
   estado = 'viajando';
@@ -1123,15 +1251,36 @@ function irParaMundo(n) {
   soltarTudo();
   som('portal');
   $('fade').classList.add('ver');
+  const pesado = n === 2 && !mundo2;
+  if (pesado) {
+    setTimeout(() => {
+      $('carregando').textContent = 'Abrindo o portal…';
+      $('carregando').classList.remove('oculto');
+    }, 460);
+  }
   setTimeout(() => {
-    prog.mundo = n;
-    prepararMundo(n === 2 ? PONTOS2.inicio : CHEGADA1);
+    const antes = prog.mundo;
+    let foi = true;
+    try {
+      prog.mundo = n;
+      salvarLocal();
+      prepararMundo(n === 2 ? PONTOS2.inicio : CHEGADA1);
+      // prepara as cores e sombras do mundo novo agora, para o primeiro quadro não travar
+      if (pesado) renderer.compile(cena, camera);
+    } catch (e) {
+      console.error(e);
+      foi = false;
+      prog.mundo = antes;
+      try { prepararMundo(antes === 2 ? PONTOS2.inicio : CHEGADA1); } catch (e2) { console.error(e2); }
+    }
+    $('carregando').classList.add('oculto');
     mostrarTela(null);
     hud.mostrar(true);
     estado = 'jogando';
     $('fade').classList.remove('ver');
-    hud.aviso(n === 2 ? 'Mundo 2: Terras de Lava' : 'Mundo 1: a floresta do Templo de Madeira', 2.6);
-  }, 520);
+    if (!foi) hud.aviso('O portal falhou desta vez. Tente de novo!', 3);
+    else hud.aviso(n === 2 ? 'Mundo 2: Terras de Lava' : 'Mundo 1: a floresta do Templo de Madeira', 2.6);
+  }, pesado ? 540 : 520);
 }
 
 function comecarJogo() {
@@ -1168,7 +1317,7 @@ function cair() {
   let texto;
   if (noMundo2()) {
     texto = prog.m2.etapa === 3
-      ? 'A Tartaruga Vulcão venceu desta vez. Pule a onda de fogo, fuja das bombas e faça ela girar contra uma coluna!'
+      ? 'O Golem de Magma venceu desta vez. Pule a onda de fogo, fuja da bola que quica e ataque o núcleo quando o peito dele abrir!'
       : 'Os monstros foram mais rápidos desta vez. Contra as Salamandras de Lava, use a espada ou a garra: o fogo quase não machuca elas.';
   } else {
     texto = prog.etapa === 3
@@ -1196,73 +1345,29 @@ function renascer() {
   bolas = [];
   limparLava();
   if (prog.kira) jogo.kira.colocarPerto(heroi);
+  if (noMundo2() && prog.m2.coral) jogo.coral.colocarPerto(heroi);
   cam.atualizar(0.016, heroi.pos, false, true);
   hud.fecharDialogo();
   comecarJogo();
 }
 
-function preencherPlacar(linhas) {
-  const dl = $('placar');
-  dl.textContent = '';
-  for (const [k, v] of linhas) {
-    const dt = document.createElement('dt');
-    dt.textContent = k;
-    const dd = document.createElement('dd');
-    dd.textContent = v;
-    dl.append(dt, dd);
+// Templo completo: uma comemoração dentro do jogo (sem tela e sem botão). O jogo continua;
+// no Mundo 1, o caminho para o Mundo 2 é o portal na frente do templo.
+function celebrarTemplo() {
+  salvarLocal();
+  if (noMundo2()) {
+    hud.aviso('Templo 2 completo! O Golem de Magma está livre, e a lava não te queima mais.', 4.2);
+    agendar(4.4, () => hud.aviso('As Asas de Fogo esperam no Templo 3, que o time ainda vai inventar...', 4.2));
+  } else {
+    hud.aviso('Templo 1 completo! A Cobra de Madeira está livre.', 3.6);
+    agendar(3.8, () => hud.aviso('Um portal se abriu na frente do templo: entre nele quando quiser ir para as Terras de Lava!', 4.6));
   }
 }
 
-const tempoTexto = (s) => `${Math.floor(s / 60)} min ${String(Math.round(s) % 60).padStart(2, '0')} s`;
-
-function mostrarVitoria() {
-  estado = 'vitoria';
-  somFogo(false);
-  soltarTudo();
-  const m2 = noMundo2();
-  $('vSelo').textContent = m2 ? 'Templo 2 completo' : 'Templo 1 completo';
-  $('vTitulo').textContent = m2 ? 'Couraça de Lava' : 'Asas de Dragão';
-  $('vTexto').textContent = m2
-    ? 'A Tartaruga Vulcão está livre da escuridão. Você ganhou a Couraça de Lava (agora a lava não te queima) e mais um Coração de Dragão.'
-    : 'A Cobra de Madeira está livre da escuridão. Você ganhou as Asas de Dragão e mais um Coração de Dragão. Para voar, pule e aperte Pular de novo no ar. E um portal se abriu na frente do templo: ele leva para as Terras de Lava.';
-  $('vNota').textContent = m2
-    ? 'As Asas de Fogo, que voam mais alto, esperam no Templo 3. Os templos 3, 4 e 5, o Dragão Corrompido e o Lorde Místico ainda estão esperando o time inventar.'
-    : 'Protótipo feito para o time testar. Os nomes e as falas são provisórios: quem decide é o time.';
-  $('bIrMundo2').classList.toggle('oculto', m2);
-  $('bExplorar').textContent = m2 ? 'Explorar as Terras de Lava' : 'Explorar voando';
-  $('bExplorar').classList.toggle('sec', !m2);
-  $('bDeNovo').textContent = m2 ? 'Jogar o Mundo 2 de novo' : 'Jogar de novo';
-  if (m2) {
-    preencherPlacar([
-      ['Tempo no Mundo 2', tempoTexto(prog.m2.tempo)],
-      ['Selos de Sombra', `${prog.m2.selos.filter(Boolean).length} de 3`],
-      ['Pedras de Brasa', `${prog.m2.brasas.filter(Boolean).length} de ${BRASAS_TOTAL}`],
-      ['Espadas', prog.espadas.length ? prog.espadas.map((e) => ARMAS[e].nome).join(', ') : 'nenhuma'],
-      ['Vida máxima', `${heroi.vidaMax} corações`],
-      ['Quedas', String(prog.m2.quedas)],
-    ]);
-  } else {
-    preencherPlacar([
-      ['Tempo', tempoTexto(prog.tempo)],
-      ['Corações de Dragão', `${prog.coracoes.filter(Boolean).length} de 3 escondidos + ${prog.coracaoChefe ? 1 : 0} do chefão`],
-      ['Vida máxima', `${heroi.vidaMax} corações`],
-      ['Kira', prog.kira ? 'libertada' : 'ficou presa na floresta'],
-      ['Quedas', String(prog.quedas)],
-    ]);
-  }
-  mostrarTela('telaVitoria');
-}
-
-function mostrarHistoria(n) {
-  if (n === 2) {
-    $('hTitulo').textContent = 'As Terras de Lava';
-    $('hTexto1').textContent = 'A Cobra de Madeira foi libertada, e você ganhou as Asas de Dragão. Kira, da linhagem da fênix, veio junto pelo portal.';
-    $('hTexto2').textContent = 'Do outro lado, a terra ferve: rios de lava, gêiseres e um vulcão gigante. O Anti-Herói chegou aqui também, e a Tartaruga Vulcão, guardiã do Templo de Lava, foi corrompida.';
-  } else {
-    $('hTitulo').textContent = 'O sangue acordou';
-    $('hTexto1').textContent = 'Você era um humano comum, de uma vila tranquila.';
-    $('hTexto2').textContent = 'Até o dia em que o Anti-Herói chegou. As sombras dele tomaram a estrada, a Cobra de Madeira, guardiã do templo, foi corrompida e algo acordou nas suas veias: sangue de dragão.';
-  }
+function mostrarHistoria() {
+  $('hTitulo').textContent = 'O sangue acordou';
+  $('hTexto1').textContent = 'Você era um humano comum, de uma vila tranquila.';
+  $('hTexto2').textContent = 'Até o dia em que o Anti-Herói chegou. As sombras dele tomaram a estrada, a Cobra de Madeira, guardiã do templo, foi corrompida e algo acordou nas suas veias: sangue de dragão.';
   estado = 'historia';
   mostrarTela('telaHistoria');
 }
@@ -1279,8 +1384,8 @@ function redimensionar() {
 // ---------------- Início ----------------
 function iniciar(dados) {
   dados = dados || {};
-  const p = dados.prog;
-  const salvo = p && (p.mundo === 2 || (p.etapa > 0 && p.etapa < 5)) ? p : null;
+  const p = dados.prog || lerSalvoLocal();
+  const salvo = podeContinuar(p) ? p : null;
   $('bContinuar').classList.toggle('oculto', !salvo);
 
   iniciarEntrada(tela);
@@ -1289,20 +1394,21 @@ function iniciar(dados) {
   $('bJogar').addEventListener('click', () => {
     iniciarSom();
     novoJogo();
-    mostrarHistoria(1);
-  });
-  $('bJogarMundo2').addEventListener('click', () => {
-    iniciarSom();
-    $('carregando').classList.remove('oculto');
-    // dá tempo da tela "carregando" aparecer antes de montar o Mundo 2
-    setTimeout(() => {
-      jogarMundo2Direto();
-      $('carregando').classList.add('oculto');
-      mostrarHistoria(2);
-    }, 40);
+    mostrarHistoria();
   });
   $('bContinuar').addEventListener('click', () => {
     iniciarSom();
+    if (salvo && salvo.mundo === 2 && !mundo2) {
+      // montar o Mundo 2 é pesado: mostra a tela "carregando" antes
+      $('carregando').textContent = 'Abrindo o portal…';
+      $('carregando').classList.remove('oculto');
+      setTimeout(() => {
+        continuarJogo(salvo);
+        $('carregando').classList.add('oculto');
+        comecarJogo();
+      }, 40);
+      return;
+    }
     continuarJogo(salvo);
     comecarJogo();
   });
@@ -1310,16 +1416,14 @@ function iniciar(dados) {
   $('bPausa').addEventListener('click', () => { if (estado === 'jogando') pausar(); });
   $('bArma').addEventListener('click', () => { iniciarSom(); trocarArma(); });
   $('bVoltar').addEventListener('click', retomar);
-  $('bReiniciar').addEventListener('click', () => { recomecarMundo(); comecarJogo(); });
   $('bTentar').addEventListener('click', renascer);
-  $('bDeNovo').addEventListener('click', () => { recomecarMundo(); comecarJogo(); });
-  $('bExplorar').addEventListener('click', comecarJogo);
-  $('bIrMundo2').addEventListener('click', () => { mostrarTela(null); irParaMundo(2); });
   $('bSom').addEventListener('click', () => { iniciarSom(); hud.som(alternarSom()); });
   for (const b of ['bSom', 'bPausa', 'bArma']) $(b).addEventListener('pointerdown', (e) => e.stopPropagation());
 
   addEventListener('resize', redimensionar);
-  document.addEventListener('visibilitychange', () => { if (document.hidden && estado === 'jogando') pausar(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden && estado === 'jogando') { salvarLocal(); pausar(); }
+  });
   redimensionar();
 
   novoJogo();
@@ -1335,7 +1439,7 @@ function iniciar(dados) {
 const hot = window.claude && window.claude.hot;
 if (hot && hot.snapshot) {
   hot.snapshot(() => ({
-    prog: ['jogando', 'pausa', 'caiu'].includes(estado) && (prog.mundo === 2 || (prog.etapa > 0 && prog.etapa < 5)) ? prog : null,
+    prog: ['jogando', 'pausa', 'caiu'].includes(estado) && podeContinuar(prog) ? prog : null,
   }));
 }
 if (hot && hot.ready) hot.ready(iniciar);
@@ -1356,6 +1460,8 @@ window.__jogo = {
     if (etapa >= 2 && prog.etapa < 2) { prog.etapa = 1; prog.mortosEstrada = 7; abrirTemplo(); grupos.g1 = grupos.g2 = true; }
   },
   irParaMundo,
+  // começa direto no Mundo 2 (só para testes: no jogo, o caminho é o portal)
+  mundo2Direto() { iniciarSom(); jogarMundo2Direto(); comecarJogo(); },
   // Mundo 2: 1 = já falou com o Ferreiro (ganha a Espada de Ferro); 2 = selos quebrados
   pular2(etapa) {
     if (!noMundo2()) return;
@@ -1363,4 +1469,5 @@ window.__jogo = {
     if (etapa >= 2) for (const s of mundo2.selos) if (!s.quebrado) { mundo2.baixarEscudo(s); quebrarSelo(s); }
   },
   pegarBrasas(n) { for (const e of mundo2.pedras.slice(0, n)) if (!e.pega) pegarPedraBrasa(e); },
+  gaiolaCoral: () => gaiolaCoralAlvo,
 };

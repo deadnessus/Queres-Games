@@ -1,4 +1,4 @@
-// Herói, Kira (aliada), sombras (inimigos) e bolas de fogo.
+// Herói, aliados (Kira e Coral), sombras (inimigos) e bolas de fogo e de água.
 
 import * as THREE from '../vendor/three.module.min.js';
 import { heroiModelo, kiraModelo, sombraModelo } from './modelos.js';
@@ -31,6 +31,11 @@ export const ARMAS = {
   obsidiana: {
     nome: 'Espada de Obsidiana', curto: 'Obsidiana', dano: 50, alcance: 3.9, meia: 1.5, cd: 0.62, tipo: 'corte', corte: '#c07bff', som: 'espada',
     lamina: '#2a1d33', brilho: '#7b2cff', intensidade: 0.7, guarda: '#1a1a1a',
+  },
+  // secreta: fica na fonte escondida do povo do Kraken. A água machuca muito as criaturas de lava.
+  agua: {
+    nome: 'Espada de Água', curto: 'Água', dano: 36, alcance: 3.6, meia: 1.4, cd: 0.4, tipo: 'agua', corte: '#7fe8ff', som: 'espada',
+    lamina: '#6fdcff', brilho: '#1a8cff', intensidade: 1.1, guarda: '#1f4f7a',
   },
 };
 
@@ -189,6 +194,8 @@ export class Heroi {
         j.efeitos.corte(this.pos, this.ang, arma.corte, arma.alcance / 2.8);
         if (arma.tipo === 'fogo') {
           j.efeitos.faiscas({ x: this.pos.x + Math.sin(this.ang) * 2, y: 1.1, z: this.pos.z + Math.cos(this.ang) * 2 }, 10, cores.fogoA, cores.fogoB, 4, 0.25);
+        } else if (arma.tipo === 'agua') {
+          j.efeitos.faiscas({ x: this.pos.x + Math.sin(this.ang) * 2, y: 1.1, z: this.pos.z + Math.cos(this.ang) * 2 }, 12, cores.branco, cores.azul, 4, 0.3);
         }
       }
     }
@@ -375,11 +382,16 @@ export class Heroi {
   }
 }
 
-// ======================= KIRA (aliada) =======================
+// ======================= ALIADOS (Kira e Coral) =======================
+// op.modelo = função do modelo; op.chave = nome do ponto da gaiola no mundo (mundo.pontos[chave]);
+// op.tipo = 'fogo' (Kira) ou 'agua' (Coral); op.lado = de que lado do herói anda (1 = esquerda, -1 = direita).
 export class Aliada {
-  constructor(cena, jogo) {
+  constructor(cena, jogo, op = {}) {
     this.jogo = jogo;
-    const m = kiraModelo();
+    this.chave = op.chave || 'gaiola';
+    this.tipo = op.tipo || 'fogo';
+    this.lado = op.lado || 1;
+    const m = (op.modelo || kiraModelo)();
     this.grupo = m.grupo;
     this.p = m.p;
     cena.add(this.grupo);
@@ -390,7 +402,7 @@ export class Aliada {
   }
 
   prender() {
-    const g = this.jogo.mundo.pontos.gaiola || { x: 0, z: 0 };
+    const g = this.jogo.mundo.pontos[this.chave] || { x: 0, z: 0 };
     this.ativa = false;
     this.pos.set(g.x, 0, g.z);
     this.ant.copy(this.pos);
@@ -407,13 +419,15 @@ export class Aliada {
   }
 
   colocarPerto(heroi) {
-    this.pos.set(heroi.pos.x - Math.sin(heroi.ang) * 1.6, 0, heroi.pos.z - Math.cos(heroi.ang) * 1.6);
+    const fx = Math.sin(heroi.ang), fz = Math.cos(heroi.ang);
+    this.pos.set(heroi.pos.x - fx * 1.6 - fz * 1.2 * this.lado, 0, heroi.pos.z - fz * 1.6 + fx * 1.2 * this.lado);
     this.ant.copy(this.pos);
   }
 
   atualizar(dt, heroi, tempo) {
     const p = this.p;
-    p.chamas.forEach((c, i) => { c.scale.y = 1 + Math.sin(tempo * 12 + i * 1.7) * 0.25; });
+    if (p.chamas) p.chamas.forEach((c, i) => { c.scale.y = 1 + Math.sin(tempo * 12 + i * 1.7) * 0.25; });
+    if (p.tentaculos) p.tentaculos.forEach((t) => { t.rotation.x = t.userData.base + Math.sin(tempo * 3 + t.userData.fase) * 0.3; });
     if (!this.ativa) {
       // presa: balança e olha para o herói
       this.fase += dt * 2;
@@ -427,8 +441,8 @@ export class Aliada {
     this.ant.copy(this.pos);
     // segue o herói, um pouco atrás e ao lado
     const fx = Math.sin(heroi.ang), fz = Math.cos(heroi.ang);
-    const ax = heroi.pos.x - fz * 1.6 - fx * 1.6;
-    const az = heroi.pos.z + fx * 1.6 - fz * 1.6;
+    const ax = heroi.pos.x - fz * 1.6 * this.lado - fx * 1.6;
+    const az = heroi.pos.z + fx * 1.6 * this.lado - fz * 1.6;
     const dx = ax - this.pos.x, dz = az - this.pos.z;
     const d = Math.hypot(dx, dz);
     if (d > 24) {
@@ -445,7 +459,7 @@ export class Aliada {
     }
     this.jogo.mundo.resolver(this.pos, this.raio, this.ant);
 
-    // ataca com bolas de fogo de fênix
+    // ataca com bolas de fogo de fênix (Kira) ou de água (Coral)
     this.cd -= dt;
     this.lancarT -= dt;
     if (this.cd <= 0 && heroi.vida > 0) {
@@ -453,7 +467,7 @@ export class Aliada {
       if (alvo) {
         this.ang = Math.atan2(alvo.pos.x - this.pos.x, alvo.pos.z - this.pos.z);
         const mao = new THREE.Vector3(this.pos.x + Math.sin(this.ang) * 0.5, 1.4, this.pos.z + Math.cos(this.ang) * 0.5);
-        this.jogo.lancarBolaFogo(mao, alvo, alvo.ehChefe ? 12 : 20);
+        this.jogo.lancarBolaFogo(mao, alvo, alvo.ehChefe ? 12 : 20, this.tipo);
         this.cd = 1.3;
         this.lancarT = 0.3;
       } else this.cd = 0.3;
@@ -610,23 +624,28 @@ export class Sombra {
   }
 }
 
-// ======================= BOLA DE FOGO (da Kira) =======================
+// ======================= BOLA DE FOGO (da Kira) ou DE ÁGUA (do Coral) =======================
 const geoBola = new THREE.IcosahedronGeometry(0.28, 0);
 const matBola = new THREE.MeshBasicMaterial({ color: '#ffd27a' });
+const matBolaAgua = new THREE.MeshBasicMaterial({ color: '#8ff0ff' });
 
 export class BolaDeFogo {
-  constructor(cena, jogo, origem, alvo, dano) {
+  constructor(cena, jogo, origem, alvo, dano, tipo = 'fogo') {
     this.jogo = jogo;
     this.cena = cena;
     this.alvo = alvo;
     this.dano = dano;
-    this.mesh = new THREE.Mesh(geoBola, matBola);
+    this.tipo = tipo;
+    this.agua = tipo === 'agua';
+    this.c0 = this.agua ? cores.branco : cores.fogoA;
+    this.c1 = this.agua ? cores.azul : cores.fogoB;
+    this.mesh = new THREE.Mesh(geoBola, this.agua ? matBolaAgua : matBola);
     this.mesh.position.copy(origem);
     cena.add(this.mesh);
     this.vel = new THREE.Vector3(alvo.pos.x - origem.x, 0, alvo.pos.z - origem.z).normalize().multiplyScalar(15);
     this.vida = 2;
     this.fim = false;
-    som('bolaFogo');
+    som(this.agua ? 'agua' : 'bolaFogo');
   }
 
   atualizar(dt) {
@@ -637,7 +656,7 @@ export class BolaDeFogo {
       tmp.set(this.alvo.pos.x - m.x, alvoY - m.y, this.alvo.pos.z - m.z);
       const d = tmp.length();
       if (d < this.alvo.raio + 0.4) {
-        this.alvo.receberDano(this.dano, m, 'fogo');
+        this.alvo.receberDano(this.dano, m, this.tipo);
         this.explodir();
         return;
       }
@@ -647,13 +666,13 @@ export class BolaDeFogo {
     m.addScaledVector(this.vel, dt);
     this.mesh.rotation.x += dt * 10;
     const e = this.jogo.efeitos;
-    e.part(e.luz, m.x, m.y, m.z, rnd(-0.5, 0.5), rnd(0, 1), rnd(-0.5, 0.5), 0.3, 0.45, 0.05, cores.fogoA, cores.fogoB);
+    e.part(e.luz, m.x, m.y, m.z, rnd(-0.5, 0.5), rnd(0, 1), rnd(-0.5, 0.5), 0.3, 0.45, 0.05, this.c0, this.c1);
     if (this.vida <= 0) this.explodir();
   }
 
   explodir() {
     this.fim = true;
     this.cena.remove(this.mesh);
-    this.jogo.efeitos.faiscas(this.mesh.position, 10, cores.fogoA, cores.fogoB, 5);
+    this.jogo.efeitos.faiscas(this.mesh.position, 10, this.c0, this.c1, 5);
   }
 }
