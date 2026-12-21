@@ -93,7 +93,7 @@ export class HUD {
       this.tintEl.style.opacity = tint ? 1 : 0;
     }
     const ar = inv.armor(); this.el.shBar.style.width = (ar.max ? ar.cur / ar.max * 100 : 0) + '%'; this.el.armNum.textContent = ar.max ? Math.round(ar.cur) + '/' + ar.max : '–';
-    this.el.stBar.style.width = (P.stamina * 100) + '%';
+    this.el.stBar.style.width = (P.stamina * 100) + '%'; this.el.stBar.classList.toggle('tired', !!P.tired);
     this.hitPulse = Math.max(0, (this.hitPulse || 0) - dt);
     this.el.vignette.style.opacity = clamp((1 - hf) * 1.1 - 0.15 + this.hitPulse, 0, 1);
     // arma
