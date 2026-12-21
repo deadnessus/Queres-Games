@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 // o .glb fica no repositório; a versão .json (o mesmo arquivo em base64) serve para hospedagens que não entregam .glb
 const URLS = ['models/soldado.glb', 'models/soldado.json'];
 let pending = null;
+const SNAP = ['Head', 'Spine2', 'Hips', 'LeftShoulder', 'RightShoulder', 'LeftForeArm', 'RightForeArm', 'LeftHand', 'RightHand', 'LeftLeg', 'RightLeg', 'LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase'];
 export function loadSoldier() {
   if (pending) return pending;
   const loader = new GLTFLoader();
@@ -163,8 +164,16 @@ export function attachSkin(h, gltf, o = {}) {
       // posição do quadril (acompanha agachar, pular, rolar, mortal)
       h.hips.getWorldPosition(_v).applyMatrix4(rootInv.copy(h.root.matrixWorld).invert());
       _v2.copy(_v).sub(new THREE.Vector3(0, 0.95, 0)).add(hipsBind);
+      const hipsRoot = _v2.clone();
       procHips.copy(_v2.applyMatrix4(parentInv));
       bones.Hips.position.copy(procHips); if (useMoc) bones.Hips.position.lerp(mocapHips, st.wLow);
+      // rolando: encosta o corpo no chão (nem afunda, nem flutua)
+      if (loco.snap) {
+        h.root.updateMatrixWorld(true); rootInv.copy(h.root.matrixWorld).invert();
+        let mn = 1e9;
+        for (const nm of SNAP) { const b = bones[nm]; if (!b) continue; b.getWorldPosition(_v).applyMatrix4(rootInv); mn = Math.min(mn, _v.y - (nm === 'Head' ? 0.12 : 0.08)); }
+        if (mn < 1e8) { hipsRoot.y += Math.max(-0.6, Math.min(0.6, -mn)); bones.Hips.position.copy(hipsRoot.applyMatrix4(parentInv)); }
+      }
       // dedos
       const g = this.grip;
       for (const f of fingers) {
