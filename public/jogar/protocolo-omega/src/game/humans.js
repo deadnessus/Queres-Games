@@ -274,6 +274,11 @@ export function animateHuman(h, s, dt) {
     const p = h.t * 3.2; hipY = 0.95; bodyX = 1.25; tX = 0; hX = -1.0;
     thL = Math.sin(p) * 0.4; thR = -Math.sin(p) * 0.4; knL = 0.3 + Math.max(0, Math.sin(p)) * 0.6; knR = 0.3 + Math.max(0, -Math.sin(p)) * 0.6;
     sLx = sRx = -2.6 + Math.sin(p * 0.5) * 0.9; sLz = 0.4 + Math.cos(p * 0.5) * 0.6; sRz = -sLz; eL = eR = -0.4;
+  } else if (s.hang !== undefined) { // pendurado na beirada: as duas mãos seguram em cima, pernas soltas balançando
+    const sw = Math.sin(h.t * 2.1) * Math.exp(-s.hang * 1.5) * 0.25; pelvY = 0; pelvX = 0; tY = 0; tZ = 0;
+    tgL = _vt2(0.24, 0.86, 0.3); tgR = _vt(-0.24, 0.86, 0.3); ik = 1;
+    tX = -0.05; hX = -0.35; hipY = 0.95;
+    thL = -0.12 + sw; thR = 0.05 + sw * 0.8; knL = 0.3 + Math.abs(sw); knR = 0.15; ftL = ftR = 0.25;
   } else if (s.mantle !== undefined) { // escalando uma beirada: mãos na borda, puxa o corpo, joelho sobe e fica de pé
     const k = s.mantle; const pull = smoothstep(0, 0.45, k), push = smoothstep(0.35, 0.8, k), up = smoothstep(0.75, 1, k);
     pelvY = 0; pelvX = 0; tY = 0; tZ = 0;
@@ -319,7 +324,7 @@ export function animateHuman(h, s, dt) {
     sLx = sRx = -1.4; eL = eR = -1.8; ik = 0;
   }
   // segurando arma
-  if (kind && !s.dead && !s.swim && !s.sit && !(s.climb >= 0 && s.climb !== null) && s.mantle === undefined && !(s.heal > 0) && !s.para && !(s.roll > 0)) {
+  if (kind && !s.dead && !s.swim && !s.sit && !(s.climb >= 0 && s.climb !== null) && s.mantle === undefined && s.hang === undefined && !(s.heal > 0) && !s.para && !(s.roll > 0)) {
     const G = GRIPS[kind]; const aim = s.aim || 0; const low = s.lower || 0; // low: arma abaixada (correndo)
     const rec = s.recoil || 0; const pitch = s.pitch || 0;
     const mount = h.gunMount;
