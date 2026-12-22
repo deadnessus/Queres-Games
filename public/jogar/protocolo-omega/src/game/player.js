@@ -152,6 +152,8 @@ export class Player {
   die(who) {
     if (this.dead) return; this.hp = 0; this.dead = true; this.deadT = 0; this.killer = who; G.stats.deaths++;
     if (this.vehicle) this.vehicle.exit?.(this);
+    // morreu pendurado, escalando, de paraquedas ou no meio de um pulo: o corpo cai até o chão
+    if (this.mode === 'hang' || this.mode === 'mantle' || this.mode === 'climb' || this.mode === 'para') { this.mode = 'walk'; this.hang = null; this.mantle = null; this.climb = null; this.chute = false; if (this.chuteMesh) this.chuteMesh.visible = false; this.onGround = false; this.vel.set(0, 0, 0); }
   }
   heal(n) { this.hp = Math.min(this.maxHp, this.hp + n); }
 
@@ -235,7 +237,16 @@ export class Player {
     const inp = ctx.inputEnabled;
     this.lastHurt += dt; this.invuln = Math.max(0, this.invuln - dt); this.adren = Math.max(0, this.adren - dt);
     for (const k of ['recoil']) this.anim[k] = Math.max(0, this.anim[k] - dt * 6);
-    if (this.dead) { this.deadT += dt; this.fxs.grab = null; this.updateModel(dt, { dead: true, deadT: this.deadT }); this.updateCamera(dt, true); return; }
+    if (this.dead) {
+      this.deadT += dt; this.fxs.grab = null;
+      if (!this.onGround && this.mode === 'walk') { // o corpo não fica flutuando no ar
+        this.vel.x *= 0.9; this.vel.z *= 0.9; this.vel.y -= 19 * dt;
+        this.p.x += this.vel.x * dt; this.p.y += this.vel.y * dt; this.p.z += this.vel.z * dt;
+        const gr = this.world.col.resolve(this.p, this.r, this.h, 0.45, this.baseGround());
+        if (this.p.y <= gr + 0.02) { this.p.y = gr; this.vel.set(0, 0, 0); this.onGround = true; }
+      }
+      this.updateModel(dt, { dead: true, deadT: this.deadT }); this.updateCamera(dt, true); return;
+    }
     this.tickEffects(dt, inp);
     // olhar
     if (inp) {
