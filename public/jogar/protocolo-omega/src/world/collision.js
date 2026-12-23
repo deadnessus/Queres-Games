@@ -40,7 +40,7 @@ export class Collision {
       const list = this.query(p.x - r - 1, p.z - r - 1, p.x + r + 1, p.z + r + 1);
       let moved = false;
       for (const b of list) {
-        if (b.y0 >= p.y + h) continue; // acima da cabeça
+        if (b.y0 >= p.y + h || b.kind === 'ceil') continue; // acima da cabeça / teto (só segura a câmera)
         const dx = p.x - b.x, dz = p.z - b.z;
         const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c;
         const qx = clamp(lx, -b.hx, b.hx), qz = clamp(lz, -b.hz, b.hz);

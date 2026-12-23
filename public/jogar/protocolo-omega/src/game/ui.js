@@ -9,8 +9,8 @@ import { STASH_SLOTS } from './inventory.js';
 
 const $ = (id) => document.getElementById(id);
 const PANELS = ['inventory', 'stash', 'loot', 'dialogue', 'trade', 'mapScreen', 'journal', 'pause', 'settings', 'controls'];
-const STOCK = [['mochila_tatica', 1, 0], ['armadura_branca', 1, 0], ['capacete_branco', 1, 0], ['armadura_vermelha', 1, 0], ['armadura_noturna', 1, 0], ['leve', 30, 1], ['fuzil', 30, 1], ['cartucho', 12, 1], ['plasma', 20, 1], ['bandagem', 1, 0], ['kit', 1, 0], ['comida', 1, 0], ['agua', 1, 0], ['bolinha', 2, 0], ['granada', 1, 0], ['pem', 1, 0], ['reparo', 1, 0], ['colete_tatico', 1, 0], ['capacete_tatico', 1, 0], ['lanterna', 1, 0], ['escudo', 1, 0], ['espingarda', 1, 0], ['smg', 1, 0]];
-const SLOT_NAME = { primary: 'Arma principal', secondary: 'Arma secundária', offhand: 'Segunda mão', head: 'Capacete', body: 'Armadura' };
+const STOCK = [['calca_tatica', 1, 0], ['calca_branca', 1, 0], ['calca_vermelha', 1, 0], ['mochila_tatica', 1, 0], ['armadura_branca', 1, 0], ['capacete_branco', 1, 0], ['armadura_vermelha', 1, 0], ['armadura_noturna', 1, 0], ['leve', 30, 1], ['fuzil', 30, 1], ['cartucho', 12, 1], ['plasma', 20, 1], ['bandagem', 1, 0], ['kit', 1, 0], ['comida', 1, 0], ['agua', 1, 0], ['bolinha', 2, 0], ['granada', 1, 0], ['pem', 1, 0], ['reparo', 1, 0], ['colete_tatico', 1, 0], ['capacete_tatico', 1, 0], ['lanterna', 1, 0], ['escudo', 1, 0], ['espingarda', 1, 0], ['smg', 1, 0]];
+const SLOT_NAME = { primary: 'Arma principal', secondary: 'Arma secundária', offhand: 'Segunda mão', head: 'Capacete', body: 'Peitoral', legs: 'Calça' };
 
 function icon(e) { const d = itemDef(e.id); return `<span class="ic">${d?.icon || '?'}</span>`; }
 function rcls(e) { return e.r !== undefined ? ' rar' + e.r : ''; }
@@ -98,13 +98,13 @@ export class UI {
     const d = itemDef(e.id); let st = '';
     if (WEAPONS[e.id]) { const w = WEAPONS[e.id]; st = `<div class="stats"><div>Dano <b>${weaponDmg(e).toFixed(0)}${w.pellets ? ' ×' + w.pellets : ''}</b></div><div>Pente <b>${magSize(e)}</b></div><div>Alcance <b>${w.range} m</b></div><div>Tipo <b>${w.range >= 120 ? 'longa distância' : w.range >= 60 ? 'média distância' : 'curta distância'}</b></div><div>Munição <b>${esc(ITEMS[w.ammo].name)}</b></div>${w.silenced ? '<div>Silenciada</div>' : ''}</div>`; }
     else if (d.type === 'body') st = `<div class="stats"><div>Blindagem <b>${Math.round(e.dur ?? armorMax(e))}/${armorMax(e)}</b></div><div>Nível de melhoria <b>${e.u || 0}/3</b></div></div>`;
-    else if (d.type === 'head') st = `<div class="stats"><div>Redução <b>${Math.round(d.red * 100)}%</b></div>${d.nv ? '<div>Visão noturna</div>' : ''}</div>`;
+    else if (d.type === 'head' || d.type === 'legs') st = `<div class="stats"><div>Redução <b>${Math.round(d.red * 100)}%</b></div>${d.nv ? '<div>Visão noturna</div>' : ''}</div>`;
     else if (d.type === 'med') st = `<div class="stats"><div>Cura <b>${d.heal}</b></div></div>`;
     const btns = [];
     if (this.sel.slot) btns.push(['unequip', 'Desequipar']);
     else {
       if (WEAPONS[e.id]) btns.push(['equip', WEAPONS[e.id].slot === 'primary' ? 'Equipar como arma principal [1]' : 'Equipar como arma secundária [2]']);
-      else if (['body', 'head', 'offhand'].includes(d.type)) btns.push(['equip', 'Equipar']);
+      else if (['body', 'head', 'legs', 'offhand'].includes(d.type)) btns.push(['equip', 'Equipar']);
       if (d.type === 'med') btns.push(['use', 'Usar / comer']);
       if (d.type === 'repair') btns.push(['repair', 'Reparar armadura']);
       btns.push(['drop', 'Largar']);
@@ -219,7 +219,7 @@ export class UI {
   }
   buy(i) {
     const [id, n] = STOCK[i]; const p = this.price(id, n), inv = this.c.inv; if (inv.sucata < p) return;
-    const e = { id, n }; if (WEAPONS[id]) { e.r = 0; e.mag = magSize(e); } else if (['body', 'head', 'offhand'].includes(ITEMS[id]?.type)) e.r = 0;
+    const e = { id, n }; if (WEAPONS[id]) { e.r = 0; e.mag = magSize(e); } else if (['body', 'head', 'legs', 'offhand'].includes(ITEMS[id]?.type)) e.r = 0;
     const left = inv.add(e); if (left === n) { Bus.toast('Inventário cheio!'); return; }
     inv.sucata -= p; inv.changed(); Audio.play('pickup'); this.c.player.refreshGear(this.c.combat.slot);
   }

@@ -50,6 +50,16 @@ export const ITEMS = {
   armadura_deserto: { name: 'Armadura do deserto', type: 'body', icon: '⛨', tint: [0.95, 0.8, 0.56], armor: 80, value: 60, desc: 'Blindagem 80. Placas cor de areia, lenço no pescoço e bolsos na cintura.' },
   armadura_vermelha: { name: 'Armadura vermelha', type: 'body', icon: '⛨', tint: [0.9, 0.28, 0.22], armor: 95, value: 75, desc: 'Blindagem 95. Placas vermelhas da brigada de incêndio, ombreiras com espinhos e cilindros nas costas.' },
   exotraje: { name: 'Exotraje alienígena', type: 'body', icon: '⛨', tint: [0.45, 0.9, 0.85], armor: 150, regen: 2, value: 160, desc: 'Blindagem 150 que se regenera lentamente. Reator brilhante nas costas e anéis de luz nos braços.' },
+  // calças: reduzem o dano (como o capacete) e cada uma tem cor e peças próprias
+  calca_metal: { name: 'Calça de metal', type: 'legs', icon: '⛨', tint: [0.47, 0.53, 0.35], red: 0.06, value: 20, desc: 'Reduz 6% do dano. Placas verde-oliva nas coxas e joelhos, da tropa de elite.' },
+  calca_leve: { name: 'Calça leve', type: 'legs', icon: '⛨', tint: [0.5, 0.45, 0.36], red: 0.04, speed: 0.03, value: 15, desc: 'Reduz 4% do dano e deixa você um pouco mais rápido. Bolsos nas coxas.' },
+  calca_tatica: { name: 'Calça tática', type: 'legs', icon: '⛨', tint: [0.42, 0.47, 0.52], red: 0.09, value: 35, desc: 'Reduz 9% do dano. Joelheiras e porta-carregador na coxa.' },
+  calca_pesada: { name: 'Calça pesada', type: 'legs', icon: '⛨', tint: [0.36, 0.42, 0.3], red: 0.13, speed: -0.04, value: 55, desc: 'Reduz 13% do dano. Placas grossas nas coxas, joelheiras grandes e caneleiras. Um pouco mais lenta.' },
+  calca_branca: { name: 'Calça branca', type: 'legs', icon: '⛨', tint: [0.93, 0.93, 0.9], red: 0.1, value: 40, desc: 'Reduz 10% do dano. Branca, da unidade de resgate, com faixas refletoras.' },
+  calca_noturna: { name: 'Calça noturna', type: 'legs', icon: '⛨', tint: [0.22, 0.23, 0.25], red: 0.09, value: 38, desc: 'Reduz 9% do dano. Preta e fosca, com joelheiras silenciosas.' },
+  calca_deserto: { name: 'Calça do deserto', type: 'legs', icon: '⛨', tint: [0.95, 0.8, 0.56], red: 0.08, value: 34, desc: 'Reduz 8% do dano. Cor de areia, com bolsos grandes nas coxas.' },
+  calca_vermelha: { name: 'Calça vermelha', type: 'legs', icon: '⛨', tint: [0.9, 0.28, 0.22], red: 0.11, value: 45, desc: 'Reduz 11% do dano. Vermelha da brigada de incêndio, joelheiras com espinhos.' },
+  calca_alien: { name: 'Calça alienígena', type: 'legs', icon: '⛨', tint: [0.45, 0.9, 0.85], red: 0.15, value: 110, desc: 'Reduz 15% do dano. Anéis de luz alienígena nas pernas.' },
   capacete: { name: 'Capacete de combate', type: 'head', icon: '⛑', tint: [0.55, 0.62, 0.44], red: 0.08, value: 18, desc: 'Reduz 8% do dano. Protetores de ouvido e antena de rádio.' },
   capacete_branco: { name: 'Capacete branco', type: 'head', icon: '⛑', tint: [0.93, 0.93, 0.9], red: 0.12, value: 35, desc: 'Reduz 12% do dano. Capacete grande e arredondado, com crista.' },
   capacete_tatico: { name: 'Capacete tático', type: 'head', lamp: true, icon: '⛑', tint: [0.42, 0.45, 0.5], red: 0.14, value: 40, desc: 'Reduz 14% do dano. Tem lanterna do lado (acende mais forte).' },
@@ -90,7 +100,7 @@ export function itemValue(e) {
   const r = e.r ? RARITY[e.r].mult : 1;
   return Math.max(1, Math.round((d.value || 1) * r * r));
 }
-export function stackMax(id) { const d = itemDef(id); if (!d) return 1; if (d.type === 'weapon' || d.type === 'body' || d.type === 'head' || d.type === 'offhand') return 1; return d.stack || 99; }
+export function stackMax(id) { const d = itemDef(id); if (!d) return 1; if (d.type === 'weapon' || d.type === 'body' || d.type === 'head' || d.type === 'legs' || d.type === 'offhand') return 1; return d.stack || 99; }
 export function magSize(e) { const w = WEAPONS[e.id]; return w ? Math.round(w.mag * (1 + RARITY[e.r || 0].mag)) : 0; }
 export function weaponDmg(e) { const w = WEAPONS[e.id]; return w ? w.dmg * RARITY[e.r || 0].mult : 0; }
 
@@ -99,24 +109,24 @@ export function rollRarity(rng, tier) { return rng.weighted(RAR_BY_TIER[Math.min
 
 // Tabelas de saque: [id, peso, min, max]
 const T = {
-  armario: [['mochila_tatica', 0.15], ['armadura_branca', 0.25], ['capacete_branco', 0.3], ['armadura_deserto', 0.2], ['comida', 3, 1, 2], ['agua', 3, 1, 2], ['bandagem', 3, 1, 2], ['colete_leve', 1], ['capacete', 1], ['joia', 1, 1, 1], ['bolinha', 2, 1, 3], ['leve', 2, 8, 20]],
+  armario: [['mochila_tatica', 0.15], ['calca_leve', 0.35], ['calca_branca', 0.2], ['calca_deserto', 0.2], ['armadura_branca', 0.25], ['capacete_branco', 0.3], ['armadura_deserto', 0.2], ['comida', 3, 1, 2], ['agua', 3, 1, 2], ['bandagem', 3, 1, 2], ['colete_leve', 1], ['capacete', 1], ['joia', 1, 1, 1], ['bolinha', 2, 1, 3], ['leve', 2, 8, 20]],
   gaveta: [['bateria', 3, 1, 2], ['eletronicos', 2, 1, 2], ['bandagem', 2, 1, 1], ['leve', 3, 6, 18], ['bolinha', 3, 1, 3], ['pistola', 0.6], ['joia', 0.6, 1, 1]],
   arquivo: [['eletronicos', 3, 1, 2], ['bateria', 2, 1, 2], ['leve', 2, 6, 14], ['bolinha', 2, 1, 2], ['detector', 0.25]],
   geladeira: [['comida', 5, 1, 3], ['agua', 5, 1, 3]],
   caixa: [['eletronicos', 3, 1, 3], ['bateria', 2, 1, 2], ['leve', 3, 10, 24], ['cartucho', 1.5, 4, 8], ['bolinha', 2, 2, 4], ['granada', 0.8, 1, 1], ['comida', 2, 1, 2], ['reparo', 0.7, 1, 1]],
-  caixa_militar: [['mochila_militar', 0.45], ['armadura_noturna', 0.5], ['armadura_deserto', 0.4], ['armadura_branca', 0.3], ['fuzil', 4, 20, 45], ['leve', 3, 20, 40], ['cartucho', 2, 6, 12], ['granada', 2.5, 1, 2], ['pem', 1, 1, 1], ['kit', 1.5, 1, 1], ['colete_tatico', 0.8], ['capacete_tatico', 0.8], ['smg', 0.8], ['ar7', 0.7], ['espingarda', 0.6], ['granada40', 0.6, 2, 4], ['reparo', 1, 1, 1]],
+  caixa_militar: [['calca_tatica', 0.5], ['calca_noturna', 0.4], ['calca_pesada', 0.25], ['mochila_militar', 0.45], ['armadura_noturna', 0.5], ['armadura_deserto', 0.4], ['armadura_branca', 0.3], ['fuzil', 4, 20, 45], ['leve', 3, 20, 40], ['cartucho', 2, 6, 12], ['granada', 2.5, 1, 2], ['pem', 1, 1, 1], ['kit', 1.5, 1, 1], ['colete_tatico', 0.8], ['capacete_tatico', 0.8], ['smg', 0.8], ['ar7', 0.7], ['espingarda', 0.6], ['granada40', 0.6, 2, 4], ['reparo', 1, 1, 1]],
   armario_armas: [['pistola', 2], ['silenciada', 1.4], ['smg', 1.6], ['ar7', 1.6], ['espingarda', 1.3], ['sniper', 0.6], ['lancador', 0.4], ['leve', 3, 20, 40], ['fuzil', 3, 20, 40], ['cartucho', 2, 6, 12]],
   armario_medico: [['bandagem', 5, 1, 3], ['kit', 3, 1, 2], ['adrenalina', 0.4], ['agua', 1, 1, 2]],
   remedios: [['bandagem', 4, 2, 4], ['kit', 3, 1, 2]],
   ferramentas: [['reparo', 3, 1, 1], ['eletronicos', 3, 1, 3], ['bateria', 3, 1, 3], ['faca', 0.8], ['lanterna', 0.8], ['bolinha', 2, 1, 3]],
   cofre: [['joia', 4, 1, 3], ['silenciada', 1], ['sniper', 0.6], ['detector', 0.8], ['adrenalina', 0.5], ['kit', 1.5, 1, 2]],
-  mochila: [['mochila_tatica', 0.5], ['mochila_militar', 0.12], ['comida', 2, 1, 2], ['agua', 2, 1, 2], ['bandagem', 2, 1, 2], ['leve', 2, 8, 20], ['bolinha', 2, 1, 3], ['bateria', 1, 1, 2], ['granada', 0.5, 1, 1], ['lanterna', 0.3]],
+  mochila: [['calca_leve', 0.3], ['mochila_tatica', 0.5], ['mochila_militar', 0.12], ['comida', 2, 1, 2], ['agua', 2, 1, 2], ['bandagem', 2, 1, 2], ['leve', 2, 8, 20], ['bolinha', 2, 1, 3], ['bateria', 1, 1, 2], ['granada', 0.5, 1, 1], ['lanterna', 0.3]],
   corpo: [['leve', 3, 6, 18], ['bandagem', 2, 1, 2], ['comida', 1, 1, 1], ['joia', 0.6, 1, 1], ['pistola', 0.5], ['bolinha', 1.5, 1, 2]],
-  corpo_soldado: [['mochila_tatica', 0.5], ['armadura_deserto', 0.3], ['armadura_noturna', 0.25], ['fuzil', 4, 15, 40], ['leve', 2, 12, 30], ['granada', 2, 1, 2], ['kit', 1, 1, 1], ['bandagem', 2, 1, 2], ['ar7', 0.6], ['smg', 0.6], ['capacete', 0.8], ['colete_leve', 0.6]],
+  corpo_soldado: [['calca_tatica', 0.35], ['calca_deserto', 0.25], ['mochila_tatica', 0.5], ['armadura_deserto', 0.3], ['armadura_noturna', 0.25], ['fuzil', 4, 15, 40], ['leve', 2, 12, 30], ['granada', 2, 1, 2], ['kit', 1, 1, 1], ['bandagem', 2, 1, 2], ['ar7', 0.6], ['smg', 0.6], ['capacete', 0.8], ['colete_leve', 0.6]],
   porta_malas: [['comida', 2, 1, 3], ['agua', 2, 1, 3], ['reparo', 1, 1, 1], ['eletronicos', 1.5, 1, 2], ['bateria', 2, 1, 3], ['ferramentas_x', 0], ['bolinha', 1.5, 1, 3], ['leve', 1, 10, 20], ['espingarda', 0.25]],
   entulho: [['nada', 6], ['eletronicos', 2, 1, 1], ['bateria', 1.5, 1, 1], ['bolinha', 1.5, 1, 2], ['leve', 1, 4, 10], ['comida', 1, 1, 1]],
-  capsula: [['plasma', 4, 20, 50], ['cristal', 4, 1, 3], ['rifle_plasma', 1.4], ['pem', 1.2, 1, 2], ['capacete_alien', 0.4], ['exotraje', 0.3], ['kit', 1, 1, 1]],
-  suprimento: [['kit', 2, 1, 2], ['armadura_vermelha', 0.35], ['armadura_branca', 0.35], ['capacete_branco', 0.4], ['bandagem', 3, 2, 4], ['fuzil', 3, 20, 40], ['leve', 3, 20, 40], ['granada', 2, 1, 2], ['colete_tatico', 0.6], ['reparo', 1.5, 1, 1], ['agua', 2, 1, 3]],
+  capsula: [['calca_alien', 0.5], ['plasma', 4, 20, 50], ['cristal', 4, 1, 3], ['rifle_plasma', 1.4], ['pem', 1.2, 1, 2], ['capacete_alien', 0.4], ['exotraje', 0.3], ['kit', 1, 1, 1]],
+  suprimento: [['calca_vermelha', 0.35], ['calca_branca', 0.3], ['kit', 2, 1, 2], ['armadura_vermelha', 0.35], ['armadura_branca', 0.35], ['capacete_branco', 0.4], ['bandagem', 3, 2, 4], ['fuzil', 3, 20, 40], ['leve', 3, 20, 40], ['granada', 2, 1, 2], ['colete_tatico', 0.6], ['reparo', 1.5, 1, 1], ['agua', 2, 1, 3]],
 };
 
 // Itens fixos de contêineres especiais
@@ -152,7 +162,7 @@ export function rollLoot(c, seed) {
     const isW = !!WEAPONS[id];
     if (isW) { const r = rollRarity(rng, tier); items.push({ id, r, mag: magSize({ id, r }), n: 1 }); continue; }
     const d = ITEMS[id]; if (!d) continue;
-    if (['body', 'head', 'offhand'].includes(d.type)) { items.push({ id, r: rollRarity(rng, tier), n: 1 }); continue; }
+    if (['body', 'head', 'legs', 'offhand'].includes(d.type)) { items.push({ id, r: rollRarity(rng, tier), n: 1 }); continue; }
     const cnt = e[2] ? rng.int(e[2], e[3]) : 1;
     const mult = d.type === 'ammo' ? (1 + (tier - 1) * 0.35) : 1;
     const ex = items.find((x) => x.id === id && !WEAPONS[x.id]);

@@ -73,21 +73,21 @@ export class Player {
   // ---- cor da armadura: cada peça com a sua cor; trocar leva 2 segundos e dá para ver a troca ----
   armorColors() {
     const e = this.inv.equip; const nb = [0.5, 0.54, 0.48];
-    const body = ITEMS[e.body?.id]?.tint || nb; const head = ITEMS[e.head?.id]?.tint || body;
-    return { body, head, bodyId: e.body?.id, headId: e.head?.id, key: (e.body?.id || '-') + '|' + (e.head?.id || '-') };
+    const body = ITEMS[e.body?.id]?.tint || nb; const head = ITEMS[e.head?.id]?.tint || body; const legs = ITEMS[e.legs?.id]?.tint || nb;
+    return { body, head, legs, bodyId: e.body?.id, headId: e.head?.id, legsId: e.legs?.id, key: (e.body?.id || '-') + '|' + (e.head?.id || '-') + '|' + (e.legs?.id || '-') };
   }
   applyArmorColor() {
     if (!this.skin?.setArmor) return;
     const c = this.armorColors();
-    if (this.armorKey === undefined || this.dead) { this.armorKey = c.key; this.skin.setArmor(c.body, c.head, 1); this.mountArmorParts(c); return; }
+    if (this.armorKey === undefined || this.dead) { this.armorKey = c.key; this.skin.setArmor(c.body, c.head, 1, c.legs); this.mountArmorParts(c); return; }
     if (c.key === this.armorKey) return;
     this.armorKey = c.key;
-    this.gearChange = { t: 0, body: c.body, head: c.head, dur: 2, c };
+    this.gearChange = { t: 0, body: c.body, head: c.head, legs: c.legs, dur: 2, c };
     Audio.play('reload', { vol: 0.7 }); Bus.toast('Trocando de armadura...');
   }
   mountArmorParts(c) {
     if (!this.skin?.setParts) return;
-    const r = armorParts(c.bodyId, c.headId, c.body, c.head);
+    const r = armorParts(c.bodyId, c.headId, c.body, c.head, c.legsId, c.legs);
     const ps = this.skin.setParts(r.list); for (const g of ps) g.traverse((o) => { if (o.isMesh) o.layers.set(this.fp ? 1 : 0); });
     this.lampGlass = r.glass; this.gearLamp = r.hasLamp;
   }
@@ -95,16 +95,16 @@ export class Player {
     if (this.lampGlass) this.lampGlass.emissiveIntensity = this.light ? 1.3 : 0;
     const g = this.gearChange; if (!g) return;
     g.t += dt; const prog = Math.min(1, Math.max(0, (g.t - 0.35) / 1.35));
-    this.skin?.setArmor(g.body, g.head, prog);
+    this.skin?.setArmor(g.body, g.head, prog, g.legs);
     // mãos ajustando as placas: primeiro nas pernas, depois no peito e por fim no capacete
     this.anim.work = 0.15; this.anim.workLow = g.t < 0.8; this.anim.face = null;
     if (g.t > 0.9 && !g.clank) { g.clank = true; Audio.play('pickup', { vol: 0.6 }); }
     if (prog >= 0.5 && !g.parts) { g.parts = true; this.mountArmorParts(g.c); } // as peças novas (ombreiras, capacete, lanterna) entram no meio da troca
-    if (g.t >= g.dur) { this.skin?.setArmor(g.body, g.head, 1); this.gearChange = null; this.anim.work = 0; Audio.play('reload', { vol: 0.5 }); }
+    if (g.t >= g.dur) { this.skin?.setArmor(g.body, g.head, 1, g.legs); this.gearChange = null; this.anim.work = 0; Audio.play('reload', { vol: 0.5 }); }
   }
   // ---- atualização do equipamento visível ----
   refreshGear(weaponSlot) {
-    const e = this.inv.equip; const key = [e.body?.id, e.head?.id, e.offhand?.id].join('|');
+    const e = this.inv.equip; const key = [e.body?.id, e.head?.id, e.legs?.id, e.offhand?.id].join('|');
     if (key !== this.gearKey) { this.gearKey = key; setGear(this.model, { body: e.body?.id === 'armadura_metal' ? 'armadura_metal' : e.body?.id, head: e.head?.id, backpack: null }); this.gunId = '?'; if (this.skin) { this.skin.refreshHidden(); this.applyArmorColor(); } if (this.fp) this.setFP(true); }
     const w = weaponSlot ? e[weaponSlot] : null; const id = w ? w.id + ':' + (w.r || 0) : null;
     if (id !== this.gunId) {
@@ -145,6 +145,7 @@ export class Player {
     if (this.adren > 0) dmg *= 0.6;
     if (this.roll && this.roll.t < 0.35 && !o.explosion) dmg *= 0.2;
     const head = this.inv.equip.head; if (head) dmg *= 1 - (ITEMS[head.id].red || 0);
+    const legs = this.inv.equip.legs; if (legs) dmg *= 1 - (ITEMS[legs.id]?.red || 0);
     const b = this.inv.equip.body;
     if (b) { const cur = b.dur ?? armorMax(b); if (cur > 0) { const abs = Math.min(cur, dmg * 0.65); b.dur = cur - abs; dmg -= abs; } }
     dmg = Math.max(0, dmg);
@@ -204,13 +205,14 @@ export class Player {
     }
     if (best === null) return false;
     // espaço livre acima
-    for (const b of this.world.col.query(fx - 0.3, fz - 0.3, fx + 0.3, fz + 0.3)) { if (b.y0 > best + 0.05 && b.y0 < best + 1.6) { const dx = fx - b.x, dz = fz - b.z; const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c; if (Math.abs(lx) <= b.hx && Math.abs(lz) <= b.hz) return false; } }
+    for (const b of this.world.col.query(fx - 0.3, fz - 0.3, fx + 0.3, fz + 0.3)) { if (b.y1 > best + 0.05 && b.y0 < best + 1.6) { const dx = fx - b.x, dz = fz - b.z; const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c; if (Math.abs(lx) <= b.hx && Math.abs(lz) <= b.hz) return false; } }
     this.mode = 'mantle'; this.mantle = { t: 0, a: this.p.clone(), b: new THREE.Vector3(this.p.x + f.x * 0.95, best, this.p.z + f.z * 0.95), dur: best - this.p.y > 1.4 ? 0.7 : 0.45 };
     this.vel.set(0, 0, 0); Audio.play('step', { pos: this.p, vol: 0.5 });
     return true;
   }
   // no ar, indo de encontro a um muro alto: agarra a beirada e fica pendurado
   tryGrab() {
+    if (this.grabCD > 0) return false;
     const f = this.forward(); const fx = this.p.x + f.x * 0.6, fz = this.p.z + f.z * 0.6;
     let best = null;
     for (const b of this.world.col.query(fx - 0.3, fz - 0.3, fx + 0.3, fz + 0.3)) {
@@ -220,19 +222,41 @@ export class Player {
       const top = b.y1; if (top < this.p.y + 1.15 || top > this.p.y + 2.45 || b.y0 > this.p.y + 1.0) continue;
       if (!best || top > best) best = top;
     }
-    if (best === null) return false;
+    // parede alta (prédio, muro grande): agarra na parede e depois escala até o topo
+    let wall = false, blocked = false;
+    if (best === null) {
+      const ok = (b) => !(b.walk === false || b.kind === 'barrier' || b.kind === 'shield' || b.kind === 'rail' || b.kind === 'ground' || b.kind === 'ceil');
+      const inside = (b) => { const dx = fx - b.x, dz = fz - b.z; const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c; return Math.abs(lx) <= b.hx + 0.1 && Math.abs(lz) <= b.hz + 0.1; };
+      const near = this.world.col.query(fx - 0.3, fz - 0.3, fx + 0.3, fz + 0.3).filter((b) => ok(b) && inside(b));
+      const w = near.find((b) => b.y0 <= this.p.y + 1.0 && b.y1 > this.p.y + 2.45 && (b.hx > 0.45 || b.hz > 0.45));
+      if (!w) return false;
+      // topo da pilha de blocos (térreo + parte de cima do prédio)
+      let top = w.y1;
+      for (let k = 0; k < 12; k++) { let up = top; for (const b of near) if (b.y0 <= top + 0.15 && b.y1 > up) up = b.y1; if (up === top) break; top = up; }
+      if (top - this.p.y > 90) return false;
+      // teto no caminho (porão, andar de prédio): não dá para escalar
+      best = top; wall = true;
+    }
     // nada em cima da beirada (precisa de espaço para as mãos e o corpo)
-    for (const b of this.world.col.query(fx - 0.3, fz - 0.3, fx + 0.3, fz + 0.3)) { if (b.y0 > best + 0.05 && b.y0 < best + 1.6) { const dx = fx - b.x, dz = fz - b.z; const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c; if (Math.abs(lx) <= b.hx && Math.abs(lz) <= b.hz) return false; } }
-    this.mode = 'hang'; this.hang = { top: best, fx: f.x, fz: f.z, t: 0, y0: this.p.y };
+    for (const c of this.world.col.query(fx - 0.6, fz - 0.6, fx + 0.6, fz + 0.6)) if (c.kind === 'ceil' && c.y1 > this.p.y + 1.2 && c.y0 < best + 1.6) blocked = true; // teto em cima da parede
+    for (const b of this.world.col.query(fx - 0.3, fz - 0.3, fx + 0.3, fz + 0.3)) { if (b.y1 > best + 0.05 && b.y0 < best + 1.6) { /* teto, sacada ou parede mais alta em cima: não dá para subir */ const dx = fx - b.x, dz = fz - b.z; const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c; if (Math.abs(lx) <= b.hx && Math.abs(lz) <= b.hz) blocked = true; } }
+    this.mode = 'hang'; this.hang = { top: best, fx: f.x, fz: f.z, t: 0, y0: this.p.y, wall, hy: this.p.y + 0.15, up: false, blocked };
     this.vel.set(0, 0, 0); this.onGround = false; this.yaw = this.bodyYaw = Math.atan2(-f.x, -f.z);
     Audio.play('step', { pos: this.p, vol: 0.7 });
-    if (!this._hangHint) { this._hangHint = true; Bus.hint(Input.touchMode ? 'Pendurado! Toque em Pular para passar por cima do muro, ou em Agachar para soltar.' : 'Pendurado! [Espaço] ou [W] para passar por cima do muro, [C] ou [S] para soltar.', 4); }
+    if (wall && !this._wallHint) { this._wallHint = true; Bus.hint(Input.touchMode ? 'Agarrado na parede! Toque em Pular para escalar até o topo, ou em Agachar para soltar.' : 'Agarrado na parede! [Espaço] ou [W] para escalar até o topo, [C] ou [S] para soltar.', 4); }
+    else if (!wall && !this._hangHint) { this._hangHint = true; Bus.hint(Input.touchMode ? 'Pendurado! Toque em Pular para passar por cima do muro, ou em Agachar para soltar.' : 'Pendurado! [Espaço] ou [W] para passar por cima do muro, [C] ou [S] para soltar.', 4); }
     return true;
+  }
+  // sem espaço em cima (teto, sacada): não sobe, solta da parede e cai
+  letGoBlocked(hg) {
+    this.mode = 'walk'; this.hang = null; this.vel.set(-hg.fx * 1.5, 0, -hg.fz * 1.5); this.fallStart = this.p.y; this.grabCD = 0.8;
+    Bus.toast('Sem espaço em cima: você soltou da parede.', 'warn');
+    this.updateModel(0.016, {}); this.updateCamera(0.016);
   }
   // pendurado: sobe e passa para o outro lado (se o muro for fino) ou fica em cima (se for largo)
   climbOver() {
     const hg = this.hang; const fx = hg.fx, fz = hg.fz, top = hg.top;
-    const solidAt = (x, z) => { for (const b of this.world.col.query(x - 0.05, z - 0.05, x + 0.05, z + 0.05)) { if (b.kind === 'ground' && b.y1 < top - 0.3) continue; const dx = x - b.x, dz = z - b.z; const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c; if (Math.abs(lx) <= b.hx && Math.abs(lz) <= b.hz && b.y1 >= top - 0.3 && b.y0 < top) return true; } return false; };
+    const solidAt = (x, z) => { for (const b of this.world.col.query(x - 0.05, z - 0.05, x + 0.05, z + 0.05)) { if (b.kind === 'ceil' || b.kind === 'ground' && b.y1 < top - 0.3) continue; const dx = x - b.x, dz = z - b.z; const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c; if (Math.abs(lx) <= b.hx && Math.abs(lz) <= b.hz && b.y1 >= top - 0.3 && b.y0 < top) return true; } return false; };
     let inStart = null, inEnd = null;
     for (let d = 0.1; d <= 3.2; d += 0.08) {
       const on = solidAt(this.p.x + fx * d, this.p.z + fz * d);
@@ -241,8 +265,15 @@ export class Player {
     if (inStart === null) inStart = 0.45;
     const thin = inEnd !== null && inEnd - inStart < 1.6;
     const dTop = thin ? (inStart + inEnd) / 2 : inStart + 0.45;
-    const b = new THREE.Vector3(this.p.x + fx * dTop, top, this.p.z + fz * dTop);
-    this.mode = 'mantle'; this.mantle = { t: 0, a: this.p.clone(), b, dur: 0.75, over: thin ? { fx, fz, top } : null };
+    let b = new THREE.Vector3(this.p.x + fx * dTop, top, this.p.z + fz * dTop);
+    let over = thin ? { fx, fz, top } : null, peak = null;
+    if (thin) {
+      // atrás da mureta tem telhado ou chão alto: fica lá em cima em vez de pular para o outro lado
+      const d2 = inEnd + 0.55, gx = this.p.x + fx * d2, gz = this.p.z + fz * d2;
+      const g = this.world.col.groundAt(gx, gz, top, 0.3, 0.45, this.level ? -1e9 : 0);
+      if (g > top - 2.2) { b = new THREE.Vector3(gx, g, gz); over = null; peak = top + 0.05; }
+    }
+    this.mode = 'mantle'; this.mantle = { t: 0, a: this.p.clone(), b, dur: over ? 0.75 : 0.85, over, peak };
     this.hang = null; Audio.play('step', { pos: this.p, vol: 0.6 });
   }
   startRoll(mx, my) {
@@ -280,7 +311,7 @@ export class Player {
       }
       this.updateModel(dt, { dead: true, deadT: this.deadT }); this.updateCamera(dt, true); return;
     }
-    this.tickEffects(dt, inp); this.updateGearChange(dt);
+    this.tickEffects(dt, inp); this.updateGearChange(dt); if (this.grabCD > 0) this.grabCD -= dt;
     // olhar
     if (inp) {
       const sensK = (this.aim > 0.5 ? AIM_ZOOM[ctx.weaponId] ?? 0.8 : 1) * (this.mode === 'drive' ? 1 : 1);
@@ -301,7 +332,7 @@ export class Player {
     this.crouch = this.mode === 'walk' && (!!this.slide || (Input.touchMode ? wantCrouch : (this.crouchToggle || false)));
     if (this.mode === 'swim') this.crouch = false, this.crouchToggle = false;
     this.h = this.crouch ? 1.2 : 1.8;
-    const offSpeed = (ITEMS[this.inv.equip.body?.id]?.speed || 0) + (ITEMS[this.inv.equip.offhand?.id]?.speed || 0);
+    const offSpeed = (ITEMS[this.inv.equip.body?.id]?.speed || 0) + (ITEMS[this.inv.equip.legs?.id]?.speed || 0) + (ITEMS[this.inv.equip.offhand?.id]?.speed || 0);
     // ---- modos especiais ----
     if (this.mode === 'climb') {
       const c = this.climb; const l = c.l; const up = mvIn.y; c.t += Math.abs(up) * dt;
@@ -315,16 +346,28 @@ export class Player {
     }
     if (this.mode === 'hang') {
       const hg = this.hang; hg.t += dt;
-      this.p.y = damp(this.p.y, hg.top - 2.05, 14, dt); this.vel.set(0, 0, 0);
       const go = inp && hg.t > 0.25 && (Input.pressed('jump') || mvIn.y > 0.5);
       const drop = inp && hg.t > 0.2 && (Input.pressed('crouch') || mvIn.y < -0.5);
-      if (go) this.climbOver();
+      if (hg.wall) {
+        // escalando a parede: sobe sozinho até a beirada e passa para cima
+        if (go && hg.blocked) { this.letGoBlocked(hg); return; }
+        if (go) hg.up = true;
+        if (hg.up && !drop) { hg.hy += 3.2 * dt; if (hg.t % 0.5 < dt) Audio.play('step', { pos: this.p, vol: 0.35 }); }
+        this.p.y = damp(this.p.y, hg.hy, 16, dt); this.vel.set(0, 0, 0);
+        if (hg.hy >= hg.top - 2.05) { this.p.y = hg.top - 2.05; hg.wall = false; if (hg.up) this.climbOver(); }
+        else if (drop) { this.mode = 'walk'; this.hang = null; this.vel.set(-hg.fx * 1.2, 0, -hg.fz * 1.2); this.fallStart = this.p.y; }
+        if (this.mode === 'hang') { this.updateModel(dt, hg.up ? { block: false, climb: this.p.y * 1.3 } : { block: false, hang: hg.t }); this.updateCamera(dt); this.computeVis(1); return; }
+      }
+      if (this.mode === 'hang') this.p.y = damp(this.p.y, hg.top - 2.05, 14, dt); this.vel.set(0, 0, 0);
+      if (this.mode !== 'hang') { /* já subiu */ }
+      else if (go && hg.blocked) { this.letGoBlocked(hg); return; }
+      else if (go) this.climbOver();
       else if (drop) { this.mode = 'walk'; this.hang = null; this.vel.set(-hg.fx * 1.2, 0, -hg.fz * 1.2); this.fallStart = this.p.y; }
       if (this.mode === 'hang') { this.updateModel(dt, { block: false, hang: hg.t }); this.updateCamera(dt); this.computeVis(1); return; }
     }
     if (this.mode === 'mantle') {
       const m = this.mantle; m.t += dt / m.dur; const k = Math.min(1, m.t);
-      const e = k < 0.6 ? k / 0.6 : 1; this.p.y = lerp(m.a.y, m.b.y, Math.sin(e * Math.PI / 2));
+      const e = k < 0.6 ? k / 0.6 : 1; this.p.y = m.peak != null ? (k < 0.6 ? lerp(m.a.y, m.peak, Math.sin(e * Math.PI / 2)) : lerp(m.peak, m.b.y, (k - 0.6) / 0.4)) : lerp(m.a.y, m.b.y, Math.sin(e * Math.PI / 2));
       const kh = clamp((k - 0.4) / 0.6, 0, 1); this.p.x = lerp(m.a.x, m.b.x, kh); this.p.z = lerp(m.a.z, m.b.z, kh);
       if (k >= 1) {
         this.mode = 'walk'; this.onGround = true; this.fallStart = this.p.y;

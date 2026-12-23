@@ -9,12 +9,12 @@ import { buildProp, buildContainer } from './props.js';
 
 export const GROUND = 4, FLOOR = 3.2, LOT_Y = 0.15;
 const sc3 = (c, k) => [c[0] * k, c[1] * k, c[2] * k], mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-const WT = 0.35;
+export const WT = 0.35;
 const inCrater = (x, z) => Math.hypot(x, z) < CRATER_R;
 const snapH = (h, H) => (h >= H - 0.01 ? H : Math.min(H, GROUND + Math.max(0, Math.round((h - GROUND) / FLOOR)) * FLOOR));
 
 // ---------- Acumulador de geometria (quads em coordenadas de mundo) ----------
-class GB {
+export class GB {
   constructor() { this.p = []; this.n = []; this.u = []; this.c = []; this.i = []; }
   get count() { return this.p.length / 3; }
   // Parede vertical de A até B (vista de fora: A à esquerda). Normal aponta para fora.
@@ -164,7 +164,7 @@ function makeMaterials(q) {
 }
 
 // ---------- Interiores ----------
-const INTERIOR = {
+export const INTERIOR = {
   house: { floor: 'wood', furn: ['sofa', 'table', 'bed', 'shelf', 'debris'], cont: ['armario', 'gaveta', 'geladeira'], n: [2, 3], wall: [0.86, 0.8, 0.7] },
   apartment: { floor: 'wood', furn: ['sofa', 'table', 'bed', 'shelf', 'debris'], cont: ['armario', 'gaveta', 'geladeira', 'mochila'], n: [2, 4], wall: [0.82, 0.82, 0.76] },
   shop: { floor: 'tile', furn: ['shelf', 'shelf', 'counter', 'debris'], cont: ['caixa', 'gaveta', 'armario'], n: [2, 4], rows: true, wall: [0.85, 0.84, 0.8] },
@@ -190,7 +190,7 @@ const KIND_SIGN = { hospital: 'HOSPITAL SANTA LUZ', police: 'DELEGACIA', pharmac
 const KEEP_TYPES = new Set(['tree', 'car', 'van', 'bus', 'truck', 'container', 'rubble', 'barrels', 'forklift', 'tank', 'chimney', 'bench', 'streetlight', 'policeCar', 'ambulance', 'tankWreck', 'apc']);
 
 const WOOD = [0.55, 0.42, 0.3], STEEL = [0.42, 0.43, 0.45], DARK = [0.08, 0.08, 0.09];
-const FURN = {
+export const FURN = {
   desk(r) {
     const p = [['wood', box(1.5, 0.05, 0.75, 0, 0.72, 0, 0, WOOD, 0.5)], ['metal', box(0.05, 0.72, 0.7, -0.7, 0, 0, 0, STEEL, 0.5)], ['metal', box(0.05, 0.72, 0.7, 0.7, 0, 0, 0, STEEL, 0.5)], ['metal', box(1.4, 0.45, 0.03, 0, 0.25, -0.34, 0, STEEL, 0.5)]];
     if (r.chance(0.6)) p.push(['plain', box(0.55, 0.34, 0.05, 0, 0.8, -0.2, r.range(-0.2, 0.2), DARK, 1)], ['plain', box(0.12, 0.08, 0.12, 0, 0.77, -0.2, 0, DARK, 1)]);
@@ -553,7 +553,18 @@ export class World {
     const shaped = shp.some((v) => v !== H);
     b.cells = { xmin, zmin, cw, cd, nx, nz, shp };
     let dmgSide = -1;
-    if (b.damage > 0 && b.floors > 1) {
+    // metade do prédio desabou e a outra metade continua de pé
+    const hr = new RNG((b.seed ^ 0x2545f491) >>> 0);
+    const half = b.damage > 0 && b.floors >= 4 && !b.start && !b.special && b.kind !== 'hq' && Math.max(nx, nz) >= 2 && !opt.distant && hr.chance(b.damage === 2 ? 0.45 : 0.22);
+    if (half) {
+      const ax = nx >= nz; const n = ax ? nx : nz; const cut = Math.max(1, Math.min(n - 1, Math.round(n * hr.range(0.4, 0.6)))); const flip = hr.chance(0.5);
+      const low = b.enterable ? GROUND : 0;
+      b.half = { ax, cut, flip };
+      for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+        let k = ax ? i : j; if (flip) k = n - 1 - k; const S = shp[j * nx + i];
+        if (k >= cut && S > 0) { const lvF = hr.int(0, Math.max(1, Math.round(b.floors * 0.4))); hs[j * nx + i] = Math.max(low, Math.min(S, lvF === 0 ? low : GROUND + (lvF - 1) * FLOOR)); }
+      }
+    } else if (b.damage > 0 && b.floors > 1) {
       const side = rng.int(0, 3); dmgSide = side;
       const ci = side === 1 ? nx - 1 : side === 3 ? 0 : rng.int(0, nx - 1), cj = side === 0 ? 0 : side === 2 ? nz - 1 : rng.int(0, nz - 1);
       const R = (b.damage === 1 ? rng.range(1.2, 2.3) : rng.range(1.9, 3.6)) * Math.max(1, Math.min(nx, nz) / 3);
@@ -565,6 +576,8 @@ export class World {
         hs[j * nx + i] = S <= 0 ? 0 : snapH(h, S);
       }
     }
+    b.cells.hs = hs;
+    if (b.half) this.halfRuin(b, G, hs, hr);
     const fm = 'facade' + b.style;
     const shop = b.style === 3 || (b.style !== 2 && ['shop', 'tower', 'electronics', 'pharmacy'].includes(b.kind));
     const tv = rng.range(0.86, 1.04); const T = [b.tint[0] * tv, b.tint[1] * tv, b.tint[2] * tv];
@@ -849,6 +862,37 @@ export class World {
     this.furnish(b, rng);
   }
 
+  // corte do desabamento: lajes quebradas aparecendo, cômodos abertos, ferros e entulho
+  halfRuin(b, G, hs, r) {
+    const { xmin, zmin, cw, cd, nx, nz } = b.cells; const DK = [0.2, 0.18, 0.16], SL = [0.56, 0.55, 0.52], RB = [0.25, 0.24, 0.23];
+    const n = b.half.ax ? nx : nz; const broken = (i, j) => { let k = b.half.ax ? i : j; if (b.half.flip) k = n - 1 - k; return k >= b.half.cut; };
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) {
+      if (!broken(i, j)) continue; const a = hs[j * nx + i];
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const ii = i + di, jj = j + dj; if (ii < 0 || jj < 0 || ii >= nx || jj >= nz || broken(ii, jj)) continue;
+        const top = hs[jj * nx + ii]; if (top < a + FLOOR * 0.9) continue;
+        // aresta compartilhada (lado da célula quebrada)
+        const ex = di ? xmin + (di > 0 ? i + 1 : i) * cw : xmin + (i + 0.5) * cw, ez = dj ? zmin + (dj > 0 ? j + 1 : j) * cd : zmin + (j + 0.5) * cd;
+        const len = di ? cd : cw, ry = di ? Math.PI / 2 : 0; const ox = -di * 0.06, oz = -dj * 0.06;
+        G('concrete').addGeo(box(len, top - a, 0.1, ex + ox, a, ez + oz, ry, DK, 0.5)); // cômodos expostos (escuros)
+        for (let y = GROUND; y <= top + 0.01; y += FLOOR) {
+          if (y < a - 0.1) continue;
+          for (let s = 0; s < 3; s++) { const sl = len / 3; const t = (s - 1) * sl; const out = r.range(0.25, 1.3);
+            G('concrete').addGeo(box(sl * r.range(0.75, 1), 0.26, out, ex + (di ? -di * out / 2 : t), y - 0.26 - r.range(0, 0.2), ez + (dj ? -dj * out / 2 : t), ry, SL, 0.5, { rx: r.range(-0.12, 0.12), rz: r.range(-0.1, 0.1) }));
+            if (r.chance(0.6)) for (let k = 0; k < 3; k++) G('plain').addGeo(box(0.03, 0.03, r.range(0.4, 1.2), ex + (di ? -di * (out + 0.3) : t + r.range(-1, 1)), y - 0.15, ez + (dj ? -dj * (out + 0.3) : t + r.range(-1, 1)), ry + r.range(-0.4, 0.4), [0.25, 0.18, 0.12], 1, { rx: r.range(-0.5, 0.2) }));
+          }
+          if (r.chance(0.5)) G('concrete').addGeo(box(0.12, FLOOR - 0.3, r.range(0.6, 2), ex - di * 0.5, y, ez - dj * 0.5, ry + Math.PI / 2, [0.78, 0.74, 0.68], 0.5, { rz: r.range(-0.15, 0.15) })); // pedaço de parede interna
+        }
+      }
+      // entulho em cima da parte desabada e no chão em volta
+      const cx = xmin + (i + 0.5) * cw, cz = zmin + (j + 0.5) * cd;
+      for (let k = 0; k < 9; k++) G('concrete').addGeo(box(r.range(0.5, 2.2), r.range(0.3, 1.1), r.range(0.5, 2), cx + r.range(-cw / 2, cw / 2), a - 0.1, cz + r.range(-cd / 2, cd / 2), r.range(0, 3), RB, 0.5, { rx: r.range(-0.4, 0.4), rz: r.range(-0.4, 0.4) }));
+      const edgeX = i === 0 ? -1 : i === nx - 1 ? 1 : 0, edgeZ = j === 0 ? -1 : j === nz - 1 ? 1 : 0;
+      if ((edgeX || edgeZ) && !b.enterable) for (let k = 0; k < 7; k++) { const px = cx + edgeX * (cw / 2 + r.range(0.5, 3)) + (edgeX ? 0 : r.range(-cw / 2, cw / 2)), pz = cz + edgeZ * (cd / 2 + r.range(0.5, 3)) + (edgeZ ? 0 : r.range(-cd / 2, cd / 2));
+        G('concrete').addGeo(box(r.range(0.6, 2.4), r.range(0.3, 1.2), r.range(0.6, 2), px, 0, pz, r.range(0, 3), RB, 0.5, { rx: r.range(-0.3, 0.3) })); }
+    }
+  }
+
   furnish(b, rng) {
     const IN = INTERIOR[b.kind] || INTERIOR.house; const r = b.inner;
     const group = new THREE.Group(); group.visible = false; this.group.add(group);
@@ -856,6 +900,16 @@ export class World {
     const Xi = { rng, add: (m, g) => G(m).addGeo(g), col: (bx) => this.col.add(bx), decal: () => {}, sign: () => {} };
     const keep = this.npcKeep.filter((p) => p.x > r.x0 && p.x < r.x1 && p.z > r.z0 && p.z < r.z1);
     const door = b.doors[0]; const doors = b.doors;
+    // escada para os andares de cima (e às vezes para o subsolo), no canto mais longe da porta
+    if (b.floors >= 2 && b.cells && !b.start && b.kind !== 'hq' && (r.x1 - r.x0) > 7 && (r.z1 - r.z0) > 7 && door) {
+      const cs = [[r.x0, r.z0, 1, 1], [r.x1, r.z0, -1, 1], [r.x0, r.z1, 1, -1], [r.x1, r.z1, -1, -1]];
+      const [cx, cz, sx, sz] = cs.reduce((a, c) => (Math.hypot(c[0] - door.xi, c[1] - door.zi) > Math.hypot(a[0] - door.xi, a[1] - door.zi) ? c : a));
+      const st = { x: cx + sx * 1.3, z: cz + sz * 2.0, sx, sz };
+      st.fx = st.x + sx * 0.2; st.fz = st.z + sz * 2.9; // onde a pessoa fica para subir
+      st.bx = cx + sx * 3.9; st.bz = cz + sz * 1.1; // descida para o subsolo
+      b.stair = st; b.basement = new RNG((b.seed ^ 0x9e3779b9) >>> 0).chance(['house', 'apartment', 'tower', 'hospital', 'police', 'school', 'shop', 'military', 'barracks'].includes(b.kind) ? 0.5 : 0.25);
+      keep.push({ x: st.x, z: st.z }, { x: st.x, z: st.z + sz * 1.6 }, { x: st.fx, z: st.fz }); if (b.basement) keep.push({ x: st.bx, z: st.bz });
+    }
     const conts = [];
     const wallPos = (side, t, inset) => {
       if (side === 0) return { x: r.x0 + t, z: r.z0 + inset, rot: 0 };

@@ -126,12 +126,36 @@ const HEAD = {
   ],
 };
 
+// ---- calças: peças presas às coxas (UpLeg) e às canelas (Leg) ----
+const thigh = (sd, t = 0.45) => ({ bone: sd + 'UpLeg', mid: [sd + 'UpLeg', sd + 'Leg', t], align: [sd + 'UpLeg', sd + 'Leg'] });
+const shin = (sd, t = 0.4) => ({ bone: sd + 'Leg', mid: [sd + 'Leg', sd + 'Foot', t], align: [sd + 'Leg', sd + 'Foot'] });
+const knee = (sd) => ({ bone: sd + 'Leg', at: sd + 'Leg' });
+const SIDES = [['Left', 1], ['Right', -1]];
+const kneePad = (mat, s = 1, spikes = false) => { const g = grp(mesh(shell(), mat, [0, 0, 0.055 * s], [Math.PI / 2, 0, 0], [0.065 * s, 0.035 * s, 0.075 * s]), mesh(torus(1, 0.04), DARK, [0, 0, 0.055 * s], [0, 0, 0], [0.066 * s, 0.076 * s, 0.03])); if (spikes) g.add(mesh(cone(0.016, 0.07), DARK, [0, 0, 0.1 * s], [Math.PI / 2, 0, 0])); return g; };
+const legPouch = (c, sd) => grp(pouch(c, 0.08, 0.1, 0.045)).rotateY(sd * Math.PI / 2);
+const LEGS = {
+  calca_metal: (m) => SIDES.flatMap(([sd]) => [{ ...knee(sd), obj: kneePad(m, 0.9) }]),
+  calca_leve: () => SIDES.map(([sd, k]) => ({ ...thigh(sd, 0.4), off: [k * 0.085, 0, 0.01], obj: legPouch(0x5a5040, k) })),
+  calca_tatica: (m) => SIDES.flatMap(([sd, k]) => [{ ...knee(sd), obj: kneePad(m) }, ...(k > 0 ? [{ ...thigh(sd, 0.35), off: [0.085, 0, 0.0], obj: grp(mesh(boxR(0.04, 0.12, 0.08), DARK), mesh(boxR(0.028, 0.1, 0.06), CLOTH(0x3c4248), [0.02, 0.02, 0])) }] : [])]),
+  calca_pesada: (m) => SIDES.flatMap(([sd, k]) => [
+    { ...thigh(sd, 0.45), off: [0, 0, 0.065], obj: mesh(boxR(0.14, 0.2, 0.04), m) },
+    { ...thigh(sd, 0.45), off: [k * 0.075, 0, 0], obj: mesh(boxR(0.035, 0.22, 0.12), m) },
+    { ...knee(sd), obj: kneePad(m, 1.3) },
+    { ...shin(sd, 0.45), off: [0, 0, 0.055], obj: mesh(boxR(0.1, 0.24, 0.035), m) }]),
+  calca_branca: (m) => SIDES.flatMap(([sd]) => [{ ...knee(sd), obj: kneePad(m) }, { ...shin(sd, 0.35), obj: mesh(cyl(0.062, 0.058, 0.025, 18), new THREE.MeshStandardMaterial({ color: 0xd8ff40, emissive: 0x6a8a10, emissiveIntensity: 0.4, roughness: 0.4 })) }]),
+  calca_noturna: (m) => SIDES.map(([sd]) => ({ ...knee(sd), obj: kneePad(RUBBER, 0.95) })),
+  calca_deserto: () => SIDES.map(([sd, k]) => ({ ...thigh(sd, 0.45), off: [k * 0.09, 0, 0.01], obj: grp(legPouch(0x8a7552, k), grp(pouch(0x8a7552, 0.07, 0.08, 0.04)).translateY(-0.11).rotateY(k * Math.PI / 2)) })),
+  calca_vermelha: (m) => SIDES.flatMap(([sd]) => [{ ...knee(sd), obj: kneePad(m, 1.15, true) }, { ...shin(sd, 0.45), off: [0, 0, 0.05], obj: mesh(boxR(0.09, 0.2, 0.03), m) }]),
+  calca_alien: (m, x) => SIDES.flatMap(([sd]) => [{ ...knee(sd), obj: kneePad(m) }, ...[0.3, 0.65].map((t) => ({ ...shin(sd, t), obj: mesh(torus(0.065, 0.007), x.glow, [0, 0, 0], [Math.PI / 2, 0, 0]) })), { ...thigh(sd, 0.5), obj: mesh(torus(0.09, 0.008), x.glow, [0, 0, 0], [Math.PI / 2, 0, 0]) }]),
+};
+
 // monta a lista de peças da armadura e do capacete equipados
-export function armorParts(bodyId, headId, bodyTint, headTint) {
+export function armorParts(bodyId, headId, bodyTint, headTint, legsId, legsTint) {
   const glass = LAMP_GLASS();
   const x = { glass, glow: new THREE.MeshStandardMaterial({ color: 0x103a36, emissive: 0x52ffe8, emissiveIntensity: 1.6, roughness: 0.3 }), nvGlow: new THREE.MeshStandardMaterial({ color: 0x081008, emissive: 0x3cff5a, emissiveIntensity: 1.2 }) };
   const list = [];
   if (BODY[bodyId]) list.push(...BODY[bodyId](paint(bodyTint), x));
   if (HEAD[headId]) list.push(...HEAD[headId](paint(headTint || bodyTint), x));
+  if (LEGS[legsId]) list.push(...LEGS[legsId](paint(legsTint || bodyTint), x));
   return { list, glass, hasLamp: list.some((p) => p.lamp) };
 }

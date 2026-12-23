@@ -127,34 +127,35 @@ export function attachSkin(h, gltf, o = {}) {
   const rootQinv = new THREE.Quaternion();
   // regiões da armadura (capacete x corpo) e altura de cada vértice, para pintar e para a troca animada
   const headIdx = new Set(); const skel = meshes.find((m) => m.isSkinnedMesh)?.skeleton;
-  if (skel) skel.bones.forEach((b, i) => { if (/Head|HeadTop/.test(b.name)) headIdx.add(i); });
+  const legIdx = new Set();
+  if (skel) skel.bones.forEach((b, i) => { if (/Head|HeadTop/.test(b.name)) headIdx.add(i); if (/UpLeg|Leg$|Foot|Toe|Hips$/.test(b.name)) legIdx.add(i); });
   const paint = [];
   for (const m of meshes) {
     if (/visor/i.test(m.name) || !m.geometry?.attributes?.position) continue;
     const g = m.geometry; const P = g.attributes.position; const n = P.count;
     const si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
     let y0 = Infinity, y1 = -Infinity; for (let i = 0; i < n; i++) { const y = P.getY(i); if (y < y0) y0 = y; if (y > y1) y1 = y; }
-    const helm = new Float32Array(n), hgt = new Float32Array(n);
+    const helm = new Float32Array(n), hgt = new Float32Array(n), leg = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       hgt[i] = (P.getY(i) - y0) / Math.max(1e-6, y1 - y0);
-      if (si && sw) { let w = 0; for (let k = 0; k < 4; k++) if (headIdx.has(si.getComponent(i, k))) w += sw.getComponent(i, k); helm[i] = Math.min(1, w * 1.15); }
+      if (si && sw) { let w = 0, wl = 0; for (let k = 0; k < 4; k++) { const bi = si.getComponent(i, k), ww = sw.getComponent(i, k); if (headIdx.has(bi)) w += ww; if (legIdx.has(bi)) wl += ww; } helm[i] = Math.min(1, w * 1.15); leg[i] = Math.min(1 - helm[i], Math.max(0, (wl - 0.35) / 0.4)); }
     }
     const col = new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(1), 3); g.setAttribute('color', col);
-    paint.push({ col, helm, hgt, n });
+    paint.push({ col, helm, hgt, leg, n });
   }
   const lin = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)); // a cor da peça (como aparece na tela) vira fator linear sobre a placa neutra
   const vc = (c) => [Math.min(2, lin(Math.min(1, c[0])) / 0.8), Math.min(2, lin(Math.min(1, c[1])) / 0.8), Math.min(2, lin(Math.min(1, c[2])) / 0.8)];
-  let curBody = vc([0.6, 0.68, 0.46]), curHead = curBody;
-  const writeColors = (fb, fh, tb, th, prog) => {
+  let curBody = vc([0.6, 0.68, 0.46]), curHead = curBody, curLegs = curBody;
+  const writeColors = (fb, fh, tb, th, prog, fl = fb, tl = tb) => {
     for (const pt of paint) {
       const a = pt.col.array;
       for (let i = 0; i < pt.n; i++) {
-        const w = pt.helm[i]; const h = pt.hgt[i];
+        const w = pt.helm[i]; const wl = pt.leg[i]; const h = pt.hgt[i];
         // de baixo para cima: a parte abaixo da "linha" já está com a armadura nova
         const k = prog >= 1 ? 1 : prog <= 0 ? 0 : Math.max(0, Math.min(1, (prog * 1.2 - h) / 0.08 + 0.5));
         const edge = prog > 0 && prog < 1 ? Math.max(0, 1 - Math.abs(prog * 1.2 - h) / 0.035) : 0;
         for (let c = 0; c < 3; c++) {
-          const from = fb[c] + (fh[c] - fb[c]) * w, to = tb[c] + (th[c] - tb[c]) * w;
+          const from = fb[c] + (fh[c] - fb[c]) * w + (fl[c] - fb[c]) * wl, to = tb[c] + (th[c] - tb[c]) * w + (tl[c] - tb[c]) * wl;
           a[i * 3 + c] = from + (to - from) * k + edge * (c === 2 ? 0.9 : 1.3);
         }
       }
@@ -165,10 +166,10 @@ export function attachSkin(h, gltf, o = {}) {
   const ctl = {
     holder, bones, meshes, scale,
     // pinta a armadura: body/head = cor das placas; prog (0..1) = troca animada em andamento
-    setArmor(body, head, prog = 1) {
-      const tb = vc(body), th = vc(head || body);
-      writeColors(curBody, curHead, tb, th, prog);
-      if (prog >= 1) { curBody = tb; curHead = th; }
+    setArmor(body, head, prog = 1, legs) {
+      const tb = vc(body), th = vc(head || body), tl = vc(legs || body);
+      writeColors(curBody, curHead, tb, th, prog, curLegs, tl);
+      if (prog >= 1) { curBody = tb; curHead = th; curLegs = tl; }
       // tinta clara (branca) brilha menos como metal e mais como tinta
       const lum = (tb[0] + tb[1] + tb[2]) / 3; const met = lum > 0.95 ? 0.35 : lum > 0.6 ? 0.7 : 1;
       if (prog >= 0.5) for (const mt of allMats()) if (mt.metalnessMap) mt.metalness = met;
