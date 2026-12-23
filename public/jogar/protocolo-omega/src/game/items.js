@@ -49,6 +49,7 @@ export const ITEMS = {
   armadura_noturna: { name: 'Armadura noturna', type: 'body', icon: '⛨', tint: [0.22, 0.23, 0.25], armor: 85, value: 65, desc: 'Blindagem 85. Placas pretas foscas e uma lanterna no peito (tecla da lanterna acende mais forte).' },
   armadura_deserto: { name: 'Armadura do deserto', type: 'body', icon: '⛨', tint: [0.95, 0.8, 0.56], armor: 80, value: 60, desc: 'Blindagem 80. Placas cor de areia, lenço no pescoço e bolsos na cintura.' },
   armadura_vermelha: { name: 'Armadura vermelha', type: 'body', icon: '⛨', tint: [0.9, 0.28, 0.22], armor: 95, value: 75, desc: 'Blindagem 95. Placas vermelhas da brigada de incêndio, ombreiras com espinhos e cilindros nas costas.' },
+  armadura_sombra: { name: 'Armadura Sombra', type: 'body', icon: '⛨', tint: [0.27, 0.32, 0.41], armor: 170, value: 200, desc: 'Blindagem 170. Placas azul-aço, colete tático cheio de bolsos, rádio, lanterna no ombro e telas nos pulsos. Achada na nave escondida.' },
   exotraje: { name: 'Exotraje alienígena', type: 'body', icon: '⛨', tint: [0.45, 0.9, 0.85], armor: 150, regen: 2, value: 160, desc: 'Blindagem 150 que se regenera lentamente. Reator brilhante nas costas e anéis de luz nos braços.' },
   // calças: reduzem o dano (como o capacete) e cada uma tem cor e peças próprias
   calca_metal: { name: 'Calça de metal', type: 'legs', icon: '⛨', tint: [0.47, 0.53, 0.35], red: 0.06, value: 20, desc: 'Reduz 6% do dano. Placas verde-oliva nas coxas e joelhos, da tropa de elite.' },
@@ -59,11 +60,13 @@ export const ITEMS = {
   calca_noturna: { name: 'Calça noturna', type: 'legs', icon: '⛨', tint: [0.22, 0.23, 0.25], red: 0.09, value: 38, desc: 'Reduz 9% do dano. Preta e fosca, com joelheiras silenciosas.' },
   calca_deserto: { name: 'Calça do deserto', type: 'legs', icon: '⛨', tint: [0.95, 0.8, 0.56], red: 0.08, value: 34, desc: 'Reduz 8% do dano. Cor de areia, com bolsos grandes nas coxas.' },
   calca_vermelha: { name: 'Calça vermelha', type: 'legs', icon: '⛨', tint: [0.9, 0.28, 0.22], red: 0.11, value: 45, desc: 'Reduz 11% do dano. Vermelha da brigada de incêndio, joelheiras com espinhos.' },
+  calca_sombra: { name: 'Calça Sombra', type: 'legs', icon: '⛨', tint: [0.27, 0.32, 0.41], red: 0.16, value: 140, desc: 'Reduz 16% do dano. Placas azul-aço, joelheiras, coldre e bolsos táticos. Achada na nave escondida.' },
   calca_alien: { name: 'Calça alienígena', type: 'legs', icon: '⛨', tint: [0.45, 0.9, 0.85], red: 0.15, value: 110, desc: 'Reduz 15% do dano. Anéis de luz alienígena nas pernas.' },
   capacete: { name: 'Capacete de combate', type: 'head', icon: '⛑', tint: [0.55, 0.62, 0.44], red: 0.08, value: 18, desc: 'Reduz 8% do dano. Protetores de ouvido e antena de rádio.' },
   capacete_branco: { name: 'Capacete branco', type: 'head', icon: '⛑', tint: [0.93, 0.93, 0.9], red: 0.12, value: 35, desc: 'Reduz 12% do dano. Capacete grande e arredondado, com crista.' },
   capacete_tatico: { name: 'Capacete tático', type: 'head', lamp: true, icon: '⛑', tint: [0.42, 0.45, 0.5], red: 0.14, value: 40, desc: 'Reduz 14% do dano. Tem lanterna do lado (acende mais forte).' },
   visor_noturno: { name: 'Capacete com visão noturna', type: 'head', icon: '⛑', tint: [0.24, 0.26, 0.27], red: 0.1, nv: true, value: 70, desc: 'Reduz 10% do dano e permite enxergar no escuro. Óculos de visão noturna na frente.' },
+  capacete_sombra: { name: 'Capacete Sombra', type: 'head', icon: '⛑', tint: [0.27, 0.32, 0.41], red: 0.22, nv: true, value: 160, desc: 'Reduz 22% do dano e tem visão noturna. Câmera, lanterna e antena de rádio. Achado na nave escondida.' },
   capacete_alien: { name: 'Elmo alienígena', type: 'head', icon: '⛑', tint: [0.45, 0.9, 0.85], red: 0.2, nv: true, value: 130, desc: 'Reduz 20% do dano e tem visão noturna. Chifres com luz alienígena.' },
   // Segunda mão
   faca: { name: 'Faca de combate', type: 'offhand', icon: '🗡', value: 15, desc: 'Golpes [F] causam o dobro de dano. Abates silenciosos são instantâneos.' },
@@ -131,6 +134,7 @@ const T = {
 
 // Itens fixos de contêineres especiais
 const FIXED = {
+  sombra_armadura: { items: [{ id: 'armadura_sombra' }, { id: 'capacete_sombra' }, { id: 'calca_sombra' }], sucata: 30 },
   inicio: { items: [{ id: 'pistola', r: 0, mag: 12 }, { id: 'leve', n: 48 }, { id: 'bolinha', n: 4 }, { id: 'bandagem', n: 2 }, { id: 'comida', n: 2 }, { id: 'faca' }], sucata: 5 },
   qg: { items: [{ id: 'smg', r: 1, mag: 33 }, { id: 'leve', n: 60 }, { id: 'granada', n: 2 }, { id: 'capacete' }], sucata: 10 },
   coronel: { items: [{ id: 'cartao' }, { id: 'silenciada', r: 2 }, { id: 'leve', n: 30 }, { id: 'kit', n: 1 }], sucata: 20 },

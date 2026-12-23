@@ -51,7 +51,11 @@ export function terrainH(x, z) {
   return Math.max(0, h);
 }
 // chão para colisão: igual ao relevo, mas com o túnel da entrada da caverna aberto
+// buracos no chão da cidade (a descida do metrô): lá dentro o chão é a escada
+export const HOLES = [];
+export const holeAt = (x, z) => HOLES.find((h) => x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1);
 export function terrainG(x, z) {
+  if (HOLES.length && holeAt(x, z)) return -12;
   if (Math.abs(x - MOUNT.cave.x) < 3.1 && z < MOUNT.cave.z + 8 && z > MOUNT.cave.z - 1) return 0;
   return terrainH(x, z);
 }
@@ -332,6 +336,7 @@ export function generatePlan(seed = 1337) {
     const lot = lotOf(3, 10);
     P.special.camp = { x: lot.cx, z: lot.cz };
     prop('station', lot.cx - 18, lot.cz - 20, 0);
+    HOLES.length = 0; HOLES.push({ x0: lot.cx - 18 - 2.8, x1: lot.cx - 18 + 2.8, z0: lot.cz - 20 - 4.55, z1: lot.cz - 20 + 4.5 }); P.holes = HOLES.slice();
     prop('campfire', lot.cx, lot.cz + 2, 0);
     P.fires.push({ x: lot.cx, y: 0.3, z: lot.cz + 2, s: 1.0, smoke: true });
     for (const [dx, dz] of [[-22, 14], [22, 14], [22, -14], [-6, 24], [14, 24]]) P.fires.push({ x: lot.cx + dx, y: 1.0, z: lot.cz + dz, s: 0.45, smoke: false, barrel: true }), prop('barrel', lot.cx + dx, lot.cz + dz, 0, { fire: true });
@@ -658,6 +663,58 @@ export function generatePlan(seed = 1337) {
       if (inCrater(x, z)) continue;
       prop('tree', x, z, 0, { dead: r2.chance(0.35), s: r2.range(0.7, 1.05) });
     }
+  }
+
+  // ---------- Clubes com piscina, ossos, lixo e mato ----------
+  // (gerador próprio e no fim de tudo: o resto da cidade continua igual e os saves antigos continuam valendo)
+  P.clubs = []; P.waters = [];
+  {
+    const r3 = new RNG(seed + 313);
+    const spots = []; for (const v of Object.values(P.special)) for (const q of (Array.isArray(v) ? v : [v])) if (q && typeof q.x === 'number') spots.push(q);
+    const cands = r3.shuffle(P.blocks.filter((bk) => (bk.dk === 'R' || bk.dk === 'P') && !SPECIAL.has(bk.i + ',' + bk.j) && !inRefuge(bk.lot.cx, bk.lot.cz, 75) && !inCrater(bk.lot.cx, bk.lot.cz)
+      && Math.hypot(bk.lot.cx - POI.start.x, bk.lot.cz - POI.start.z) > 90
+      && !spots.some((q) => Math.abs(q.x - bk.lot.cx) < bk.lot.s / 2 + 8 && Math.abs(q.z - bk.lot.cz) < bk.lot.s / 2 + 8)
+      && !P.npcs.some((n) => Math.abs(n.x - bk.lot.cx) < bk.lot.s / 2 + 6 && Math.abs(n.z - bk.lot.cz) < bk.lot.s / 2 + 6)).slice());
+    const names = ['CLUBE ATLÂNTICO', 'CLUBE PRIMAVERA', 'CLUBE DO SOL'];
+    for (const bk of cands) {
+      if (P.clubs.length >= 3) break;
+      const lot = bk.lot; if (P.clubs.some((c) => Math.hypot(c.cx - lot.cx, c.cz - lot.cz) < 220)) continue;
+      const ci = P.clubs.length; const h = lot.s / 2 + 1;
+      P.clubs.push({ x0: lot.cx - h, x1: lot.cx + h, z0: lot.cz - h, z1: lot.cz + h, cx: lot.cx, cz: lot.cz, name: names[ci] });
+      const k = { club: true };
+      prop('fenceRing', lot.cx, lot.cz, 0, { s: lot.s + 2, gaps: 2, ...k });
+      prop('clubSign', lot.cx, lot.cz + lot.s / 2 + 1.6, 0, { text: names[ci], ...k });
+      // piscina elevada
+      const W = r3.pick([16, 18, 20]), D = r3.pick([8, 9, 10]), M = 2.5, H = 2.0, wy = 1.78;
+      const px = lot.cx - 4, pz = lot.cz + 6;
+      prop('poolDeck', px, pz, 0, { pw: W, pd: D, m: M, h: H, wy, ...k });
+      P.waters.push({ x0: px - W / 2, x1: px + W / 2, z0: pz - D / 2, z1: pz + D / 2, y: wy });
+      // espreguiçadeiras e guarda-sóis em volta (algumas caídas)
+      for (let x = px - W / 2; x < px + W / 2; x += 3.4) {
+        if (r3.chance(0.8)) prop('lounger', x + r3.range(-0.3, 0.3), pz + D / 2 + M + 2.4, Math.PI + r3.range(-0.3, 0.3), { tip: r3.chance(0.2), ...k });
+        if (r3.chance(0.35)) prop('umbrella', x + 1.7, pz + D / 2 + M + 3.6, 0, { fallen: r3.chance(0.4), ...k });
+      }
+      for (let n = 0; n < 3; n++) prop('lounger', px - W / 2 - M + 1 + n * 2.2, pz + D / 2 + M - 0.2, 0, { y: H, ...k }); // em cima do deck
+      // sede do clube (dá para entrar) e quadra
+      B(lot.cx + 13, lot.cz - 17, 14, 11, r3.int(1, 2), { kind: 'club', style: 2, tint: [0.88, 0.9, 0.92], door: 2, district: bk.dk, enterable: true, damage: r3.pick([0, 1, 1, 2]), breach: false, extra: { club: true, room: 'club' } });
+      prop('court', lot.cx - 13, lot.cz - 17, 0, k);
+      for (let n = 0; n < 4; n++) prop(r3.chance(0.5) ? 'tree' : 'bush', lot.cx + r3.range(-27, 27), lot.cz + r3.pick([-27, 27]), 0, { dead: r3.chance(0.4), s: r3.range(0.8, 1.2), ...k });
+      // ossos de pessoas e lixo
+      prop('bones', px + W / 2 + M + 1.6, pz - 2, r3.range(0, 6), { rag: true, ...k });
+      prop('bones', lot.cx + r3.range(-20, 20), lot.cz - 6 + r3.range(-3, 3), r3.range(0, 6), { scatter: true, ...k });
+      prop('bones', px - 2, pz - D / 2 - M + 0.8, r3.range(0, 6), { y: H, rag: r3.chance(0.6), ...k });
+      for (let n = 0; n < 6; n++) prop('litter', lot.cx + r3.range(-26, 26), lot.cz + r3.range(-26, 26), r3.range(0, 6), k);
+      for (let n = 0; n < 8; n++) prop('weeds', lot.cx + r3.range(-27, 27), lot.cz + r3.range(-27, 27), r3.range(0, 6), { s: r3.range(1, 1.6), ...k });
+      C('mochila', px + W / 2 + M + 2.2, pz + D / 2 + M + 1.2, r3.range(0, 6), { tier: 1, club: true });
+      C('armario', lot.cx + 26, lot.cz + 24, Math.PI, { tier: 1, club: true, name: 'Armário do salva-vidas' });
+    }
+    // pela cidade inteira: lixo, mato nas rachaduras e ossos
+    const free = (x, z, pad = 1) => !HOLES.some((h) => x > h.x0 - 2 && x < h.x1 + 2 && z > h.z0 - 2 && z < h.z1 + 2) && !inCrater(x, z) && !inMount(x, z) && z < MAP.COAST - 4 && Math.abs(x) < MAP.HALF - 4 && Math.abs(z) < MAP.HALF - 4
+      && !P.buildings.some((b) => Math.abs(b.x - x) < b.w / 2 + pad && Math.abs(b.z - z) < b.d / 2 + pad) && !P.clubs.some((c) => x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1);
+    const rnd = () => [r3.range(-MAP.HALF + 10, MAP.HALF - 10), r3.range(-MAP.HALF + 10, MAP.COAST - 8)];
+    for (let n = 0; n < 900; n++) { const [x, z] = rnd(); if (free(x, z)) prop('litter', x, z, r3.range(0, 6)); }
+    for (let n = 0; n < 1300; n++) { const [x, z] = rnd(); if (free(x, z, 0.6)) prop('weeds', x, z, r3.range(0, 6), { s: r3.range(0.7, 1.5) }); }
+    for (let n = 0; n < 110; n++) { const [x, z] = rnd(); if (free(x, z, 1.5) && !inRefuge(x, z, 30)) prop('bones', x, z, r3.range(0, 6), { scatter: r3.chance(0.45), rag: r3.chance(0.6) }); }
   }
   // ovos e gosma alienígena pela cidade (mais perto da cratera e das naves caídas)
   P.eggs = []; P.goo = [];

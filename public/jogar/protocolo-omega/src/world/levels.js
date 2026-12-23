@@ -1,7 +1,7 @@
 // Níveis separados (acima do mapa, isolados por altura): porão da casa do jogador e túneis do metrô com a caverna.
 // Também cria as escadas de mão nos prédios (para subir nos telhados) e os portais entre níveis.
 import * as THREE from 'three';
-import { box, cyl, sphere, cone, merge, Buckets } from './geom.js';
+import { box, cyl, sphere, cone, merge, xform, Buckets } from './geom.js';
 import { buildContainer } from './props.js';
 import { RNG, clamp } from '../core/utils.js';
 import { buildHuman } from '../game/humans.js';
@@ -112,7 +112,7 @@ export class Levels {
   buildMetro() {
     const Y = METRO_Y, { x: cx, z: cz } = METRO_C;
     const g = new THREE.Group(); g.visible = false; this.scene.add(g); this.groups.metro = g;
-    const C = [], T = [], Mt = [], Gl = [], Rk = [], Wd = [];
+    const C = [], T = [], Mt = [], Gl = [], Rk = [], Wd = [], Tl = []; const TW = [0.95, 0.95, 0.92];
     const rng = new RNG(808);
     const floor = (x, z, hx, hz, y = Y) => { this.col.add({ x, z, hx, hz, y0: y - 3, y1: y, kind: 'ground' }); };
     // plataforma: x de cx-30 a cx+30, z de cz-4 a cz+4; trilhos ao sul (z cz+4..cz+10) 1.2 m abaixo
@@ -122,24 +122,32 @@ export class Levels {
     for (let x = -29; x <= 29; x += 1.2) Wd.push(box(0.25, 0.1, 4.6, cx + x, Y - 1.25, cz + 7, 0, [0.3, 0.22, 0.16], 1));
     Gl.push(box(60, 0.05, 0.25, cx, Y - 0.02, cz + 3.8, 0, [2.6, 2.2, 0.3], 1));
     // paredes e teto da estação
-    C.push(box(62, 6, 0.5, cx, Y - 1.5, cz - 4.25, 0, [0.72, 0.7, 0.62], 0.5)); this.wall(cx, cz - 4.25, 31, 0.25, Y - 2, Y + 6);
-    C.push(box(62, 7.5, 0.5, cx, Y - 1.5, cz + 10.25, 0, [0.72, 0.7, 0.62], 0.5)); this.wall(cx, cz + 10.25, 31, 0.25, Y - 2, Y + 6);
+    Tl.push(box(62, 6.5, 0.5, cx, Y - 1.5, cz - 4.25, 0, TW, 0.8)); this.wall(cx, cz - 4.25, 31, 0.25, Y - 2, Y + 6);
+    Tl.push(box(62, 7.5, 0.5, cx, Y - 1.5, cz + 10.25, 0, TW, 0.8)); this.wall(cx, cz + 10.25, 31, 0.25, Y - 2, Y + 6);
     C.push(box(62, 0.4, 15, cx, Y + 5, cz + 3, 0, [0.55, 0.53, 0.5], 0.5));
-    C.push(box(0.5, 7.5, 15, cx - 30.25, Y - 1.5, cz + 3, 0, [0.72, 0.7, 0.62], 0.5)); this.wall(cx - 30.25, cz + 3, 0.25, 7.5, Y - 2, Y + 6);
-    for (let x = -24; x <= 24; x += 8) { C.push(box(0.8, 5, 0.8, cx + x, Y, cz - 1, 0, [0.7, 0.68, 0.6], 0.5)); this.wall(cx + x, cz - 1, 0.4, 0.4, Y - 1, Y + 5); }
+    Tl.push(box(0.5, 7.5, 15, cx - 30.25, Y - 1.5, cz + 3, 0, TW, 0.8)); this.wall(cx - 30.25, cz + 3, 0.25, 7.5, Y - 2, Y + 6);
+    for (let x = -24; x <= 24; x += 8) { Tl.push(box(0.8, 5, 0.8, cx + x, Y, cz - 1, 0, TW, 0.8)); this.wall(cx + x, cz - 1, 0.4, 0.4, Y - 1, Y + 5); }
     for (let x = -26; x <= 26; x += 6.5) { Gl.push(box(2.2, 0.08, 0.3, cx + x, Y + 4.7, cz + 1, 0, rng.chance(0.3) ? [0.3, 0.3, 0.3] : [3.2, 3.0, 2.6], 1)); }
     // escada de saída (oeste) até a superfície
     for (let i = 0; i < 10; i++) { const x = cx - 22 - i * 0.35; C.push(box(0.36, 0.22 * (i + 1), 3, x, Y, cz - 2, 0, [0.62, 0.6, 0.56], 0.5)); this.col.add({ x, z: cz - 2, hx: 0.18, hz: 1.5, y0: Y - 1, y1: Y + 0.22 * (i + 1), kind: 'ground' }); }
+    // corredor da escada de saída com paredes inteiras, patamar e porta com placa SAÍDA
+    Tl.push(box(8.6, 6.5, 0.3, cx - 25.95, Y - 0.2, cz - 0.35, 0, TW, 0.8)); this.wall(cx - 25.95, cz - 0.35, 4.3, 0.15, Y - 1, Y + 6);
+    C.push(box(4.6, 0.3, 3.0, cx - 27.95, Y + 1.9, cz - 2, 0, [0.62, 0.6, 0.56], 0.5)); this.col.add({ x: cx - 27.95, z: cz - 2, hx: 2.3, hz: 1.5, y0: Y - 1, y1: Y + 2.2, kind: 'ground' });
+    C.push(box(4.6, 2.2, 3.0, cx - 27.95, Y, cz - 2, 0, [0.66, 0.64, 0.6], 0.5)); // base do patamar
+    Mt.push(box(0.06, 2.5, 2.2, cx - 29.98, Y + 2.2, cz - 2, 0, [0.04, 0.04, 0.05], 1)); C.push(box(0.15, 0.15, 2.5, cx - 29.95, Y + 4.7, cz - 2, 0, [0.6, 0.6, 0.58], 0.5));
+    Gl.push(box(0.05, 0.35, 1.5, cx - 29.95, Y + 4.9, cz - 2, 0, [0.2, 1.6, 0.5], 1));
+    for (let i = 0; i < 10; i++) Gl.push(box(0.04, 0.02, 3, cx - 22 - i * 0.35 - 0.17, Y + 0.22 * (i + 1) - 0.01, cz - 2, 0, [1.4, 1.1, 0.2], 1)); // faixa amarela nos degraus
+    // fim leste da plataforma fechado por uma parede inteira (antes era só invisível) e a viga em cima do túnel
+    Tl.push(box(0.5, 6.8, 8, cx + 30.25, Y - 1.5, cz - 0.25, 0, TW, 0.8));
+    C.push(box(0.5, 0.9, 6.6, cx + 30.25, Y + 4.3, cz + 7, 0, [0.55, 0.53, 0.5], 0.5));
     // vagão abandonado nos trilhos
-    Mt.push(box(18, 3.2, 2.9, cx + 8, Y - 1.1, cz + 7, 0, [0.62, 0.66, 0.7], 0.25));
-    Gl.push(box(17, 0.8, 0.05, cx + 8, Y + 0.7, cz + 5.53, 0, [0.15, 0.2, 0.25], 1));
-    this.col.add({ x: cx + 8, z: cz + 7, hx: 9, hz: 1.45, y0: Y - 1.2, y1: Y + 2.1, kind: 'prop' });
+    this.buildTrain(cx + 8, cz + 5.8, Y, { Mt, Gl, C, Wd, rng, g });
     // túnel para leste (x de cx+30 a cx+110) com piso de trilho
     floor(cx + 70, cz + 7, 40, 3, Y - 1.2); C.push(box(80, 0.3, 6, cx + 70, Y - 1.5, cz + 7, 0, [0.33, 0.3, 0.28], 0.5));
     for (let x = 31; x <= 109; x += 1.2) Wd.push(box(0.25, 0.1, 4.6, cx + x, Y - 1.25, cz + 7, 0, [0.3, 0.22, 0.16], 1));
     for (const dz of [5.5, 8.5]) Mt.push(box(80, 0.15, 0.15, cx + 70, Y - 1.2, cz + dz, 0, [0.5, 0.45, 0.4], 1));
-    C.push(box(80, 6, 0.5, cx + 70, Y - 1.2, cz + 3.75, 0, [0.4, 0.38, 0.35], 0.5)); this.wall(cx + 70, cz + 3.75, 40, 0.25, Y - 2, Y + 6);
-    C.push(box(80, 6, 0.5, cx + 70, Y - 1.2, cz + 10.25, 0, [0.4, 0.38, 0.35], 0.5)); this.wall(cx + 70, cz + 10.25, 40, 0.25, Y - 2, Y + 6);
+    Tl.push(box(80, 6, 0.5, cx + 70, Y - 1.2, cz + 3.75, 0, [0.62, 0.62, 0.6], 0.8)); this.wall(cx + 70, cz + 3.75, 40, 0.25, Y - 2, Y + 6);
+    Tl.push(box(80, 6, 0.5, cx + 70, Y - 1.2, cz + 10.25, 0, [0.62, 0.62, 0.6], 0.8)); this.wall(cx + 70, cz + 10.25, 40, 0.25, Y - 2, Y + 6);
     C.push(box(80, 0.4, 7, cx + 70, Y + 4.4, cz + 7, 0, [0.35, 0.33, 0.3], 0.5));
     this.wall(cx + 30.2, cz + 0, 0.25, 3.7, Y - 2, Y + 6); // fecha a plataforma ao leste
     for (let x = 34; x < 108; x += 9) Gl.push(box(0.3, 0.3, 0.3, cx + x, Y + 3.6, cz + 4.1, 0, rng.chance(0.4) ? [3, 0.6, 0.3] : [0.3, 0.3, 0.3], 1));
@@ -167,15 +175,102 @@ export class Levels {
     this.addContainer({ id: 'metro2', type: 'corpo', name: 'Corpo de um passageiro', x: cx + 60, y: Y - 1.2, z: cz + 6, tier: 2, level: 'metro', soldier: true });
     const amb = new THREE.PointLight(0x9fb8ff, 8, 40, 1.2); amb.position.set(cx, Y + 4, cz + 1); g.add(amb); this.lights.push(amb);
     const amb2 = new THREE.PointLight(0xff6a40, 5, 30, 1.2); amb2.position.set(cx + 70, Y + 3, cz + 7); g.add(amb2); this.lights.push(amb2);
-    this.mesh(C, this.M.concrete, g); this.mesh(Mt, this.M.metal, g); this.mesh(Wd, this.M.wood, g); this.mesh(Rk, this.M.dirt, g); this.mesh(Gl, this.M.glow, g, false);
+    this.mesh(C, this.M.concrete, g); this.mesh(Tl, this.M.tile, g); this.mesh(Mt, this.M.metal, g); this.mesh(Wd, this.M.wood, g); this.mesh(Rk, this.M.dirt, g); this.mesh(Gl, this.M.glow, g, false);
     this.metroSpawns = [{ species: ['rastejador', 'rastejador', 'rastejador'], x: cx + 75, z: cz + 7, y: Y - 1.2 }, { species: ['cuspidor'], x: cx + 50, z: cz + 7, y: Y - 1.2 }];
     this.caveNpcs = [{ id: 'tuca', x: kx - 3, y: KY, z: kz + 2.5, rot: 2.2, sitting: true }, { id: 'nilza', x: kx + 3, y: KY, z: kz - 1, rot: -1.5 }];
-    this.metroExit = { x: cx - 25.5, y: Y + 2.2, z: cz - 2 };
+    this.metroExit = { x: cx - 28.5, y: Y + 2.2, z: cz - 2 };
+  }
+  // Vagão do metrô descarrilado, encostado na plataforma: amassado, vidros quebrados, porta caída,
+  // frente esmagada, buraco no teto. Dá para entrar pelas portas abertas do lado da plataforma.
+  buildTrain(TX, TZ, Y, A) {
+    const { Mt, Gl, Wd, rng, g } = A; const Pl = [], Fb = [], Bd = [];
+    const L = 18, HW = 1.5, H = 2.35, x0 = TX - L / 2, x1 = TX + L / 2;
+    const BODY = [0.5, 0.52, 0.53], DIRTY = [0.3, 0.27, 0.23], STRIPE = [0.75, 0.32, 0.08], DARKG = [0.05, 0.07, 0.09], RUB = [0.06, 0.06, 0.06], FLOOR = [0.22, 0.22, 0.23], IN = [0.56, 0.55, 0.5], SEAT = [0.12, 0.25, 0.48];
+    const wall = (x, z, hx, hz, y0, y1, kind = 'wall') => this.col.add({ x, z, hx, hz, y0, y1, kind });
+    // piso (mesmo nível da plataforma), chassi, truques com rodas (um saiu do trilho)
+    Bd.push(box(L, 0.22, HW * 2, TX, Y - 0.22, TZ, 0, FLOOR, 0.5)); wall(TX, TZ, L / 2, 1.8, Y - 1, Y, 'ground');
+    Mt.push(box(L - 2, 0.7, HW * 2 - 0.4, TX, Y - 0.92, TZ + 0.1, 0, [0.15, 0.15, 0.16], 0.5));
+    for (const [bx, rot, dz] of [[TX - 6, 0, 1.2], [TX + 6, 0.22, 0.6]]) { Mt.push(box(2.6, 0.35, 2.4, bx, Y - 1.05, TZ + dz, rot, [0.12, 0.12, 0.13], 0.5));
+      for (const ox of [-0.9, 0.9]) for (const oz of [-1.1, 1.1]) Mt.push(cyl(0.42, 0.42, 0.12, 14, bx + ox * Math.cos(rot), Y - 0.8, TZ + dz + oz + ox * Math.sin(rot) * 0.3, [0.2, 0.19, 0.18], 0.5, { rx: Math.PI / 2 })); }
+    // laterais: saia, faixa laranja, janelas, colunas, portas (lado da plataforma abertas; do outro lado fechadas)
+    const doors = [-5.6, 0, 5.6], DW = 1.3; const winH0 = Y + 0.95, winH1 = Y + 1.95;
+    for (const sd of [-1, 1]) {
+      const z = TZ + sd * HW; const platform = sd < 0;
+      Bd.push(box(L, 0.95, 0.06, TX, Y, z, 0, BODY, 0.5)); // parte de baixo
+      Bd.push(box(L, 0.4, 0.07, TX, Y + 1.95, z, 0, BODY, 0.5)); // acima das janelas
+      Bd.push(box(L, 0.14, 0.075, TX, Y + 0.95, z, 0, STRIPE, 0.5)); // faixa
+      Pl.push(box(L, 0.08, 0.08, TX, Y + 0.02, z + sd * 0.01, 0, RUB, 1)); // borracha
+      // colunas entre janelas e janelas (algumas quebradas)
+      const seg = [x0, ...doors.flatMap((d) => [TX + d - DW / 2, TX + d + DW / 2]), x1];
+      for (let k = 0; k < seg.length; k += 2) { const a = seg[k], b = seg[k + 1]; const n = Math.max(1, Math.round((b - a) / 1.6));
+        for (let w = 0; w < n; w++) { const wa = a + (b - a) * w / n, wb = a + (b - a) * (w + 1) / n; Bd.push(box(0.14, winH1 - winH0, 0.07, wa + 0.07, winH0, z, 0, BODY, 0.5));
+          const broken = rng.chance(platform ? 0.55 : 0.4);
+          if (!broken) Pl.push(box(wb - wa - 0.14, winH1 - winH0, 0.02, (wa + wb) / 2, winH0, z, 0, DARKG, 1));
+          else for (let q = 0; q < 3; q++) { const sx = rng.range(wa + 0.15, wb - 0.15); Pl.push(cone(rng.range(0.05, 0.14), rng.range(0.12, 0.35), 3, sx, q % 2 ? winH1 - 0.02 : winH0, z, DARKG, { rx: q % 2 ? Math.PI : 0, sz: 0.15 })); } }
+        Bd.push(box(0.14, winH1 - winH0, 0.07, b - 0.07, winH0, z, 0, BODY, 0.5));
+        wall((a + b) / 2, z, (b - a) / 2, 0.08, Y - 0.5, Y + H); }
+      for (const d of doors) { const dx = TX + d;
+        Bd.push(box(DW + 0.1, 0.35, 0.07, dx, Y + 2.0, z, 0, BODY, 0.5)); // em cima da porta
+        if (!platform) { for (const o of [-1, 1]) { Bd.push(box(DW / 2, 1.98, 0.05, dx + o * DW / 4, Y, z, 0, BODY.map((v) => v * 0.95), 0.5)); Pl.push(box(DW / 2 - 0.2, 0.7, 0.02, dx + o * DW / 4, Y + 1.0, z + 0.01, 0, DARKG, 1)); }
+          wall(dx, z, DW / 2, 0.08, Y - 0.5, Y + H); }
+        else { // portas abertas, uma folha caída no chão da plataforma
+          if (d === 0) { const f = box(DW / 2, 0.05, 1.98, 0, 0, 0, 0, BODY, 0.5); xform(f, dx + 0.3, Y + 0.02, z - 1.25, 0, 0.35, 0.04); Bd.push(f); }
+          else for (const o of [-1, 1]) Bd.push(box(DW / 2, 1.98, 0.05, dx + o * (DW * 0.75 + 0.05), Y, z + 0.06, 0, BODY.map((v) => v * 0.95), 0.5)); } }
+      // sujeira, ferrugem e marcas de queimado por fora
+      for (let k = 0; k < 16; k++) { const px = TX + rng.range(-8.5, 8.5); Pl.push(box(rng.range(0.6, 2.4), rng.range(0.25, 0.85), 0.02, px, Y + rng.range(0.0, 0.95), z + sd * 0.06, 0, k % 3 ? DIRTY : [0.08, 0.07, 0.06], 1)); } // sujeira e queimado
+      for (let k = 0; k < 14; k++) { const px = TX + rng.range(-8.6, 8.6); Pl.push(box(rng.range(0.04, 0.12), rng.range(0.4, 1.1), 0.02, px, Y + 0.95 - rng.range(0.3, 0.9), z + sd * 0.065, 0, [0.36, 0.17, 0.07], 1)); } // escorrido de ferrugem
+      for (let k = 0; k < 3; k++) { const px = TX + rng.range(-7, 7), c = rng.pick([[0.7, 0.1, 0.5], [0.1, 0.5, 0.7], [0.9, 0.75, 0.1], [0.1, 0.6, 0.2]]); for (let q = 0; q < 5; q++) Pl.push(box(rng.range(0.15, 0.5), rng.range(0.08, 0.3), 0.02, px + q * 0.28 + rng.range(-0.1, 0.1), Y + 0.15 + rng.range(0, 0.5), z + sd * 0.07, rng.range(-0.3, 0.3), c, 1, { rz: rng.range(-0.5, 0.5) })); } // pichação
+    }
+    // lado de fora amassado (painel torto) e um rombo
+    { const f = box(2.4, 0.9, 0.06, 0, 0, 0, 0, BODY.map((v) => v * 0.85), 0.5); xform(f, TX - 2.6, Y + 0.05, TZ + HW + 0.18, 0.35, 0.12, 0); Bd.push(f); }
+    // teto (com buraco perto da frente) e a câmera parando nele
+    for (const [a, b] of [[x0, TX + 3.2], [TX + 5.4, x1]]) { Bd.push(box(b - a, 0.14, HW * 2 + 0.1, (a + b) / 2, Y + H, TZ, 0, BODY, 0.5)); Bd.push(box(b - a, 0.05, HW * 2 - 0.1, (a + b) / 2, Y + H - 0.05, TZ, 0, IN, 0.5));
+      this.col.add({ x: (a + b) / 2, z: TZ, hx: (b - a) / 2, hz: HW, y0: Y + H - 0.1, y1: Y + H + 0.3, kind: 'ceil', walk: false }); }
+    { const f = box(1.9, 0.05, 1.4, 0, 0, 0, 0, IN, 0.5); xform(f, TX + 4.3, Y + 1.55, TZ - 0.3, 0.75, 0.3, 0.2); Bd.push(f); } // placa do forro pendurada
+    for (let k = 0; k < 4; k++) Pl.push(cyl(0.012, 0.012, rng.range(0.5, 1.1), 4, TX + 4.0 + k * 0.3, Y + H - 0.9, TZ + rng.range(-0.8, 0.8), RUB, 1)); // fios soltos
+    // fundo (traseira) inteiro e frente esmagada
+    Bd.push(box(0.1, H, HW * 2, x0, Y, TZ, 0, BODY, 0.5)); Pl.push(box(0.03, 0.8, 0.7, x0 + 0.06, Y + 1.0, TZ, 0, DARKG, 1)); wall(x0, TZ, 0.1, HW, Y - 0.5, Y + H);
+    { const f = box(0.12, H, HW * 2, 0, 0, 0, 0, BODY.map((v) => v * 0.8), 0.5); xform(f, x1 - 1.3, Y, TZ, 0, 0.32, 0.12); Bd.push(f);
+      const r2 = box(1.6, 0.14, HW * 2, 0, 0, 0, 0, BODY.map((v) => v * 0.8), 0.5); xform(r2, x1 - 0.7, Y + H - 0.5, TZ, 0, 0, -0.5); Bd.push(r2);
+      wall(x1 - 1.3, TZ, 0.35, HW, Y - 0.5, Y + H); }
+    for (let k = 0; k < 6; k++) Bd.push(box(rng.range(0.3, 0.9), rng.range(0.05, 0.3), rng.range(0.3, 0.8), x1 - 0.4 + rng.range(-0.6, 0.8), Y - 1.2, TZ + rng.range(-1.4, 1.6), rng.range(0, 3), [0.35, 0.36, 0.37], 0.5)); // destroços nos trilhos
+    // ---- interior ----
+    for (const sd of [-1, 1]) { const z = TZ + sd * (HW - 0.06); const cuts = sd < 0 ? doors.map((d) => [TX + d - DW / 2, TX + d + DW / 2]) : [];
+      let a = x0 + 0.1; for (const [c0, c1] of [...cuts, [x1 - 0.1, x1]]) { if (c0 > a) Bd.push(box(c0 - a, H - 0.12, 0.02, (a + c0) / 2, Y, z, 0, IN.map((v) => v * 0.92), 0.5)); a = c1; }
+      for (const [c0, c1] of cuts) Bd.push(box(c1 - c0, H - 2.0 - 0.12, 0.02, (c0 + c1) / 2, Y + 2.0, z, 0, IN.map((v) => v * 0.92), 0.5)); }
+    for (let k = 0; k < 16; k++) { const sd = rng.chance(0.5) ? 1 : -1; Pl.push(box(rng.range(0.3, 1.4), rng.range(0.2, 1.2), 0.01, TX + rng.range(-8.6, 8.6), Y + rng.range(0.4, 1.4), TZ + sd * (HW - 0.08), 0, rng.pick([[0.2, 0.18, 0.15], [0.1, 0.09, 0.08], [0.3, 0.22, 0.14]]), 1)); } // manchas nas paredes de dentro
+    for (let k = 0; k < 5; k++) Pl.push(box(rng.range(0.6, 1.6), 0.01, rng.range(0.6, 1.5), TX + rng.range(-8, 7), Y + H - 0.09, TZ + rng.range(-0.6, 0.6), rng.range(0, 3), [0.12, 0.1, 0.08], 1)); // teto queimado
+    // bancos azuis ao longo das paredes (entre as portas)
+    const runs = [[x0 + 0.3, TX - 6.4], [TX - 4.8, TX - 0.8], [TX + 0.8, TX + 4.8], [TX + 6.4, x1 - 1.6]];
+    for (const [a, b] of runs) for (const sd of [-1, 1]) { const z = TZ + sd * (HW - 0.32); if (rng.chance(0.15)) continue;
+      Fb.push(box(b - a, 0.1, 0.45, (a + b) / 2, Y + 0.42, z, 0, SEAT.map((v) => v * rng.range(0.7, 1.05)), 0.8)); Fb.push(box(b - a, 0.5, 0.08, (a + b) / 2, Y + 0.5, z + sd * 0.2, 0, SEAT, 0.8));
+      Mt.push(box(b - a, 0.42, 0.4, (a + b) / 2, Y, z, 0, [0.3, 0.3, 0.32], 0.5)); wall((a + b) / 2, z, (b - a) / 2, 0.22, Y - 0.2, Y + 0.48, 'furn'); }
+    // barras de segurar (verticais e no teto), algumas tortas
+    for (const d of doors) for (const o of [-0.4, 0.4]) { const bent = rng.chance(0.25); const c = cyl(0.025, 0.025, H, 8, 0, 0, 0, [0.7, 0.72, 0.75], 0.5); xform(c, TX + d + o, Y, TZ + 0.15, bent ? 0.25 : 0, 0, bent ? 0.2 : 0); Mt.push(c); }
+    for (const o of [-0.55, 0.55]) Mt.push(cyl(0.02, 0.02, L - 1.6, 8, TX - 0.6, Y + 2.05, TZ + o, [0.7, 0.72, 0.75], 0.5, { rz: Math.PI / 2 }));
+    for (let k = 0; k < 14; k++) { const x = x0 + 1.2 + k * 1.15; if (x > TX + 3 && x < TX + 5.6) continue; for (const o of [-0.55, 0.55]) if (rng.chance(0.7)) { const sw = rng.range(-0.15, 0.15); const st = cyl(0.008, 0.008, 0.22, 4, x, Y + 1.82, TZ + o, [0.85, 0.85, 0.82], 1, { rz: sw }); Pl.push(st); Pl.push(cyl(0.05, 0.05, 0.02, 10, x + sw * 0.2, Y + 1.78, TZ + o, [0.85, 0.82, 0.7], 1, { rx: Math.PI / 2 })); } } // alças
+    // luzes do teto: algumas acesas fracas, outras apagadas/quebradas
+    for (let k = 0; k < 6; k++) { const x = x0 + 1.8 + k * 2.6; if (x > TX + 2.8 && x < TX + 5.8) continue; Gl.push(box(1.6, 0.04, 0.22, x, Y + H - 0.1, TZ, 0, rng.chance(0.4) ? [2.2, 2.1, 1.8] : [0.18, 0.18, 0.18], 1)); }
+    const lamp = new THREE.PointLight(0xdfe8ff, 2.5, 14, 1.6); lamp.position.set(TX - 3, Y + 2.0, TZ); g.add(lamp); this.lights.push(lamp);
+    // mapa da linha e propagandas nas paredes internas
+    for (const [x, sd, col] of [[TX - 2.8, 1, [0.85, 0.85, 0.8]], [TX + 2.8, 1, [0.7, 0.2, 0.15]], [TX - 8, -1, [0.2, 0.4, 0.7]]]) { Pl.push(box(1.4, 0.32, 0.02, x, Y + 1.98 - 0.36, TZ + sd * (HW - 0.09), 0, col, 1)); for (let q = 0; q < 6; q++) Pl.push(box(0.14, 0.03, 0.025, x - 0.5 + q * 0.2, Y + 1.78, TZ + sd * (HW - 0.09), 0, [0.1, 0.1, 0.1], 1)); }
+    // lixo, jornais, mala, vidro quebrado e uma mancha escura
+    for (let k = 0; k < 22; k++) { const x = TX + rng.range(-8.4, 7), z = TZ + rng.range(-1, 1); Pl.push(box(rng.range(0.15, 0.4), 0.01, rng.range(0.1, 0.3), x, Y + 0.005, z, rng.range(0, 3), rng.pick([[0.82, 0.8, 0.74], [0.6, 0.58, 0.5], [0.3, 0.4, 0.6], [0.7, 0.2, 0.15]]), 1)); }
+    for (let k = 0; k < 18; k++) Pl.push(cone(rng.range(0.03, 0.08), 0.015, 3, TX + rng.range(-8.5, 8), Y + 0.003, TZ + rng.range(-1.3, 1.3), DARKG, { ry: rng.range(0, 3) }));
+    Wd.push(box(0.55, 0.38, 0.22, TX - 3.6, Y, TZ + 0.5, 0.6, [0.32, 0.2, 0.12], 0.5)); Pl.push(box(1.2, 0.006, 0.8, TX + 1.6, Y + 0.004, TZ + 0.3, 0.3, [0.12, 0.05, 0.04], 1));
+    this.col.add({ x: TX - 3.6, z: TZ + 0.5, hx: 0.3, hz: 0.15, rot: 0.6, y0: Y, y1: Y + 0.38, kind: 'furn' });
+    const steel = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.35 }); // aço inox do vagão, liso
+    this.mesh(Bd, steel, g); this.mesh(Pl, this.M.plain, g); this.mesh(Fb, this.M.fabric, g);
+    // coisas para revistar dentro do vagão
+    this.addContainer({ id: 'trem1', type: 'mochila', name: 'Mochila no banco', x: TX - 7.4, y: Y + 0.5, z: TZ + 1.1, tier: 2, level: 'metro' });
+    this.addContainer({ id: 'trem2', type: 'corpo', name: 'Passageiro', x: TX + 2.2, y: Y, z: TZ - 0.4, tier: 2, level: 'metro' });
+    this.addContainer({ id: 'trem3', type: 'mochila', name: 'Mala abandonada', x: TX - 3.6, y: Y + 0.38, z: TZ + 0.5, tier: 1, level: 'metro' });
+    this.addContainer({ id: 'trem4', type: 'corpo', name: 'Condutor', x: x1 - 2.4, y: Y, z: TZ + 0.6, tier: 3, level: 'metro', soldier: true });
   }
   linkStation(st) {
     // st: posição do acesso ao metrô na superfície
-    this.portals.push({ id: 'metro_sair', level: 'metro', x: this.metroExit.x, y: this.metroExit.y, z: this.metroExit.z, r: 2.2, label: 'Subir para a rua', to: { level: null, x: st.x + 3.5, y: 0.15, z: st.z + 3.5, yaw: Math.PI * 0.75 } });
-    this.portals.push({ id: 'metro_entrar', level: null, x: st.x, y: 0.15, z: st.z, r: 3.2, label: 'Descer ao metrô', to: { level: 'metro', x: this.metroExit.x + 4, y: METRO_Y, z: this.metroExit.z, yaw: -Math.PI / 2 } });
+    this.portals.push({ id: 'metro_sair', level: 'metro', x: this.metroExit.x, y: this.metroExit.y, z: this.metroExit.z, r: 2.2, label: 'Subir para a rua', to: { level: null, x: st.x, y: -3.3, z: st.z - 3.2, yaw: Math.PI, keepY: true } }); // aparece no pé da escada da rua
+    this.portals.push({ id: 'metro_entrar', level: null, x: st.x, y: -3.35, z: st.z - 3.9, r: 2.4, label: 'Entrar no metrô', to: { level: 'metro', x: this.metroExit.x + 9, y: METRO_Y, z: this.metroExit.z, yaw: -Math.PI / 2 } });
   }
 
   // ---------- Caverna da Serra do Vigia: salões ligados por túneis, cristais, lago subterrâneo e uma cápsula alienígena ----------

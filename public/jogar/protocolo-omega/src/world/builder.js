@@ -2,7 +2,13 @@
 import * as THREE from 'three';
 import { TEX } from '../gfx/textures.js';
 import { RNG, clamp, smooth, fbm } from '../core/utils.js';
-import { MAP, blockCenter, blockOf, districtKey, DISTRICTS, POI, CRATER_R, terrainH, terrainG, inMount, MOUNT } from './layout.js';
+import { MAP, blockCenter, blockOf, districtKey, DISTRICTS, POI, CRATER_R, terrainH, terrainG, inMount, MOUNT, HOLES, holeAt } from './layout.js';
+// retângulo menos os buracos do chão (descida do metrô): devolve os pedaços que sobram
+function cutRect(x0, z0, x1, z1) {
+  const h = HOLES.find((q) => q.x0 < x1 && q.x1 > x0 && q.z0 < z1 && q.z1 > z0); if (!h) return [[x0, z0, x1, z1]];
+  const a = Math.max(x0, h.x0), b = Math.min(x1, h.x1), c = Math.max(z0, h.z0), d = Math.min(z1, h.z1); const out = [];
+  if (c > z0) out.push([x0, z0, x1, c]); if (d < z1) out.push([x0, d, x1, z1]); if (a > x0) out.push([x0, c, a, d]); if (b < x1) out.push([b, c, x1, d]); return out;
+}
 import { Buckets, box, cyl, sphere, plane, prep, xform } from './geom.js';
 import { Collision, NavGrid } from './collision.js';
 import { buildProp, buildContainer } from './props.js';
@@ -99,11 +105,12 @@ const SIGN_LIST = [
   ['METRÔ', '#1b3f7a', '#ffffff'], ['BUNKER 7', '#3b3f2a', '#ffd23f'], ['TORRE DE RÁDIO', '#5a1a14', '#ffffff'], ['HOSPITAL SANTA LUZ', '#efefe9', '#c8231b'],
   ['DELEGACIA', '#163a6e', '#ffffff'], ['FARMÁCIA', '#1d6b3a', '#ffffff'], ['ESCOLA MUNICIPAL', '#7a3b16', '#ffffff'], ['ELETRÔNICOS', '#16161a', '#45f0c8'],
   ['QG — BASE DELTA', '#2f3a24', '#e8e2c8'], ['ARSENAL', '#2f3a24', '#ffd23f'], ['ALOJAMENTO', '#2f3a24', '#e8e2c8'], ['ESTAÇÃO AURORA', '#1b3f7a', '#ffffff'],
+  ['CLUBE ATLÂNTICO', '#15507a', '#ffffff'], ['CLUBE PRIMAVERA', '#2f6a2c', '#fff6d0'], ['CLUBE DO SOL', '#c86a12', '#ffffff'], ['FÊNIX', '#d8d8d2', '#c0571a'], ['BAÚ', '#3a2a1a', '#e8d8b0'],
 ];
 function signAtlas() {
-  const W = 1024, RH = 80; const c = document.createElement('canvas'); c.width = W; c.height = 1024; const x = c.getContext('2d');
+  const W = 1024, RH = 80; const c = document.createElement('canvas'); c.width = W; c.height = 2048; const x = c.getContext('2d');
   const info = {}; const rng = new RNG(31);
-  x.fillStyle = '#222'; x.fillRect(0, 0, W, 1024);
+  x.fillStyle = '#222'; x.fillRect(0, 0, W, 2048);
   SIGN_LIST.forEach(([text, bg, fg], r) => {
     x.font = '900 52px "Arial Black", Impact, "Chakra Petch", sans-serif';
     const tw = Math.min(W - 40, x.measureText(text).width + 70);
@@ -114,7 +121,7 @@ function signAtlas() {
     for (let k = 0; k < 50; k++) { x.fillStyle = `rgba(20,16,12,${rng.range(0.05, 0.4)})`; x.beginPath(); x.arc(x0 + rng.range(0, tw), y0 + rng.range(0, h), rng.range(2, 16), 0, 7); x.fill(); }
     x.strokeStyle = 'rgba(10,10,10,.7)'; x.lineWidth = 1.6;
     for (let k = 0; k < 3; k++) { x.beginPath(); let px = x0 + rng.range(0, tw), py = y0; x.moveTo(px, py); for (let s = 0; s < 6; s++) { px += rng.range(-12, 12); py += h / 6; x.lineTo(px, py); } x.stroke(); }
-    info[text] = { u0: x0 / W, u1: (x0 + tw) / W, v0: 1 - (y0 + h) / 1024, v1: 1 - y0 / 1024, aspect: tw / h };
+    info[text] = { u0: x0 / W, u1: (x0 + tw) / W, v0: 1 - (y0 + h) / 2048, v1: 1 - y0 / 2048, aspect: tw / h };
   });
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return { tex: t, info };
@@ -143,8 +150,19 @@ function makeMaterials(q) {
   M.mil = std({ map: TEX.military, roughness: 0.8, vertexColors: true });
   M.fabric = std({ map: TEX.fabric, roughness: 1, vertexColors: true, side: THREE.DoubleSide });
   M.bark = std({ map: TEX.bark, roughness: 1, vertexColors: true });
-  M.leaf = std({ roughness: 1, vertexColors: true, flatShading: true });
+  M.leaf = std({ roughness: 1, vertexColors: true });
+  M.foliage = std({ map: TEX.leaves, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.82, vertexColors: true }); // cartões de folhas
   M.plain = std({ roughness: 0.75, vertexColors: true });
+  M.carpaint = std({ roughness: 0.32, metalness: 0.45, vertexColors: true }); // pintura de carro, brilhante
+  M.carglass = std({ roughness: 0.06, metalness: 0.6, vertexColors: true });
+  { // azulejo de metrô, inteiro (sem rachaduras): placas claras com rejunte
+    const c = document.createElement('canvas'); c.width = c.height = 256; const x = c.getContext('2d'); x.fillStyle = '#8f8b82'; x.fillRect(0, 0, 256, 256);
+    for (let r = 0; r < 8; r++) for (let k = -1; k < 5; k++) { const ox = (r % 2) * 32, v = 222 + Math.floor(Math.random() * 22), w = Math.floor(Math.random() * 6);
+      const g = x.createLinearGradient(0, r * 32, 0, r * 32 + 32); g.addColorStop(0, `rgb(${v + 8},${v + 8},${v + 4 - w})`); g.addColorStop(1, `rgb(${v - 10},${v - 10},${v - 14 - w})`); x.fillStyle = g; x.fillRect(k * 64 + ox + 2, r * 32 + 2, 60, 28); }
+    const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+    M.tile = std({ map: t, bumpMap: t, bumpScale: 0.6, roughness: 0.3, metalness: 0, vertexColors: true });
+  }
+  M.pool = new THREE.MeshStandardMaterial({ color: 0x3f7f7a, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.72, depthWrite: false, envMapIntensity: 1.2 });
   M.glow = new THREE.MeshBasicMaterial({ vertexColors: true });
   M.mesh = std({ map: chainTexture(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.4, color: 0x8a8c8e });
   M.alien = std({ map: TEX.alien, emissiveMap: TEX.alienE, emissive: 0x45f0c8, emissiveIntensity: 1.3, ...N(TEX.alienN, 1), roughness: 0.35, metalness: 0.2, vertexColors: true });
@@ -179,7 +197,16 @@ export const INTERIOR = {
   police: { floor: 'tile', furn: ['desk', 'desk', 'cell', 'shelf'], cont: ['armario_armas', 'arquivo', 'gaveta', 'cofre'], n: [3, 4], tier: 2, special: 'peca1', wall: [0.8, 0.83, 0.88] },
   electronics: { floor: 'tile', furn: ['tvshelf', 'tvshelf', 'counter', 'debris'], cont: ['caixa', 'gaveta', 'caixa'], n: [2, 3], special: 'peca2', rows: true, wall: [0.84, 0.84, 0.84] },
   school: { floor: 'wood', furn: ['sdesks', 'sdesks', 'shelf', 'debris'], cont: ['armario', 'gaveta', 'mochila', 'armario'], n: [3, 4], wall: [0.9, 0.84, 0.7] },
+  // tipos novos: cada prédio sorteia um destes pelo próprio número, então o mapa não muda de lugar
+  restaurant: { floor: 'tile', furn: ['table', 'table', 'table', 'counter', 'debris'], cont: ['geladeira', 'gaveta', 'armario', 'geladeira'], n: [2, 4], wall: [0.88, 0.8, 0.7] },
+  bar: { floor: 'wood', furn: ['counter', 'table', 'sofa', 'table', 'debris'], cont: ['geladeira', 'caixa', 'gaveta'], n: [2, 3], wall: [0.55, 0.42, 0.34] },
+  library: { floor: 'wood', furn: ['shelf', 'shelf', 'shelf', 'desk', 'debris'], cont: ['arquivo', 'gaveta', 'mochila'], n: [2, 3], rows: true, wall: [0.8, 0.74, 0.62] },
+  gym: { floor: 'concrete', furn: ['rack', 'locker', 'locker', 'table', 'debris'], cont: ['armario', 'mochila', 'armario'], n: [2, 4], wall: [0.78, 0.8, 0.82] },
+  garage: { floor: 'concrete', furn: ['rack', 'crates', 'debris', 'table'], cont: ['ferramentas', 'caixa', 'ferramentas'], n: [2, 3], wall: [0.66, 0.66, 0.64] },
+  club: { floor: 'tile', furn: ['counter', 'table', 'sofa', 'locker', 'locker'], cont: ['geladeira', 'armario', 'mochila', 'gaveta'], n: [3, 4], wall: [0.86, 0.9, 0.92] },
 };
+const ROOMS = { shop: ['shop', 'shop', 'restaurant', 'bar', 'library', 'gym'], tower: ['tower', 'tower', 'library', 'gym', 'tower'], house: ['house', 'house', 'house', 'garage'], apartment: ['apartment', 'apartment', 'apartment', 'restaurant'], warehouse: ['warehouse', 'warehouse', 'garage'] };
+export function roomOf(b) { if (b.room) return b.room; const o = ROOMS[b.kind]; return o ? o[(b.seed || 0) % o.length] : b.kind; }
 const SPECIAL_CONT = {
   qg: { type: 'armario_armas', name: 'Armário do QG', tier: 1 },
   remedios: { type: 'remedios', name: 'Estoque da farmácia', tier: 2 },
@@ -187,6 +214,7 @@ const SPECIAL_CONT = {
   peca2: { type: 'caixa', name: 'Caixa de peças eletrônicas', tier: 2 },
 };
 const KIND_SIGN = { hospital: 'HOSPITAL SANTA LUZ', police: 'DELEGACIA', pharmacy: 'FARMÁCIA', school: 'ESCOLA MUNICIPAL', electronics: 'ELETRÔNICOS', hq: 'QG — BASE DELTA', armory: 'ARSENAL', barracks: 'ALOJAMENTO' };
+const GROUND_DECOR = new Set(['bones', 'litter', 'weeds', 'lounger', 'umbrella']);
 const KEEP_TYPES = new Set(['tree', 'car', 'van', 'bus', 'truck', 'container', 'rubble', 'barrels', 'forklift', 'tank', 'chimney', 'bench', 'streetlight', 'policeCar', 'ambulance', 'tankWreck', 'apc']);
 
 const WOOD = [0.55, 0.42, 0.3], STEEL = [0.42, 0.43, 0.45], DARK = [0.08, 0.08, 0.09];
@@ -320,6 +348,7 @@ export class World {
     S.push(() => {
       for (const c of this.containers) {
         if (c.built || c.removed) continue;
+        if (!c.interior && !c.club && this.inClub(c.x, c.z)) { c.removed = true; continue; }
         if (!c.interior && c.type !== 'porta_malas') c.y = this.groundBase(c.x, c.z);
         buildContainer(c, this.X); c.built = true;
       }
@@ -331,6 +360,7 @@ export class World {
 
   // Altura do chão "assado" (lotes ficam 15 cm acima das ruas).
   groundBase(x, z) {
+    if (HOLES.length && holeAt(x, z)) return -12;
     if (z > MAP.COAST) return -1.2;
     const { i, j } = blockOf(x, z); const dk = districtKey(i, j);
     if (dk === 'X') return 0;
@@ -362,7 +392,7 @@ export class World {
   buildGround() {
     const gb = new GB(); const x0 = -1400, x1 = 1400, z0 = -1400, z1 = MAP.COAST, nX = 40, nZ = 28;
     const cf = (x, z) => { const k = 0.66 + 0.5 * fbm(x / 120 + 50, z / 120 + 50, 3, 0, 3); return [0.8 * k, 0.74 * k, 0.64 * k]; };
-    for (let a = 0; a < nX; a++) for (let b = 0; b < nZ; b++) gb.hquad(x0 + (x1 - x0) * a / nX, z0 + (z1 - z0) * b / nZ, x0 + (x1 - x0) * (a + 1) / nX, z0 + (z1 - z0) * (b + 1) / nZ, -0.03, 1 / 16, null, false, cf);
+    for (let a = 0; a < nX; a++) for (let b = 0; b < nZ; b++) for (const r of cutRect(x0 + (x1 - x0) * a / nX, z0 + (z1 - z0) * b / nZ, x0 + (x1 - x0) * (a + 1) / nX, z0 + (z1 - z0) * (b + 1) / nZ)) gb.hquad(r[0], r[1], r[2], r[3], -0.03, 1 / 16, null, false, cf);
     this.B.add('dirt', gb.geo());
     // Cratera: solo queimado
     const R = CRATER_R + 18; const cg = new THREE.RingGeometry(0.5, R, 72, 14); cg.rotateX(-Math.PI / 2); cg.translate(0, -0.015, 0); prep(cg);
@@ -522,14 +552,16 @@ export class World {
       const base = gm === 'grass' ? [0.85, 0.9, 0.75] : gm === 'sidewalk' ? [0.86, 0.84, 0.8] : [0.9, 0.88, 0.84];
       const cf = (x, z) => { const k = 0.74 + 0.4 * fbm(x / 34 + 11, z / 34 + 11, 3, 0, 7); return [base[0] * k, base[1] * k, base[2] * k]; };
       const n = 3, s = (ih * 2) / n;
-      for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) gr.hquad(c.x - ih + a * s, c.z - ih + b * s, c.x - ih + (a + 1) * s, c.z - ih + (b + 1) * s, LOT_Y + 0.004, uvm, null, false, cf);
+      for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) for (const r of cutRect(c.x - ih + a * s, c.z - ih + b * s, c.x - ih + (a + 1) * s, c.z - ih + (b + 1) * s)) gr.hquad(r[0], r[1], r[2], r[3], LOT_Y + 0.004, uvm, null, false, cf);
       this.B.add('sidewalk', sw.geo(), c.x, c.z); this.B.add('concrete', cr.geo(), c.x, c.z); this.B.add(gm, gr.geo(), c.x, c.z);
-      this.col.add({ x: c.x, z: c.z, hx: h, hz: h, y0: -2, y1: LOT_Y, kind: 'ground' });
+      for (const r of cutRect(c.x - h, c.z - h, c.x + h, c.z + h)) this.col.add({ x: (r[0] + r[2]) / 2, z: (r[1] + r[3]) / 2, hx: (r[2] - r[0]) / 2, hz: (r[3] - r[1]) / 2, y0: -2, y1: LOT_Y, kind: 'ground' });
     }
   }
 
   // ---------- Prédios ----------
+  inClub(x, z, pad = 0) { return (this.plan.clubs || []).some((c) => x > c.x0 - pad && x < c.x1 + pad && z > c.z0 - pad && z < c.z1 + pad); }
   building(b) {
+    if (!b.club && (this.plan.clubs || []).some((c) => b.x + b.w / 2 > c.x0 && b.x - b.w / 2 < c.x1 && b.z + b.d / 2 > c.z0 && b.z - b.d / 2 < c.z1)) { b.removed = true; return; }
     if (this.keep.some((p) => Math.abs(p.x - b.x) < b.w / 2 + 5 && Math.abs(p.z - b.z) < b.d / 2 + 5)) { b.removed = true; return; }
     this.buildBuilding(b, {});
     if (b.enterable) {
@@ -762,7 +794,23 @@ export class World {
     // Colisão e térreo
     const y0 = b.enterable ? GROUND - 0.05 : 0;
     if (b.enterable) this.groundFloor(b, G, rng, gface, shade);
-    if (!shaped) this.col.add({ x: b.x, z: b.z, hx: b.w / 2, hz: b.d / 2, y0, y1: (b.damage === 0 ? H : H + 1) + (roof ? roof.rise * 0.5 : 0), kind: 'building', b });
+    if (!shaped && roof) {
+      // telhado inclinado: faixas em degraus que seguem a inclinação (dá para andar e ficar em cima)
+      this.col.add({ x: b.x, z: b.z, hx: b.w / 2, hz: b.d / 2, y0, y1: H, kind: 'building', b });
+      const alongX = b.w >= b.d, o = 0.45, hw = (alongX ? b.d : b.w) / 2 + o, L = (alongX ? b.w : b.d) / 2 + o, n = Math.max(4, Math.ceil(roof.rise / 0.32));
+      for (let k = 0; k < n; k++) {
+        const u0 = (k / n) * hw, u1 = ((k + 1) / n) * hw, yk = roof.y + roof.rise * (1 - (u0 + u1) / 2 / hw);
+        const half = roof.hip ? Math.max(0.3, L - (hw - u1)) : L - o;
+        for (const sg of [-1, 1]) {
+          const c = (u0 + u1) / 2 * sg, w = (u1 - u0) / 2 + 0.02;
+          this.col.add(alongX ? { x: b.x, z: b.z + c, hx: half, hz: w, y0: H - 0.3, y1: yk, kind: 'building', b } : { x: b.x + c, z: b.z, hx: w, hz: half, y0: H - 0.3, y1: yk, kind: 'building', b });
+        }
+      }
+    } else if (b.damage > 0 && hs) {
+      // prédio danificado: o topo segue cada parte (buracos e partes desabadas ficam mais baixos), para dá para ficar em cima de qualquer pedaço
+      const g = hs.map((v, k) => Math.max(0, Math.min(v, shp[k] > 0 ? Infinity : 0)) > 0 ? Math.round(v * 10) / 10 : 0);
+      for (const r of mergeCells(g, nx, nz)) if (r.v > y0 + 0.1) this.col.add({ x: xmin + (r.i0 + r.i1) / 2 * cw, z: zmin + (r.j0 + r.j1) / 2 * cd, hx: (r.i1 - r.i0) / 2 * cw, hz: (r.j1 - r.j0) / 2 * cd, y0, y1: r.v, kind: 'building', b });
+    } else if (!shaped) this.col.add({ x: b.x, z: b.z, hx: b.w / 2, hz: b.d / 2, y0, y1: H, kind: 'building', b });
     else for (const r of mergeCells(shp, nx, nz)) {
       this.col.add({ x: xmin + (r.i0 + r.i1) / 2 * cw, z: zmin + (r.j0 + r.j1) / 2 * cd, hx: (r.i1 - r.i0) / 2 * cw, hz: (r.j1 - r.j0) / 2 * cd, y0, y1: r.v + (b.damage === 0 ? 0 : 1), kind: 'building', b });
     }
@@ -817,7 +865,7 @@ export class World {
         open[sd].push({ t0: c - w / 2, t1: c + w / 2, top: rng.range(2.4, 3.3), breach: true }); addDoorInfo(S[sd], c, sd);
       }
     }
-    const IN = INTERIOR[b.kind] || INTERIOR.house; const wc = IN.wall;
+    const IN = INTERIOR[roomOf(b)] || INTERIOR.house; const wc = IN.wall;
     const IN0 = [wc[0] * 0.62, wc[1] * 0.62, wc[2] * 0.62], IN1 = [wc[0] * 0.85, wc[1] * 0.85, wc[2] * 0.85], JC = [0.55, 0.54, 0.51];
     for (const sd of [0, 1, 2, 3]) {
       const s = S[sd]; const ops = open[sd].sort((a, c) => a.t0 - c.t0);
@@ -894,7 +942,7 @@ export class World {
   }
 
   furnish(b, rng) {
-    const IN = INTERIOR[b.kind] || INTERIOR.house; const r = b.inner;
+    const IN = INTERIOR[roomOf(b)] || INTERIOR.house; const r = b.inner;
     const group = new THREE.Group(); group.visible = false; this.group.add(group);
     const gbs = new Map(); const G = (m) => { let x = gbs.get(m); if (!x) { x = new GB(); gbs.set(m, x); } return x; };
     const Xi = { rng, add: (m, g) => G(m).addGeo(g), col: (bx) => this.col.add(bx), decal: () => {}, sign: () => {} };
@@ -1006,6 +1054,8 @@ export class World {
   }
 
   prop(p) {
+    if (!p.club && this.inClub(p.x, p.z)) { if (p.trunk) p.trunk.removed = true; return; }
+    if (p.y == null && GROUND_DECOR.has(p.type)) p.y = this.groundBase(p.x, p.z) + 0.01; // em cima da calçada / do gramado
     if (KEEP_TYPES.has(p.type) && this.keep.some((k) => Math.hypot(k.x - p.x, k.z - p.z) < 7)) { if (p.trunk) p.trunk.removed = true; return; }
     buildProp(p, this.X);
   }

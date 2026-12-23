@@ -10,11 +10,11 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 const GradeShader = {
   uniforms: {
     tDiffuse: { value: null }, uTime: { value: 0 }, uVig: { value: 0.32 }, uGrain: { value: 0.035 },
-    uAber: { value: 0.0 }, uDamage: { value: 0 }, uSat: { value: 1.0 }, uFlash: { value: 0 }, uFlashCol: { value: new THREE.Color(1, 1, 1) },
+    uAber: { value: 0.0 }, uSharp: { value: 0.35 }, uRes: { value: new THREE.Vector2(1280, 720) }, uDamage: { value: 0 }, uSat: { value: 1.0 }, uFlash: { value: 0 }, uFlashCol: { value: new THREE.Color(1, 1, 1) },
   },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
   fragmentShader: `
-    uniform sampler2D tDiffuse; uniform float uTime, uVig, uGrain, uAber, uDamage, uSat, uFlash; uniform vec3 uFlashCol; varying vec2 vUv;
+    uniform sampler2D tDiffuse; uniform float uTime, uVig, uGrain, uAber, uDamage, uSat, uFlash, uSharp; uniform vec2 uRes; uniform vec3 uFlashCol; varying vec2 vUv;
     float rnd(vec2 p){ return fract(sin(dot(p, vec2(12.9898,78.233)) + uTime*7.0) * 43758.5453); }
     void main(){
       vec2 c = vUv - 0.5; float r = length(c);
@@ -23,7 +23,15 @@ const GradeShader = {
       col.r = texture2D(tDiffuse, vUv + c * ab).r;
       col.g = texture2D(tDiffuse, vUv).g;
       col.b = texture2D(tDiffuse, vUv - c * ab).b;
+      // nitidez (realça detalhes das texturas sem serrilhar)
+      vec2 px = 1.0 / uRes;
+      vec3 nb = texture2D(tDiffuse, vUv + vec2(px.x, 0.0)).rgb + texture2D(tDiffuse, vUv - vec2(px.x, 0.0)).rgb + texture2D(tDiffuse, vUv + vec2(0.0, px.y)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, px.y)).rgb;
+      col = max(vec3(0.0), col + (col - nb * 0.25) * uSharp);
+      // curva de contraste suave (pretos mais firmes, brancos sem estourar)
+      col = clamp(col, 0.0, 1.0); col = mix(col, col * col * (3.0 - 2.0 * col), 0.32);
       float l = dot(col, vec3(0.299,0.587,0.114));
+      // sombras levemente frias, luzes levemente quentes (como fotografia de cinema)
+      col += mix(vec3(-0.012, 0.0, 0.018), vec3(0.02, 0.008, -0.018), smoothstep(0.15, 0.75, l));
       col = mix(vec3(l), col, uSat);
       col *= mix(vec3(1.0), vec3(1.04,0.98,0.92), 0.6); // leve tom quente/poeirento
       col = mix(col, col * vec3(1.0,0.25,0.2) + vec3(0.12,0.0,0.0), uDamage * smoothstep(0.25, 0.75, r));
@@ -31,6 +39,29 @@ const GradeShader = {
       col += (rnd(vUv * 917.0) - 0.5) * uGrain;
       col = mix(col, uFlashCol, uFlash);
       gl_FragColor = vec4(col, 1.0);
+    }`,
+};
+
+// Raios de sol: borra o céu claro na direção do sol (os prédios na frente cortam os raios, como na vida real)
+const RaysShader = {
+  uniforms: { tDiffuse: { value: null }, uSun: { value: new THREE.Vector2(0.5, 0.8) }, uOn: { value: 0 }, uCol: { value: new THREE.Color(1, 0.85, 0.65) }, uN: { value: 32 } },
+  vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
+  fragmentShader: `
+    uniform sampler2D tDiffuse; uniform vec2 uSun; uniform float uOn; uniform vec3 uCol; uniform int uN; varying vec2 vUv;
+    void main(){
+      vec4 base = texture2D(tDiffuse, vUv);
+      if (uOn < 0.002) { gl_FragColor = base; return; }
+      vec2 d = (uSun - vUv); float dist = length(d); d *= 0.85 / float(uN);
+      vec2 uv = vUv; float dec = 1.0; vec3 acc = vec3(0.0);
+      for (int i = 0; i < 48; i++) {
+        if (i >= uN) break;
+        uv += d; vec3 c = texture2D(tDiffuse, clamp(uv, 0.001, 0.999)).rgb;
+        float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+        acc += c * smoothstep(1.05, 2.2, l) * dec; dec *= 0.955;
+      }
+      acc /= float(uN);
+      float fall = exp(-dist * 2.2);
+      gl_FragColor = vec4(base.rgb + acc * uCol * uOn * fall * 2.4, base.a);
     }`,
 };
 
@@ -56,15 +87,17 @@ export function createPost(renderer, scene, camera, quality) {
       composer.addPass(gtao);
     } catch (e) { gtao = null; }
   }
-  const bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.55, 0.5, 0.92);
+  const rays = new ShaderPass(RaysShader); rays.uniforms.uN.value = quality >= 3 ? 48 : quality >= 2 ? 36 : 24;
+  composer.addPass(rays);
+  const bloom = new UnrealBloomPass(new THREE.Vector2(size.x / 2, size.y / 2), 0.5, 0.5, 0.92);
   composer.addPass(bloom);
   composer.addPass(new OutputPass());
-  const grade = new ShaderPass(GradeShader);
+  const grade = new ShaderPass(GradeShader); grade.uniforms.uRes.value.copy(size);
   composer.addPass(grade);
   return {
-    enabled: true, composer, bloom, grade, gtao,
+    enabled: true, composer, bloom, grade, gtao, rays,
     render(dt) { grade.uniforms.uTime.value += dt || 0.016; composer.render(dt); },
-    setSize(w, h) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); },
+    setSize(w, h) { composer.setPixelRatio(renderer.getPixelRatio()); composer.setSize(w, h); const b = renderer.getDrawingBufferSize(new THREE.Vector2()); grade.uniforms.uRes.value.copy(b); },
     setCamera(c) { rp.camera = c; camera = c; if (gtao) gtao.camera = c; },
   };
 }

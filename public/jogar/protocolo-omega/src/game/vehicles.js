@@ -41,7 +41,7 @@ export class Vehicles {
     const X = { rng: new RNG(color + 7), add: (mat, g) => (buckets[mat] ||= []).push(g), col: () => {}, decal: () => {}, sign: () => {} };
     buildProp({ type, x: 0, z: 0, rot: 0, burned: false, color, drive: true }, X);
     const root = new THREE.Group();
-    for (const [mat, list] of Object.entries(buckets)) { const m = new THREE.Mesh(merge(list), mat === 'metal' ? (this.paint ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.55 })) : (this.world.M[mat] || this.world.M.metal)); m.castShadow = true; m.receiveShadow = true; root.add(m); }
+    for (const [mat, list] of Object.entries(buckets)) { const m = new THREE.Mesh(merge(list), mat === 'metal' || mat === 'carpaint' ? (this.paint ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.55 })) : (this.world.M[mat] || this.world.M.metal)); m.castShadow = true; m.receiveShadow = true; root.add(m); }
     root.position.set(x, 0, z); root.rotation.y = yaw + Math.PI; this.scene.add(root);
     const v = { type, name: NAMES[type] || 'o veículo', root, p: new THREE.Vector3(x, 0, z), yaw, v: 0, steer: 0, hp: 260, broken: false, box: null };
     v.damage = (d) => this.damageV(v, d);

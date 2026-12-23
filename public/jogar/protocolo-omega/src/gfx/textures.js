@@ -553,13 +553,46 @@ function sac() {
   });
   TEX.sac = tex(c); TEX.sacE = tex(e); TEX.sacN = normalFromHeight(h, n, 4);
 }
+// Folhagem: muitas folhas pequenas recortadas (com transparência), para cartões de folhas nas árvores
+function leaves() {
+  const n = 512; const c = cv(n); const ctx = c.getContext('2d'); const rng = new RNG(4242);
+  ctx.clearRect(0, 0, n, n);
+  for (let i = 0; i < 420; i++) {
+    const r = Math.hypot(rng.range(-1, 1), rng.range(-1, 1)); const a = rng.range(0, Math.PI * 2); const rr = Math.pow(rng.next(), 0.6) * n * 0.46;
+    const x = n / 2 + Math.cos(a) * rr, y = n / 2 + Math.sin(a) * rr; const L = rng.range(16, 30), W = L * rng.range(0.38, 0.5), rot = rng.range(0, Math.PI * 2);
+    const g = rng.range(0.75, 1.15) * (0.8 + 0.2 * (1 - rr / (n * 0.46))) * (r > 9 ? 1 : 1);
+    ctx.save(); ctx.translate(x, y); ctx.rotate(rot);
+    ctx.fillStyle = `rgb(${clamp(150 * g, 0, 255) | 0},${clamp(195 * g, 0, 255) | 0},${clamp(110 * g, 0, 255) | 0})`;
+    ctx.beginPath(); ctx.moveTo(-L / 2, 0); ctx.quadraticCurveTo(0, -W, L / 2, 0); ctx.quadraticCurveTo(0, W, -L / 2, 0); ctx.fill();
+    ctx.strokeStyle = `rgba(60,80,40,0.55)`; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(-L / 2, 0); ctx.lineTo(L / 2, 0); ctx.stroke(); // nervura
+    ctx.strokeStyle = 'rgba(70,55,35,0.9)'; ctx.beginPath(); ctx.moveTo(-L / 2, 0); ctx.lineTo(-L / 2 - 5, rng.range(-3, 3)); ctx.stroke(); // talo
+    ctx.restore();
+  }
+  // galhinhos finos ligando as folhas
+  ctx.strokeStyle = 'rgba(80,62,42,1)'; ctx.lineWidth = 2;
+  for (let i = 0; i < 9; i++) { const a = rng.range(0, Math.PI * 2); ctx.beginPath(); ctx.moveTo(n / 2, n / 2); ctx.quadraticCurveTo(n / 2 + Math.cos(a + 0.4) * 90, n / 2 + Math.sin(a + 0.4) * 90, n / 2 + Math.cos(a) * 200, n / 2 + Math.sin(a) * 200); ctx.stroke(); }
+  TEX.leaves = tex(c, { repeat: false }); TEX.leaves.premultiplyAlpha = false;
+}
+// Aço de arma: oxidado fosco com riscos finos e bordas gastas (mapa de cor e de aspereza)
+function gunmetal() {
+  const n = 256; const c = cv(n), r = cv(n); const rng = new RNG(77);
+  paint(c, (x, y) => { const f = F(fieldC, x * 2, y * 2) * 0.6 + F(fieldA, x, y) * 0.4; const k = 200 + (f - 0.5) * 60; return [k, k, k * 1.02]; });
+  paint(r, (x, y) => { const f = F(fieldB, x * 2, y * 2); const k = 150 + (f - 0.5) * 90; return [k, k, k]; });
+  const cx = c.getContext('2d'), rx = r.getContext('2d');
+  for (let i = 0; i < 160; i++) { const x = rng.range(0, n), y = rng.range(0, n), L = rng.range(6, 40), a = rng.range(-0.3, 0.3) + (rng.chance(0.5) ? 0 : Math.PI / 2);
+    for (const [ctx, col] of [[cx, `rgba(255,255,255,${rng.range(0.15, 0.4)})`], [rx, 'rgba(60,60,60,0.6)']]) { ctx.strokeStyle = col; ctx.lineWidth = rng.range(0.5, 1.2); ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + Math.cos(a) * L, y + Math.sin(a) * L); ctx.stroke(); } }
+  TEX.gunmetal = tex(c); TEX.gunrough = tex(r, { srgb: false }); TEX.gunmetal.repeat.set(3, 3); TEX.gunrough.repeat.set(3, 3);
+  // polímero com textura pontilhada (normal map)
+  const h = new Float32Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) h[y * n + x] = F(fieldC, x * 8, y * 8) * 0.7 + F(fieldC, x * 16 + 99, y * 16) * 0.3;
+  TEX.stipple = normalFromHeight(h, n, 4); TEX.stipple.repeat.set(14, 14);
+}
 export function generateTextures(renderer, onStep) {
   maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const steps = [
     () => { fieldA = makeField(1, 8, 5); }, () => { fieldB = makeField(2, 4, 4); }, () => { fieldC = makeField(3, 16, 3); },
     concrete, () => asphalt(true), () => asphalt(false), sidewalk, dirt, grass, scorched,
     () => { TEX.facades = [0, 1, 2, 3, 4].map(facade); }, storefront,
-    burnedMetal, corrugated, wood, military, fabric, bark, alien, chitin, flesh, sac, hull, decals, particles,
+    burnedMetal, corrugated, wood, military, fabric, bark, leaves, gunmetal, alien, chitin, flesh, sac, hull, decals, particles,
   ];
   return steps;
 }

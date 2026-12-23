@@ -143,6 +143,8 @@ export class Missions {
       }
       if (fx && S.m8.status === 'active' && !S.m8.done.plantar) out.push({ id: 'decolar', x: fx.x, z: fx.z, r: 19, label: inv.count('ogiva') ? 'Voltar para a nave-mãe na Fênix' : 'Fênix (pegue a Ogiva Ômega antes!)', hold: inv.count('ogiva') ? 1.5 : 0, disabled: !inv.count('ogiva'), action: () => this.launchFenix() });
       for (const c of this.cocoons) if (c.alive) { /* casulos são alvos de tiro */ }
+    } else if (P.level === 'espaco' || P.level === 'naveaberta') {
+      if (this.c.space) out.push(...this.c.space.interactables(P));
     } else if (P.level === 'ship') {
       const pp = this.c.ship.plantPoint;
       if (S.m8.status === 'active' && !S.m8.done.plantar) out.push({ id: 'plantar', x: pp.x, y: pp.y, z: pp.z, r: 3, label: 'Plantar a Ogiva Ômega no reator', hold: 4, action: () => this.plantBomb() });
@@ -171,11 +173,13 @@ export class Missions {
     this.complete('m7', 'consertar'); Audio.play('objective');
     Bus.radio('Você', 'Motor no lugar, navegação ligada, célula carregada. A Fênix está pronta para voar!', 5);
   }
-  launchFenix() {
+  launchFenix(dock = false) {
     const ship = this.c.ship, P = this.c.player;
     if (this.st.m7.status === 'active') this.complete('m7', 'decolar');
-    Bus.banner('Decolagem', 'A Fênix sobe rumo à nave-mãe no espaço'); Audio.play('explosion', { vol: 0.5 });
+    if (!dock && this.c.space) { Bus.banner('Decolagem', 'A Fênix sobe para a órbita'); Audio.play('explosion', { vol: 0.5 }); this.c.fade(() => this.c.space.launch()); return; }
+    if (!dock) { Bus.banner('Decolagem', 'A Fênix sobe rumo à nave-mãe no espaço'); Audio.play('explosion', { vol: 0.5 }); }
     this.c.fade(() => {
+      this.c.space?.stop();
       this.c.setLevel('ship'); P.place(ship.pad.x, ship.pad.y + 0.35, ship.pad.z - 3, 0, 'ship');
       for (const s of ship.intSpawns) this.c.aliens.wave(s.species, s.x, s.z, { level: 'ship', y: INT_Y });
       Bus.radio('Você', 'Atraquei a Fênix no hangar da nave-mãe. O reator fica no fim do corredor.', 5);

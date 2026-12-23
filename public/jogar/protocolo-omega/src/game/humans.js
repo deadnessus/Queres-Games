@@ -61,9 +61,13 @@ export function humanMats() {
     eye: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.02 }),
     gear: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.25 }),
     metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.78 }),
-    gun: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.65, ...(TEX.concreteN ? { normalMap: TEX.concreteN, normalScale: new THREE.Vector2(0.12, 0.12) } : {}) }),
-    poly: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.04, ...(TEX.concreteN ? { normalMap: TEX.concreteN, normalScale: new THREE.Vector2(0.35, 0.35) } : {}) }),
-    lens: new THREE.MeshStandardMaterial({ color: 0x1a3a40, roughness: 0.05, metalness: 1, emissive: 0x0a1a1c }),
+    // aço oxidado fosco, com riscos e uma leve camada de óleo que reflete o céu
+    gun: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.8, envMapIntensity: 1.5, clearcoat: 0.25, clearcoatRoughness: 0.35,
+      ...(TEX.gunmetal ? { map: TEX.gunmetal, roughnessMap: TEX.gunrough } : {}), ...(TEX.concreteN ? { normalMap: TEX.concreteN, normalScale: new THREE.Vector2(0.06, 0.06) } : {}) }),
+    // polímero com textura pontilhada fina (como as armas de verdade)
+    poly: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.68, metalness: 0.0, sheen: 0.25, sheenRoughness: 0.8, sheenColor: new THREE.Color(0x30302c), envMapIntensity: 0.9,
+      ...(TEX.stipple ? { normalMap: TEX.stipple, normalScale: new THREE.Vector2(0.3, 0.3) } : TEX.concreteN ? { normalMap: TEX.concreteN, normalScale: new THREE.Vector2(0.35, 0.35) } : {}) }),
+    lens: new THREE.MeshPhysicalMaterial({ color: 0x14303a, roughness: 0.02, metalness: 0.9, emissive: 0x081418, clearcoat: 1, clearcoatRoughness: 0.02, envMapIntensity: 2.2, iridescence: 0.6, iridescenceIOR: 1.6 }),
     alien: new THREE.MeshStandardMaterial({ map: TEX.alien, emissiveMap: TEX.alienE, emissive: 0x45f0c8, emissiveIntensity: 1.2, vertexColors: true, roughness: 0.35, metalness: 0.3 }),
     glow: new THREE.MeshBasicMaterial({ vertexColors: true }),
     chute: new THREE.MeshStandardMaterial({ map: TEX.fabric, vertexColors: true, roughness: 0.9, side: THREE.DoubleSide }),
@@ -337,6 +341,19 @@ export function animateHuman(h, s, dt) {
   }
   // braços livres (balanço natural)
   let sLx = -sw * A * 0.85 + breathe, sRx = sw * A * 0.85 + breathe, sLz = 0.06 + run * 0.05, sRz = -0.06 - run * 0.05, eL = -0.2 - run * 0.9 - mv * 0.2, eR = -0.2 - run * 0.9 - mv * 0.2;
+  // ofegante: peito e ombros sobem a cada respiração; parado e muito cansado, curva e apoia as mãos nos joelhos
+  const pant = s.pant || 0;
+  if (pant > 0.02 && !s.dead && !s.sit) {
+    const br = Math.sin((s.pantPh || 0) * Math.PI * 2) * pant;
+    tX += 0.05 * pant + br * 0.035; sLz += br * 0.06; sRz -= br * 0.06; sLx += br * 0.05; sRx += br * 0.05; hX += br * 0.05; hipY += br * 0.006;
+  }
+  const tk = d(h, 'tk', (s.tired || pant > 0.5) && mv < 0.08 && !s.crouch && !s.punch && !s.block && !(s.throwT > 0) && !(s.heal > 0) && !s.talk ? 1 : 0, 3, dt);
+  if (tk > 0.01) {
+    tX += 1.05 * tk; hipY -= 0.16 * tk; thL -= 0.62 * tk; thR -= 0.5 * tk; knL += 0.78 * tk; knR += 0.66 * tk; ftL += 0.12 * tk; ftR += 0.12 * tk;
+    hX -= 0.8 * tk; // cabeça levantada, olhando para a frente
+    const mix = (a, b) => a + (b - a) * tk;
+    if (!s.gun) { sLx = mix(sLx, -0.95); sRx = mix(sRx, -0.95); sLz = mix(sLz, 0.18); sRz = mix(sRz, -0.18); eL = mix(eL, -0.05); eR = mix(eR, -0.05); }
+  }
   let ik = 0; let tgL = null, tgR = null;
   const kind = s.gun ? gunKind(s.gun) : null;
   if (s.dead) {
@@ -359,8 +376,9 @@ export function animateHuman(h, s, dt) {
     sLx = sRx = -2.6 + Math.sin(p * 0.5) * 0.9; sLz = 0.4 + Math.cos(p * 0.5) * 0.6; sRz = -sLz; eL = eR = -0.4;
   } else if (s.hang !== undefined) { // pendurado na beirada: as duas mãos seguram em cima, pernas soltas balançando
     const sw = Math.sin(h.t * 2.1) * Math.exp(-s.hang * 1.5) * 0.25; pelvY = 0; pelvX = 0; tY = 0; tZ = 0;
-    tgL = _vt2(0.24, 0.86, 0.3); tgR = _vt(-0.24, 0.86, 0.3); ik = 1;
-    tX = -0.05; hX = -0.35; hipY = 0.95;
+    // mãos apoiadas EM CIMA da beirada (do outro lado do topo), dedos por cima
+    tgL = _vt2(0.22, 1.2, 0.6); tgR = _vt(-0.22, 1.2, 0.6); ik = 1;
+    tX = 0.08; hX = -0.4; hipY = 0.95;
     thL = -0.12 + sw; thR = 0.05 + sw * 0.8; knL = 0.3 + Math.abs(sw); knR = 0.15; ftL = ftR = 0.25;
   } else if (s.mantle !== undefined) { // escalando uma beirada: mãos na borda, puxa o corpo, joelho sobe e fica de pé
     const k = s.mantle; const pull = smoothstep(0, 0.45, k), push = smoothstep(0.35, 0.8, k), up = smoothstep(0.75, 1, k);
@@ -551,11 +569,11 @@ export function buildChute() {
 // ---------- Armas ----------
 const DARK = [0.14, 0.15, 0.16], MID = [0.28, 0.29, 0.3], WOODC = [0.42, 0.27, 0.16], OLIVE = [0.27, 0.3, 0.21];
 export function buildGun(model, rarity = 0) {
-  const mt = humanMats(); const g = new THREE.Group(); const p = []; const glow = []; const al = []; const po = []; const ln = [];
+  const mt = humanMats(); const g = new THREE.Group(); const p = []; const glow = []; const al = []; const po = []; const ln = []; const wd = [];
   let muzzle = 0.4;
   const B = (arr, w, h, d, x, y, z, c, o) => arr.push(box(w, h, d, x, y - h / 2, z, 0, c, 2, o || {}));
   const C = (arr, r, len, x, y, z, c, seg = 14, r2 = r) => arr.push(cyl(r, r2, len, seg, x, y, z - len / 2, c, 2, { rx: Math.PI / 2 }));
-  const BL = [0.018, 0.019, 0.021], GM = [0.04, 0.042, 0.045], PL = [0.026, 0.026, 0.025], FDE = [0.045, 0.045, 0.043], ODG = [0.036, 0.042, 0.027], WD = [0.13, 0.062, 0.028];
+  const BL = [0.038, 0.039, 0.042], GM = [0.075, 0.077, 0.082], PL = [0.04, 0.04, 0.038], FDE = [0.24, 0.18, 0.11], ODG = [0.085, 0.095, 0.05], WD = [0.2, 0.085, 0.032];
   // perfil lateral (z = frente, y = cima) extrudado na largura com bordas chanfradas: formas reais sem cara de caixa
   const S = (arr, pts, w, c, o = {}) => {
     const s = new THREE.Shape(); s.moveTo(pts[0][0], pts[0][1]);
@@ -655,8 +673,8 @@ export function buildGun(model, rarity = 0) {
       C(p, 0.0155, 0.53, 0, 0.022, 0.39, BL, 18); R(p, [[0, 0.645], [0.018, 0.645], [0.018, 0.66], [0.011, 0.662], [0, 0.662]], 0, 0.022, GM, 18);
       C(p, 0.013, 0.43, 0, -0.012, 0.335, GM, 16); B(p, 0.012, 0.03, 0.012, 0, -0.006, 0.55, BL);
       const fe = [[0, 0.2]]; for (let k = 0; k <= 8; k++) { const z = 0.21 + k * 0.022; fe.push([0.028, z], [0.031, z + 0.006], [0.031, z + 0.016], [0.028, z + 0.022]); } fe.push([0, 0.41]);
-      R(po, fe, 0, -0.004, WD, 18);
-      S(po, [[-0.12, 0.03], [-0.14, 0.03], [-0.2, 0.012], [-0.38, -0.006], [-0.39, -0.012], [-0.39, -0.12], [-0.37, -0.122], [-0.18, -0.07], [-0.13, -0.08], [-0.12, -0.04]], 0.042, WD, { bev: 0.008 });
+      R(wd, fe, 0, -0.004, WD, 18);
+      S(wd, [[-0.12, 0.03], [-0.14, 0.03], [-0.2, 0.012], [-0.38, -0.006], [-0.39, -0.012], [-0.39, -0.12], [-0.37, -0.122], [-0.18, -0.07], [-0.13, -0.08], [-0.12, -0.04]], 0.042, WD, { bev: 0.008 });
       B(po, 0.046, 0.12, 0.014, 0, -0.064, -0.392, PL);
       R(p, [[0, 0.62], [0.004, 0.62], [0.004, 0.628], [0, 0.628]], 0, 0.04, [0.8, 0.75, 0.4], 10);
       muzzle = 0.66; break;
@@ -701,6 +719,9 @@ export function buildGun(model, rarity = 0) {
   if (rarity >= 2) { const rc = [[0, 0, 0], [0, 0, 0], [0.3, 1.2, 2.6], [1.6, 0.5, 2.6], [2.8, 1.4, 0.2]][rarity]; glow.push(box(0.003, 0.005, 0.05, 0.027, 0.006, -0.02, 0, rc.map((v) => v * 0.45), 2)); }
   if (p.length) g.add(M(p, mt.gun));
   if (po.length) g.add(M(po, mt.poly));
+  if (wd.length) { // madeira envernizada com veios
+    if (!mt.gunWood) { const t = TEX.wood ? TEX.wood.clone() : null; if (t) { t.repeat.set(6, 6); t.needsUpdate = true; } mt.gunWood = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.45, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.25, envMapIntensity: 1, ...(t ? { map: t } : {}) }); }
+    g.add(M(wd, mt.gunWood)); }
   if (ln.length) g.add(M(ln, mt.lens, false));
   if (al.length) g.add(M(al, mt.alien));
   if (glow.length) g.add(new THREE.Mesh(merge(glow), mt.glow));
