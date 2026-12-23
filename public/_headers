@@ -3,3 +3,7 @@
 # Sem isso, depois de uma atualização a página nova (sempre conferida) misturava com o JS antigo guardado por 4 h.
 /jogar/bento-city/*
   Cache-Control: public, max-age=0, must-revalidate
+
+# Protocolo Ômega: mesmo motivo — o navegador sempre confere se há versão nova dos módulos do jogo.
+/jogar/protocolo-omega/*
+  Cache-Control: public, max-age=0, must-revalidate
