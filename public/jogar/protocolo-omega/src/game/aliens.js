@@ -52,7 +52,7 @@ import { clamp, lerp, damp, dampAngle, angDiff, RNG } from '../core/utils.js';
 import { G, DIFF, Bus } from './ctx.js';
 import { rollAlienDrop } from './items.js';
 import { raySphere } from './combat.js';
-import { POI } from '../world/layout.js';
+import { POI, REFUGES, inRefuge } from '../world/layout.js';
 
 export const SPECIES = {
   rastejador: { name: 'Rastejador', who: 'um Rastejador', hp: 55, walk: 2.6, run: 8.0, radius: 0.5, height: 0.9, eye: 0.6, view: 22, fov: 2.6, night: 1.1, dmg: 9, reach: 1.9, cd: 0.85, rate: 1.0, color: [0.42, 0.36, 0.33], glow: [0.2, 1.5, 1.2], hits: [[0, 0.55, 0, 0.45, 'body'], [0, 0.6, -0.55, 0.4, 'body'], [0, 0.55, 0.65, 0.25, 'head']] },
@@ -480,7 +480,8 @@ export class Aliens {
       }
     }
   }
-  inCamp(x, z) { return Math.hypot(x - POI.camp.x, z - POI.camp.z) < 40; }
+  inCamp(x, z) { return inRefuge(x, z, 40); }
+  nearRefuge(x, z) { let b = null, bd = 1e9; for (const r of REFUGES) { const d = Math.hypot(x - r.x, z - r.z); if (d < bd) { bd = d; b = r; } } return b; }
 
   // ---------- atualização ----------
   update(dt, P) {
@@ -584,7 +585,7 @@ export class Aliens {
   }
   // segue um caminho (A*) quando não há linha reta
   goTo(a, x, z, speed, dt) {
-    if (this.inCamp(x, z) && !a.level) { const ang = Math.atan2(z - POI.camp.z, x - POI.camp.x); x = POI.camp.x + Math.cos(ang) * 44; z = POI.camp.z + Math.sin(ang) * 44; }
+    if (this.inCamp(x, z) && !a.level) { const rf = this.nearRefuge(x, z); const ang = Math.atan2(z - rf.z, x - rf.x); x = rf.x + Math.cos(ang) * 44; z = rf.z + Math.sin(ang) * 44; }
     let tx = x, tz = z;
     if (!a.level && !a.def.fly) {
       a.pathT -= dt;

@@ -22,7 +22,7 @@ export class Loot {
     this.dropped = []; this.target = null; this.hold = 0; this.npcs = null; this.vehicles = null; this.missions = null; this.onRest = null; this.onOpen = null;
     const geo = new THREE.BoxGeometry(0.34, 0.2, 0.26); geo.translate(0, 0.1, 0);
     this.pickMeshes = []; for (let i = 0; i < 36; i++) { const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x6b6250, emissive: 0xffd060, emissiveIntensity: 0.6, roughness: 0.6 })); m.visible = false; m.castShadow = true; scene.add(m); this.pickMeshes.push(m); }
-    this.camp = plan.special.camp;
+    this.camp = plan.special.camp; this.refuges = plan.special.refuges || [{ fire: { x: this.camp.x, z: this.camp.z + 2 } }];
     this.t = 0;
   }
   allGround() { return this.ground.concat(this.dropped); }
@@ -87,7 +87,7 @@ export class Loot {
         if (Math.abs(P.p.y - l.top) < 0.6 && Math.hypot(l.rx - P.p.x, l.rz - P.p.z) < 1.5) cands.push({ kind: 'ladder', l, top: true, label: 'Descer a escada', s: 0 });
       }
       for (const p of this.levels.portals) { if (p.level !== P.level) continue; const d = Math.hypot(p.x - P.p.x, p.z - P.p.z); if (d < p.r && Math.abs(p.y - P.p.y) < 2.2) cands.push({ kind: 'portal', p, label: p.label, s: score(p.x, p.z, d) - 0.4 }); }
-      if (this.camp && !P.level) { const fxp = this.camp.x, fzp = this.camp.z + 2; const d = Math.hypot(fxp - P.p.x, fzp - P.p.z); if (d < 3.2) cands.push({ kind: 'rest', label: 'Descansar na fogueira (recupera e salva)', hold: 0.6, s: score(fxp, fzp, d) }); }
+      if (this.camp && !P.level) for (const rf of this.refuges) { const fxp = rf.fire.x, fzp = rf.fire.z; const d = Math.hypot(fxp - P.p.x, fzp - P.p.z); if (d < 3.2) cands.push({ kind: 'rest', label: 'Descansar na fogueira (recupera e salva)', hold: 0.6, s: score(fxp, fzp, d) }); }
     }
     if (!cands.length) return null;
     cands.sort((a, b) => a.s - b.s);

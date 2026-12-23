@@ -8,12 +8,57 @@ const smoothstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); retu
 function lathe(pts, x, y, z, color, o = {}) { const g = new THREE.LatheGeometry(pts.map((p) => new THREE.Vector2(p[0], p[1])), 18); prep(g, color); return xform(g, x, y, z, 0, 0, 0, o.sx || 1, o.sy || 1, o.sz || 1); }
 function caps(r, len, x, y, z, color, o = {}) { const g = new THREE.CapsuleGeometry(r, len, 6, 14); prep(g, color); return xform(g, x, y, z, o.rx || 0, o.ry || 0, o.rz || 0, o.sx || 1, o.sy || 1, o.sz || 1); }
 
+// texturas de pele (poros e manchas), trama do tecido e fios de cabelo, feitas uma vez
+function canvasTex(S, draw, srgb = true) {
+  if (typeof document === 'undefined') return null;
+  const cv = document.createElement('canvas'); cv.width = cv.height = S; const x = cv.getContext('2d'); draw(x, S);
+  const t = new THREE.CanvasTexture(cv); if (srgb) t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; return t;
+}
+function heightToNormal(h, S, k) {
+  return (x) => {
+    const img = x.createImageData(S, S);
+    for (let yy = 0; yy < S; yy++) for (let xx = 0; xx < S; xx++) {
+      const hl = h[yy * S + (xx + S - 1) % S], hr = h[yy * S + (xx + 1) % S], hu = h[((yy + S - 1) % S) * S + xx], hd = h[((yy + 1) % S) * S + xx];
+      const nx = (hl - hr) * k, ny = (hu - hd) * k, L = Math.hypot(nx, ny, 1); const i = (yy * S + xx) * 4;
+      img.data[i] = (nx / L * 0.5 + 0.5) * 255; img.data[i + 1] = (ny / L * 0.5 + 0.5) * 255; img.data[i + 2] = (1 / L * 0.5 + 0.5) * 255; img.data[i + 3] = 255;
+    }
+    x.putImageData(img, 0, 0);
+  };
+}
+function humanTextures() {
+  const S = 256;
+  // pele: quase branca (a cor vem de cada pessoa), com manchinhas e um leve rubor
+  const skinMap = canvasTex(S, (x) => {
+    x.fillStyle = '#e6dcd6'; x.fillRect(0, 0, S, S);
+    for (let i = 0; i < 2600; i++) { const v = Math.random(); x.fillStyle = v < 0.5 ? `rgba(150,90,80,${Math.random() * 0.05})` : `rgba(255,255,255,${Math.random() * 0.05})`; x.fillRect(Math.random() * S, Math.random() * S, 1 + Math.random() * 3, 1 + Math.random() * 3); }
+    for (let i = 0; i < 40; i++) { x.fillStyle = `rgba(200,110,100,${0.03 + Math.random() * 0.04})`; x.beginPath(); x.arc(Math.random() * S, Math.random() * S, 6 + Math.random() * 20, 0, 7); x.fill(); }
+  });
+  const hp = new Float32Array(S * S); for (let i = 0; i < hp.length; i++) hp[i] = Math.random() * 0.35; for (let i = 0; i < 900; i++) { const c = Math.floor(Math.random() * S * S); hp[c] -= 0.9; }
+  const skinN = canvasTex(S, heightToNormal(hp, S, 1.2), false);
+  // tecido: trama fina e fios irregulares
+  const hw = new Float32Array(S * S);
+  for (let yy = 0; yy < S; yy++) for (let xx = 0; xx < S; xx++) { const a = Math.sin(xx * Math.PI / 2) * 0.5 + 0.5, b = Math.sin(yy * Math.PI / 2) * 0.5 + 0.5; hw[yy * S + xx] = ((xx + yy) % 4 < 2 ? a : b) * 0.8 + Math.random() * 0.25; }
+  const clothN = canvasTex(S, heightToNormal(hw, S, 0.9), false);
+  // cabelo: fios compridos em várias tonalidades (branco: a cor vem de cada pessoa)
+  const hairMap = canvasTex(S, (x) => {
+    x.fillStyle = '#b8b8b8'; x.fillRect(0, 0, S, S);
+    for (let i = 0; i < 1400; i++) { const px = Math.random() * S, l = 30 + Math.random() * 90, v = Math.random(); x.strokeStyle = v < 0.45 ? `rgba(255,255,255,${0.2 + Math.random() * 0.4})` : `rgba(40,40,40,${0.2 + Math.random() * 0.35})`; x.lineWidth = 0.6 + Math.random() * 1.2; x.beginPath(); const py = Math.random() * S; x.moveTo(px, py); x.bezierCurveTo(px + (Math.random() - 0.5) * 6, py + l * 0.3, px + (Math.random() - 0.5) * 6, py + l * 0.6, px + (Math.random() - 0.5) * 8, py + l); x.stroke(); }
+  });
+  const hh = new Float32Array(S * S); for (let xx = 0; xx < S; xx++) { let v = Math.random(); for (let yy = 0; yy < S; yy++) { if (Math.random() < 0.02) v = Math.random(); hh[yy * S + xx] = v * 0.7 + Math.random() * 0.1; } }
+  const hairN = canvasTex(S, heightToNormal(hh, S, 1.4), false);
+  return { skinMap, skinN, clothN, hairMap, hairN };
+}
+
 let MATS = null;
 export function humanMats() {
   if (MATS) return MATS;
+  const HT = humanTextures();
   MATS = {
-    cloth: new THREE.MeshStandardMaterial({ map: TEX.fabric, vertexColors: true, roughness: 0.92 }),
-    skin: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55 }),
+    cloth: new THREE.MeshStandardMaterial({ map: TEX.fabric, vertexColors: true, roughness: 0.9, ...(HT.clothN ? { normalMap: HT.clothN, normalScale: new THREE.Vector2(0.28, 0.28) } : {}) }),
+    // pele: poros, manchinhas e um brilho suave nas bordas (luz atravessando a pele)
+    skin: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.5, ...(HT.skinMap ? { map: HT.skinMap, normalMap: HT.skinN, normalScale: new THREE.Vector2(0.18, 0.18) } : {}), sheen: 0.12, sheenRoughness: 0.7, sheenColor: new THREE.Color(0.8, 0.45, 0.38), clearcoat: 0.04, clearcoatRoughness: 0.7 }),
+    hair: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.45, ...(HT.hairMap ? { map: HT.hairMap, normalMap: HT.hairN, normalScale: new THREE.Vector2(0.6, 0.6) } : {}), sheen: 0.6, sheenRoughness: 0.35, sheenColor: new THREE.Color(0.9, 0.85, 0.75) }),
+    eye: new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.02 }),
     gear: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6, metalness: 0.25 }),
     metal: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.34, metalness: 0.78 }),
     gun: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.4, metalness: 0.65, ...(TEX.concreteN ? { normalMap: TEX.concreteN, normalScale: new THREE.Vector2(0.12, 0.12) } : {}) }),
@@ -41,37 +86,73 @@ export function buildHuman(o = {}) {
   const body = new THREE.Group(); root.add(body); // usado para rolamento/queda
   const hips = new THREE.Group(); hips.position.y = 0.95; body.add(hips);
   const S = (r, x, y, z, c, o2) => sphere(r, x, y, z, c, { ws: 14, hs: 10, ...o2 });
-  hips.add(M([S(0.17, 0, -0.1, 0, pants, { sx: 1.06 * sx, sy: 0.72, sz: 0.68 }), cyl(0.17 * sx, 0.17 * sx, 0.06, 16, 0, -0.06, 0, mul(pants, 0.6), 1)], mt.cloth));
+  const beltC = o.belt || [0.16, 0.11, 0.08];
+  hips.add(M([S(0.17, 0, -0.1, 0, pants, { sx: 1.06 * sx, sy: 0.72, sz: 0.68, ws: 22, hs: 14 }), cyl(0.172 * sx, 0.172 * sx, 0.045, 22, 0, -0.045, 0, beltC, 1, { sz: 0.7 }),
+    box(0.045, 0.035, 0.012, 0, -0.04, 0.121, 0, [0.62, 0.58, 0.48], 1), // fivela
+    box(0.07, 0.08, 0.008, -0.08 * sx, -0.16, -0.112, 0, mul(pants, 0.82), 1), box(0.07, 0.08, 0.008, 0.08 * sx, -0.16, -0.112, 0, mul(pants, 0.82), 1), // bolsos de trás
+    box(0.005, 0.08, 0.004, 0, -0.1, 0.12, 0, mul(pants, 0.7), 1)], mt.cloth));
   const torso = new THREE.Group(); torso.position.y = 0.04; hips.add(torso);
   const TP = o.female ? [[0.001, -0.08], [0.15, -0.07], [0.15, 0.0], [0.13, 0.12], [0.15, 0.24], [0.165, 0.33], [0.15, 0.4], [0.08, 0.45], [0.001, 0.46]] : [[0.001, -0.08], [0.14, -0.07], [0.15, 0.02], [0.145, 0.12], [0.165, 0.24], [0.19, 0.33], [0.18, 0.4], [0.09, 0.45], [0.001, 0.46]];
-  const chest = [lathe(TP, 0, 0, 0, shirt, { sx: 1.08 * sx, sz: 0.62 }), caps(0.075, 0.3 * sx, 0, 0.37, 0, shirt, { rz: Math.PI / 2, sz: 1.25 }), cyl(0.05, 0.06, 0.12, 10, 0, 0.4, 0, skin, 1)];
+  const chest = [lathe(TP, 0, 0, 0, shirt, { sx: 1.08 * sx, sz: 0.62 }), caps(0.075, 0.3 * sx, 0, 0.37, 0, shirt, { rz: Math.PI / 2, sz: 1.25 }), cyl(0.05, 0.06, 0.12, 14, 0, 0.4, 0, skin, 1)];
+  // gola, abotoadura, costura dos ombros e barra da camisa
+  chest.push(cyl(0.066, 0.075, 0.035, 18, 0, 0.425, -0.004, mul(shirt, 0.88), 1, { sz: 0.85 }));
+  if (!o.female) { chest.push(box(0.022, 0.4, 0.006, 0, 0.02, 0.1 * 0.62 + 0.005 + 0.06, 0, mul(shirt, 0.9), 1, { rx: 0.08 })); for (let k = 0; k < 4; k++) chest.push(sphere(0.006, 0, 0.32 - k * 0.09, 0.133 - k * 0.006, [0.9, 0.88, 0.82], { ws: 6, hs: 4 })); }
+  chest.push(cyl(0.16 * sx, 0.152 * sx, 0.03, 22, 0, -0.08, 0, mul(shirt, 0.85), 1, { sz: 0.66 }));
   if (o.female) chest.push(S(0.09, 0, 0.26, 0.04, shirt, { sx: 1.45, sy: 0.6, sz: 0.6 }));
   torso.add(M(chest, mt.cloth));
   const head = new THREE.Group(); head.position.y = 0.5; torso.add(head);
   const hc = o.hair || [0.2, 0.14, 0.1];
-  const hl = [cyl(0.05, 0.058, 0.08, 10, 0, -0.01, 0, skin, 1), S(0.112, 0, 0.15, 0, skin, { sx: 0.88, sy: 1.08, sz: 1.0, ws: 18, hs: 14 }), S(0.08, 0, 0.085, 0.03, skin, { sx: 1.0, sy: 0.78, sz: 1.0 })];
-  hl.push(box(0.03, 0.05, 0.04, 0, 0.125, 0.102, 0, mul(skin, 0.95), 1, { rx: -0.25 }), S(0.022, -0.1, 0.15, 0.0, mul(skin, 0.9), { sx: 0.6, sy: 1.3 }), S(0.022, 0.1, 0.15, 0.0, mul(skin, 0.9), { sx: 0.6, sy: 1.3 }));
-  hl.push(S(0.016, -0.036, 0.172, 0.095, [0.95, 0.95, 0.92], { ws: 8, hs: 6 }), S(0.016, 0.036, 0.172, 0.095, [0.95, 0.95, 0.92], { ws: 8, hs: 6 }));
-  hl.push(S(0.009, -0.036, 0.172, 0.108, [0.1, 0.07, 0.05], { ws: 6, hs: 5 }), S(0.009, 0.036, 0.172, 0.108, [0.1, 0.07, 0.05], { ws: 6, hs: 5 }));
-  hl.push(box(0.042, 0.012, 0.016, -0.038, 0.195, 0.104, 0, hc, 1, { rz: 0.08 }), box(0.042, 0.012, 0.016, 0.038, 0.195, 0.104, 0, hc, 1, { rz: -0.08 }));
-  hl.push(box(0.046, 0.012, 0.012, 0, 0.1, 0.106, 0, mul(skin, 0.6), 1));
-  if (o.beard) hl.push(S(0.085, 0, 0.075, 0.035, hc, { sx: 1.02, sy: 0.7, sz: 0.95 }), box(0.07, 0.016, 0.02, 0, 0.112, 0.1, 0, hc, 1));
+  // rosto: crânio, mandíbula, maçãs, sobrancelha, nariz, lábios, orelhas, olhos com íris e pálpebras
+  const H = (r, x, y, z, c, o2) => sphere(r, x, y, z, c, { ws: 22, hs: 16, ...o2 });
+  const sk2 = mul(skin, 0.95), lipC = [skin[0] * 0.95 + 0.03, skin[1] * 0.78, skin[2] * 0.76];
+  const hl = [cyl(0.047, 0.056, 0.09, 16, 0, -0.015, 0, skin, 1),
+    H(0.112, 0, 0.158, -0.008, skin, { sx: o.female ? 0.86 : 0.9, sy: 1.06, sz: 1.02 }),
+    H(0.083, 0, 0.092, 0.026, skin, { sx: o.female ? 0.9 : 0.98, sy: 0.82, sz: 0.96 }),
+    H(0.03, 0, 0.052, 0.082, skin, { sx: o.female ? 1.0 : 1.25, sy: 0.85, sz: 0.8 }),
+    H(0.022, -0.05, 0.13, 0.062, skin, { sx: 1.3, sy: 0.8, sz: 0.7 }), H(0.022, 0.05, 0.13, 0.062, skin, { sx: 1.3, sy: 0.8, sz: 0.7 }),
+    H(0.05, 0, 0.188, 0.075, skin, { sx: 1.55, sy: 0.26, sz: 0.4 })];
+  // nariz
+  hl.push(box(0.016, 0.045, 0.02, 0, 0.128, 0.096, 0, skin, 1, { rx: -0.3 }), H(0.012, 0, 0.123, 0.108, skin, { sx: 1.1, sy: 0.9 }), H(0.008, -0.011, 0.119, 0.101, sk2), H(0.008, 0.011, 0.119, 0.101, sk2));
+  hl.push(H(0.003, -0.007, 0.116, 0.104, mul(skin, 0.4), { ws: 6, hs: 4 }), H(0.003, 0.007, 0.116, 0.104, mul(skin, 0.4), { ws: 6, hs: 4 }));
+  // lábios e canto da boca
+  hl.push(H(0.017, 0, 0.097, 0.094, lipC, { sx: 1.3, sy: 0.28, sz: 0.4 }), H(0.016, 0, 0.088, 0.093, lipC, { sx: 1.2, sy: 0.36, sz: 0.42 }), box(0.03, 0.002, 0.004, 0, 0.0925, 0.1, 0, mul(skin, 0.5), 1));
+  // orelhas
+  for (const e of [-1, 1]) hl.push(H(0.026, e * 0.104, 0.15, -0.006, sk2, { sx: 0.42, sy: 1.25, sz: 0.85 }), H(0.014, e * 0.11, 0.152, -0.002, mul(skin, 0.75), { sx: 0.3, sy: 1.1, sz: 0.6 }));
+  // pálpebras superiores e olheiras
+  for (const e of [-1, 1]) hl.push(H(0.0152, e * 0.035, 0.166, 0.081, sk2, { half: true, sx: 1.2, sy: 0.6, rx: 0.55 }));
+  // sobrancelhas
+  hl.push(box(0.044, 0.01, 0.014, -0.038, 0.192, 0.104, 0, hc, 1, { rz: 0.1 }), box(0.044, 0.01, 0.014, 0.038, 0.192, 0.104, 0, hc, 1, { rz: -0.1 }));
+  if (o.beard) hl.push(H(0.085, 0, 0.075, 0.035, hc, { sx: 1.02, sy: 0.7, sz: 0.95 }), box(0.07, 0.016, 0.02, 0, 0.11, 0.104, 0, hc, 1));
+  // olhos (material brilhante): esclera, íris colorida e pupila
+  const irisC = o.eyes || [[0.32, 0.2, 0.1], [0.22, 0.14, 0.08], [0.25, 0.38, 0.22], [0.25, 0.4, 0.55]][Math.floor((skin[0] * 97 + (o.shirt?.[1] || 0) * 31) % 4)];
+  const eyes = [];
+  for (const e of [-1, 1]) eyes.push(H(0.0135, e * 0.035, 0.162, 0.078, [0.86, 0.83, 0.79], { ws: 14, hs: 10, sz: 0.9 }), H(0.0068, e * 0.035, 0.162, 0.0885, irisC, { ws: 12, hs: 8, sz: 0.45 }), H(0.0032, e * 0.035, 0.162, 0.0905, [0.02, 0.02, 0.02], { ws: 8, hs: 6, sz: 0.4 }));
+  head.add(M(eyes, mt.eye, false));
   head.add(M(hl, mt.skin));
   const hair = new THREE.Group(); head.add(hair);
-  if (o.cap) hair.add(M([S(0.118, 0, 0.2, 0, o.cap, { half: true, sx: 0.95, sy: 0.9 }), box(0.17, 0.015, 0.11, 0, 0.2, 0.14, 0, o.cap, 1, { rx: -0.12 })], mt.cloth));
+  if (o.cap) { hair.add(M([S(0.118, 0, 0.2, 0, o.cap, { half: true, sx: 0.95, sy: 0.9, ws: 22, hs: 12 }), box(0.17, 0.015, 0.11, 0, 0.2, 0.14, 0, o.cap, 1, { rx: -0.12 })], mt.cloth)); if (o.hair) hair.add(M([S(0.1, 0, 0.13, -0.045, o.hair, { sx: 0.95, sy: 0.6, sz: 0.8 })], mt.hair)); }
   else if (o.hair && !o.helmet) {
-    const hh = [S(0.12, 0, 0.17, -0.008, o.hair, { half: true, sx: 0.93, sy: 1.0, sz: 1.04 }), S(0.11, 0, 0.15, -0.03, o.hair, { sx: 0.92, sy: 0.85, sz: 0.85 })];
-    if (o.longHair) hh.push(S(0.11, 0, 0.04, -0.06, o.hair, { sx: 1.0, sy: 1.6, sz: 0.55 }));
-    hair.add(M(hh, mt.cloth));
+    const HR = (r, x, y, z, o2) => sphere(r, x, y, z, o.hair, { ws: 20, hs: 14, ...o2 });
+    const hh = [HR(0.121, 0, 0.17, -0.01, { half: true, sx: 0.93, sy: 1.02, sz: 1.05 }), HR(0.11, 0, 0.15, -0.035, { sx: 0.93, sy: 0.88, sz: 0.85 }),
+      HR(0.05, -0.09, 0.165, 0.0, { sx: 0.5, sy: 1.0, sz: 1.1 }), HR(0.05, 0.09, 0.165, 0.0, { sx: 0.5, sy: 1.0, sz: 1.1 }), // costeletas
+      HR(0.05, -0.02, 0.238, 0.045, { sx: 1.3, sy: 0.4, sz: 0.7, rz: 0.2 })]; // franja
+    if (o.longHair) {
+      hh.push(HR(0.11, 0, 0.05, -0.065, { sx: 1.0, sy: 1.7, sz: 0.55 }), HR(0.045, -0.095, 0.08, -0.01, { sx: 0.6, sy: 2.2, sz: 0.9 }), HR(0.045, 0.095, 0.08, -0.01, { sx: 0.6, sy: 2.2, sz: 0.9 }));
+      hh.push(HR(0.07, -0.04, -0.06, -0.07, { sx: 0.9, sy: 1.2, sz: 0.5, rz: 0.1 }), HR(0.07, 0.04, -0.06, -0.07, { sx: 0.9, sy: 1.2, sz: 0.5, rz: -0.1 }));
+    }
+    hair.add(M(hh, mt.hair));
   }
   const gear = new THREE.Group(); torso.add(gear); const headGear = new THREE.Group(); head.add(headGear);
   const arm = (s) => {
     const sh = new THREE.Group(); sh.position.set(s * 0.235 * sx, 0.4, 0); torso.add(sh);
-    sh.add(M([S(0.072, 0, -0.01, 0, shirt), cyl(0.06, 0.05, 0.3, 12, 0, -0.3, 0, shirt, 1)], mt.cloth));
+    sh.add(M([S(0.062, 0, -0.012, 0, shirt, { ws: 18, hs: 12 }), cyl(0.058, 0.05, 0.3, 16, 0, -0.3, 0, shirt, 1)], mt.cloth));
     const el = new THREE.Group(); el.position.y = -0.3; sh.add(el);
     const sl = o.sleeves === false ? skin : mul(shirt, 0.95);
     el.add(M([S(0.05, 0, 0, 0, sl), cyl(0.049, 0.038, 0.27, 12, 0, -0.27, 0, sl, 1)], mt.cloth));
-    el.add(M([S(0.044, 0, -0.33, 0.005, o.gloves || skin, { sx: 0.75, sy: 1.25, sz: 1.0 }), S(0.018, s * 0.035, -0.31, 0.03, o.gloves || skin, { sy: 1.8 })], mt.skin));
+    const hc2 = o.gloves || skin; const hand = [S(0.04, 0, -0.325, 0.004, hc2, { sx: 0.55, sy: 1.05, sz: 1.0, ws: 16, hs: 12 }), cyl(0.034, 0.038, 0.03, 12, 0, -0.29, 0, hc2, 1, { sx: 0.7 })];
+    for (let f = 0; f < 4; f++) hand.push(caps(0.0095 - f * 0.0007, 0.045 - Math.abs(f - 1.3) * 0.006, 0, -0.392 + Math.abs(f - 1.3) * 0.004, -0.024 + f * 0.016, hc2, { rx: 0.08 }));
+    hand.push(caps(0.011, 0.034, s * 0.022, -0.335, 0.03, hc2, { rz: s * 0.5, rx: -0.5 }));
+    el.add(M(hand, mt.skin));
     const armGear = new THREE.Group(); el.add(armGear); const upGear = new THREE.Group(); sh.add(upGear);
     return { sh, el, armGear, upGear };
   };
@@ -82,7 +163,9 @@ export function buildHuman(o = {}) {
     const kn = new THREE.Group(); kn.position.y = -0.44; th.add(kn);
     kn.add(M([S(0.066, 0, 0, 0.005, mul(pants, 0.95)), cyl(0.064, 0.048, 0.4, 14, 0, -0.42, 0, mul(pants, 0.95), 1), S(0.06, 0, -0.14, -0.015, mul(pants, 0.95), { sy: 1.8 })], mt.cloth));
     const ft = new THREE.Group(); ft.position.y = -0.42; kn.add(ft);
-    ft.add(M([cyl(0.058, 0.062, 0.12, 12, 0, -0.06, 0, boots, 1), S(0.068, 0, -0.06, 0.06, boots, { sx: 0.95, sy: 0.6, sz: 1.9 }), box(0.13, 0.03, 0.29, 0, -0.095, 0.05, 0, mul(boots, 0.6), 1)], mt.cloth));
+    ft.add(M([cyl(0.058, 0.062, 0.12, 14, 0, -0.06, 0, boots, 1), S(0.068, 0, -0.06, 0.06, boots, { sx: 0.95, sy: 0.6, sz: 1.9, ws: 18, hs: 12 }), box(0.13, 0.03, 0.29, 0, -0.095, 0.05, 0, mul(boots, 0.6), 1),
+      box(0.132, 0.012, 0.292, 0, -0.112, 0.05, 0, [0.55, 0.52, 0.48], 1), // sola
+      ...[0, 1, 2].map((k) => box(0.05, 0.006, 0.008, 0, -0.03 - k * 0.012, 0.075 + k * 0.025, 0, [0.82, 0.8, 0.74], 1, { rx: -0.6 }))], mt.cloth));
     const legGear = new THREE.Group(); kn.add(legGear); const thighGear = new THREE.Group(); th.add(thighGear); const footGear = new THREE.Group(); ft.add(footGear);
     return { th, kn, ft, legGear, thighGear, footGear };
   };

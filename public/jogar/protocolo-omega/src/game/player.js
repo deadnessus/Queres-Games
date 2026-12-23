@@ -1,4 +1,5 @@
 // Jogador: movimento, câmera (1ª e 3ª pessoa), escalada, natação, paraquedas, rolamento, dano e furtividade.
+import { armorParts } from './armorparts.js';
 import * as THREE from 'three';
 import { Input } from '../core/input.js';
 import { Audio } from '../core/audio.js';
@@ -69,10 +70,42 @@ export class Player {
     if (this.level) return this.p.y - 60;
     return this.p.z > 500.3 ? -6 : terrainG(this.p.x, this.p.z);
   }
+  // ---- cor da armadura: cada peça com a sua cor; trocar leva 2 segundos e dá para ver a troca ----
+  armorColors() {
+    const e = this.inv.equip; const nb = [0.5, 0.54, 0.48];
+    const body = ITEMS[e.body?.id]?.tint || nb; const head = ITEMS[e.head?.id]?.tint || body;
+    return { body, head, bodyId: e.body?.id, headId: e.head?.id, key: (e.body?.id || '-') + '|' + (e.head?.id || '-') };
+  }
+  applyArmorColor() {
+    if (!this.skin?.setArmor) return;
+    const c = this.armorColors();
+    if (this.armorKey === undefined || this.dead) { this.armorKey = c.key; this.skin.setArmor(c.body, c.head, 1); this.mountArmorParts(c); return; }
+    if (c.key === this.armorKey) return;
+    this.armorKey = c.key;
+    this.gearChange = { t: 0, body: c.body, head: c.head, dur: 2, c };
+    Audio.play('reload', { vol: 0.7 }); Bus.toast('Trocando de armadura...');
+  }
+  mountArmorParts(c) {
+    if (!this.skin?.setParts) return;
+    const r = armorParts(c.bodyId, c.headId, c.body, c.head);
+    const ps = this.skin.setParts(r.list); for (const g of ps) g.traverse((o) => { if (o.isMesh) o.layers.set(this.fp ? 1 : 0); });
+    this.lampGlass = r.glass; this.gearLamp = r.hasLamp;
+  }
+  updateGearChange(dt) {
+    if (this.lampGlass) this.lampGlass.emissiveIntensity = this.light ? 1.3 : 0;
+    const g = this.gearChange; if (!g) return;
+    g.t += dt; const prog = Math.min(1, Math.max(0, (g.t - 0.35) / 1.35));
+    this.skin?.setArmor(g.body, g.head, prog);
+    // mãos ajustando as placas: primeiro nas pernas, depois no peito e por fim no capacete
+    this.anim.work = 0.15; this.anim.workLow = g.t < 0.8; this.anim.face = null;
+    if (g.t > 0.9 && !g.clank) { g.clank = true; Audio.play('pickup', { vol: 0.6 }); }
+    if (prog >= 0.5 && !g.parts) { g.parts = true; this.mountArmorParts(g.c); } // as peças novas (ombreiras, capacete, lanterna) entram no meio da troca
+    if (g.t >= g.dur) { this.skin?.setArmor(g.body, g.head, 1); this.gearChange = null; this.anim.work = 0; Audio.play('reload', { vol: 0.5 }); }
+  }
   // ---- atualização do equipamento visível ----
   refreshGear(weaponSlot) {
     const e = this.inv.equip; const key = [e.body?.id, e.head?.id, e.offhand?.id].join('|');
-    if (key !== this.gearKey) { this.gearKey = key; setGear(this.model, { body: e.body?.id === 'armadura_metal' ? 'armadura_metal' : e.body?.id, head: e.head?.id, backpack: null }); this.gunId = '?'; if (this.skin) { this.skin.refreshHidden(); this.skin.tint(e.body?.id === 'armadura_pesada' ? [0.62, 0.66, 0.6] : e.body?.id === 'exotraje' ? [0.7, 0.95, 0.92] : [1, 1, 1]); } if (this.fp) this.setFP(true); }
+    if (key !== this.gearKey) { this.gearKey = key; setGear(this.model, { body: e.body?.id === 'armadura_metal' ? 'armadura_metal' : e.body?.id, head: e.head?.id, backpack: null }); this.gunId = '?'; if (this.skin) { this.skin.refreshHidden(); this.applyArmorColor(); } if (this.fp) this.setFP(true); }
     const w = weaponSlot ? e[weaponSlot] : null; const id = w ? w.id + ':' + (w.r || 0) : null;
     if (id !== this.gunId) {
       this.gunId = id;
@@ -130,7 +163,7 @@ export class Player {
     else if (e.kind === 'burn') { if (F.burn <= 0) Bus.hint('Você está pegando fogo! Role no chão [Z] ou entre na água.', 3); F.burn = Math.max(F.burn, e.dur); F.burnDps = Math.max(F.burn > 0 ? F.burnDps : 0, e.dps); F.burnWho = who; }
     else if (e.kind === 'frost') { F.frost += e.amt; F.frostWho = who; if (F.frost >= 1 && F.frozen <= 0) { F.frozen = e.freeze || 1.6; F.frost = 0; Bus.hint('Congelado!', 1.5); Audio.play('shield', { pos: this.p, vol: 0.8 }); } }
   }
-  held() { return !!this.fxs.grab || this.fxs.frozen > 0; }
+  held() { return !!this.fxs.grab || this.fxs.frozen > 0 || !!this.gearChange; }
   effSpeed() { const F = this.fxs; if (F.grab || F.frozen > 0) return 0; return 1 - 0.55 * Math.min(1, F.frost) - (F.poison > 0 ? 0.1 : 0); }
   tickEffects(dt, inp) {
     const F = this.fxs; let d = 0, who = '';
@@ -247,7 +280,7 @@ export class Player {
       }
       this.updateModel(dt, { dead: true, deadT: this.deadT }); this.updateCamera(dt, true); return;
     }
-    this.tickEffects(dt, inp);
+    this.tickEffects(dt, inp); this.updateGearChange(dt);
     // olhar
     if (inp) {
       const sensK = (this.aim > 0.5 ? AIM_ZOOM[ctx.weaponId] ?? 0.8 : 1) * (this.mode === 'drive' ? 1 : 1);
@@ -256,7 +289,7 @@ export class Player {
       this.pitch = clamp(this.pitch, -1.35, 1.2);
     } else Input.clearLook();
     if (this.mode === 'drive') { this.updateCamera(dt); return; }
-    const mvIn = inp ? Input.move() : { x: 0, y: 0 };
+    const mvIn = inp && !this.gearChange ? Input.move() : { x: 0, y: 0 };
     const col = this.world.col;
     const wantCrouch = inp && (Input.down('crouch') || (Input.touchMode && document.getElementById('tCrouch')?.classList.contains('on')));
     // correndo + agachar = deslizar
@@ -339,7 +372,7 @@ export class Player {
     else if (inp && Input.pressed('jump') && !this.held()) {
       if (this.mode === 'swim') this.tryMantle(2.9);
       else if (this.mode === 'para') { /* nada */ }
-      else if (this.onGround) { if (this.slide) { this.slide = null; this.anim.slide = 0; this.crouchToggle = false; } if (!this.tryMantle(1.75)) { this.vel.y = 5.4; this.onGround = false; this.stamina = Math.max(0, this.stamina - 0.06); this.fallStart = this.p.y; if (this.crouchToggle) this.crouchToggle = false; } }
+      else if (this.onGround) { if (this.slide) { this.slide = null; this.anim.slide = 0; this.crouchToggle = false; } if (!this.tryMantle(1.75)) { this.vel.y = 7.4; this.onGround = false; this.stamina = Math.max(0, this.stamina - 0.06); this.fallStart = this.p.y; if (this.crouchToggle) this.crouchToggle = false; } }
       else if (this.vel.y < -4 && this.heightAbove() > 6) { this.mode = 'para'; this.chute = true; this.chuteMesh.visible = true; Audio.play('whoosh', { pos: this.p, vol: 0.9 }); Bus.hint('Paraquedas aberto! Use W A S D para planar.', 3); }
       else if (this.tryMantle(1.9)) { /* agarrou na borda */ }
     }

@@ -47,6 +47,10 @@ export function attachSkin(h, gltf, o = {}) {
   const hipY = new THREE.Vector3().setFromMatrixPosition(rs(bones.Hips)).y;
   const scale = (o.hipHeight || 0.95) / hipY; holder.scale.setScalar(scale);
   holder.updateMatrixWorld(true); rootInv.copy(h.root.matrixWorld).invert();
+  // pose de repouso de cada osso no espaço do personagem (para prender peças extras de armadura)
+  const restM = {}; for (const k in bones) restM[k] = rs(bones[k]).clone();
+  const restP = (k) => new THREE.Vector3().setFromMatrixPosition(restM[k]);
+  let parts = [];
   // materiais: placas pintadas de verde-oliva (a textura original é bege), metal levemente brilhante
   const recolored = new Map();
   for (const m of meshes) {
@@ -54,13 +58,14 @@ export function attachSkin(h, gltf, o = {}) {
     for (const mt of mats) {
       if (!mt) continue;
       const visor = /visor/i.test(m.name) || /visor/i.test(mt.name);
-      let t = null; if (mt.map) { t = recolored.get(mt.map); if (t === undefined) { t = recolorTexture(mt.map, o.armorColor); recolored.set(mt.map, t); } }
+      let t = null; if (mt.map) { t = recolored.get(mt.map); if (t === undefined) { t = recolorTexture(mt.map, [1, 1, 1]); recolored.set(mt.map, t); } }
       if (t) mt.map = t.map;
       if (visor) { mt.roughness = 0.12; mt.metalness = 0.85; mt.envMapIntensity = 1.4; mt.needsUpdate = true; continue; }
+      mt.vertexColors = true;
       if (t && (o.quality ?? 2) >= 1) {
         // placas pintadas com verniz (brilho nas bordas), traje de tecido fosco por baixo, metal gasto nos arranhões
         const pm = new THREE.MeshPhysicalMaterial({ map: t.map, normalMap: mt.normalMap, normalScale: new THREE.Vector2(1.15, 1.15), roughnessMap: t.orm, metalnessMap: t.orm, roughness: 1, metalness: 1,
-          clearcoat: 0.55, clearcoatMap: t.orm, clearcoatRoughness: 0.32, envMapIntensity: 1.1, color: mt.color.clone() });
+          clearcoat: 0.55, clearcoatMap: t.orm, clearcoatRoughness: 0.32, envMapIntensity: 1.1, color: mt.color.clone(), vertexColors: true });
         if (Array.isArray(m.material)) m.material[mats.indexOf(mt)] = pm; else m.material = pm;
         mt.dispose();
       } else { mt.roughness = 0.62; mt.metalness = 0.28; mt.envMapIntensity = 1.0; mt.needsUpdate = true; }
@@ -120,11 +125,74 @@ export function attachSkin(h, gltf, o = {}) {
   const st = { wLow: 0, wUp: 0, wSpine: 0 };
   const jq = new Map(); const tmpA = new THREE.Quaternion(), tmpB = new THREE.Quaternion();
   const rootQinv = new THREE.Quaternion();
+  // regiões da armadura (capacete x corpo) e altura de cada vértice, para pintar e para a troca animada
+  const headIdx = new Set(); const skel = meshes.find((m) => m.isSkinnedMesh)?.skeleton;
+  if (skel) skel.bones.forEach((b, i) => { if (/Head|HeadTop/.test(b.name)) headIdx.add(i); });
+  const paint = [];
+  for (const m of meshes) {
+    if (/visor/i.test(m.name) || !m.geometry?.attributes?.position) continue;
+    const g = m.geometry; const P = g.attributes.position; const n = P.count;
+    const si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
+    let y0 = Infinity, y1 = -Infinity; for (let i = 0; i < n; i++) { const y = P.getY(i); if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    const helm = new Float32Array(n), hgt = new Float32Array(n);
+    for (let i = 0; i < n; i++) {
+      hgt[i] = (P.getY(i) - y0) / Math.max(1e-6, y1 - y0);
+      if (si && sw) { let w = 0; for (let k = 0; k < 4; k++) if (headIdx.has(si.getComponent(i, k))) w += sw.getComponent(i, k); helm[i] = Math.min(1, w * 1.15); }
+    }
+    const col = new THREE.Float32BufferAttribute(new Float32Array(n * 3).fill(1), 3); g.setAttribute('color', col);
+    paint.push({ col, helm, hgt, n });
+  }
+  const lin = (v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)); // a cor da peça (como aparece na tela) vira fator linear sobre a placa neutra
+  const vc = (c) => [Math.min(2, lin(Math.min(1, c[0])) / 0.8), Math.min(2, lin(Math.min(1, c[1])) / 0.8), Math.min(2, lin(Math.min(1, c[2])) / 0.8)];
+  let curBody = vc([0.6, 0.68, 0.46]), curHead = curBody;
+  const writeColors = (fb, fh, tb, th, prog) => {
+    for (const pt of paint) {
+      const a = pt.col.array;
+      for (let i = 0; i < pt.n; i++) {
+        const w = pt.helm[i]; const h = pt.hgt[i];
+        // de baixo para cima: a parte abaixo da "linha" já está com a armadura nova
+        const k = prog >= 1 ? 1 : prog <= 0 ? 0 : Math.max(0, Math.min(1, (prog * 1.2 - h) / 0.08 + 0.5));
+        const edge = prog > 0 && prog < 1 ? Math.max(0, 1 - Math.abs(prog * 1.2 - h) / 0.035) : 0;
+        for (let c = 0; c < 3; c++) {
+          const from = fb[c] + (fh[c] - fb[c]) * w, to = tb[c] + (th[c] - tb[c]) * w;
+          a[i * 3 + c] = from + (to - from) * k + edge * (c === 2 ? 0.9 : 1.3);
+        }
+      }
+      pt.col.needsUpdate = true;
+    }
+  };
+  writeColors(curBody, curHead, curBody, curHead, 1);
   const ctl = {
     holder, bones, meshes, scale,
+    // pinta a armadura: body/head = cor das placas; prog (0..1) = troca animada em andamento
+    setArmor(body, head, prog = 1) {
+      const tb = vc(body), th = vc(head || body);
+      writeColors(curBody, curHead, tb, th, prog);
+      if (prog >= 1) { curBody = tb; curHead = th; }
+      // tinta clara (branca) brilha menos como metal e mais como tinta
+      const lum = (tb[0] + tb[1] + tb[2]) / 3; const met = lum > 0.95 ? 0.35 : lum > 0.6 ? 0.7 : 1;
+      if (prog >= 0.5) for (const mt of allMats()) if (mt.metalnessMap) mt.metalness = met;
+    },
     grip: 0, // 0 mão aberta, 1 fechada (segurando arma / soco)
     refreshHidden: hideProc,
-    tint(c) { for (const m of meshes) { if (/visor/i.test(m.name)) continue; const mats = Array.isArray(m.material) ? m.material : [m.material]; for (const mt of mats) if (mt && mt.color) mt.color.setRGB(c[0], c[1], c[2]); } },
+    // peças extras (ombreiras, capacete maior, lanterna...): cada uma presa a um osso, posicionada no espaço do personagem
+    setParts(list) {
+      for (const p of parts) p.parent?.remove(p); parts = [];
+      for (const it of list || []) {
+        const b = bones[it.bone]; if (!b || !restM[it.bone]) continue;
+        const base = it.mid ? restP(it.mid[0]).lerp(restP(it.mid[1]), it.mid[2]) : restP(it.at || it.bone);
+        const pos = base.add(new THREE.Vector3(...(it.off || [0, 0, 0])));
+        const q = new THREE.Quaternion();
+        if (it.align) { const d = restP(it.align[1]).sub(restP(it.align[0])).normalize(); q.setFromUnitVectors(new THREE.Vector3(0, 1, 0), d); }
+        if (it.rot) q.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(...it.rot)));
+        const want = new THREE.Matrix4().compose(pos, q, new THREE.Vector3(1, 1, 1));
+        const local = new THREE.Matrix4().copy(restM[it.bone]).invert().multiply(want);
+        const g = new THREE.Group(); local.decompose(g.position, g.quaternion, g.scale); g.add(it.obj); b.add(g); parts.push(g);
+      }
+      return parts;
+    },
+
+    tint() { /* a cor agora vem de setArmor */ },
     // loco: { on: só locomoção comum, speed, back: andando de costas, upper: braços livres, dt }
     update(loco = {}) {
       const dt = Math.min(0.05, loco.dt || 0.016);
@@ -199,7 +267,7 @@ function recolorTexture(tex, col = [0.6, 0.68, 0.46]) {
       const r = a[i] / 255, g = a[i + 1] / 255, b = a[i + 2] / 255; const lum0 = 0.3 * r + 0.59 * g + 0.11 * b;
       const warm = r - b; const plate = warm >= 0.08 && r >= 0.22 && g >= r * 0.55; const red = r > 0.3 && g < r * 0.55;
       const t = plate ? Math.min(1, (warm - 0.08) / 0.14) : 0;
-      if (plate) { const lum = lum0 * 0.74; a[i] = 255 * (r + (lum * col[0] - r) * t); a[i + 1] = 255 * (g + (lum * col[1] - g) * t); a[i + 2] = 255 * (b + (lum * col[2] - b) * t); }
+      if (plate) { const lum = Math.min(0.95, lum0 * 1.45); a[i] = 255 * (r + (lum * col[0] - r) * t); a[i + 1] = 255 * (g + (lum * col[1] - g) * t); a[i + 2] = 255 * (b + (lum * col[2] - b) * t); }
       // partes escuras: tecido e borracha (fosco, sem metal); placas: pintura acetinada; arranhões claros: metal exposto
       const scratch = plate && lum0 > 0.78 ? Math.min(1, (lum0 - 0.78) / 0.15) : 0;
       const rough = plate ? 0.5 - scratch * 0.18 : red ? 0.45 : lum0 < 0.16 ? 0.8 : 0.66;
