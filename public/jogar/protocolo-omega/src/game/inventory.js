@@ -9,7 +9,7 @@ export class Inventory {
   constructor() { this.reset(); }
   reset() {
     this.bag = []; // {id, n, r, mag, u, dur}
-    this.equip = { primary: null, secondary: null, offhand: null, head: null, body: null };
+    this.equip = { primary: null, secondary: null, offhand: null, head: null, body: null, legs: null };
     this.ammo = { leve: 0, fuzil: 0, cartucho: 0, plasma: 0, granada40: 0 };
     this.quest = {}; // id -> quantidade
     this.sucata = 0;
@@ -35,7 +35,7 @@ export class Inventory {
     if (max > 1) for (const s of this.bag) { if (s.id === e.id && s.n < max) { const k = Math.min(max - s.n, n); s.n += k; n -= k; if (!n) break; } }
     while (n > 0 && this.bag.length < this.slots) { const k = Math.min(max, n); const ne = { id: e.id, n: k }; if (e.r !== undefined) ne.r = e.r; if (e.mag !== undefined) ne.mag = e.mag; if (e.u) ne.u = e.u; if (e.dur !== undefined) ne.dur = e.dur; this.bag.push(ne); n -= k; }
     // equipa automaticamente se o espaço estiver vazio
-    if (n === 0 && (d.type === 'weapon' || d.type === 'body' || d.type === 'head' || d.type === 'offhand')) {
+    if (n === 0 && (d.type === 'weapon' || d.type === 'body' || d.type === 'head' || d.type === 'legs' || d.type === 'offhand')) {
       const slot = d.type === 'weapon' ? d.slot : d.type;
       if (!this.equip[slot]) { const idx = this.bag.length - 1; if (this.bag[idx] && this.bag[idx].id === e.id) this.equipIndex(idx, true); }
     }
@@ -51,7 +51,7 @@ export class Inventory {
     this.changed();
     return n - left;
   }
-  slotOf(id) { const d = itemDef(id); if (!d) return null; return d.type === 'weapon' ? d.slot : ['body', 'head', 'offhand'].includes(d.type) ? d.type : null; }
+  slotOf(id) { const d = itemDef(id); if (!d) return null; return d.type === 'weapon' ? d.slot : ['body', 'head', 'legs', 'offhand'].includes(d.type) ? d.type : null; }
   equipIndex(i, silent = false) {
     const e = this.bag[i]; if (!e) return false; const slot = this.slotOf(e.id); if (!slot) return false;
     this.bag.splice(i, 1);
@@ -105,5 +105,5 @@ export class Inventory {
   storeKind(test) { let moved = 0; for (let i = this.bag.length - 1; i >= 0; i--) if (test(this.bag[i])) { if (this.store(i)) moved++; } return moved; }
   sortStash() { this.stash.sort((a, b) => (itemDef(a.id)?.type || '').localeCompare(itemDef(b.id)?.type || '') || a.id.localeCompare(b.id)); this.changed(); }
   save() { return JSON.parse(JSON.stringify({ bag: this.bag, equip: this.equip, ammo: this.ammo, quest: this.quest, sucata: this.sucata, slots: this.slots, stash: this.stash })); }
-  load(s) { if (!s) return; this.bag = s.bag || []; this.slots = s.slots || SLOTS; this.stash = s.stash || []; this.equip = { primary: null, secondary: null, offhand: null, head: null, body: null, ...(s.equip || {}) }; this.ammo = { ...this.ammo, ...(s.ammo || {}) }; this.quest = s.quest || {}; this.sucata = s.sucata || 0; this.changed(); }
+  load(s) { if (!s) return; this.bag = s.bag || []; this.slots = s.slots || SLOTS; this.stash = s.stash || []; this.equip = { primary: null, secondary: null, offhand: null, head: null, body: null, legs: null, ...(s.equip || {}) }; this.ammo = { ...this.ammo, ...(s.ammo || {}) }; this.quest = s.quest || {}; this.sucata = s.sucata || 0; this.changed(); }
 }

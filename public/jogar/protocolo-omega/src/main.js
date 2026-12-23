@@ -12,6 +12,7 @@ import { generatePlan, POI } from './world/layout.js';
 import { World } from './world/builder.js';
 import { Mothership, SHIP_Y } from './world/mothership.js';
 import { Levels } from './world/levels.js';
+import { Floors } from './world/floors.js';
 import { Inventory } from './game/inventory.js';
 import { Player } from './game/player.js';
 import { loadSoldier } from './game/skin.js';
@@ -39,7 +40,7 @@ addEventListener('error', (e) => window.__err.push(String(e.message)));
 addEventListener('unhandledrejection', (e) => window.__err.push(String(e.reason && e.reason.stack || e.reason)));
 
 let renderer, scene, camera, sky, post, fx, plan, world, ship, levels;
-let inv, P, combat, aliens, loot, npcs, vehicles, missions, hud, ui, eggs;
+let inv, P, combat, aliens, loot, npcs, vehicles, missions, hud, ui, eggs, floors;
 let started = false, last = performance.now(), deathShown = false, endT = 0, endKind = null;
 let dynScale = 1, frameAvg = 16, hotData = null;
 const ending = { boom: 0 };
@@ -88,7 +89,7 @@ async function boot() {
   steps.push(['Planejando a cidade…', () => { plan = generatePlan(G.seed); world = new World(scene, q, fx, plan); world.fx = fx; }]);
   steps.push(['__world', null]);
   steps.push(['A nave-mãe…', () => { ship = new Mothership(scene, q, world, fx); }]);
-  steps.push(['Porão e metrô…', () => { levels = new Levels(scene, world); linkLevels(); }]);
+  steps.push(['Porão e metrô…', () => { levels = new Levels(scene, world); linkLevels(); floors = new Floors(scene, world, levels); }]);
   let i = 0;
   for (const [label, fn] of steps) {
     if (label === '__world') {
@@ -142,7 +143,7 @@ function createGame() {
   aliens = new Aliens(scene, world, fx, plan);
   for (const s of levels.metroSpawns) aliens.addGroup({ id: 'metro_' + s.x + '_' + s.z, species: s.species, x: s.x, z: s.z, r: 5, level: 'metro', y: s.y, guard: true });
   for (const s of levels.caveSpawns || []) aliens.addGroup({ id: 'serra_' + Math.round(s.x) + '_' + Math.round(s.z), species: s.species, x: s.x, z: s.z, r: 4, level: 'caverna', y: s.y, guard: true });
-  loot = new Loot(scene, world, levels, inv, plan);
+  loot = new Loot(scene, world, levels, inv, plan); floors.loot = loot;
   npcs = new NPCs(scene, world, plan, levels);
   vehicles = new Vehicles(scene, world, plan, world.playerHouse && { x: world.playerHouse.x, z: world.playerHouse.z });
   aliens.player = P; aliens.combat = combat; aliens.companions = npcs; aliens.loot = loot;
@@ -160,7 +161,7 @@ function createGame() {
   Bus.event = (type, d) => { missions.onEvent(type, d); if (type === 'kill') G.stats.kills++; };
   missions.buildCocoons();
   G.save = (kind) => saveGame(kind);
-  window.__g = { Input, G, P, inv, combat, aliens, loot, npcs, eggs, plan, vehicles, missions, ui, hud, world, levels, ship, sky, camera, usePortal, setLevel, saveGame, fx, scene, THREE, post };
+  window.__g = { Input, G, P, inv, combat, aliens, loot, npcs, eggs, floors, plan, vehicles, missions, ui, hud, world, levels, ship, sky, camera, usePortal, setLevel, saveGame, fx, scene, THREE, post };
 }
 function startGame(o) {
   if (started) { store.sset(BOOT_KEY, o.save ? { action: 'load' } : { action: 'new', diff: o.diff }); location.reload(); return; }
@@ -172,7 +173,7 @@ function startGame(o) {
   if (o.save) applySave(o.save);
   else {
     // começo: porão da sua casa, vestindo a armadura de metal
-    inv.equip.body = { id: 'armadura_metal', r: 0 }; inv.equip.body.dur = 55;
+    inv.equip.body = { id: 'armadura_metal', r: 0 }; inv.equip.body.dur = 55; inv.equip.legs = { id: 'calca_metal', r: 0 };
     const s = levels.basementSpawn; P.place(s.x, s.y, s.z, s.yaw, 'basement'); setLevel('basement');
     sky.time = 6.6; missions.start('m1', true);
   }
@@ -215,6 +216,8 @@ function fade(cb, white = false) {
   setTimeout(() => { try { cb(); } catch (e) { window.__err.push(String(e.stack || e)); } setTimeout(() => { f.style.opacity = 0; }, 120); }, 520);
 }
 function usePortal(p) {
+  // escadas dos prédios: troca de andar
+  if (p.floorGo) { const { b, f } = p.floorGo; fade(() => { floors.go(b, f, P, setLevel); Bus.notify(f === 0 ? 'Térreo' : f < 0 ? 'Subsolo' : f + 'º andar', 'ok'); }); Audio.play('step', { vol: 0.6 }); return; }
   const t = p.to;
   fade(() => {
     P.place(t.x, t.level ? t.y : world.groundBase(t.x, t.z), t.z, t.yaw, t.level || null);
@@ -262,7 +265,7 @@ function showVictory(kind) {
 function snapshot() {
   return {
     v: 1, diff: G.diff, time: G.time, hour: sky.time, stats: G.stats, userMark: G.userMark,
-    player: { x: P.p.x, y: P.p.y, z: P.p.z, yaw: P.yaw, level: P.level, hp: P.hp, fp: P.fp },
+    player: (() => { const sp = floors?.safeSpot(); return { x: sp ? sp.x : P.p.x, y: sp ? sp.y : P.p.y, z: sp ? sp.z : P.p.z, yaw: P.yaw, level: sp ? null : P.level, hp: P.hp, fp: P.fp }; })(),
     inv: inv.save(), missions: missions.save(), loot: loot.save(), aliens: aliens.save(), npcs: npcs.save(), vehicles: vehicles.save(), eggs: eggs.save(),
     ship: ship.getState(), bunkerOpen: !!world.doors.bunker?.open, slot: combat.slot,
   };
@@ -283,7 +286,7 @@ function applySave(s) {
   ship.setState(s.ship);
   if (s.bunkerOpen && world.doors.bunker) world.doors.bunker.unlock();
   missions.load(s.missions);
-  const p = s.player; P.place(p.x, p.y, p.z, p.yaw, p.level || null); P.hp = p.hp || 100; setLevel(p.level || null);
+  floors.leave(setLevel, true); const p = s.player; if (p.level === 'subsolo') p.level = null; P.place(p.x, p.y, p.z, p.yaw, p.level || null); P.hp = p.hp || 100; setLevel(p.level || null);
   npcs.teleportParty(P);
   if (s.slot !== undefined) combat.selectSlot(s.slot);
 }
@@ -398,7 +401,7 @@ function playFrame(dt) {
     combat.update(sdt, inp);
     vehicles.update(sdt, P, inp);
     aliens.update(sdt, P);
-    npcs.update(sdt, P);
+    npcs.update(sdt, P); floors.update(P, setLevel);
     eggs.update(sdt, P);
     loot.update(sdt, P, inp, ui);
     missions.update(sdt);

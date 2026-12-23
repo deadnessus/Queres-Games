@@ -43,6 +43,7 @@ export class Levels {
     F.push(box(HX * 2, 0.3, HZ * 2, cx, Y - 0.3, cz, 0, [0.55, 0.53, 0.5], 0.5));
     this.col.add({ x: cx, z: cz, hx: HX + 1, hz: HZ + 1, y0: Y - 3, y1: Y, kind: 'ground' });
     C.push(box(HX * 2 + 0.6, 0.3, HZ * 2 + 0.6, cx, Y + H, cz, 0, [0.5, 0.48, 0.45], 0.5));
+    this.col.add({ x: cx, z: cz, hx: HX + 0.3, hz: HZ + 0.3, y0: Y + H - 0.3, y1: Y + H + 0.3, kind: 'ceil', walk: false }); // a câmera para no teto
     const walls = [[cx, cz - HZ - 0.15, HX + 0.3, 0.15], [cx, cz + HZ + 0.15, HX + 0.3, 0.15], [cx - HX - 0.15, cz, 0.15, HZ], [cx + HX + 0.15, cz, 0.15, HZ]];
     for (const [x, z, hx, hz] of walls) { C.push(box(hx * 2, H, hz * 2, x, Y, z, 0, [0.62, 0.6, 0.56], 0.5)); this.wall(x, z, hx, hz, Y - 1, Y + H + 0.5); }
     // vigas e canos
