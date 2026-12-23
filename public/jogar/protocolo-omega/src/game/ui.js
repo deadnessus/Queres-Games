@@ -9,7 +9,7 @@ import { STASH_SLOTS } from './inventory.js';
 
 const $ = (id) => document.getElementById(id);
 const PANELS = ['inventory', 'stash', 'loot', 'dialogue', 'trade', 'mapScreen', 'journal', 'pause', 'settings', 'controls'];
-const STOCK = [['mochila_tatica', 1, 0], ['leve', 30, 1], ['fuzil', 30, 1], ['cartucho', 12, 1], ['plasma', 20, 1], ['bandagem', 1, 0], ['kit', 1, 0], ['comida', 1, 0], ['agua', 1, 0], ['bolinha', 2, 0], ['granada', 1, 0], ['pem', 1, 0], ['reparo', 1, 0], ['colete_tatico', 1, 0], ['capacete_tatico', 1, 0], ['lanterna', 1, 0], ['escudo', 1, 0], ['espingarda', 1, 0], ['smg', 1, 0]];
+const STOCK = [['mochila_tatica', 1, 0], ['armadura_branca', 1, 0], ['capacete_branco', 1, 0], ['armadura_vermelha', 1, 0], ['armadura_noturna', 1, 0], ['leve', 30, 1], ['fuzil', 30, 1], ['cartucho', 12, 1], ['plasma', 20, 1], ['bandagem', 1, 0], ['kit', 1, 0], ['comida', 1, 0], ['agua', 1, 0], ['bolinha', 2, 0], ['granada', 1, 0], ['pem', 1, 0], ['reparo', 1, 0], ['colete_tatico', 1, 0], ['capacete_tatico', 1, 0], ['lanterna', 1, 0], ['escudo', 1, 0], ['espingarda', 1, 0], ['smg', 1, 0]];
 const SLOT_NAME = { primary: 'Arma principal', secondary: 'Arma secundária', offhand: 'Segunda mão', head: 'Capacete', body: 'Armadura' };
 
 function icon(e) { const d = itemDef(e.id); return `<span class="ic">${d?.icon || '?'}</span>`; }
@@ -232,6 +232,7 @@ export class UI {
     x.font = '600 13px Chakra Petch, sans-serif'; x.textAlign = 'center';
     const label = (p, t, col) => { x.fillStyle = 'rgba(0,0,0,.6)'; const w = x.measureText(t).width + 8; x.fillRect(X(p.x) - w / 2, X(p.z) - 22, w, 16); x.fillStyle = col; x.fillText(t, X(p.x), X(p.z) - 10); };
     for (const k2 of ['camp', 'radio', 'school', 'police', 'electronics', 'hospital', 'pharmacy', 'bunker', 'park', 'heli']) { const p = POI[k2]; x.fillStyle = '#ffd23f'; x.beginPath(); x.arc(X(p.x), X(p.z), 4, 0, 7); x.fill(); label(p, p.name, '#f1ead8'); }
+    for (const rf of (this.c.plan?.special?.refuges || []).slice(1)) { x.fillStyle = '#7dff9a'; x.beginPath(); x.arc(X(rf.x), X(rf.z), 5, 0, 7); x.fill(); label(rf, rf.name, '#c8ffd2'); }
     label({ x: 0, z: 0 }, 'Cratera · Nave-mãe', '#ff8a7a');
     const m = this.c.missions.marker();
     if (m && !m.level) { x.save(); x.translate(X(m.x), X(m.z)); x.rotate(Math.PI / 4); x.fillStyle = '#ffd23f'; x.shadowColor = '#ffd23f'; x.shadowBlur = 12; x.fillRect(-8, -8, 16, 16); x.restore(); }

@@ -21,7 +21,24 @@ export const NPC_DEF = {
   sobrevivente4: { name: 'Sr. Almeida', role: 'sobrevivente', look: { shirt: [0.4, 0.4, 0.45], pants: [0.25, 0.22, 0.2], hair: [0.55, 0.55, 0.55], beard: true, skin: [0.6, 0.45, 0.35] } },
   tuca: { name: 'Tuca', role: 'sobrevivente dos túneis', look: { shirt: [0.45, 0.2, 0.15], pants: [0.2, 0.2, 0.22], hair: [0.05, 0.04, 0.04], beard: true, skin: [0.38, 0.26, 0.2] }, gun: 'shotgun', recruit: true, dmg: 10 },
   nilza: { name: 'Nilza', role: 'enfermeira', look: { female: true, shirt: [0.3, 0.55, 0.6], pants: [0.3, 0.55, 0.6], hair: [0.15, 0.08, 0.05], longHair: true, skin: [0.6, 0.42, 0.32] }, gun: 'pistol', recruit: true, dmg: 6, medic: true },
+  // Refúgio da Capela
+  padre: { name: 'Padre Mateus', role: 'cuida do Refúgio da Capela', look: { shirt: [0.1, 0.1, 0.11], pants: [0.1, 0.1, 0.11], hair: [0.5, 0.5, 0.5], skin: [0.72, 0.55, 0.43] } },
+  ines: { name: 'Inês', role: 'vigia da capela', look: { female: true, shirt: [0.55, 0.45, 0.3], pants: [0.2, 0.25, 0.35], hair: [0.35, 0.2, 0.1], longHair: true, skin: [0.8, 0.62, 0.5] }, foe: 'pistol' },
+  beto: { name: 'Beto', role: 'ex-bombeiro', look: { shirt: [0.6, 0.15, 0.1], pants: [0.2, 0.2, 0.22], hair: [0.1, 0.07, 0.05], beard: true, skin: [0.5, 0.35, 0.26], vest: [0.7, 0.6, 0.2] }, gun: 'rifle', recruit: true, dmg: 8 },
+  zuleide: { name: 'Dona Zuleide', role: 'cozinheira', look: { female: true, shirt: [0.75, 0.55, 0.3], pants: [0.35, 0.25, 0.3], hair: [0.8, 0.8, 0.8], skin: [0.4, 0.27, 0.2] } },
+  // Refúgio da Fábrica
+  rosa: { name: 'Rosa', role: 'mecânica', look: { female: true, shirt: [0.25, 0.35, 0.5], pants: [0.25, 0.35, 0.5], hair: [0.08, 0.05, 0.04], longHair: true, cap: [0.6, 0.2, 0.15], skin: [0.55, 0.38, 0.28] }, foe: 'shotgun' },
+  kenji: { name: 'Kenji', role: 'engenheiro', look: { shirt: [0.8, 0.8, 0.78], pants: [0.25, 0.25, 0.3], hair: [0.04, 0.04, 0.05], skin: [0.85, 0.7, 0.55] }, foe: 'pistol' },
+  luiza: { name: 'Luíza', role: 'atiradora', look: { female: true, shirt: [0.35, 0.36, 0.28], pants: [0.28, 0.3, 0.24], hair: [0.6, 0.35, 0.15], longHair: true, skin: [0.88, 0.7, 0.58], vest: [0.3, 0.32, 0.25] }, gun: 'rifle', recruit: true, dmg: 9 },
+  // Refúgio do Porto
+  iara: { name: 'Iara', role: 'comerciante do porto', look: { female: true, shirt: [0.2, 0.5, 0.5], pants: [0.3, 0.25, 0.2], hair: [0.05, 0.04, 0.04], longHair: true, skin: [0.6, 0.42, 0.3] }, foe: 'pistol' },
+  zeca: { name: 'Zeca', role: 'pescador', look: { shirt: [0.75, 0.7, 0.55], pants: [0.2, 0.3, 0.4], hair: [0.4, 0.4, 0.4], beard: true, cap: [0.8, 0.75, 0.6], skin: [0.55, 0.38, 0.27] } },
+  dante: { name: 'Dante', role: 'estivador', look: { shirt: [0.3, 0.3, 0.32], pants: [0.18, 0.2, 0.25], hair: [0.06, 0.05, 0.05], skin: [0.32, 0.22, 0.16], vest: [0.9, 0.5, 0.1] }, gun: 'shotgun', recruit: true, dmg: 10 },
+  vovo: { name: 'Vó Cida', role: 'contadora de histórias', look: { female: true, shirt: [0.5, 0.35, 0.5], pants: [0.3, 0.3, 0.32], hair: [0.85, 0.85, 0.85], skin: [0.7, 0.52, 0.4] } },
 };
+// arma que cada um usa se ficar contra você (sem arma: briga no soco)
+const FOE = { marta: 'pistol', rafa: 'pistol', tonico: 'shotgun', sobrevivente2: 'pistol', sobrevivente4: 'shotgun', nilza: 'pistol' };
+for (const [k, v] of Object.entries(FOE)) NPC_DEF[k].foe = v;
 const CAMP_SPOTS = [[-8, 14], [10, 12], [-16, -4], [16, 2], [-2, -16], [6, 18], [-12, 20], [20, -12], [0, 10], [-20, 10]];
 
 export class NPCs {
@@ -34,11 +51,118 @@ export class NPCs {
       const def = NPC_DEF[n.id]; if (!def) continue;
       const h = buildHuman(def.look); if (def.child) h.root.scale.setScalar(0.72);
       h.root.visible = false; scene.add(h.root);
-      let gun = null; if (def.gun) { gun = buildGun(def.gun === 'shotgun' ? 'shotgun' : def.gun === 'pistol' ? 'pistol' : 'rifle'); h.gunMount.add(gun); gun.visible = false; }
+      const wk = def.gun || def.foe; let gun = null; if (wk) { gun = buildGun(wk === 'shotgun' ? 'shotgun' : wk === 'pistol' ? 'pistol' : 'rifle'); h.gunMount.add(gun); gun.visible = false; }
       const y = n.level ? n.y : world.groundBase(n.x, n.z);
       this.list.push({ id: n.id, def, name: def.name, h, gun, p: new THREE.Vector3(n.x, y, n.z), yaw: n.rot || 0, home: { x: n.x, y, z: n.z, yaw: n.rot || 0, level: n.level, sitting: n.sitting }, level: n.level, sitting: !!n.sitting, present: !n.hidden || true, mode: 'idle', hp: 100, downT: 0, talkT: 0, cd: 0, path: null, pathT: 0, vel: new THREE.Vector3(), speed: 0, loc: 'home' });
     }
-    this.aliens = null; this.combat = null; this.player = null;
+    for (const n of this.list) {
+      n.refuge = all.find((a) => a.id === n.id)?.refuge || (n.level ? null : 'aurora');
+      n.hp = n.hp ?? 100;
+      // alvo para os tiros, socos e explosões do jogador
+      n.tgt = { alive: false, pos: new THREE.Vector3(), r: n.def.child ? 0.35 : 0.5, npc: n, hit: (d, pt, owner) => this.provoke(n, d, pt, owner) };
+    }
+    this.aliens = null; this.combat = null; this.player = null; this._tgtOn = false; this._msgT = 0;
+  }
+  weapon(n) { return n.def.gun || n.def.foe || null; }
+  // o jogador acertou um refugiado: ele (e quem estiver perto) fica contra você
+  provoke(n, dmg, pt, owner) {
+    if (owner && owner !== 'player') return;
+    if (n.def.child || n.mode === 'ko' || !n.present) return;
+    if (n.loc === 'party' && !n.hostile) {
+      n.ffHits = (n.ffT > 0 ? n.ffHits : 0) + 1; n.ffT = 20;
+      if (n.ffHits < 2) { n.talkT = 2; Bus.notify(n.name + ': Ei! Cuidado com esse tiro!', 'bad'); return; }
+      this.party = this.party.filter((x) => x !== n); n.loc = 'camp'; n.wasParty = true;
+      Bus.notify(n.name + ' saiu do seu grupo!', 'bad');
+    }
+    if (!n.hostile) {
+      n.hp = this.weapon(n) ? 130 : 100;
+      this.makeHostile(n);
+      for (const m of this.list) {
+        if (m === n || m.hostile || m.mode === 'ko' || !m.present || m.def.child || m.loc === 'party' || m.level !== n.level) continue;
+        if (m.p.distanceTo(n.p) < 35) { m.hp = this.weapon(m) ? 130 : 100; this.makeHostile(m); }
+      }
+      Audio.play('alert', { vol: 0.7 });
+    }
+    n.hp -= dmg; n.hitT = 0.35;
+    Bus.dmgNum(pt || n.p.clone().setY(n.p.y + 1.4), dmg, false);
+    Audio.play('hitFlesh', { pos: n.p, vol: 0.6 });
+    if (n.hp <= 0) this.knockOut(n);
+  }
+  makeHostile(n) {
+    if (!n.base) n.base = { x: n.p.x, y: n.p.y, z: n.p.z, yaw: n.yaw, level: n.level, sitting: n.sitting };
+    n.hostile = true; n.mode = 'hostile'; n.sitting = false; n.farT = 0; n.cd = 0.8 + this.rng.range(0, 0.8); n.path = null; n.pathT = 0;
+    if (!n.vel) n.vel = new THREE.Vector3();
+    const now = G.time; if (now - this._msgT > 1.5) { this._msgT = now; Bus.notify(n.name + ' ficou contra você!', 'bad'); } else Bus.notify(n.name + ' também!', 'bad');
+    n.talkT = 1.5;
+  }
+  knockOut(n) {
+    n.hostile = false; n.mode = 'ko'; n.koT = 40; n.koAnim = 0; n.speed = 0; n.aiming = false; n.stray = true;
+    Bus.notify(n.name + ' desmaiou.', 'ok');
+  }
+  calm(n) { if (!n.hostile) return; n.hostile = false; n.mode = 'idle'; n.aiming = false; n.stray = true; n.speed = 0; }
+  hostiles() { return this.list.filter((n) => n.hostile); }
+  // anda até (gx, gz) desviando dos prédios (mesma lógica dos aliados)
+  moveTo(n, gx, gz, speed, dt, face = true) {
+    if (!n.vel) n.vel = new THREE.Vector3();
+    let tx = gx, tz = gz;
+    if (speed > 0) {
+      if (!n.level) {
+        n.pathT = (n.pathT || 0) - dt;
+        if (!this.world.nav.lineFree(n.p.x, n.p.z, gx, gz)) {
+          if (!n.path || n.pathT <= 0) { n.path = this.world.nav.findPath(n.p.x, n.p.z, gx, gz, 3000); n.pathT = 1; }
+          if (n.path && n.path.length) { if (Math.hypot(n.path[0].x - n.p.x, n.path[0].z - n.p.z) < 1.2) n.path.shift(); if (n.path.length) { tx = n.path[0].x; tz = n.path[0].z; } }
+        } else n.path = null;
+      }
+      const dx = tx - n.p.x, dz = tz - n.p.z; const L = Math.hypot(dx, dz) || 1;
+      if (face) n.yaw = dampAngle(n.yaw, Math.atan2(-dx, -dz), 8, dt);
+      n.vel.x = damp(n.vel.x, dx / L * speed, 8, dt); n.vel.z = damp(n.vel.z, dz / L * speed, 8, dt);
+    } else { n.vel.x = damp(n.vel.x, 0, 8, dt); n.vel.z = damp(n.vel.z, 0, 8, dt); }
+    n.p.x += n.vel.x * dt; n.p.z += n.vel.z * dt;
+    const g = this.world.col.resolve(n.p, 0.33, 1.8, 0.5, n.level ? n.p.y - 30 : 0);
+    n.p.y = damp(n.p.y, g, 12, dt);
+    n.speed = Math.hypot(n.vel.x, n.vel.z);
+  }
+  updateHostile(n, dt, P) {
+    const w = this.weapon(n); const d = n.p.distanceTo(P.p);
+    if (P.dead || d > 110) { n.farT += dt; if (P.dead || n.farT > 6) { this.calm(n); return; } } else n.farT = 0;
+    const eye = { x: n.p.x, y: n.p.y + 1.5, z: n.p.z }, pe = { x: P.p.x, y: P.p.y + 1.3, z: P.p.z };
+    n.losT = (n.losT || 0) - dt; if (n.losT <= 0) { n.losT = 0.25; n.los = this.world.col.segmentClear(eye, pe); }
+    const range = !w ? 1.2 : w === 'shotgun' ? 6 : w === 'rifle' ? 15 : 9;
+    let speed = 0;
+    if (!n.los || d > range) speed = d > 12 ? 5.2 : 4.2;
+    else if (w && d < range * 0.4) speed = 0; // perto o bastante: para e atira
+    n.aiming = !!w && n.los && d < 38;
+    if (n.aiming || (!w && d < 3)) { this.moveTo(n, P.p.x, P.p.z, speed, dt, false); n.yaw = dampAngle(n.yaw, Math.atan2(-(P.p.x - n.p.x), -(P.p.z - n.p.z)), 9, dt); }
+    else this.moveTo(n, P.p.x, P.p.z, speed, dt, true);
+    n.cd -= dt;
+    if (n.cd > 0 || P.dead) return;
+    if (!w) {
+      if (d < 1.7 && Math.abs(P.p.y - n.p.y) < 1.4) {
+        n.cd = 0.95 + this.rng.range(0, 0.4); n.punch = 0.01; n.punchSide = this.rng.chance(0.5) ? 1 : -1;
+        setTimeout(() => { if (n.hostile && n.p.distanceTo(P.p) < 2.1) { P.damage(9, { from: n.p, who: n.name, melee: true }); Audio.play('hitFlesh', { pos: P.p, vol: 0.7 }); } }, 180);
+        Audio.play('whoosh', { pos: n.p, vol: 0.4 });
+      }
+      return;
+    }
+    if (!n.aiming) return;
+    n.cd = w === 'shotgun' ? 1.7 : w === 'rifle' ? 0.55 + this.rng.range(0, 0.5) : 0.9 + this.rng.range(0, 0.5);
+    const hitP = clamp(0.72 - d / 45, 0.18, 0.66) * (P.crouch ? 0.8 : 1) * (P.roll ? 0.3 : 1);
+    const hit = this.rng.chance(hitP);
+    const from = n.gun ? n.gun.userData.muzzle.getWorldPosition(new THREE.Vector3()) : n.p.clone().setY(n.p.y + 1.4);
+    const to = P.p.clone().setY(P.p.y + 1.2); if (!hit) to.add(new THREE.Vector3(this.rng.range(-1.6, 1.6), this.rng.range(-0.6, 1.4), this.rng.range(-1.6, 1.6)));
+    this.combat.fx.tracer(from, to, 0xffd890, 0.035, 0.07, 0); this.combat.fx.muzzle(from, to.clone().sub(from).normalize(), 0xffc070, 0.7);
+    Audio.play(w === 'shotgun' ? 'shotgun' : w === 'pistol' ? 'pistol' : 'rifle', { pos: from, vol: 0.7 });
+    if (hit) { const dmg = w === 'shotgun' ? (d < 10 ? 16 : 6) : w === 'rifle' ? 8 : 7; P.damage(dmg, { from: n.p, who: n.name }); }
+    n.recoil = 1;
+  }
+  // soco do jogador: refugiado na frente dele
+  meleeTarget(p, yaw, R) {
+    let best = null, bd = R;
+    for (const n of this.list) {
+      if (!n.tgt.alive) continue; const dx = n.p.x - p.x, dz = n.p.z - p.z; const dd = Math.hypot(dx, dz); if (dd > bd || Math.abs(n.p.y - p.y) > 1.5) continue;
+      if (Math.abs(angDiff(yaw, Math.atan2(-dx, -dz))) > 0.9) continue; bd = dd; best = n;
+    }
+    return best;
   }
   get(id) { return this.list.find((n) => n.id === id); }
   // muda o local de um NPC: 'home', 'camp' ou 'party'
@@ -53,7 +177,7 @@ export class NPCs {
   active() { return this.party.filter((n) => n.mode !== 'down' && n.level === this.player?.level); }
   nearest(P, R) {
     let best = null, bd = R;
-    for (const n of this.list) { if (!n.present || n.level !== P.level) continue; const d = n.p.distanceTo(P.p); if (d < bd) { bd = d; best = n; } }
+    for (const n of this.list) { if (!n.present || n.level !== P.level || n.hostile || n.mode === 'ko') continue; const d = n.p.distanceTo(P.p); if (d < bd) { bd = d; best = n; } }
     return best;
   }
   explosion(pos, R, dmg) { for (const n of this.active()) { const d = n.p.distanceTo(pos); if (d < R) n.damage(dmg * 0.3 * (1 - d / R)); } }
@@ -62,23 +186,38 @@ export class NPCs {
   }
   update(dt, P) {
     this.player = P;
+    if (!this._tgtOn && this.combat) { this._tgtOn = true; for (const n of this.list) this.combat.targets.push(n.tgt); }
     for (const n of this.list) {
       if (!n.damage) n.damage = (d) => { if (n.mode === 'down' || n.loc !== 'party') return; n.hp -= d; if (n.hp <= 0) { n.mode = 'down'; n.downT = 25; n.hp = 0; Bus.notify(n.name + ' foi ferido e está se recuperando!', 'bad'); } };
       const near = n.level === P.level && n.p.distanceTo(P.p) < 90;
       n.h.root.visible = n.present && near && !(P.mode === 'drive' && n.loc === 'party');
-      if (n.loc === 'party') this.updateCompanion(n, dt, P);
+      n.ffT = Math.max(0, (n.ffT || 0) - dt); n.hitT = Math.max(0, (n.hitT || 0) - dt);
+      if (n.punch > 0) { n.punch += dt; if (n.punch > 0.8) n.punch = 0; }
+      if (n.hostile) this.updateHostile(n, dt, P);
+      else if (n.mode === 'ko') { n.koT -= dt; n.koAnim += dt; if (n.koT <= 0) { n.mode = 'idle'; n.hp = 100; if (near) Bus.notify(n.name + ' acordou e não quer mais brigar.', 'ok'); } }
+      else if (n.loc === 'party') this.updateCompanion(n, dt, P);
+      // longe do jogador: quem brigou volta para o seu lugar
+      if (n.stray && !n.hostile && n.mode !== 'ko' && n.p.distanceTo(P.p) > 95) {
+        n.stray = false;
+        if (n.wasParty) { n.wasParty = false; this.setLoc(n.id, 'camp'); }
+        else if (n.base) { n.p.set(n.base.x, n.base.y, n.base.z); n.yaw = n.base.yaw; n.level = n.base.level; n.sitting = !!n.base.sitting; }
+        n.base = null;
+      }
+      n.tgt.alive = n.h.root.visible && !n.def.child && n.mode !== 'ko' && n.level === P.level;
+      if (n.tgt.alive) n.tgt.pos.set(n.p.x, n.p.y + (n.sitting ? 0.8 : 1.15), n.p.z);
       if (!n.h.root.visible) continue;
       // virar para o jogador quando perto
       const d = n.p.distanceTo(P.p);
-      if (n.mode === 'idle') {
+      if (n.mode === 'idle' && !n.stray) {
         if (d < 5) n.yaw = dampAngle(n.yaw, Math.atan2(-(P.p.x - n.p.x), -(P.p.z - n.p.z)), 3, dt);
         else n.yaw = dampAngle(n.yaw, n.home.yaw, 1, dt);
       }
       n.talkT = Math.max(0, n.talkT - dt);
       n.h.root.position.copy(n.p); n.h.root.rotation.y = n.yaw + Math.PI;
-      const armed = n.loc === 'party' && n.gun && n.mode !== 'down';
-      if (n.gun) n.gun.visible = armed;
-      animateHuman(n.h, { speed: n.speed, sit: n.sitting || n.mode === 'down', gun: armed ? (n.def.gun === 'pistol' ? 'pistol' : 'rifle') : null, aim: n.aiming ? 1 : 0, talk: n.talkT > 0 ? 'speak' : n.listen ? 'listen' : false, wave: d < 14 && d > 6 && n.mode === 'idle' && !n.sitting && Math.sin(G.time * 0.5 + n.p.x) > 0.6, recoil: n.recoil || 0, crouch: n.loc === 'party' && P.crouch, pitch: 0 }, dt);
+      const armed = ((n.loc === 'party' && n.mode !== 'down') || n.hostile) && n.gun;
+      if (n.gun) n.gun.visible = !!armed;
+      const wk = this.weapon(n);
+      animateHuman(n.h, { speed: n.speed, sit: (n.sitting || n.mode === 'down') && n.mode !== 'ko', dead: n.mode === 'ko', deadT: n.koAnim || 0, punch: n.punch || 0, punchSide: n.punchSide || 1, hit: n.hitT > 0 ? n.hitT / 0.35 : 0, gun: armed ? (wk === 'pistol' ? 'pistol' : 'rifle') : null, aim: n.aiming ? 1 : 0, talk: n.talkT > 0 ? 'speak' : n.listen ? 'listen' : false, wave: d < 14 && d > 6 && n.mode === 'idle' && !n.sitting && Math.sin(G.time * 0.5 + n.p.x) > 0.6, recoil: n.recoil || 0, crouch: n.loc === 'party' && P.crouch, pitch: 0 }, dt);
       n.recoil = Math.max(0, (n.recoil || 0) - dt * 6);
     }
   }

@@ -20,6 +20,7 @@ import { Combat } from './game/combat.js';
 import { Aliens } from './game/aliens.js';
 import { Loot } from './game/loot.js';
 import { NPCs } from './game/npcs.js';
+import { Eggs } from './game/eggs.js';
 import { Vehicles } from './game/vehicles.js';
 import { Missions } from './game/missions.js';
 import { HUD } from './game/hud.js';
@@ -38,7 +39,7 @@ addEventListener('error', (e) => window.__err.push(String(e.message)));
 addEventListener('unhandledrejection', (e) => window.__err.push(String(e.reason && e.reason.stack || e.reason)));
 
 let renderer, scene, camera, sky, post, fx, plan, world, ship, levels;
-let inv, P, combat, aliens, loot, npcs, vehicles, missions, hud, ui;
+let inv, P, combat, aliens, loot, npcs, vehicles, missions, hud, ui, eggs;
 let started = false, last = performance.now(), deathShown = false, endT = 0, endKind = null;
 let dynScale = 1, frameAvg = 16, hotData = null;
 const ending = { boom: 0 };
@@ -148,7 +149,8 @@ function createGame() {
   combat.aliens = aliens; combat.ship = ship; combat.companions = npcs; combat.vehicles = vehicles;
   npcs.aliens = aliens; npcs.combat = combat; npcs.player = P;
   vehicles.aliens = aliens; vehicles.combat = combat;
-  ui = new UI({ inv, player: P, combat, loot, world, npcs, onClose: onPanelClose });
+  eggs = new Eggs(scene, world, plan, fx); eggs.aliens = aliens; eggs.register(combat);
+  ui = new UI({ inv, player: P, combat, loot, world, npcs, plan, onClose: onPanelClose });
   missions = new Missions({ world, ship, levels, inv, npcs, aliens, combat, loot, player: P, fx, plan, ui, scene, fade, setLevel, victory, shipExplosion });
   ui.c.missions = missions; loot.missions = missions;
   loot.npcs = npcs; loot.vehicles = vehicles;
@@ -158,7 +160,7 @@ function createGame() {
   Bus.event = (type, d) => { missions.onEvent(type, d); if (type === 'kill') G.stats.kills++; };
   missions.buildCocoons();
   G.save = (kind) => saveGame(kind);
-  window.__g = { Input, G, P, inv, combat, aliens, loot, npcs, vehicles, missions, ui, hud, world, levels, ship, sky, camera, usePortal, setLevel, saveGame, fx, scene, THREE, post };
+  window.__g = { Input, G, P, inv, combat, aliens, loot, npcs, eggs, plan, vehicles, missions, ui, hud, world, levels, ship, sky, camera, usePortal, setLevel, saveGame, fx, scene, THREE, post };
 }
 function startGame(o) {
   if (started) { store.sset(BOOT_KEY, o.save ? { action: 'load' } : { action: 'new', diff: o.diff }); location.reload(); return; }
@@ -261,7 +263,7 @@ function snapshot() {
   return {
     v: 1, diff: G.diff, time: G.time, hour: sky.time, stats: G.stats, userMark: G.userMark,
     player: { x: P.p.x, y: P.p.y, z: P.p.z, yaw: P.yaw, level: P.level, hp: P.hp, fp: P.fp },
-    inv: inv.save(), missions: missions.save(), loot: loot.save(), aliens: aliens.save(), npcs: npcs.save(), vehicles: vehicles.save(),
+    inv: inv.save(), missions: missions.save(), loot: loot.save(), aliens: aliens.save(), npcs: npcs.save(), vehicles: vehicles.save(), eggs: eggs.save(),
     ship: ship.getState(), bunkerOpen: !!world.doors.bunker?.open, slot: combat.slot,
   };
 }
@@ -277,7 +279,7 @@ function saveGame(kind) {
 function applySave(s) {
   G.time = s.time || 0; G.stats = { ...G.stats, ...(s.stats || {}) }; G.userMark = s.userMark || null; sky.time = s.hour ?? 8;
   inv.load(s.inv);
-  loot.load(s.loot, plan); aliens.load(s.aliens); npcs.load(s.npcs); vehicles.load(s.vehicles);
+  loot.load(s.loot, plan); aliens.load(s.aliens); npcs.load(s.npcs); vehicles.load(s.vehicles); eggs.load(s.eggs);
   ship.setState(s.ship);
   if (s.bunkerOpen && world.doors.bunker) world.doors.bunker.unlock();
   missions.load(s.missions);
@@ -397,6 +399,7 @@ function playFrame(dt) {
     vehicles.update(sdt, P, inp);
     aliens.update(sdt, P);
     npcs.update(sdt, P);
+    eggs.update(sdt, P);
     loot.update(sdt, P, inp, ui);
     missions.update(sdt);
     G.noises.length = 0;

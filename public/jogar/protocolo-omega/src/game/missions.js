@@ -126,7 +126,7 @@ export class Missions {
     const out = []; const S = this.st; const sp = this.c.plan.special; const inv = this.c.inv;
     const stash = { id: 'stash', r: 2.4, label: 'Abrir o baú (guardar itens)', action: () => this.c.ui.openStash() };
     if (P.level === 'basement' && this.c.levels?.stashPoint) out.push({ ...stash, ...this.c.levels.stashPoint });
-    if (!P.level && sp.stash) out.push({ ...stash, x: sp.stash.x, z: sp.stash.z });
+    if (!P.level) for (const st of (sp.stashes || [sp.stash])) if (st) out.push({ ...stash, x: st.x, z: st.z });
     if (!P.level) {
       if (S.m3.status === 'active' && S.m3.done.entregar && !S.m3.done.torre && sp.radioPanel) out.push({ id: 'torre', x: sp.radioPanel.x, z: sp.radioPanel.z, r: 3, label: 'Ativar o transmissor da torre', hold: 1.5, action: () => this.startDefense() });
       const door = this.c.world.doors.bunker;
@@ -370,6 +370,40 @@ export class Missions {
         if (S.s7.status !== 'done') { if (S.s7.status === 'locked') this.start('s7', true); this.complete('s7', 'metro', true); this.complete('s7', 'caverna'); }
         const txt = n.id === 'tuca' ? 'Gente da superfície! A gente se escondeu na caverna quando os túneis desabaram. Os bichos rondam o túnel, mas aqui eles não entram.' : 'Sou enfermeira. Cuido de quem aparece aqui embaixo. Se precisar, posso ir com você.';
         return say(n.loc === 'party' ? 'Estou com você.' : txt, [recruit(n), dismiss(n), n.loc === 'home' ? { t: 'O acampamento lá em cima é seguro. Querem subir?', act: () => { npcs.setLoc(n.id, 'camp'); return say('Vamos subir pela escada da estação. Obrigado!', [bye]); } } : null, bye]);
+      }
+      // ---------- refúgios novos ----------
+      case 'padre': return say('Que a paz esteja com você, filho. Aqui na capela ninguém fica sem abrigo.', [
+        { t: 'Pode cuidar dos meus ferimentos?', act: () => { P.heal(100); Audio.play('pickup'); return say('Pronto. Vá com Deus, e com cuidado.', [bye]); } },
+        { t: 'Existem outros refúgios?', next: say('Quatro que eu saiba: o acampamento da Estação Aurora, esta capela, a fábrica no Distrito Industrial e o porto. Estão marcados em verde no seu mapa.', [bye]) },
+        bye]);
+      case 'ines': return say('Fico de olho na rua dia e noite. Você viu aqueles ovos gosmentos pela cidade?', [
+        { t: 'O que eles são?', next: say('Ninhadas dos aliens. Se você chegar muito perto, alguns chocam. Melhor estourar de longe, com um tiro ou uma granada.', [bye]) },
+        { t: 'E essa gosma verde no chão?', next: say('É o rastro deles. Onde tem muita gosma, tem ninho perto.', [bye]) },
+        bye]);
+      case 'zuleide': case 'zeca': {
+        const k = 'food_' + n.id; const last = this.flags[k] ?? -1e9; const ok = G.time - last > 240;
+        const txt = n.id === 'zeca' ? 'Pesquei uns peixes no cais hoje cedo. Quer um?' : 'Fiz uma sopa com o que sobrou. Tem pra você também, meu bem.';
+        return say(txt, [
+          ok ? { t: 'Aceito, obrigado.', act: () => { this.flags[k] = G.time; M.give('comida', 2); M.give('agua', 1); return say(n.id === 'zeca' ? 'Toma. Volte amanhã que tem mais.' : 'Come tudo, hein? Volte mais tarde que eu faço mais.', [bye]); } }
+            : { t: 'Tem mais comida?', next: say('Agora não, acabou. Volte mais tarde.', [bye]) },
+          bye]);
+      }
+      case 'rosa': return say('Rosa, mecânica. Eu conserto qualquer coisa: carro, moto, arma. Sucata vale ouro aqui.', [
+        { t: 'Quero negociar.', act: () => { this.c.ui.openTrade(); return null; } },
+        { t: 'Algum carro funcionando por aqui?', next: say('Os queimados não têm jeito. Mas carro com pintura inteira geralmente liga. Procure nas ruas do Distrito Industrial.', [bye]) },
+        bye]);
+      case 'kenji': return say('Estudei os geradores do escudo antes de virmos para cá. Tecnologia incrível. E assustadora.', [
+        { t: 'Tem alguma dica contra os aliens?', next: say('O Ceifador tem um saco verde embaixo do corpo: é o ponto fraco. E os Sentinelas perdem o escudo se você usar um pulso eletromagnético.', [bye]) },
+        bye]);
+      case 'iara': return say('Bem-vindo ao porto. Eu troco de tudo, desde que você tenha sucata.', [
+        { t: 'Quero negociar.', act: () => { this.c.ui.openTrade(); return null; } },
+        bye]);
+      case 'vovo': return say('Senta aqui, menino. Na minha idade eu já vi muita coisa, mas disco voador... essa é nova.', [
+        { t: 'Como a senhora chegou aqui?', next: say('O Dante me carregou nas costas desde a Vila Esperança. Um anjo, aquele rapaz. Grandão, mas um anjo.', [bye]) },
+        bye]);
+      case 'beto': case 'luiza': case 'dante': {
+        const intro = { beto: 'Beto, ex-bombeiro. Já tirei muita gente de prédio pegando fogo. Alien é novidade.', luiza: 'Luíza. Eu caçava antes disso tudo. Agora caço outra coisa.', dante: 'Dante. Trabalhava no cais. Se precisar de alguém para segurar a linha, sou eu.' }[n.id];
+        return say(n.loc === 'party' ? 'Estou com você. Só não me acerte com esse tiro, hein?' : intro, [recruit(n), dismiss(n), bye]);
       }
     }
     return say('...', [bye]);
