@@ -204,10 +204,11 @@ export function attachSkin(h, gltf, o = {}) {
       st.wSpine += ((on ? (loco.upper ? 1 : 0.0) : 0) - st.wSpine) * ex(7);
       if (hasMocap && st.wLow > 0.002) {
         const sp = loco.speed || 0;
-        const wRun = Math.min(1, Math.max(0, (sp - 2.2) / 1.6)), wMove = Math.min(1, sp / 0.9);
+        st.wRun = (st.wRun || 0) + ((loco.run ? Math.min(1, Math.max(0, (sp - 3) / 2)) : 0) - (st.wRun || 0)) * ex(6);
+        const wRun = st.wRun, wMove = Math.min(1, sp / 0.9);
         acts.idle.setEffectiveWeight(1 - wMove); acts.walk.setEffectiveWeight(wMove * (1 - wRun)); acts.run.setEffectiveWeight(wMove * wRun);
         const dir = loco.back ? -1 : 1;
-        acts.walk.setEffectiveTimeScale(dir * Math.min(1.9, Math.max(0.6, sp / 1.55)));
+        acts.walk.setEffectiveTimeScale(dir * Math.min(2.5, Math.max(0.6, sp / 1.6)) * (loco.tired ? 0.9 : 1));
         acts.run.setEffectiveTimeScale(dir * Math.min(1.85, Math.max(0.8, sp / 3.9)));
         mixer.update(dt);
         for (const b of order) mocapQ.get(b).copy(b.quaternion);

@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { box, cyl, merge } from './geom.js';
 import { buildContainer } from './props.js';
 import { RNG, clamp } from '../core/utils.js';
-import { GROUND, FLOOR, INTERIOR, FURN } from './builder.js';
+import { GROUND, FLOOR, INTERIOR, FURN, roomOf } from './builder.js';
 
 export const SUB_Y = 700; // altura do nível do subsolo (isolado, longe do mapa)
 const MAX_UP = 14;
@@ -118,7 +118,7 @@ export class Floors {
     // tira os blocos maciços do prédio (a parte de cima é sólida por fora)
     for (const x of this.col.query(b.x - b.w / 2 - 0.5, b.z - b.d / 2 - 0.5, b.x + b.w / 2 + 0.5, b.z + b.d / 2 + 0.5)) if (x.kind === 'building' && x.b === b) cur.removed.push(x);
     for (const x of cur.removed) this.col.remove(x);
-    const IN = INTERIOR[b.kind] || INTERIOR.apartment; const wallC = IN.wall, wallD = [wallC[0] * 0.8, wallC[1] * 0.8, wallC[2] * 0.8];
+    const IN = INTERIOR[roomOf(b)] || INTERIOR.apartment; const wallC = IN.wall, wallD = [wallC[0] * 0.8, wallC[1] * 0.8, wallC[2] * 0.8];
     const floorC = IN.floor === 'wood' ? [0.55, 0.42, 0.3] : IN.floor === 'tile' ? [0.8, 0.8, 0.78] : [0.55, 0.55, 0.53];
     const L = { concrete: [], wood: [], plain: [], metal: [], glow: [] };
     const ok = new Uint8Array(c.nx * c.nz); for (let k = 0; k < ok.length; k++) ok[k] = c.hs[k] >= top - 0.05 ? 1 : 0;

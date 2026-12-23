@@ -65,6 +65,12 @@ export class Player {
     this.p.set(x, y, z); this.vel.set(0, 0, 0); this.yaw = yaw ?? this.yaw; this.bodyYaw = this.yaw; this.camYaw = this.yaw; this.level = level; this.mode = 'walk'; this.climb = null; this.mantle = null; this.hang = null; this.chute = false; this.onGround = true; this.fallStart = y;
     this.camPos = null;
   }
+  // superfície da água aqui (mar ou piscina dos clubes), ou null
+  waterAt() {
+    if (this.level) return null; if (this.p.z > 500.3) return WATER_Y;
+    for (const w of this.world.plan?.waters || []) if (this.p.x > w.x0 && this.p.x < w.x1 && this.p.z > w.z0 && this.p.z < w.z1) return w.y;
+    return null;
+  }
   baseGround() {
     if (this.level === 'ship') return INT_Y - 40;
     if (this.level) return this.p.y - 60;
@@ -276,6 +282,24 @@ export class Player {
     this.mode = 'mantle'; this.mantle = { t: 0, a: this.p.clone(), b, dur: over ? 0.75 : 0.85, over, peak };
     this.hang = null; Audio.play('step', { pos: this.p, vol: 0.6 });
   }
+  // ofegante depois de correr: respira pela boca (som, vapor saindo do capacete, ombros subindo)
+  updatePant(dt) {
+    const want = this.tired ? 1 : this.stamina < 0.35 && !this.sprint ? 0.6 : 0;
+    this.pant = damp(this.pant || 0, want, want > (this.pant || 0) ? 6 : 0.7, dt);
+    if (this.pant < 0.05 || this.mode === 'swim' || this.mode === 'drive' || this.hp <= 0) return;
+    this.anim.tiredBend = damp(this.anim.tiredBend || 0, (this.tired || this.pant > 0.5) && (this.speedNow || 0) < 0.4 ? 1 : 0, 3, dt);
+    const rate = 1.4 + this.pant * 1.4; // respirações por segundo
+    const prev = this.pantPh || 0; this.pantPh = prev + dt * rate;
+    if (Math.floor(this.pantPh * 2) !== Math.floor(prev * 2)) {
+      const inhale = Math.floor(this.pantPh * 2) % 2 === 0;
+      Audio.play('pant', { pos: this.p, vol: 0.12 + this.pant * 0.2, inhale });
+      if (!inhale && this.fx) {
+        // bafo saindo pela frente do capacete
+        const f = this.forward(); const hy = this.p.y + (this.crouch ? 1.15 : 1.6) - (this.anim.tiredBend || 0) * 0.45;
+        for (let k = 0; k < 3; k++) this.fx.smoke.spawn(this.p.x + f.x * 0.28, hy, this.p.z + f.z * 0.28, f.x * 0.7 + (Math.random() - 0.5) * 0.2, 0.15 + Math.random() * 0.15, f.z * 0.7 + (Math.random() - 0.5) * 0.2, 0.9, 0.05, 0.32, 0.92, 0.94, 0.96, 0.12 + this.pant * 0.1, -0.15, 1.6);
+      }
+    }
+  }
   startRoll(mx, my) {
     if (this.stamina < 0.15 || this.roll) return;
     let side = 0, dx, dz; const f = this.forward(), r = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
@@ -354,11 +378,11 @@ export class Player {
         if (go) hg.up = true;
         if (hg.up && !drop) { hg.hy += 3.2 * dt; if (hg.t % 0.5 < dt) Audio.play('step', { pos: this.p, vol: 0.35 }); }
         this.p.y = damp(this.p.y, hg.hy, 16, dt); this.vel.set(0, 0, 0);
-        if (hg.hy >= hg.top - 2.05) { this.p.y = hg.top - 2.05; hg.wall = false; if (hg.up) this.climbOver(); }
+        if (hg.hy >= hg.top - 1.68) { this.p.y = hg.top - 1.68; hg.wall = false; if (hg.up) this.climbOver(); }
         else if (drop) { this.mode = 'walk'; this.hang = null; this.vel.set(-hg.fx * 1.2, 0, -hg.fz * 1.2); this.fallStart = this.p.y; }
         if (this.mode === 'hang') { this.updateModel(dt, hg.up ? { block: false, climb: this.p.y * 1.3 } : { block: false, hang: hg.t }); this.updateCamera(dt); this.computeVis(1); return; }
       }
-      if (this.mode === 'hang') this.p.y = damp(this.p.y, hg.top - 2.05, 14, dt); this.vel.set(0, 0, 0);
+      if (this.mode === 'hang') this.p.y = damp(this.p.y, hg.top - 1.68, 14, dt); this.vel.set(0, 0, 0);
       if (this.mode !== 'hang') { /* já subiu */ }
       else if (go && hg.blocked) { this.letGoBlocked(hg); return; }
       else if (go) this.climbOver();
@@ -383,16 +407,17 @@ export class Player {
     const mag = Math.min(1, Math.hypot(mvIn.x, mvIn.y));
     const busy = this.anim.heal > 0;
     this.sprint = inp && Input.down('sprint') && mvIn.y > 0.2 && !this.tired && this.stamina > 0.05 && !this.crouch && this.aim < 0.5 && !busy && this.mode !== 'para';
-    let speed = this.mode === 'swim' ? (this.sprint ? 3.8 : 2.5) : this.crouch ? 2.2 : this.sprint ? 7.0 : 4.3;
+    let speed = this.mode === 'swim' ? (this.sprint ? 3.8 : 2.5) : this.crouch ? 2.2 : this.sprint ? 7.0 : 3.8;
     if (this.aim > 0.5 && this.mode === 'walk') speed *= 0.6;
     if (busy) speed *= 0.5;
     speed *= (1 + offSpeed) * (this.adren > 0 ? 1.3 : 1) * this.effSpeed();
     if (this.mode === 'para') speed = 6.5;
     // andar não gasta fôlego; correr gasta. Se o fôlego acabar, fica cansado e só volta a correr depois de recuperar andando
-    if (this.sprint && mag > 0.1) { this.stamina = Math.max(0, this.stamina - dt * (this.mode === 'swim' ? 0.1 : 0.12)); this.staminaT = 0.6; }
-    else { this.staminaT -= dt; if (this.staminaT <= 0) this.stamina = Math.min(1, this.stamina + dt * (this.tired ? 0.14 : 0.2)); }
+    if (this.sprint && mag > 0.1) { this.stamina = Math.max(0, this.stamina - dt * (this.mode === 'swim' ? 0.035 : 0.04)); this.staminaT = 0.6; }
+    else { this.staminaT -= dt; if (this.staminaT <= 0) this.stamina = Math.min(1, this.stamina + dt * (this.tired ? 0.16 : 0.22)); }
     if (!this.tired && this.stamina <= 0.05) { this.tired = true; this.sprint = false; Bus.toast('Você está cansado! Ande para recuperar o fôlego.'); }
     else if (this.tired && this.stamina >= 0.6) { this.tired = false; Bus.toast('Fôlego recuperado. Já dá para correr.'); }
+    this.updatePant(dt);
     if (this.mode === 'swim' && !this.sprint) this.stamina = Math.min(1, this.stamina + dt * 0.05);
     const tvx = wx * speed, tvz = wz * speed;
     if (this.slide) {
@@ -410,6 +435,12 @@ export class Player {
     // mortal para trás (defesa + pulo, ou defesa + rolar sem ir para frente/lado)
     const flipReq = inp && !this.held() && this.onGround && this.mode === 'walk' && !this.roll && Input.down('block') &&
       (Input.pressed('jump') || (Input.pressed('dodge') && mvIn.y < 0.3 && Math.abs(mvIn.x) < 0.5));
+    // paraquedas da mochila: abre sozinho quando você está caindo de um lugar alto
+    this.chuteChk = (this.chuteChk || 0) - dt;
+    if (this.mode === 'walk' && !this.onGround && this.vel.y < -7.5 && !this.hang && !this.roll && !this.climb && this.chuteChk <= 0) {
+      this.chuteChk = 0.12;
+      if (this.heightAbove() > 7) { this.mode = 'para'; this.chute = true; this.chuteMesh.visible = true; Audio.play('whoosh', { pos: this.p, vol: 0.9 }); if (!this.chuteTold) { this.chuteTold = true; Bus.hint('O paraquedas da mochila abriu sozinho! Use W A S D para planar.', 4); } }
+    }
     if (flipReq) this.startFlip();
     // pulo, rolamento, escalada
     else if (inp && Input.pressed('jump') && !this.held()) {
@@ -424,14 +455,14 @@ export class Player {
     if (this.mode === 'mantle') { this.updateModel(dt, {}); this.updateCamera(dt); return; }
     if (inp && !flipReq && Input.pressed('dodge') && this.onGround && this.mode === 'walk' && !this.held()) this.startRoll(mvIn.x, mvIn.y);
     // gravidade
-    if (this.mode === 'swim') { this.vel.y = 0; this.p.y = damp(this.p.y, WATER_Y - 1.32 + Math.sin(G.time * 1.6) * 0.05, 4, dt); }
+    if (this.mode === 'swim') { this.vel.y = 0; this.p.y = damp(this.p.y, (this.swimY ?? WATER_Y) - 1.32 + Math.sin(G.time * 1.6) * 0.05, 4, dt); }
     else if (this.mode === 'para') { this.vel.y = damp(this.vel.y, -3.2, 3, dt); this.vel.x = damp(this.vel.x, f.x * 3 + tvx * 0.6, 1.5, dt); this.vel.z = damp(this.vel.z, f.z * 3 + tvz * 0.6, 1.5, dt); }
     else this.vel.y -= 19 * dt;
     // integra
     const px = this.p.x, pz = this.p.z;
     this.p.x += this.vel.x * dt; this.p.z += this.vel.z * dt; this.p.y += this.vel.y * dt;
     const base = this.baseGround();
-    const ground = col.resolve(this.p, this.r, this.h, this.mode === 'swim' ? 0.2 : 0.45, base);
+    const ground = col.resolve(this.p, this.r, this.h, this.mode === 'swim' ? 0.2 : Math.max(0.45, -this.vel.y * dt + 0.15), base); // em queda rápida não atravessa o topo
     this.groundY = ground;
     if (!this.level && this.p.x < -395 && this.p.z < -395) { const tg = terrainG(this.p.x, this.p.z); if (this.p.y < tg && tg - this.p.y < 3) { this.p.y = tg; if (this.vel.y < 0) this.vel.y = 0; } } // não afunda na montanha
     if (col.lastHitWall && this.mode === 'para') { /* desliza */ }
@@ -453,8 +484,9 @@ export class Player {
       if (this.p.y < ground - 0.01 && ground - this.p.y < 0.5) this.p.y = ground;
     }
     // água
-    if (!this.level && this.p.z > 500.3 && this.p.y < WATER_Y - 1.0 && this.mode !== 'swim') { this.mode = 'swim'; this.vel.y = 0; this.chute = false; this.chuteMesh.visible = false; Audio.play('splash', { pos: this.p, vol: 1 }); Bus.hint('Nadando. [ESPAÇO] perto da borda para sair da água.', 3); }
-    if (this.mode === 'swim' && (this.p.z <= 500.3 || ground > WATER_Y - 1.5)) { this.mode = 'walk'; }
+    const wy = this.waterAt();
+    if (wy !== null && this.p.y < wy - 1.0 && this.mode !== 'swim') { this.swimY = wy; this.mode = 'swim'; this.vel.y = 0; this.chute = false; this.chuteMesh.visible = false; Audio.play('splash', { pos: this.p, vol: 1 }); Bus.hint('Nadando. [ESPAÇO] perto da borda para sair da água.', 3); }
+    if (this.mode === 'swim' && (wy === null || ground > wy - 1.5)) { this.mode = 'walk'; }
     if (this.mode === 'swim') { this.swimAcc = (this.swimAcc || 0) + dt * mag; if (this.swimAcc > 0.9) { this.swimAcc = 0; Audio.play('splash', { pos: this.p, vol: 0.3 }); } }
     // passos e barulho
     const hv = Math.hypot(this.p.x - px, this.p.z - pz) / Math.max(dt, 1e-4);
@@ -505,7 +537,7 @@ export class Player {
     const still = this.mode === 'walk' && (this.speedNow || 0) < 0.25 && this.onGround && !this.anim.talk && !(this.anim.recoil > 0.05) && !(this.anim.reload > 0) && !(this.anim.heal > 0) && !this.anim.block && this.aim < 0.2 && !(this.anim.pick > 0) && !(this.anim.work > 0);
     this.idleT = still ? (this.idleT || 0) + dt : 0;
     m.root.position.copy(this.p);
-    if (this.mode === 'swim') m.root.position.y = WATER_Y - 1.45;
+    if (this.mode === 'swim') m.root.position.y = (this.swimY ?? WATER_Y) - 1.45;
     m.root.rotation.y = this.bodyYaw + Math.PI;
     const w = this.gunMesh ? this.inv.equip[this.curSlot] : null;
     const kind = w ? WEAPONS[w.id].model : null;
@@ -517,6 +549,7 @@ export class Player {
       slide: this.slide ? this.anim.slide : 0, pick: this.anim.pick > 0 ? 1 - this.anim.pick / 0.7 : 0, pickLow: this.anim.pickLow, work: this.anim.work > 0, workLow: this.anim.workLow, para: this.mode === 'para', swim: this.mode === 'swim', talk: this.anim.talk,
       sit: this.mode === 'drive', drive: this.mode === 'drive', climb: this.mode === 'climb' ? extra.climb : null,
       hit: this.anim.hit, hitDir: this.anim.hitDir, close: this.anim.close > 0 ? 1 - this.anim.close : 0, closeLow: this.anim.closeLow, healKind: this.anim.healKind,
+      pant: this.mode === 'walk' ? this.pant || 0 : 0, pantPh: this.pantPh || 0, tired: this.tired && this.mode === 'walk',
       idleT: this.idleT || 0, turn: this.turnRate || 0, swimSp: this.mode === 'swim' ? this.speedNow || Math.hypot(this.vel.x, this.vel.z) : 0, ...extra,
     };
     if (this.anim.talk) s.gun = null;
@@ -534,7 +567,8 @@ export class Player {
       let back = false;
       if (on && sp > 0.5) { const a = Math.abs(angDiff(this.bodyYaw, Math.atan2(-this.vel.x, -this.vel.z))); if (a > 2.3) back = true; else if (a > 0.6) on = false; }
       const upper = !s.gun && !(s.punch > 0) && !(s.throwT > 0) && !(s.heal > 0) && !s.block && !s.talk && !s.wave && !(s.hit > 0.1);
-      this.skin.update({ on, speed: sp, back, upper, dt, snap: s.roll > 0 && this.onGround });
+      if ((this.tired || this.pant > 0.5) && sp < 0.4) on = false; // parado e cansado: pose de mãos nos joelhos
+      this.skin.update({ on, speed: sp, back, upper: upper && !this.tired, dt, snap: s.roll > 0 && this.onGround, run: this.sprint, tired: this.tired });
     }
   }
   conversationCamera(cam, dt) {
@@ -555,9 +589,9 @@ export class Player {
     if (this.mode === 'drive' && this.vehicle) { this.vehicle.camera(cam, this, dt); return; }
     if (this.talkTo && !dead) { this.conversationCamera(cam, dt); return; }
     const aimK = this.aim;
-    const eye = this.mode === 'swim' ? WATER_Y + 0.35 - this.p.y : this.mode === 'climb' ? 1.62 : this.eye;
+    const eye = this.mode === 'swim' ? (this.swimY ?? WATER_Y) + 0.35 - this.p.y : this.mode === 'climb' ? 1.62 : this.eye;
     const piv = new THREE.Vector3(this.p.x, this.p.y + eye + (this.fp ? 0 : 0.12), this.p.z);
-    if (this.mode === 'swim') piv.y = WATER_Y + 0.5;
+    if (this.mode === 'swim') piv.y = (this.swimY ?? WATER_Y) + 0.5;
     if (this.anim.roll > 0 && this.anim.rollSide !== 'flip') piv.y -= Math.sin(this.anim.roll * Math.PI) * 0.6;
     const yaw = this.yaw, pitch = this.pitch;
     const fwd = new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));

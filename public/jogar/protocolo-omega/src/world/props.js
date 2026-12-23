@@ -19,19 +19,70 @@ function col(X, x, z, hx, hz, rot, y1, y0 = 0, extra = {}) { X.col({ x, z, hx, h
 function wheels(parts, w, zs, r = 0.34, y = 0.34) {
   for (const z of zs) for (const sx of [-1, 1]) parts.push(cyl(r, r, 0.26, 10, sx * (w / 2 - 0.1), y - r, z, TIRE, 0.5, { rz: Math.PI / 2 }));
 }
+// ---- carro (sedã) com lataria curva: perfil lateral extrudado com bordas arredondadas ----
+const CARG = {};
+function extr(shape, depth, bevel) { const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: true, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 3, curveSegments: 10 }); g.translate(0, 0, -depth / 2); g.rotateY(Math.PI / 2); return prep(g.toNonIndexed ? g : g); }
+function carGeo(name) {
+  if (CARG[name]) return CARG[name];
+  const S = new THREE.Shape(); // u = -z do carro (frente em +z), v = altura
+  if (name === 'body') {
+    S.moveTo(-2.2, 0.3); S.lineTo(-1.79, 0.3); S.absarc(-1.35, 0.34, 0.44, Math.PI, 0, true); S.lineTo(-0.91, 0.27); S.lineTo(0.91, 0.27); S.absarc(1.35, 0.34, 0.44, Math.PI, 0, true);
+    S.lineTo(2.14, 0.3); S.quadraticCurveTo(2.24, 0.32, 2.23, 0.55); S.quadraticCurveTo(2.22, 0.86, 2.12, 0.92); S.lineTo(1.6, 0.97); S.lineTo(1.48, 0.96); S.lineTo(-0.95, 0.92);
+    S.quadraticCurveTo(-1.6, 0.86, -2.08, 0.79); S.quadraticCurveTo(-2.24, 0.74, -2.25, 0.6); S.quadraticCurveTo(-2.26, 0.34, -2.2, 0.3);
+    CARG[name] = extr(S, 1.64, 0.07);
+  } else if (name === 'cabin') {
+    S.moveTo(-0.97, 0.88); S.quadraticCurveTo(-0.55, 1.18, -0.22, 1.38); S.quadraticCurveTo(0.35, 1.45, 0.92, 1.41); S.quadraticCurveTo(1.25, 1.2, 1.52, 0.94); S.lineTo(-0.97, 0.88);
+    CARG[name] = extr(S, 1.4, 0.07);
+  } else if (name === 'roof') {
+    S.moveTo(-0.2, 1.37); S.quadraticCurveTo(0.35, 1.44, 0.9, 1.4); S.lineTo(0.93, 1.455); S.quadraticCurveTo(0.35, 1.5, -0.22, 1.43); S.lineTo(-0.2, 1.37);
+    CARG[name] = extr(S, 1.42, 0.075);
+  }
+  return CARG[name];
+}
+const recolor = (g, c) => { const a = g.attributes.color; for (let i = 0; i < a.count; i++) a.setXYZ(i, c[0], c[1], c[2]); return g; };
+const bar = (a, b, w, h, col) => { const d = new THREE.Vector3(b[0] - a[0], b[1] - a[1], b[2] - a[2]); const L = d.length(); const g = new THREE.BoxGeometry(w, L, h); g.translate(0, L / 2, 0);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize())); g.translate(...a); return prep(g, col); };
 function car(p, X, kind = 'car') {
-  const rng = X.rng; const burned = p.burned;
-  const paint = kind === 'police' ? [0.85, 0.85, 0.85] : PAINT[p.color ?? rng.int(0, 7)];
-  const body = burned ? sc(BURN, rng.range(0.8, 1.3)) : paint;
-  const parts = [];
-  parts.push(box(1.8, 0.72, 4.3, 0, 0.3, 0, 0, body, 0.4));
-  parts.push(box(1.62, 0.6, 2.2, 0, 1.02, -0.25, 0, kind === 'police' && !burned ? [0.08, 0.08, 0.08] : body, 0.4));
-  parts.push(box(1.66, 0.42, 1.9, 0, 1.08, -0.25, 0, GLASS, 0.4));
-  parts.push(box(1.7, 0.08, 0.5, 0, 1.02, 1.0, 0, burned ? BURN : sc(paint, 0.8), 0.4)); // capô
-  if (!burned || rng.chance(0.5)) wheels(parts, 1.8, [-1.35, 1.35]);
-  if (kind === 'police' && !burned) { X.add('glow', xform(merge([box(0.5, 0.12, 0.22, -0.28, 1.62, -0.3, 0, [4, 0.2, 0.15], 1), box(0.5, 0.12, 0.22, 0.28, 1.62, -0.3, 0, [0.2, 0.5, 5], 1)]), p.x, 0, p.z, 0, p.rot, 0), p.x, p.z); }
-  if (p.flipped) put(X, 'metal', parts, p.x, 1.62, p.z, p.rot, 0, Math.PI);
-  else put(X, 'metal', parts, p.x, 0, p.z, p.rot);
+  const rng = X.rng; const burned = p.burned; const police = kind === 'police';
+  const paint0 = police ? [0.86, 0.86, 0.86] : PAINT[p.color ?? rng.int(0, 7)];
+  const dust = p.drive ? 1 : rng.range(0.72, 0.95); // carros largados na cidade estão empoeirados
+  const paint = burned ? sc(BURN, rng.range(0.8, 1.3)) : sc(paint0, dust);
+  const P = [], Gs = [], T = [], Lt = []; // pintura, vidro, plástico/borracha, lanternas
+  const TRIM = burned ? [0.06, 0.05, 0.05] : [0.07, 0.07, 0.075], CHROME = burned ? [0.15, 0.13, 0.12] : [0.7, 0.72, 0.75];
+  P.push(recolor(carGeo('body').clone(), paint));
+  const brokenGlass = burned || (!p.drive && rng.chance(0.45));
+  Gs.push(recolor(carGeo('cabin').clone(), burned ? [0.03, 0.03, 0.03] : brokenGlass && rng.chance(0.5) ? [0.2, 0.22, 0.23] : GLASS));
+  P.push(recolor(carGeo('roof').clone(), police && !burned ? [0.08, 0.08, 0.08] : paint));
+  // colunas (A, B, C) pintadas dos dois lados
+  for (const sd of [-1, 1]) { const x = sd * 0.76;
+    P.push(bar([x, 0.9, 0.95], [x, 1.4, 0.2], 0.07, 0.1, paint)); P.push(bar([x, 0.93, -0.33], [x, 1.43, -0.33], 0.07, 0.12, paint)); P.push(bar([x, 0.95, -1.5], [x, 1.4, -0.9], 0.07, 0.16, paint));
+    // linhas das portas, maçanetas, retrovisor, soleira
+    for (const z of [0.88, -0.33, -1.42]) T.push(box(0.012, 0.56, 0.018, x * 1.165, 0.36, z, 0, TRIM, 1));
+    for (const z of [0.25, -0.95]) T.push(box(0.03, 0.035, 0.16, x * 1.17, 0.8, z, 0, CHROME, 1));
+    T.push(box(0.16, 0.1, 0.12, sd * 0.98, 0.93, 0.78, 0, paint, 1)); Gs.push(box(0.02, 0.08, 0.1, sd * 1.05, 0.94, 0.77, 0, [0.4, 0.45, 0.5], 1));
+    T.push(box(0.04, 0.1, 2.4, x * 1.17, 0.27, -0.0, 0, TRIM, 1)); }
+  // frente: para-choque, grade, faróis, placa; trás: para-choque, lanternas, placa
+  T.push(box(1.82, 0.2, 0.18, 0, 0.3, 2.2, 0, TRIM, 1)); T.push(box(0.82, 0.14, 0.04, 0, 0.5, 2.27, 0, [0.03, 0.03, 0.03], 1));
+  for (let k = 0; k < 4; k++) T.push(box(0.8, 0.012, 0.045, 0, 0.52 + k * 0.03, 2.28, 0, CHROME, 1));
+  T.push(box(1.82, 0.2, 0.18, 0, 0.32, -2.2, 0, TRIM, 1)); T.push(box(0.42, 0.12, 0.02, 0, 0.55, -2.27, 0, [0.9, 0.9, 0.88], 1)); T.push(box(0.42, 0.12, 0.02, 0, 0.32, 2.3, 0, [0.9, 0.9, 0.88], 1));
+  for (const sd of [-1, 1]) {
+    const brokenL = burned || (!p.drive && rng.chance(0.25));
+    Lt.push(box(0.36, 0.13, 0.06, sd * 0.6, 0.62, 2.22, sd * -0.08, brokenL ? [0.1, 0.1, 0.1] : [0.92, 0.92, 0.88], 1));
+    Lt.push(box(0.36, 0.12, 0.06, sd * 0.6, 0.78, -2.17, sd * 0.06, burned ? [0.1, 0.05, 0.05] : [0.6, 0.04, 0.03], 1)); Lt.push(box(0.12, 0.12, 0.062, sd * 0.38, 0.78, -2.18, 0, [0.85, 0.5, 0.1], 1)); }
+  // caixas de roda escuras e rodas com pneu, aro e cubo (às vezes um pneu murcho)
+  const flat = !p.drive && !burned && rng.chance(0.25) ? rng.int(0, 3) : -1; let wi = 0;
+  for (const z of [1.35, -1.35]) { T.push(box(1.5, 0.45, 0.95, 0, 0.32, z, 0, [0.02, 0.02, 0.02], 1));
+    for (const sd of [-1, 1]) { const f = wi++ === flat; const r = f ? 0.3 : 0.35, y = f ? 0.3 : 0.35, x = sd * 0.76;
+      if (burned && rng.chance(0.5)) { T.push(cyl(0.22, 0.22, 0.04, 12, x + sd * 0.04, 0.22 - 0.22, z, CHROME, 0.5, { rz: Math.PI / 2 })); continue; }
+      T.push(cyl(r, r, 0.25, 20, x - sd * 0.125, y, z, TIRE, 0.5, { rz: sd * Math.PI / 2 })); T.push(cyl(r * 0.92, r * 0.92, 0.012, 20, x + sd * 0.122, y, z, [0.025, 0.025, 0.025], 0.5, { rz: sd * Math.PI / 2 })); // pneu + lateral do pneu
+      T.push(cyl(0.215, 0.215, 0.02, 16, x + sd * 0.128, y, z, burned ? [0.12, 0.1, 0.09] : [0.42, 0.43, 0.45], 0.5, { rz: sd * Math.PI / 2 }));
+      T.push(cyl(0.06, 0.06, 0.03, 8, x + sd * 0.14, y, z, CHROME, 0.5, { rz: sd * Math.PI / 2 }));
+      for (let k = 0; k < 5; k++) { const a = k / 5 * Math.PI * 2; T.push(box(0.012, 0.15, 0.04, x + sd * 0.143, y + Math.cos(a) * 0.08 - 0.075, z + Math.sin(a) * 0.08, 0, [0.35, 0.36, 0.38], 1, { rx: a })); } } }
+  if (police && !burned) { X.add('glow', xform(merge([box(0.5, 0.12, 0.22, -0.28, 1.5, -0.3, 0, [4, 0.2, 0.15], 1), box(0.5, 0.12, 0.22, 0.28, 1.5, -0.3, 0, [0.2, 0.5, 5], 1)]), p.x, p.flipped ? 1.62 : 0, p.z, 0, p.rot, p.flipped ? Math.PI : 0), p.x, p.z);
+    for (const sd of [-1, 1]) T.push(box(0.012, 0.4, 1.9, sd * 0.89, 0.42, -0.25, 0, [0.06, 0.06, 0.06], 1)); }
+  if (!burned && !p.drive) for (let k = 0; k < 3; k++) T.push(box(rng.range(0.3, 0.9), 0.008, rng.range(0.3, 0.9), rng.range(-0.5, 0.5), 1.47, rng.range(-0.8, 0.4), rng.range(0, 3), [0.55, 0.5, 0.42], 1)); // poeira/folhas no teto
+  const y = p.flipped ? 1.62 : 0, rz = p.flipped ? Math.PI : 0;
+  put(X, burned ? 'metal' : 'carpaint', P, p.x, y, p.z, p.rot, 0, rz); put(X, 'carglass', Gs, p.x, y, p.z, p.rot, 0, rz); put(X, 'plain', T, p.x, y, p.z, p.rot, 0, rz); put(X, 'plain', Lt, p.x, y, p.z, p.rot, 0, rz);
   col(X, p.x, p.z, 0.95, 2.2, p.rot, 1.55);
   if (p.trunk) { const c = p.trunk; c.x = p.x - Math.sin(p.rot) * 2.5; c.z = p.z - Math.cos(p.rot) * 2.5; c.rot = p.rot + Math.PI; c.y = 0; c.carTrunk = true; }
 }
@@ -289,6 +340,20 @@ function pole(p, X) {
   put(X, 'wood', parts, p.x, 0, p.z, p.rot, 0, p.lean || 0);
   col(X, p.x, p.z, 0.2, 0.2, 0, 4);
 }
+// Copa de folhas: vários cartões cruzados com textura de folhas, com normais apontando para fora do
+// centro do tufo (a luz fica macia como numa copa de verdade), e um miolo escuro para dar volume.
+function foliage(out, inner, rng, cx, cy, cz, R, col, n = 10, sy = 1) {
+  for (let i = 0; i < n; i++) {
+    const g = new THREE.PlaneGeometry(R * rng.range(1.5, 2.0), R * rng.range(1.5, 2.0));
+    const u = rng.range(-1, 1), a = rng.range(0, Math.PI * 2), rr = R * Math.cbrt(rng.next()) * 0.6;
+    const px = cx + Math.cos(a) * Math.sqrt(1 - u * u) * rr, py = cy + u * rr * sy, pz = cz + Math.sin(a) * Math.sqrt(1 - u * u) * rr;
+    const k = rng.range(0.78, 1.12) * (0.8 + 0.25 * (py - cy + R) / (2 * R)); // mais claro em cima
+    prep(g, [col[0] * k, col[1] * k, col[2] * k]); xform(g, 0, 0, 0, rng.range(-1.2, 1.2), rng.range(0, Math.PI * 2), rng.range(-0.6, 0.6)); xform(g, px, py, pz);
+    const P = g.attributes.position, N = g.attributes.normal; for (let v = 0; v < P.count; v++) { const dx = P.getX(v) - cx, dy = (P.getY(v) - cy) * 0.8 + R * 0.25, dz = P.getZ(v) - cz; const l = Math.hypot(dx, dy, dz) || 1; N.setXYZ(v, dx / l, dy / l, dz / l); }
+    out.push(g);
+  }
+  if (inner) inner.push(sphere(R * 0.4, cx, cy, cz, col.map((v) => v * 0.28), { ico: true, detail: 1, jitter: 0.25, seed: rng.next() * 100, sy }));
+}
 function tree(p, X) {
   const rng = X.rng; const s = p.s || 1;
   const trunkC = p.burnt ? [0.12, 0.1, 0.09] : [0.55, 0.47, 0.4];
@@ -304,10 +369,10 @@ function tree(p, X) {
   }
   put(X, 'bark', parts, p.x, 0, p.z, rng.range(0, 6));
   if (!p.dead && !p.burnt) {
-    const lp = [];
-    for (const t of tips) lp.push(sphere(rng.range(1.3, 2.0) * s, t[0], t[1], t[2], [rng.range(0.35, 0.5), rng.range(0.42, 0.55), rng.range(0.2, 0.28)], { ico: true, detail: 1, jitter: 0.25, seed: rng.next() * 100 }));
-    lp.push(sphere(2.2 * s, 0, 5.2 * s, 0, [0.4, 0.5, 0.24], { ico: true, detail: 1, jitter: 0.25, seed: 7 }));
-    put(X, 'leaf', lp, p.x, 0, p.z, 0);
+    const lp = [], fp = []; const base = rng.pick([[0.33, 0.45, 0.2], [0.3, 0.42, 0.16], [0.38, 0.47, 0.22], [0.42, 0.44, 0.2]]);
+    for (const t of tips) foliage(fp, lp, rng, t[0], t[1], t[2], rng.range(1.4, 2.0) * s, base.map((v) => v * rng.range(0.9, 1.08)), 14);
+    foliage(fp, lp, rng, 0, 5.3 * s, 0, 2.3 * s, base, 18);
+    put(X, 'leaf', lp, p.x, 0, p.z, 0); put(X, 'foliage', fp, p.x, 0, p.z, 0);
   }
   col(X, p.x, p.z, 0.3 * s, 0.3 * s, 0, 4);
 }
@@ -445,13 +510,33 @@ function flagpole(p, X) {
   X.add('fabric', f, p.x, p.z);
 }
 function station(p, X) {
-  const parts = [box(0.4, 3, 10, -3, 0, 0, 0, [0.7, 0.7, 0.68], 0.25), box(0.4, 3, 10, 3, 0, 0, 0, [0.7, 0.7, 0.68], 0.25), box(6.8, 0.3, 11, 0, 3, 0, 0, [0.6, 0.6, 0.58], 0.25), box(6.4, 3.3, 0.3, 0, 0, -5, 0, [0.6, 0.6, 0.58], 0.25)];
-  for (let i = 0; i < 8; i++) parts.push(box(5.6, 0.18, 1.1, 0, -0.2 - i * 0.22, 3.5 - i * 1.0, 0, [0.55, 0.55, 0.53], 0.25));
-  parts.push(box(5.6, 0.1, 9, 0, -2.0, -1, 0, [0.05, 0.05, 0.05], 0.25));
-  put(X, 'concrete', parts, p.x, 0, p.z, p.rot);
-  X.sign('METRÔ', p.x, 3.6, p.z + 5.6, p.rot, 3.2);
-  col(X, p.x - 3, p.z, 0.25, 5, 0, 3); col(X, p.x + 3, p.z, 0.25, 5, 0, 3); col(X, p.x, p.z - 5, 3.2, 0.25, 0, 3);
-  col(X, p.x, p.z + 1, 2.8, 4, 0, 0.4, -3, { walk: false, noRay: true });
+  // Entrada do metrô: escada de concreto que desce num buraco de verdade no chão, com paredes inteiras
+  // dos dois lados e no fundo, corrimão, piso de cima, cobertura e uma porta no fim da escada.
+  const W = [0.7, 0.69, 0.66], WD = [0.6, 0.59, 0.57], STEP = [0.56, 0.55, 0.53], NOSE = [0.85, 0.7, 0.2], DARK = [0.03, 0.03, 0.035];
+  const parts = [], met = [], gl = [], tl = []; const TL = [0.96, 0.96, 0.93]; const L = 0.15, D = -3.35, N = 15, run = 0.47; // topo, fundo, degraus
+  const zTop = 4.5, zBot = zTop - N * run; // 4.5 → -2.55
+  for (let i = 0; i < N; i++) { const y = L - (i + 1) * ((L - D) / N), z = zTop - (i + 0.5) * run;
+    parts.push(box(5.6, y - D + 0.4, run + 0.02, 0, D - 0.4, z, 0, STEP, 0.5)); parts.push(box(5.6, 0.03, 0.06, 0, y - 0.015, z + run / 2 - 0.03, 0, NOSE, 1)); // degrau + faixa amarela
+    col(X, p.x, p.z + z, 2.8, run / 2 + 0.01, 0, y, D - 1, { kind: 'ground' }); }
+  parts.push(box(5.6, 0.4, zBot + 4.55, 0, D - 0.4, (zBot - 4.55) / 2, 0, STEP, 0.5)); col(X, p.x, p.z + (zBot - 4.55) / 2, 2.8, (zBot + 4.55) / 2, 0, D, D - 1, { kind: 'ground' }); // patamar
+  // paredes (inteiras) dos lados e no fundo, do fundo até 1 m acima da rua
+  for (const sd of [-1, 1]) { tl.push(box(0.4, L - D + 1.1, 9.5, sd * 3, D - 0.2, -0.05, 0, TL, 0.8)); parts.push(box(0.42, 0.35, 9.5, sd * 3, D - 0.2, -0.05, 0, WD, 0.5)); // rodapé col(X, p.x + sd * 3, p.z - 0.05, 0.2, 4.75, 0, L + 1.1, D - 1, { kind: 'wall' });
+    parts.push(box(0.5, 0.08, 9.5, sd * 3, L + 0.9, -0.05, 0, WD, 0.5)); // beiral
+    for (let z = -4.2; z <= 4.4; z += 1.4) met.push(box(0.05, 0.85, 0.05, sd * 2.78, 0, z, 0, [0.35, 0.37, 0.4], 1, { rx: 0 }));
+    met.push(box(0.06, 0.06, 8.8, sd * 2.62, 0, 0, 0, [0.4, 0.42, 0.45], 1)); } // corrimão
+  for (const sd of [-1, 1]) { const g = []; for (let i = 0; i <= N; i++) { const y = L - i * ((L - D) / N) + 0.9, z = zTop - i * run; g.push(box(0.05, 0.05, run + 0.04, sd * 2.6, y, z - run / 2, 0, [0.4, 0.42, 0.45], 1)); } met.push(...g);
+    for (let i = 0; i <= N; i += 3) { const y = L - i * ((L - D) / N), z = zTop - i * run; met.push(box(0.04, 0.9, 0.04, sd * 2.6, y, z, 0, [0.35, 0.37, 0.4], 1)); } }
+  tl.push(box(6.4, L - D + 3.4, 0.4, 0, D - 0.2, -4.75, 0, TL, 0.8)); col(X, p.x, p.z - 4.75, 3.2, 0.2, 0, L + 3.2, D - 1, { kind: 'wall' }); // parede do fundo
+  // porta do fundo (o túnel para a estação), com moldura e placa
+  parts.push(box(2.4, 2.5, 0.06, 0, D, -4.52, 0, DARK, 1)); parts.push(box(2.7, 0.15, 0.12, 0, D + 2.5, -4.5, 0, WD, 0.5));
+  for (const sd of [-1, 1]) parts.push(box(0.15, 2.5, 0.12, sd * 1.27, D, -4.5, 0, WD, 0.5));
+  gl.push(box(1.6, 0.35, 0.05, 0, D + 2.75, -4.5, 0, [0.2, 1.6, 0.5], 1)); // placa "saída" verde acesa
+  for (let k = 0; k < 3; k++) gl.push(box(0.9, 0.05, 0.14, 0, L - 0.6 - k * 1.1, 2.5 - k * 2.6, 0, [2.4, 2.3, 2.0], 1)); // luzes no teto do poço
+  // cobertura sobre a escada e colunas
+  parts.push(box(6.8, 0.25, 9.8, 0, 3.0, -0.1, 0, [0.5, 0.52, 0.55], 0.25));
+  for (const [x, z] of [[-3.1, 4.6], [3.1, 4.6]]) parts.push(box(0.25, 3, 0.25, x, L, z, 0, [0.5, 0.52, 0.55], 0.25));
+  put(X, 'concrete', parts, p.x, 0, p.z, p.rot); put(X, 'tile', tl, p.x, 0, p.z, p.rot); put(X, 'metal', met, p.x, 0, p.z, p.rot); put(X, 'glow', gl, p.x, 0, p.z, p.rot);
+  X.sign('METRÔ', p.x, 3.65, p.z + 4.95, p.rot, 3.2);
 }
 function campfire(p, X) {
   const parts = []; const rng = X.rng;
@@ -759,15 +844,22 @@ function pine(p, X) {
   const tc = [0.36, 0.27, 0.2]; const parts = [cyl(0.12 * s, 0.24 * s, 7.5 * s, 7, 0, 0, 0, tc, 0.5)];
   put(X, 'bark', parts, p.x, y - 0.2, p.z, 0);
   const lp = []; const n = dead ? 0 : 4;
-  for (let i = 0; i < n; i++) { const k = i / n; const r = (2.4 - k * 1.7) * s * rng.range(0.9, 1.1); const g = cone(r, 2.6 * s, 9, rng.range(-0.1, 0.1), (1.6 + k * 4.4) * s, rng.range(-0.1, 0.1), [rng.range(0.16, 0.22), rng.range(0.27, 0.34), rng.range(0.13, 0.17)]); lp.push(g); }
-  if (n) put(X, 'leaf', lp, p.x, y - 0.2, p.z, rng.range(0, 6));
+  const fp = []; const PC = [rng.range(0.13, 0.17), rng.range(0.22, 0.27), rng.range(0.1, 0.13)];
+  for (let i = 0; i < n; i++) { const k = i / n; const r = (2.4 - k * 1.7) * s * rng.range(0.9, 1.1), cy = (1.6 + k * 4.4) * s;
+    lp.push(cone(r * 0.7, 2.6 * s, 9, 0, cy, 0, PC.map((v) => v * 0.35)));
+    // galhos caídos: cartões de folhagem em volta, inclinados para baixo e para fora
+    const nb = 9 - i; for (let b = 0; b < nb; b++) { const a = b / nb * Math.PI * 2 + rng.range(-0.3, 0.3); const L = r * 1.15; const g = new THREE.PlaneGeometry(L, L * 0.75);
+      const kk = rng.range(0.8, 1.15); prep(g, PC.map((v) => v * kk)); g.translate(L / 2, 0, 0); xform(g, 0, 0, 0, Math.PI / 2 + rng.range(-0.2, 0.2), 0, -0.45 - rng.range(0, 0.25)); xform(g, 0, cy + 0.9 * s, 0, 0, a, 0);
+      const P = g.attributes.position, N = g.attributes.normal; for (let v = 0; v < P.count; v++) { const dx = P.getX(v), dy = P.getY(v) - cy + r, dz = P.getZ(v); const l = Math.hypot(dx, dy, dz) || 1; N.setXYZ(v, dx / l, dy / l, dz / l); } fp.push(g); }
+    for (let b = 0; b < 4; b++) foliage(fp, null, rng, 0, cy + 1.6 * s, 0, r * 0.55, PC, 3); }
+  if (n) { put(X, 'leaf', lp, p.x, y - 0.2, p.z, rng.range(0, 6)); put(X, 'foliage', fp, p.x, y - 0.2, p.z, 0); }
   else { const br = []; for (let i = 0; i < 6; i++) { const b = cyl(0.02 * s, 0.05 * s, 1.4 * s, 4, 0, 0, 0, tc, 0.5); xform(b, 0, 0, 0, 1.2, rng.range(0, 6.28), 0); xform(b, 0, (2.5 + i * 0.8) * s, 0); br.push(b); } put(X, 'bark', br, p.x, y - 0.2, p.z, 0); }
   col(X, p.x, p.z, 0.3 * s, 0.3 * s, 0, y + 4, y);
 }
 function bush(p, X) {
   const rng = X.rng; const s = p.s || 1; const y = p.y || 0; const parts = [];
-  for (let i = 0; i < rng.int(2, 4); i++) parts.push(sphere(rng.range(0.5, 0.9) * s, rng.range(-0.6, 0.6) * s, 0.35 * s, rng.range(-0.6, 0.6) * s, [rng.range(0.2, 0.32), rng.range(0.32, 0.42), rng.range(0.12, 0.18)], { ico: true, detail: 1, jitter: 0.3, seed: rng.next() * 100, sy: 0.75 }));
-  put(X, 'leaf', parts, p.x, y - 0.1, p.z, 0);
+  const fp = []; for (let i = 0; i < rng.int(2, 4); i++) foliage(fp, parts, rng, rng.range(-0.6, 0.6) * s, 0.45 * s, rng.range(-0.6, 0.6) * s, rng.range(0.6, 0.9) * s, [rng.range(0.26, 0.36), rng.range(0.38, 0.46), rng.range(0.14, 0.2)], 6, 0.75);
+  put(X, 'leaf', parts, p.x, y - 0.1, p.z, 0); put(X, 'foliage', fp, p.x, y - 0.1, p.z, 0);
 }
 function log(p, X) {
   const s = p.s || 1; const y = p.y || 0; const L = 5 * s;
@@ -779,7 +871,173 @@ function rock(p, X) {
   put(X, 'concrete', [sphere(s, 0, s * 0.25, 0, sc(c, rng.range(0.75, 1.1)), { ico: true, detail: 1, jitter: 0.35, seed: rng.next() * 100, sy: rng.range(0.55, 0.9) }), sphere(s * 0.5, s * 0.8, 0.1, s * 0.3, sc(c, 0.85), { ico: true, detail: 0, jitter: 0.3, seed: rng.next() * 100, sy: 0.7 })], p.x, y - s * 0.3, p.z, rng.range(0, 6));
   if (s > 0.6) col(X, p.x, p.z, s * 0.8, s * 0.8, 0, y + s * 0.6, y - 1);
 }
+
+// ---------- clube: piscina elevada (deck alto com escada; você sobe e pula na água) ----------
+function poolDeck(p, X) {
+  const W = p.pw, D = p.pd, M = p.m, H = p.h; const rng = X.rng;
+  const tile = [0.78, 0.86, 0.88], deckC = [0.72, 0.68, 0.6], blue = [0.22, 0.5, 0.62];
+  const parts = [], deck = [];
+  // faixas do deck em volta da água (as faces de dentro viram as paredes da piscina)
+  const strips = [[0, -(D / 2 + M / 2), W + 2 * M, M], [0, D / 2 + M / 2, W + 2 * M, M], [-(W / 2 + M / 2), 0, M, D], [W / 2 + M / 2, 0, M, D]];
+  for (const [x, z, w, d] of strips) { parts.push(box(w, H, d, x, 0, z, 0, tile, 0.5)); deck.push(box(w, 0.06, d, x, H, z, 0, deckC, 0.4)); col(X, p.x + x, p.z + z, w / 2, d / 2, 0, H); }
+  parts.push(box(W, 0.06, D, 0, 0, 0, 0, blue, 0.5)); // fundo
+  for (let k = -W / 2 + 1; k < W / 2; k += 2.5) parts.push(box(0.12, 0.065, D - 0.4, k, 0, 0, 0, [0.15, 0.32, 0.42], 0.5)); // raias
+  parts.push(box(W + 0.1, 0.12, 0.25, 0, H - 0.12, -D / 2 + 0.12, 0, [0.12, 0.3, 0.38], 0.5), box(W + 0.1, 0.12, 0.25, 0, H - 0.12, D / 2 - 0.12, 0, [0.12, 0.3, 0.38], 0.5)); // faixa de azulejo escuro na borda
+  // escada de subir (lado -x, fora da água)
+  const st = [];
+  const NS = Math.ceil(H / 0.4); for (let k = 0; k < NS; k++) { const hk = H * (k + 1) / NS, x = -(W / 2 + M) - 0.45 * (NS - k) + 0.225; st.push(box(0.45, hk, 3, x, 0, 0, 0, [0.6, 0.6, 0.58], 0.4)); col(X, p.x + x, p.z, 0.225, 1.5, 0, hk); }
+  // escadinha de metal para dentro da água e trampolim
+  const met = [0.75, 0.76, 0.78];
+  for (const s of [-0.3, 0.3]) parts.push(cyl(0.03, 0.03, H + 0.8, 6, W / 2 - 0.25, 0, s, met, 0.5));
+  for (let k = 0; k < 4; k++) parts.push(cyl(0.025, 0.025, 0.6, 6, W / 2 - 0.25, 0.3 + k * 0.4, -0.3, met, 0.5, { rx: Math.PI / 2 }));
+  deck.push(box(0.6, 0.08, 2.6, -W / 2 + 0.6, H + 0.45, 0, 0, [0.85, 0.85, 0.8], 0.5), box(0.5, 0.45, 0.5, -W / 2 - 0.4, H, 0, 0, [0.5, 0.5, 0.5], 0.5));
+  // sujeira: folhas e lixo boiando
+  const junk = []; for (let k = 0; k < 14; k++) junk.push(box(rng.range(0.1, 0.3), 0.01, rng.range(0.1, 0.3), rng.range(-W / 2 + 0.5, W / 2 - 0.5), p.wy - 0.005, rng.range(-D / 2 + 0.5, D / 2 - 0.5), rng.range(0, 3), rng.pick([[0.35, 0.3, 0.15], [0.25, 0.3, 0.12], [0.7, 0.7, 0.68]]), 1));
+  put(X, 'concrete', parts, p.x, 0, p.z, 0); put(X, 'concrete', st, p.x, 0, p.z, 0); put(X, 'wood', deck, p.x, 0, p.z, 0); put(X, 'plain', junk, p.x, 0, p.z, 0);
+  X.add('pool', xform(merge([box(W, 0.02, D, 0, p.wy - 0.02, 0, 0, [1, 1, 1], 0.2)]), p.x, 0, p.z, 0, 0, 0), p.x, p.z);
+}
+function lounger(p, X) {
+  const c = X.rng.pick([[0.85, 0.85, 0.82], [0.2, 0.35, 0.55], [0.75, 0.4, 0.15]]), f = [0.55, 0.56, 0.58];
+  const parts = [box(0.65, 0.08, 1.9, 0, 0.32, 0.1, 0, c, 0.5), box(0.65, 0.08, 0.7, 0, 0.42, -0.95, 0, c, 0.5, { rx: -0.9 })];
+  for (const [x, z] of [[-0.28, -0.7], [0.28, -0.7], [-0.28, 0.9], [0.28, 0.9]]) parts.push(cyl(0.02, 0.02, 0.32, 5, x, 0, z, f, 0.5));
+  put(X, 'plain', parts, p.x, p.y || 0, p.z, p.rot, p.tip ? 0.0 : 0, p.tip ? 1.4 : 0);
+}
+function umbrella(p, X) {
+  const c = X.rng.pick([[0.8, 0.2, 0.15], [0.15, 0.45, 0.6], [0.9, 0.75, 0.2], [0.85, 0.85, 0.82]]);
+  const fallen = p.fallen;
+  const parts = [cyl(0.03, 0.03, 2.4, 6, 0, 0, 0, [0.85, 0.85, 0.85], 0.5), cone(1.4, 0.5, 10, 0, 2.15, 0, c, { open: true }), cyl(0.28, 0.32, 0.12, 10, 0, 0, 0, [0.4, 0.4, 0.4], 0.5)];
+  put(X, 'plain', parts, p.x, p.y || 0, p.z, p.rot, fallen ? Math.PI / 2 - 0.15 : 0, 0);
+}
+// ossos de pessoas: esqueleto deitado (ou só ossos espalhados e o crânio)
+// Esqueleto humano com anatomia: crânio com órbitas, nariz, dentes e mandíbula; coluna com vértebras;
+// costelas curvas até o esterno; clavículas, escápulas, bacia; ossos longos com as pontas mais grossas;
+// rádio e ulna, tíbia e fíbula, rótula, mãos e pés com dedos. Deitado de costas (rosto para cima, cabeça em +z).
+const _bA = new THREE.Vector3(), _bB = new THREE.Vector3(), _bU = new THREE.Vector3(0, 1, 0), _bQ = new THREE.Quaternion();
+function boneSeg(parts, a, b, r0, r1, col, knob = 1.5, seg = 6) {
+  _bA.set(...a); _bB.set(...b); const d = _bB.clone().sub(_bA); const L = d.length(); if (L < 1e-4) return;
+  const g = new THREE.CylinderGeometry(r1, r0, L, seg, 1, true); g.translate(0, L / 2, 0);
+  _bQ.setFromUnitVectors(_bU, d.normalize()); g.applyQuaternion(_bQ); g.translate(..._bA.toArray()); prep(g, col); parts.push(g);
+  if (knob) { parts.push(sphere(r0 * knob, a[0], a[1], a[2], col, { ws: 6, hs: 4 })); parts.push(sphere(r1 * knob, b[0], b[1], b[2], col, { ws: 6, hs: 4 })); }
+}
+function boneTube(parts, pts, r, col, seg = 8) {
+  const c = new THREE.CatmullRomCurve3(pts.map((q) => new THREE.Vector3(...q)));
+  const g = new THREE.TubeGeometry(c, seg, r, 5, false); prep(g, col); parts.push(g);
+}
+function bones(p, X) {
+  const rng = X.rng; const parts = []; const y = p.y || 0;
+  const tone = () => { const k = rng.range(0.8, 1), d = rng.range(0, 0.05); return [0.5 * k, 0.455 * k - d * 0.5, 0.36 * k - d]; };
+  const C = tone(), CD = [C[0] * 0.78, C[1] * 0.74, C[2] * 0.66], HOLE = [0.09, 0.07, 0.06], TEETH = [0.58, 0.54, 0.42];
+  const skull = (sx, sz, rot, lift = 0) => {
+    const q = []; const cz = 0;
+    q.push(sphere(0.088, 0, 0.088, cz - 0.01, C, { ws: 12, hs: 9, sx: 0.84, sy: 0.92, sz: 1.08 })); // calota
+    q.push(sphere(0.06, 0, 0.12, cz + 0.06, C, { ws: 10, hs: 7, sx: 1.05, sy: 0.7, sz: 0.75 })); // testa / rosto
+    for (const sd of [-1, 1]) {
+      q.push(sphere(0.021, sd * 0.03, 0.158, cz + 0.07, HOLE, { ws: 8, hs: 6, sy: 0.55 })); // órbitas fundas
+      q.push(boneSegG([sd * 0.05, 0.12, cz + 0.075], [sd * 0.068, 0.1, cz + 0.03], 0.011, 0.009, C)); // maçãs do rosto
+    }
+    q.push(cone(0.012, 0.03, 3, 0, 0.165, cz + 0.1, HOLE, { rx: Math.PI / 2 })); // buraco do nariz
+    q.push(box(0.07, 0.035, 0.03, 0, 0.115, cz + 0.105, 0, C, 0.5)); // maxila
+    for (let k = 0; k < 8; k++) { const a = (k / 7 - 0.5) * 1.6; q.push(box(0.008, 0.012, 0.006, Math.sin(a) * 0.03, 0.142, cz + 0.12 + Math.cos(a) * 0.008 - 0.008, a, TEETH, 0.5)); }
+    const ja = rng.range(0, 0.35); // mandíbula (às vezes caída, boca aberta)
+    const jaw = []; boneTube(jaw, [[-0.045, 0.1, cz + 0.035], [-0.04, 0.12, cz + 0.1], [0, 0.135, cz + 0.13], [0.04, 0.12, cz + 0.1], [0.045, 0.1, cz + 0.035]], 0.009, C, 10);
+    for (let k = 0; k < 8; k++) { const a = (k / 7 - 0.5) * 1.6; jaw.push(box(0.007, 0.01, 0.006, Math.sin(a) * 0.028, 0.142, cz + 0.115 + Math.cos(a) * 0.008 - 0.008, a, TEETH, 0.5)); }
+    for (const g of jaw) { xform(g, 0, -0.1, -(cz + 0.035)); xform(g, 0, 0, 0, -ja); xform(g, 0, 0.1 - ja * 0.03, cz + 0.035); q.push(g); }
+    for (const g of q) { xform(g, 0, -0.03, 0, 0, rot, 0); xform(g, sx, lift, sz); parts.push(g); }
+  };
+  const boneSegG = (a, b, r0, r1, col) => { const t = []; boneSeg(t, a, b, r0, r1, col, 0); return t[0]; };
+  if (p.scatter) {
+    skull(rng.range(-0.3, 0.3), rng.range(-0.3, 0.3), rng.range(0, 6));
+    const L = (len, r) => { const a = rng.range(0, 6), x = rng.range(-0.8, 0.8), z = rng.range(-0.8, 0.8); boneSeg(parts, [x, r, z], [x + Math.cos(a) * len, r, z + Math.sin(a) * len], r, r * 0.85, rng.chance(0.5) ? C : CD, 1.7); };
+    L(0.44, 0.017); L(0.36, 0.014); for (let k = 0; k < rng.int(2, 5); k++) L(rng.range(0.22, 0.3), 0.011);
+    for (let k = 0; k < rng.int(2, 4); k++) { const x = rng.range(-0.7, 0.7), z = rng.range(-0.7, 0.7), a = rng.range(0, 6); boneTube(parts, [[x, 0.01, z], [x + Math.cos(a) * 0.12, 0.05, z + Math.sin(a) * 0.12], [x + Math.cos(a + 0.6) * 0.22, 0.012, z + Math.sin(a + 0.6) * 0.22]], 0.007, C, 6); } // costelas soltas
+    if (rng.chance(0.5)) { const x = rng.range(-0.5, 0.5), z = rng.range(-0.5, 0.5); parts.push(sphere(0.09, x, 0.03, z, CD, { ws: 8, hs: 5, sy: 0.35, sz: 0.7 })); } // pedaço da bacia
+  } else {
+    const H = 0.055; // altura do centro do corpo deitado
+    skull(0, 0.82, rng.range(-0.5, 0.5));
+    // coluna: 5 cervicais, 12 torácicas, 5 lombares
+    const spine = []; for (let k = 0; k < 22; k++) { const z = 0.74 - k * (k < 5 ? 0.024 : k < 17 ? 0.026 : 0.03); spine.push(z); }
+    spine.forEach((z, k) => { const r = k < 5 ? 0.012 : k < 17 ? 0.015 : 0.019; parts.push(cyl(r, r, k < 5 ? 0.016 : 0.018, 6, 0, H - 0.01, z, k % 2 ? C : CD, 0.5, { rx: Math.PI / 2 }));
+      parts.push(box(0.006, 0.02, 0.01, 0, H - 0.035, z - 0.01, 0, CD, 0.5)); if (k >= 17) for (const sd of [-1, 1]) parts.push(box(0.03, 0.006, 0.01, sd * 0.025, H - 0.012, z - 0.008, 0, C, 0.5)); });
+    // costelas curvas até o esterno (algumas quebradas)
+    for (let k = 0; k < 10; k++) { const z = spine[5 + k]; const w = 0.09 + Math.sin((k + 1) / 11 * Math.PI) * 0.06; const up = 0.09 + Math.sin((k + 1) / 11 * Math.PI) * 0.06 - k * 0.004;
+      for (const sd of [-1, 1]) { if (rng.chance(0.08)) continue; const end = k < 7 ? 1 : 0.75;
+        const pts = [[sd * 0.018, H, z], [sd * w * 0.95, H + up * 0.25, z - 0.02], [sd * w, H + up * 0.7, z - 0.05], [sd * (0.028 + (1 - end) * 0.05), H + up * end, z - 0.09 - k * 0.006]];
+        boneTube(parts, pts, 0.0065, k % 3 ? C : CD, 9); } }
+    parts.push(box(0.03, 0.01, 0.17, 0, H + 0.14, spine[7] - 0.06, 0, C, 0.5)); // esterno
+    const shZ = spine[4] - 0.01;
+    for (const sd of [-1, 1]) {
+      boneSeg(parts, [sd * 0.02, H + 0.13, shZ - 0.015], [sd * 0.16, H + 0.07, shZ + 0.01], 0.008, 0.008, C, 1.3); // clavícula
+      parts.push(sphere(0.07, sd * 0.11, H - 0.03, shZ - 0.07, CD, { ws: 7, hs: 4, sx: 0.8, sy: 0.18, sz: 1 })); // escápula
+    }
+    // bacia: asas do ílio, sacro e púbis
+    const pz = spine[21] - 0.06;
+    for (const sd of [-1, 1]) parts.push(sphere(0.085, sd * 0.085, H + 0.01, pz + 0.01, C, { ws: 10, hs: 6, sx: 0.75, sy: 0.4, sz: 0.95, rz: sd * 0.6 }));
+    parts.push(box(0.06, 0.03, 0.1, 0, H - 0.03, pz - 0.02, 0, CD, 0.5));
+    boneTube(parts, [[-0.07, H, pz - 0.06], [-0.04, H + 0.04, pz - 0.11], [0, H + 0.05, pz - 0.12], [0.04, H + 0.04, pz - 0.11], [0.07, H, pz - 0.06]], 0.011, C, 10);
+    // braços (posição diferente em cada esqueleto) e mãos com dedos
+    const hand = (w, dir, sd) => { const [wx, wy, wz] = w; parts.push(sphere(0.022, wx, wy, wz, CD, { ws: 6, hs: 4, sy: 0.6 }));
+      for (let f = 0; f < 5; f++) { const a = dir + (f - 2) * 0.22 * sd; const L = f === 0 ? 0.06 : 0.09 - Math.abs(f - 2.5) * 0.008; const b = [wx + Math.cos(a) * L, wy - 0.005, wz + Math.sin(a) * L]; boneSeg(parts, [wx + Math.cos(a) * 0.02, wy, wz + Math.sin(a) * 0.02], b, 0.0045, 0.003, C, 1.2, 4); } };
+    for (const sd of [-1, 1]) {
+      const sh = [sd * 0.17, H + 0.04, shZ + 0.005]; const a1 = rng.range(0.05, 0.6), b = a1 - rng.range(0, 2.0); // b < 0: mão por cima da barriga
+      const el = [sh[0] + sd * Math.sin(a1) * 0.29, H + 0.02, sh[2] - Math.cos(a1) * 0.29];
+      const wr = [el[0] + sd * Math.sin(b) * 0.25, H + 0.015 + (b < -0.3 ? 0.06 : 0), el[2] - Math.cos(b) * 0.25];
+      boneSeg(parts, sh, el, 0.014, 0.011, C, 1.7); // úmero
+      boneSeg(parts, [el[0] + 0.012, el[1], el[2]], [wr[0] + 0.012, wr[1], wr[2]], 0.008, 0.01, CD, 1.4); // rádio
+      boneSeg(parts, [el[0] - 0.012, el[1], el[2]], [wr[0] - 0.012, wr[1], wr[2]], 0.01, 0.007, C, 1.4); // ulna
+      hand(wr, Math.atan2(wr[2] - el[2], wr[0] - el[0]), sd);
+    }
+    // pernas: fêmur, rótula, tíbia, fíbula e pé
+    for (const sd of [-1, 1]) {
+      const hip = [sd * 0.09, H + 0.01, pz - 0.04]; const spl = rng.range(0, 0.25); const bend = rng.range(0, 0.4);
+      const kn = [hip[0] + sd * Math.sin(spl) * 0.43, H + 0.02 + bend * 0.12, hip[2] - Math.cos(spl) * 0.43];
+      const an = [kn[0] + sd * Math.sin(spl * 0.6) * 0.4, H + 0.02, kn[2] - Math.cos(spl * 0.6) * 0.4 * (1 - bend * 0.15)];
+      parts.push(sphere(0.024, hip[0] + sd * 0.02, hip[1], hip[2] + 0.01, C, { ws: 7, hs: 5 })); // cabeça do fêmur
+      boneSeg(parts, [hip[0] + sd * 0.03, hip[1], hip[2]], kn, 0.017, 0.014, C, 1.9); // fêmur
+      parts.push(sphere(0.02, kn[0], kn[1] + 0.02, kn[2], CD, { ws: 6, hs: 4, sy: 0.7 })); // rótula
+      boneSeg(parts, [kn[0] - sd * 0.008, kn[1], kn[2] - 0.01], an, 0.016, 0.011, C, 1.6); // tíbia
+      boneSeg(parts, [kn[0] + sd * 0.025, kn[1] - 0.005, kn[2] - 0.02], [an[0] + sd * 0.02, an[1], an[2] + 0.01], 0.006, 0.006, CD, 1.3); // fíbula
+      const fa = rng.range(-0.4, 0.4) + sd * 0.25; parts.push(box(0.05, 0.03, 0.06, an[0], H - 0.01, an[2] - 0.035, fa, CD, 0.5)); // calcanhar e tarso
+      for (let f = 0; f < 5; f++) { const ox = (f - 2) * 0.012 * sd; const L = 0.11 - f * 0.008; boneSeg(parts, [an[0] + ox, H + 0.005, an[2] - 0.06], [an[0] + ox * 1.6 + Math.sin(fa) * L, H + 0.0, an[2] - 0.06 - Math.cos(fa) * L], 0.006, 0.004, C, 1.2, 4); }
+    }
+    if (p.rag) { // restos de roupa rasgada por cima das costelas (tiras de pano)
+      const rc = rng.pick([[0.12, 0.13, 0.15], [0.2, 0.13, 0.09], [0.15, 0.17, 0.12], [0.1, 0.11, 0.09]]);
+      for (let k = 0; k < 5; k++) { const z = spine[6 + k * 2] - 0.04; if (rng.chance(0.25)) continue; const w = rng.range(0.16, 0.3);
+        parts.push(box(w, 0.006, rng.range(0.04, 0.08), rng.range(-0.04, 0.04), H + 0.13 + rng.range(0, 0.03), z, rng.range(-0.25, 0.25), rc.map((v) => v * rng.range(0.8, 1.15)), 1, { rz: rng.range(-0.15, 0.15) })); }
+    }
+  }
+  put(X, 'plain', parts, p.x, y, p.z, p.rot);
+}
+// lixo pelo chão: papéis, latas, garrafas e sacolas
+function litter(p, X) {
+  const rng = X.rng; const parts = []; const n = rng.int(5, 12); const y = p.y || 0;
+  for (let k = 0; k < n; k++) {
+    const x = rng.range(-1.6, 1.6), z = rng.range(-1.6, 1.6), t = rng.next();
+    if (t < 0.4) parts.push(box(rng.range(0.12, 0.3), 0.004, rng.range(0.12, 0.25), x, 0.005, z, rng.range(0, 6), rng.pick([[0.82, 0.8, 0.74], [0.7, 0.68, 0.62], [0.6, 0.55, 0.45], [0.75, 0.3, 0.2]]), 1));
+    else if (t < 0.65) parts.push(cyl(0.033, 0.033, 0.12, 8, x, 0.033, z, rng.pick([[0.7, 0.1, 0.1], [0.7, 0.72, 0.75], [0.1, 0.35, 0.6], [0.15, 0.5, 0.15]]), 0.5, { rz: Math.PI / 2, ry: rng.range(0, 6) }));
+    else if (t < 0.85) parts.push(cyl(0.035, 0.04, 0.25, 8, x, 0.04, z, rng.pick([[0.12, 0.32, 0.12], [0.35, 0.2, 0.08], [0.6, 0.75, 0.8]]), 0.5, { rz: Math.PI / 2, ry: rng.range(0, 6) }));
+    else parts.push(sphere(rng.range(0.1, 0.18), x, 0.06, z, rng.pick([[0.85, 0.85, 0.85], [0.15, 0.15, 0.16], [0.6, 0.15, 0.12]]), { ico: true, detail: 0, jitter: 0.35, seed: rng.next() * 50, sy: 0.4 }));
+  }
+  put(X, 'plain', parts, p.x, y, p.z, p.rot);
+}
+// mato e grama crescendo nas rachaduras
+function weeds(p, X) {
+  const rng = X.rng; const parts = []; const n = rng.int(2, 5); const y = p.y || 0;
+  for (let c = 0; c < n; c++) {
+    const cx = rng.range(-1.2, 1.2), cz = rng.range(-1.2, 1.2), dry = rng.chance(0.35);
+    const col = dry ? [0.42, 0.38, 0.2] : rng.pick([[0.2, 0.32, 0.1], [0.25, 0.38, 0.12], [0.3, 0.36, 0.14]]);
+    for (let k = 0; k < rng.int(10, 20); k++) parts.push(cone(rng.range(0.015, 0.03), rng.range(0.25, 0.75) * (p.s || 1), 3, cx + rng.range(-0.25, 0.25), 0, cz + rng.range(-0.25, 0.25), col, { rx: rng.range(-0.45, 0.45), rz: rng.range(-0.45, 0.45) }));
+    if (rng.chance(0.3)) parts.push(sphere(rng.range(0.15, 0.3), cx, 0.05, cz, sc(col, 0.85), { ico: true, detail: 1, jitter: 0.3, seed: rng.next() * 40, sy: 0.55 }));
+  }
+  put(X, 'plain', parts, p.x, y, p.z, p.rot);
+}
+function clubSign(p, X) {
+  const parts = [box(0.14, 3.2, 0.14, -2.6, 0, 0, 0, [0.4, 0.4, 0.42], 0.5), box(0.14, 3.2, 0.14, 2.6, 0, 0, 0, [0.4, 0.4, 0.42], 0.5), box(5.6, 1.0, 0.12, 0, 2.4, 0, 0, [0.15, 0.32, 0.5], 0.5)];
+  put(X, 'metal', parts, p.x, 0, p.z, p.rot);
+  X.sign && X.sign(p.text, p.x + Math.sin(p.rot) * 0.07, 2.62, p.z + Math.cos(p.rot) * 0.07, p.rot, 5.0);
+}
+
 const BUILDERS = {
+  poolDeck, lounger, umbrella, bones, litter, weeds, clubSign,
   naveCaida, fenix,
   car: (p, X) => car(p, X), policeCar: (p, X) => car(p, X, 'police'), van: (p, X) => van(p, X), ambulance: (p, X) => van(p, X, true),
   bus, truck, tankWreck, apc, heli, barrier, sandbags, barricade, streetlight, trafficlight, pole, tree, rubble, debris, crater,

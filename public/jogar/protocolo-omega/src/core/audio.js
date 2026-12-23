@@ -186,6 +186,37 @@ const S = {
     const t = now(); const dst = out(o.pos, o.vol ?? 0.5, 8, 80, sfxBus, 0.15); if (!dst) return;
     const s = osc('square', o.f || 2100, t, 0.08); const f = filt('lowpass', 5000); const g = gainEnv(t, 0.002, 0.25, 0.07); s.connect(f); f.connect(g); g.connect(dst);
   },
+  pant(o) {
+    const t = now(); const dst = out(o.pos, o.vol ?? 0.35, 3, 20, sfxBus, 0.45); if (!dst) return;
+    const inh = o.inhale; const n = noise(t, 0.38); const f = filt('bandpass', inh ? 1700 : 950, inh ? 2.2 : 1.6);
+    f.frequency.linearRampToValueAtTime(inh ? 2300 : 700, t + 0.3);
+    const lp = filt('lowpass', 2600); const g = gainEnv(t, inh ? 0.06 : 0.025, inh ? 0.22 : 0.32, 0.3); n.connect(f); f.connect(lp); lp.connect(g); g.connect(dst);
+  },
+  // sons de animais
+  bark(o) {
+    const t = now(); const dst = out(o.pos, o.vol ?? 0.5, 4, 45, sfxBus, 0.4); if (!dst) return;
+    for (let k = 0; k < (o.n || 2); k++) { const t0 = t + k * 0.26; const s = osc('sawtooth', 340 + Math.random() * 60, t0, 0.14); s.frequency.exponentialRampToValueAtTime(190, t0 + 0.12);
+      const f = filt('bandpass', 900, 1.2); const g = gainEnv(t0, 0.008, 0.16, 0.1); const n = noise(t0, 0.12); const nf = filt('bandpass', 1500, 1); const ng = gainEnv(t0, 0.004, 0.06, 0.06);
+      s.connect(f); f.connect(g); g.connect(dst); n.connect(nf); nf.connect(ng); ng.connect(dst); }
+  },
+  meow(o) {
+    const t = now(); const dst = out(o.pos, o.vol ?? 0.35, 3, 30, sfxBus, 0.4); if (!dst) return;
+    const s = osc('triangle', 620, t, 0.6); s.frequency.linearRampToValueAtTime(900, t + 0.2); s.frequency.linearRampToValueAtTime(520, t + 0.55);
+    const f = filt('bandpass', 1100, 2); const g = gainEnv(t, 0.05, 0.25, 0.4); s.connect(f); f.connect(g); g.connect(dst);
+  },
+  flap(o) {
+    const t = now(); const dst = out(o.pos, o.vol ?? 0.4, 3, 30, sfxBus, 0.4); if (!dst) return;
+    for (let k = 0; k < 6; k++) { const t0 = t + k * 0.07; const n = noise(t0, 0.06); const f = filt('bandpass', 700 + Math.random() * 400, 1.4); const g = gainEnv(t0, 0.005, 0.2, 0.05); n.connect(f); f.connect(g); g.connect(dst); }
+  },
+  squeak(o) {
+    const t = now(); const dst = out(o.pos, o.vol ?? 0.25, 2, 18, sfxBus, 0.4); if (!dst) return;
+    const s = osc('sine', 3200, t, 0.12); s.frequency.linearRampToValueAtTime(4200, t + 0.08); const g = gainEnv(t, 0.005, 0.12, 0.08); s.connect(g); g.connect(dst);
+  },
+  coo(o) {
+    const t = now(); const dst = out(o.pos, o.vol ?? 0.25, 2, 20, sfxBus, 0.4); if (!dst) return;
+    const s = osc('sine', 420, t, 0.5); s.frequency.linearRampToValueAtTime(360, t + 0.45); const lfo = osc('sine', 18, t, 0.5); const lg = gainEnv(t, 0.01, 40, 0.4); lfo.connect(lg); lg.connect(s.frequency);
+    const g = gainEnv(t, 0.06, 0.18, 0.3); s.connect(g); g.connect(dst);
+  },
   whoosh(o) {
     const t = now(); const dst = out(o.pos, o.vol ?? 0.4, 3, 30, sfxBus, 0.35); if (!dst) return;
     const n = noise(t, 0.3); const f = filt('bandpass', 600, 1.5); f.frequency.exponentialRampToValueAtTime(2000, t + 0.25);

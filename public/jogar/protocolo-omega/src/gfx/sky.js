@@ -76,7 +76,7 @@ export class SkySystem {
 
     this.sun = new THREE.DirectionalLight(0xffffff, 2);
     this.sun.castShadow = quality >= 1;
-    const sz = quality >= 2 ? 2048 : 1024; const ext = quality >= 2 ? 55 : 45;
+    const sz = quality >= 3 ? 4096 : quality >= 2 ? 2048 : 1024; const ext = quality >= 3 ? 70 : quality >= 2 ? 55 : 45;
     this.shadowExt = ext; this.shadowSize = sz;
     Object.assign(this.sun.shadow.camera, { left: -ext, right: ext, top: ext, bottom: -ext, near: 1, far: 500 });
     this.sun.shadow.mapSize.set(sz, sz);
