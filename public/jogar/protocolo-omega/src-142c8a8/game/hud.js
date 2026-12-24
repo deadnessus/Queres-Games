@@ -118,7 +118,13 @@ export class HUD {
     this.el.crosshair.style.setProperty('--g', gap.toFixed(1) + 'px');
     const scoped = def && def.scope && P.aim > 0.9 && P.fp !== undefined;
     this.el.scope.classList.toggle('hidden', !scoped);
-    this.el.crosshair.classList.toggle('hidden', !!scoped || P.dead || (P.aim < 0.1 && cs === 'sniper' && !P.fp));
+    const dTxt = P.aimDist ? Math.round(P.aimDist) + ' m' : '--- m';
+    if (scoped) { const zl = document.getElementById('scZoom'), dl = document.getElementById('scDist'); if (zl) zl.textContent = (P.scopeLvl ? '8x' : '4x'); if (dl) dl.textContent = dTxt; }
+    // mira própria de cada arma ao mirar: pistola (alça e massa), fuzil (ponto vermelho), espingarda (anel), lança-granadas (escada)
+    const wid = C.weapon && C.weapon.id; const SIGHT = { pistola: 'iron', silenciada: 'iron', smg: 'reddot', ar7: 'reddot', rifle_plasma: 'plasma', espingarda: 'shotgun', lancador: 'ladder' };
+    const sk = !scoped && P.aim > 0.6 && P.mode === 'walk' && !P.dead ? SIGHT[wid] : null; const sg = document.getElementById('sight');
+    if (sg) { if (sk !== this.sgCur) { sg.className = sk || 'hidden'; this.sgCur = sk; } if (sk) { sg.classList.toggle('enemy', !!P.aimEnemy); const sd = document.getElementById('sgDist'); if (sd) sd.textContent = sk === 'iron' || sk === 'shotgun' ? '' : dTxt; } }
+    this.el.crosshair.classList.toggle('hidden', !!scoped || !!sk || P.dead || (P.aim < 0.1 && cs === 'sniper' && !P.fp));
     this.el.crosshair.classList.toggle('blocking', !!P.anim.block);
     // ação contextual
     const t = this.c.loot.target;

@@ -6,7 +6,7 @@
 <title>Protocolo Ômega</title>
 <meta name="claude:search" content="Jogo de tiro e furtividade em 3D, em português, num mundo aberto destruído por uma invasão alienígena. O jogador é um soldado de elite que explora a cidade em ruínas, saqueia armas e armaduras, conversa com refugiados, cumpre missões e leva uma bomba nuclear até a nave-mãe. Tem ciclo de dia e noite, indicadores de alerta ? e ! sobre os inimigos e controles de teclado, mouse e toque.">
 <link rel="stylesheet" href="fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=42489ee">
+<link rel="stylesheet" href="style.css?v=142c8a8">
 <script type="importmap">
 { "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
 </script>
@@ -96,7 +96,8 @@
 
     <div id="crosshair"><i class="c t"></i><i class="c b"></i><i class="c l"></i><i class="c r"></i><i class="dot"></i></div>
     <div id="hitmarker"></div>
-    <div id="scope" class="hidden"></div>
+    <div id="scope" class="hidden"><div class="mil"></div><div class="scInfo"><span id="scZoom">4x</span> · <span id="scDist">--- m</span></div><div class="scTip">Rodinha do mouse (ou Q): muda o zoom</div></div>
+    <div id="sight" class="hidden"><div class="sg"></div><div id="sgDist"></div></div>
 
     <div id="prompt" class="hidden"><span class="key" id="promptKey">E</span><span id="promptText"></span><svg viewBox="0 0 36 36" id="promptRing"><circle cx="18" cy="18" r="15" /></svg></div>
     <div id="notifs"></div>
@@ -296,6 +297,6 @@
   <div id="lockHint" class="hidden">Clique para continuar</div>
 </div>
 
-<script type="module" src="src-42489ee/main.js"></script>
+<script type="module" src="src-142c8a8/main.js"></script>
 </body>
 </html>
