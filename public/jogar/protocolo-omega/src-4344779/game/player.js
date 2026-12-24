@@ -628,7 +628,10 @@ export class Player {
       if (on && sp > 0.5) { const a = Math.abs(angDiff(this.bodyYaw, Math.atan2(-this.vel.x, -this.vel.z))); if (a > 2.3) back = true; else if (a > 0.6) on = false; }
       const upper = !s.gun && !(s.punch > 0) && !(s.throwT > 0) && !(s.heal > 0) && !s.block && !s.talk && !s.wave && !(s.hit > 0.1);
       if ((this.tired || this.pant > 0.5) && sp < 0.4) on = false; // parado e cansado: pose de mãos nos joelhos
-      this.skin.update({ on, speed: sp, back, upper: upper && !this.tired, dt, snap: s.roll > 0 && this.onGround, lift: this.onGround && this.mode === 'walk' && !(s.roll > 0) && (s.land > 0 || s.crouch || s.slide > 0 || s.pick > 0), run: this.sprint, tired: this.tired });
+      // onde as mãos devem segurar a arma (no mundo), só quando a arma está na mão e aparecendo
+      const M = this.model; let gripR = null, gripL = null;
+      if (M.gripOn && this.gunMesh && this.gunMesh.visible) { M.torso.updateMatrixWorld(true); gripR = (this._gR || (this._gR = new THREE.Vector3())).copy(M.gripR); M.torso.localToWorld(gripR); if (M.gripLon && M.gripL) { gripL = (this._gL || (this._gL = new THREE.Vector3())).copy(M.gripL); M.torso.localToWorld(gripL); } }
+      this.skin.update({ gripR, gripL, on, speed: sp, back, upper: upper && !this.tired, dt, snap: s.roll > 0 && this.onGround, lift: this.onGround && this.mode === 'walk' && !(s.roll > 0) && (s.land > 0 || s.crouch || s.slide > 0 || s.pick > 0), run: this.sprint, tired: this.tired });
     }
   }
   conversationCamera(cam, dt) {

@@ -443,13 +443,15 @@ export function animateHuman(h, s, dt) {
     if (s.reload > 0 && s.reload < 0.85) { const r = s.reload; const k = r < 0.4 ? r / 0.4 : r < 0.6 ? 1 : 1 - (r - 0.6) / 0.25; tgL = _vt2(G.L[0] * 0.3, G.L[1] - 0.12, G.L[2] * 0.4).applyMatrix4(mount.matrix).lerp(_vt3(0.16, 0.08, 0.12), k); }
     else tgL = _vt2(G.L[0], G.L[1], G.L[2]).applyMatrix4(mount.matrix);
     if (pistol && aim < 0.3 && low > 0.5) tgL = _vt2(0.2, -0.02, 0.06);
+    // pontos onde as mãos seguram a arma (no espaço do tronco), para o modelo de verdade grudar as mãos nela
+    h.gripR = (h.gripR || new THREE.Vector3()).copy(tgR); h.gripLon = !(pistol && aim < 0.3 && low > 0.5) && !(s.reload > 0 && s.reload < 0.85); if (h.gripLon) h.gripL = (h.gripL || new THREE.Vector3()).copy(tgL); h.gripOn = true;
     ik = 1; tX += (s.aim ? 0.06 : 0) - pitch * 0.25 * (1 - low);
     hX = -pitch * 0.35;
     // tranco do disparo no ombro e no tronco (mais forte em escopeta e rifle de precisão)
     const kick = pistol ? 0.05 : s.gun === 'shotgun' || s.gun === 'sniper' ? 0.24 : s.gun === 'launcher' ? 0.2 : 0.1;
     tX -= rec * kick; hX -= rec * kick * 0.6; tY += rec * kick * 0.5; hipY -= rec * kick * 0.08; thL -= rec * kick * 0.3; knL += rec * kick * 0.4;
     if (s.reload > 0) { const k = Math.sin(Math.min(1, s.reload) * Math.PI); hX += k * 0.3; tX += k * 0.08; hY -= k * 0.15; }
-  } else h.gunMount.rotation.set(0, 0, 0);
+  } else { h.gunMount.rotation.set(0, 0, 0); h.gripOn = false; }
   if (freeL) tgL = null; // mão esquerda livre (apoiada no chão ao deslizar)
   // pegar algo: agacha e estica a mão até o chão, ou alcança e puxa (porta de armário, gaveta)
   if (s.pick > 0) {
