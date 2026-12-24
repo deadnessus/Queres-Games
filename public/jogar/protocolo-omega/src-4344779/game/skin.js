@@ -184,6 +184,28 @@ export function attachSkin(h, gltf, o = {}) {
     }
   };
   writeColors(curBody, curHead, curBody, curHead, 1);
+  // IK de dois ossos (ombro-cotovelo-mão) até um ponto no mundo; o cotovelo aponta para baixo e para fora
+  const _a = new THREE.Vector3(), _b = new THREE.Vector3(), _c = new THREE.Vector3(), _t = new THREE.Vector3(), _pole = new THREE.Vector3(), _ax = new THREE.Vector3(), _qw = new THREE.Quaternion(), _qp = new THREE.Quaternion(), _qd = new THREE.Quaternion();
+  const rotW = (bone, axis, ang) => { if (!ang || !isFinite(ang)) return; bone.parent.getWorldQuaternion(_qp); bone.getWorldQuaternion(_qw); _qd.setFromAxisAngle(axis, ang); _qw.premultiply(_qd); bone.quaternion.copy(_qp.invert().multiply(_qw)); bone.updateMatrixWorld(true); };
+  const ang = (u, v) => Math.acos(Math.max(-1, Math.min(1, u.dot(v))));
+  function armIK(nA, nB, nC, target, side) {
+    const A = bones[nA], B = bones[nB], C = bones[nC]; if (!A || !B || !C) return;
+    A.updateMatrixWorld(true);
+    A.getWorldPosition(_a); B.getWorldPosition(_b); C.getWorldPosition(_c); _t.copy(target);
+    const lab = _b.distanceTo(_a), lcb = _c.distanceTo(_b); const lat = Math.max(0.01, Math.min(lab + lcb - 0.002, _t.distanceTo(_a)));
+    const ac = _c.clone().sub(_a).normalize(), ab = _b.clone().sub(_a).normalize(), ba = _a.clone().sub(_b).normalize(), bc = _c.clone().sub(_b).normalize(), at = _t.clone().sub(_a).normalize();
+    const ac_ab0 = ang(ac, ab), ba_bc0 = ang(ba, bc), ac_at0 = ang(ac, at);
+    const ac_ab1 = Math.acos(Math.max(-1, Math.min(1, (lcb * lcb - lab * lab - lat * lat) / (-2 * lab * lat))));
+    const ba_bc1 = Math.acos(Math.max(-1, Math.min(1, (lat * lat - lab * lab - lcb * lcb) / (-2 * lab * lcb))));
+    // dobra no plano que contém o cotovelo atual (puxado um pouco para baixo e para fora)
+    h.root.getWorldQuaternion(_qp); _pole.set(side * 0.6, -1, -0.2).applyQuaternion(_qp).normalize();
+    const bend = _b.clone().sub(_a).normalize().add(_pole.multiplyScalar(0.6));
+    _ax.crossVectors(ac, bend); if (_ax.lengthSq() < 1e-8) return; _ax.normalize();
+    rotW(A, _ax, ac_ab1 - ac_ab0);
+    rotW(B, _ax, ba_bc1 - ba_bc0);
+    A.getWorldPosition(_a); C.getWorldPosition(_c); const ac2 = _c.clone().sub(_a).normalize(); const at2 = _t.clone().sub(_a).normalize();
+    const ax2 = new THREE.Vector3().crossVectors(ac2, at2); if (ax2.lengthSq() > 1e-10) rotW(A, ax2.normalize(), ang(ac2, at2));
+  }
   const ctl = {
     holder, bones, meshes, scale,
     // pinta a armadura: body/head = cor das placas; prog (0..1) = troca animada em andamento
@@ -283,6 +305,9 @@ export function attachSkin(h, gltf, o = {}) {
         for (const nm of ['LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase']) { const b = bones[nm]; if (!b) continue; b.getWorldPosition(_v).applyMatrix4(rootInv); mn = Math.min(mn, _v.y - (nm.includes('Toe') ? 0.03 : 0.07)); }
         if (mn < 0 && mn > -0.6) { hipsRoot.y -= mn; bones.Hips.position.copy(hipsRoot.applyMatrix4(parentInv)); }
       }
+      // mãos presas na arma: IK de dois ossos no braço do modelo (o boneco tem braços de tamanho diferente)
+      if (loco.gripR) { armIK('RightArm', 'RightForeArm', 'RightHand', loco.gripR, -1); }
+      if (loco.gripL) { armIK('LeftArm', 'LeftForeArm', 'LeftHand', loco.gripL, 1); }
       // dedos
       const g = this.grip;
       for (const f of fingers) {
