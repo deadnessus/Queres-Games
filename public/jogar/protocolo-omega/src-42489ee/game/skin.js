@@ -66,6 +66,27 @@ export function attachSkin(h, gltf, o = {}) {
         // placas pintadas com verniz (brilho nas bordas), traje de tecido fosco por baixo, metal gasto nos arranhões
         const pm = new THREE.MeshPhysicalMaterial({ map: t.map, normalMap: mt.normalMap, normalScale: new THREE.Vector2(1.15, 1.15), roughnessMap: t.orm, metalnessMap: t.orm, roughness: 1, metalness: 1,
           clearcoat: 0.55, clearcoatMap: t.orm, clearcoatRoughness: 0.32, envMapIntensity: 1.1, color: mt.color.clone(), vertexColors: true });
+        // realismo: poeira e lama nas botas e pernas, sujeira nas dobras, desgaste fino que varia o brilho
+        m.geometry.computeBoundingBox(); const bb = m.geometry.boundingBox;
+        pm.sheen = 0.25; pm.sheenRoughness = 0.8; pm.sheenColor = new THREE.Color(0.35, 0.34, 0.3);
+        pm.onBeforeCompile = (sh) => {
+          sh.uniforms.uY0 = { value: bb.min.y }; sh.uniforms.uY1 = { value: bb.max.y }; sh.uniforms.uSz = { value: Math.max(1e-3, bb.max.y - bb.min.y) };
+          sh.vertexShader = 'varying vec3 vOP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vOP = position;');
+          sh.fragmentShader = 'varying vec3 vOP;\nuniform float uY0; uniform float uY1; uniform float uSz;\n'
+            + 'float hh(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\n'
+            + 'float vn(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(mix(hh(i), hh(i+vec3(1,0,0)), f.x), mix(hh(i+vec3(0,1,0)), hh(i+vec3(1,1,0)), f.x), f.y), mix(mix(hh(i+vec3(0,0,1)), hh(i+vec3(1,0,1)), f.x), mix(hh(i+vec3(0,1,1)), hh(i+vec3(1,1,1)), f.x), f.y), f.z); }\n'
+            + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  { vec3 q = vOP / uSz; float y = (vOP.y - uY0) / uSz;
+    float n1 = vn(q * 9.0), n2 = vn(q * 38.0), n3 = vn(q * 3.0);
+    float mud = (1.0 - smoothstep(0.02, 0.32, y + (n1 - 0.5) * 0.12)) * (0.55 + 0.45 * n2);   // lama nas botas e canelas
+    float dust = smoothstep(0.45, 0.85, n3 * 0.7 + n2 * 0.3) * 0.35;                           // manchas de poeira pelo corpo
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.30, 0.25, 0.19), mud * 0.7);
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.58, 0.50) * (0.9 + 0.2 * n2), dust * 0.45);
+    diffuseColor.rgb *= 0.9 + 0.12 * n2; }`)
+              .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+  { vec3 q = vOP / uSz; float y = (vOP.y - uY0) / uSz; roughnessFactor = clamp(roughnessFactor + (vn(q * 38.0) - 0.5) * 0.18 + (1.0 - smoothstep(0.02, 0.3, y)) * 0.25, 0.05, 1.0); }`);
+        };
+        pm.customProgramCacheKey = () => 'soldierGrime';
         if (Array.isArray(m.material)) m.material[mats.indexOf(mt)] = pm; else m.material = pm;
         mt.dispose();
       } else { mt.roughness = 0.62; mt.metalness = 0.28; mt.envMapIntensity = 1.0; mt.needsUpdate = true; }
@@ -173,6 +194,17 @@ export function attachSkin(h, gltf, o = {}) {
       // tinta clara (branca) brilha menos como metal e mais como tinta
       const lum = (tb[0] + tb[1] + tb[2]) / 3; const met = lum > 0.95 ? 0.35 : lum > 0.6 ? 0.7 : 1;
       if (prog >= 0.5) for (const mt of allMats()) if (mt.metalnessMap) mt.metalness = met;
+    },
+    // troca em 2 partes: 1) as placas que mudaram saem e aparece o traje escuro do corpo; 2) a peça nova cobre o corpo de novo
+    setArmorSwap(body, head, legs, changed, t) {
+      const tb = vc(body), th = vc(head || body), tl = vc(legs || body);
+      const SUIT = [0.035, 0.036, 0.04];
+      const ab = changed.b ? SUIT : curBody, ah = changed.h ? SUIT : (changed.b ? curHead : curHead), al = changed.l ? SUIT : curLegs;
+      if (t < 0.5) writeColors(curBody, curHead, ab, ah, Math.min(1, t / 0.42), curLegs, al);
+      else writeColors(ab, ah, tb, th, Math.min(1, Math.max(0, (t - 0.55) / 0.4)), al, tl);
+      if (t >= 1) { curBody = tb; curHead = th; curLegs = tl; }
+      const lum = (tb[0] + tb[1] + tb[2]) / 3; const met = lum > 0.95 ? 0.35 : lum > 0.6 ? 0.7 : 1;
+      if (t >= 0.75) for (const mt of allMats()) if (mt.metalnessMap) mt.metalness = met;
     },
     grip: 0, // 0 mão aberta, 1 fechada (segurando arma / soco)
     refreshHidden: hideProc,
