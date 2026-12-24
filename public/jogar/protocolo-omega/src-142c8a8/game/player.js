@@ -12,7 +12,9 @@ import { INT_Y } from '../world/mothership.js';
 import { terrainG } from '../world/layout.js';
 
 const WATER_Y = -1.2;
-export const AIM_ZOOM = { pistol: 0.85, silenciada: 0.85, smg: 0.8, ar7: 0.62, espingarda: 0.9, sniper: 0.2, rifle_plasma: 0.7, lancador: 0.75 };
+// quanto cada arma aproxima ao mirar (menor = mais perto): pistola quase nada, fuzil médio, rifle de precisão muito (com 2 níveis de luneta)
+export const AIM_ZOOM = { pistola: 0.88, silenciada: 0.86, smg: 0.8, ar7: 0.58, espingarda: 0.93, sniper: 0.22, rifle_plasma: 0.66, lancador: 0.74 };
+export const SCOPE_LEVELS = [0.22, 0.1];
 
 export class Player {
   constructor(scene, camera, world, inv) {
@@ -239,6 +241,9 @@ export class Player {
       const near = this.world.col.query(fx - 0.3, fz - 0.3, fx + 0.3, fz + 0.3).filter((b) => ok(b) && inside(b));
       const w = near.find((b) => b.y0 <= this.p.y + 1.0 && b.y1 > this.p.y + 2.45 && (b.hx > 0.45 || b.hz > 0.45));
       if (!w) return false;
+      // nem toda parede dá para escalar: algumas são lisas (vidro, reboco novo, metal) — cerca de 1 em cada 5
+      const hsh = Math.abs(Math.sin(Math.round(w.x * 3) * 12.9898 + Math.round(w.z * 3) * 78.233) * 43758.5453) % 1;
+      if (hsh < 0.2) { if (!(this._smoothT > 0)) { this._smoothT = 3; Bus.toast('Essa parede é lisa demais para escalar.'); } this.grabCD = 0.6; return false; }
       // topo da pilha de blocos (térreo + parte de cima do prédio)
       let top = w.y1;
       for (let k = 0; k < 12; k++) { let up = top; for (const b of near) if (b.y0 <= top + 0.15 && b.y1 > up) up = b.y1; if (up === top) break; top = up; }
@@ -252,8 +257,24 @@ export class Player {
     this.mode = 'hang'; this.hang = { top: best, fx: f.x, fz: f.z, t: 0, y0: this.p.y, wall, hy: this.p.y + 0.15, up: false, blocked };
     this.vel.set(0, 0, 0); this.onGround = false; this.yaw = this.bodyYaw = Math.atan2(-f.x, -f.z);
     Audio.play('step', { pos: this.p, vol: 0.7 });
-    if (wall && !this._wallHint) { this._wallHint = true; Bus.hint(Input.touchMode ? 'Agarrado na parede! Toque em Pular para escalar até o topo, ou em Agachar para soltar.' : 'Agarrado na parede! [Espaço] ou [W] para escalar até o topo, [C] ou [S] para soltar.', 4); }
+    if (wall && !this._wallHint) { this._wallHint = true; Bus.hint(Input.touchMode ? 'Agarrado na parede! Toque em Pular para escalar até o topo, segure para trás para descer, ou Agachar para soltar.' : 'Agarrado na parede! [Espaço] ou [W] para escalar até o topo, segure [S] para descer, [C] para soltar.', 4); }
     else if (!wall && !this._hangHint) { this._hangHint = true; Bus.hint(Input.touchMode ? 'Pendurado! Toque em Pular para passar por cima do muro, ou em Agachar para soltar.' : 'Pendurado! [Espaço] ou [W] para passar por cima do muro, [C] ou [S] para soltar.', 4); }
+    return true;
+  }
+  // descer de um telhado/muro alto: acha a beirada à frente e pendura do lado de fora, de frente para a parede
+  tryDescend() {
+    const f = this.forward(), col = this.world.col, base = this.baseGround();
+    let edge = -1;
+    for (let d = 0.1; d <= 1.0; d += 0.1) { const gy = col.groundAt(this.p.x + f.x * d, this.p.z + f.z * d, this.p.y + 0.3, 0.05, 0.45, base); if (this.p.y - gy > 2.4) { edge = d; break; } }
+    if (edge < 0) return false;
+    const ox = this.p.x + f.x * (edge + 0.35), oz = this.p.z + f.z * (edge + 0.35);
+    const below = col.groundAt(ox, oz, this.p.y - 1.9, 0.2, 0.45, base); if (this.p.y - below < 2.4) return false;
+    const top = this.p.y;
+    this.p.set(ox, top - 1.68, oz); this.mode = 'hang';
+    this.hang = { top, fx: -f.x, fz: -f.z, t: 0, y0: this.p.y, wall: true, hy: top - 1.68 - 0.01, up: false, blocked: false, down: true };
+    this.vel.set(0, 0, 0); this.onGround = false; this.yaw = this.bodyYaw = Math.atan2(f.x, f.z); this.crouchToggle = false; this.grabCD = 0.5;
+    Audio.play('step', { pos: this.p, vol: 0.7 });
+    if (!this._downHint) { this._downHint = true; Bus.hint(Input.touchMode ? 'Pendurado na beirada! Segure para trás para descer pela parede, Pular para voltar para cima, Agachar para soltar.' : 'Pendurado na beirada! Segure [S] para descer pela parede até o chão, [Espaço] para voltar para cima, [C] para soltar.', 5); }
     return true;
   }
   // sem espaço em cima (teto, sacada): não sobe, solta da parede e cai
@@ -338,10 +359,10 @@ export class Player {
       }
       this.updateModel(dt, { dead: true, deadT: this.deadT }); this.updateCamera(dt, true); return;
     }
-    this.tickEffects(dt, inp); this.updateGearChange(dt); if (this.grabCD > 0) this.grabCD -= dt;
+    this.tickEffects(dt, inp); this.updateGearChange(dt); if (this.grabCD > 0) this.grabCD -= dt; if (this._smoothT > 0) this._smoothT -= dt;
     // olhar
     if (inp) {
-      const sensK = (this.aim > 0.5 ? AIM_ZOOM[ctx.weaponId] ?? 0.8 : 1) * (this.mode === 'drive' ? 1 : 1);
+      const sensK = (this.aim > 0.5 ? (ctx.weaponId === 'sniper' ? SCOPE_LEVELS[this.scopeLvl || 0] * 1.4 : AIM_ZOOM[ctx.weaponId] ?? 0.8) : 1) * (this.mode === 'drive' ? 1 : 1);
       const l = Input.look(dt, G.settings.sens, G.settings.touchSens);
       this.yaw -= l.dx * 0.0024 * sensK; this.pitch -= l.dy * 0.0024 * sensK * (G.settings.invert ? -1 : 1);
       this.pitch = clamp(this.pitch, -1.35, 1.2);
@@ -350,6 +371,8 @@ export class Player {
     const mvIn = inp && !this.gearChange ? Input.move() : { x: 0, y: 0 };
     const col = this.world.col;
     const wantCrouch = inp && (Input.down('crouch') || (Input.touchMode && document.getElementById('tCrouch')?.classList.contains('on')));
+    // na beirada de um lugar alto: agachar de frente para a beirada = pendura e desce pela parede
+    if (inp && Input.pressed('crouch') && !this.sprint && this.onGround && this.mode === 'walk' && !this.roll && !this.slide && !this.held() && this.tryDescend()) { this.updateModel(dt, { block: false, hang: 0 }); this.updateCamera(dt); return; }
     // correndo + agachar = deslizar
     if (inp && Input.pressed('crouch') && this.sprint && this.onGround && this.mode === 'walk' && !this.roll && !this.slide) {
       const L = Math.hypot(this.vel.x, this.vel.z) || 1; const f0 = this.forward();
@@ -378,12 +401,19 @@ export class Player {
       if (hg.wall) {
         // escalando a parede: sobe sozinho até a beirada e passa para cima
         if (go && hg.blocked) { this.letGoBlocked(hg); return; }
-        if (go) hg.up = true;
-        if (hg.up && !drop) { hg.hy += 3.2 * dt; if (hg.t % 0.5 < dt) Audio.play('step', { pos: this.p, vol: 0.35 }); }
+        if (go) { hg.up = true; hg.down = false; }
+        const descend = inp && !hg.up && mvIn.y < -0.5; const letGo = inp && hg.t > 0.2 && Input.pressed('crouch');
+        if (hg.up && !letGo) { hg.hy += 3.2 * dt; if (hg.t % 0.5 < dt) Audio.play('step', { pos: this.p, vol: 0.35 }); }
+        if (descend) {
+          // descendo a parede devagar, até o chão (sem dano de queda)
+          hg.hy -= 2.6 * dt; if (hg.t % 0.45 < dt) Audio.play('step', { pos: this.p, vol: 0.3 });
+          const gy = this.world.col.groundAt(this.p.x, this.p.z, this.p.y + 0.2, 0.2, 0.45, this.baseGround());
+          if (hg.hy <= gy + 0.05) { this.p.y = gy; this.mode = 'walk'; this.hang = null; this.vel.set(0, 0, 0); this.onGround = true; this.fallStart = gy; this.grabCD = 0.8; Audio.play('step', { pos: this.p, vol: 0.6 }); this.updateModel(dt, {}); this.updateCamera(dt); return; }
+        }
         this.p.y = damp(this.p.y, hg.hy, 16, dt); this.vel.set(0, 0, 0);
         if (hg.hy >= hg.top - 1.68) { this.p.y = hg.top - 1.68; hg.wall = false; if (hg.up) this.climbOver(); }
-        else if (drop) { this.mode = 'walk'; this.hang = null; this.vel.set(-hg.fx * 1.2, 0, -hg.fz * 1.2); this.fallStart = this.p.y; }
-        if (this.mode === 'hang') { this.updateModel(dt, hg.up ? { block: false, climb: this.p.y * 1.3 } : { block: false, hang: hg.t }); this.updateCamera(dt); this.computeVis(1); return; }
+        else if (letGo) { this.mode = 'walk'; this.hang = null; this.vel.set(-hg.fx * 1.2, 0, -hg.fz * 1.2); this.fallStart = this.p.y; }
+        if (this.mode === 'hang') { this.updateModel(dt, hg.up || descend ? { block: false, climb: this.p.y * 1.3 } : { block: false, hang: hg.t }); this.updateCamera(dt); this.computeVis(1); return; }
       }
       if (this.mode === 'hang') this.p.y = damp(this.p.y, hg.top - 1.68, 14, dt); this.vel.set(0, 0, 0);
       if (this.mode !== 'hang') { /* já subiu */ }

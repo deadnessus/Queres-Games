@@ -5,7 +5,7 @@ import { Audio } from '../core/audio.js';
 import { clamp, RNG } from '../core/utils.js';
 import { G, noise, Bus } from './ctx.js';
 import { WEAPONS, ITEMS, weaponDmg, magSize } from './items.js';
-import { AIM_ZOOM } from './player.js';
+import { AIM_ZOOM, SCOPE_LEVELS } from './player.js';
 
 const _v = new THREE.Vector3(), _n = new THREE.Vector3();
 export const CROSS = { pistola: 'pistol', silenciada: 'pistol', smg: 'circle', ar7: 'cross', espingarda: 'shotgun', sniper: 'sniper', rifle_plasma: 'plasma', lancador: 'launcher' };
@@ -52,7 +52,9 @@ export class Combat {
       if (Input.pressed('w1')) this.selectSlot('primary');
       if (Input.pressed('w2')) this.selectSlot('secondary');
       if (Input.pressed('w3')) this.selectSlot(null);
-      if (Input.pressed('swap') || Input.wheel) { const order = ['primary', 'secondary', null].filter((s) => s === null || this.inv.equip[s]); const i = order.indexOf(this.slot); this.selectSlot(order[(i + (Input.wheel < 0 ? order.length - 1 : 1)) % order.length]); }
+      const scopedNow = this.def && this.def.scope && P.aim > 0.9;
+      if (scopedNow && (Input.wheel || Input.pressed('swap'))) { P.scopeLvl = ((P.scopeLvl || 0) + 1) % SCOPE_LEVELS.length; Audio.play('pickup', { vol: 0.3 }); } // rodinha / troca: muda o zoom da luneta
+      else if (Input.pressed('swap') || Input.wheel) { const order = ['primary', 'secondary', null].filter((s) => s === null || this.inv.equip[s]); const i = order.indexOf(this.slot); this.selectSlot(order[(i + (Input.wheel < 0 ? order.length - 1 : 1)) % order.length]); }
     }
     P.curSlot = this.slot;
     P.refreshGear(this.slot);
@@ -64,7 +66,9 @@ export class Combat {
     P.aim = clamp(P.aim + (wantAim ? dt * 7 : -dt * 7), 0, 1);
     P.scope = !!(def && def.scope);
     const baseFov = G.settings.fov + (P.sprint ? 5 : 0);
-    const z = def ? AIM_ZOOM[w.id] ?? 0.8 : 1;
+    const z = def ? (def.scope ? SCOPE_LEVELS[P.scopeLvl || 0] : AIM_ZOOM[w.id] ?? 0.8) : 1;
+    // distância até onde a mira aponta (aparece na luneta e na mira do fuzil)
+    if (P.aim > 0.6 && def) { this.rangeT = (this.rangeT || 0) - dt; if (this.rangeT <= 0) { this.rangeT = 0.15; const { o, dir } = this.aimRay(0); const nrm = new THREE.Vector3(); const wh = this.world.col.raycast(o, dir, 600, nrm, 'rail'); let d = wh >= 0 ? wh : 600; const ah = this.aliens && this.aliens.raycast(o, dir, d); if (ah) d = ah.dist; P.aimDist = d < 599 ? d : null; P.aimEnemy = !!ah; } }
     const targetFov = baseFov * (1 - P.aim * (1 - z));
     this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 14); this.camera.updateProjectionMatrix();
     // recarga

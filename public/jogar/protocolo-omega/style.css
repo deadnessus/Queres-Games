@@ -374,3 +374,26 @@ body.touch #hint{top:96px}
 .stashBody{display:grid;grid-template-columns:1fr 1fr;gap:18px;padding:16px;overflow:auto}
 @media(max-width:760px){.stashBody{grid-template-columns:1fr}}
 .sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(58px,1fr));gap:5px;margin-bottom:10px;max-height:46vh;overflow:auto;padding-right:4px}
+
+/* luneta do rifle de precisão: marcas de distância (mil-dots), zoom e distância */
+#scope .mil{position:absolute;left:50%;top:50%;width:min(56vh,56vw);height:min(56vh,56vw);transform:translate(-50%,-50%);
+  background:radial-gradient(circle,rgba(0,0,0,.9) 0 2px,transparent 2.5px) 0 50%/calc(100% / 10) 6px repeat-x,radial-gradient(circle,rgba(0,0,0,.9) 0 2px,transparent 2.5px) 50% 0/6px calc(100% / 10) repeat-y}
+#scope .mil::after{content:"";position:absolute;left:50%;top:50%;width:4px;height:4px;margin:-2px;border-radius:50%;background:#e33;box-shadow:0 0 4px #f44}
+#scope .scInfo{position:absolute;left:50%;top:calc(50% + min(30vh,30vw));transform:translateX(-50%);color:#9fe39a;font:600 14px/1 monospace;text-shadow:0 0 3px #000;letter-spacing:1px}
+#scope .scTip{position:absolute;left:50%;bottom:6vh;transform:translateX(-50%);color:rgba(255,255,255,.55);font:12px sans-serif}
+/* miras de cada arma ao mirar (aparecem no centro da tela) */
+#sight{position:absolute;left:50%;top:50%;width:0;height:0;pointer-events:none}
+#sight .sg{position:absolute}
+#sgDist{position:absolute;left:24px;top:14px;color:#ffd7a0;font:600 12px monospace;text-shadow:0 0 3px #000;white-space:nowrap}
+/* pistola: alça e massa de mira (dois postes e um no meio) */
+#sight.iron .sg{left:-26px;top:-2px;width:52px;height:18px;border-left:7px solid rgba(20,20,22,.92);border-right:7px solid rgba(20,20,22,.92);box-sizing:border-box}
+#sight.iron .sg::after{content:"";position:absolute;left:50%;top:-4px;width:5px;height:22px;margin-left:-2.5px;background:rgba(20,20,22,.95);border-top:3px solid #6f6}
+/* fuzil, submetralhadora, plasma: mira de ponto vermelho dentro de um vidro redondo */
+#sight.reddot .sg{left:-48px;top:-48px;width:96px;height:96px;border-radius:50%;border:6px solid rgba(25,25,28,.88);box-shadow:inset 0 0 18px rgba(120,200,255,.25);background:radial-gradient(circle,rgba(255,40,40,1) 0 2.5px,rgba(255,60,60,.4) 3.5px,transparent 5px)}
+#sight.plasma .sg{left:-44px;top:-44px;width:88px;height:88px;border-radius:50%;border:2px solid rgba(110,255,220,.8);box-shadow:0 0 10px rgba(80,255,210,.5);background:radial-gradient(circle,rgba(120,255,220,1) 0 2px,transparent 3px)}
+/* espingarda: anel grande (o tiro espalha) */
+#sight.shotgun .sg{left:-60px;top:-60px;width:120px;height:120px;border-radius:50%;border:2px dashed rgba(255,255,255,.75)}
+#sight.shotgun .sg::after{content:"";position:absolute;left:50%;top:50%;width:8px;height:8px;margin:-4px;border:2px solid #fff;border-radius:50%}
+/* lança-granadas: escada de distâncias (o tiro cai com a distância) */
+#sight.ladder .sg{left:-30px;top:-6px;width:60px;height:80px;background:linear-gradient(#fff,#fff) 50% 0/2px 100% no-repeat,linear-gradient(#fff,#fff) 50% 0/30px 2px no-repeat,linear-gradient(#fff,#fff) 50% 25%/24px 2px no-repeat,linear-gradient(#fff,#fff) 50% 50%/18px 2px no-repeat,linear-gradient(#fff,#fff) 50% 75%/12px 2px no-repeat;filter:drop-shadow(0 0 1px #000)}
+#sight.enemy #sgDist{color:#ff6a5a}
