@@ -76,7 +76,7 @@ export class Player {
     if (this.level) return this.p.y - 60;
     return this.p.z > 500.3 ? -6 : terrainG(this.p.x, this.p.z);
   }
-  // ---- cor da armadura: cada peça com a sua cor; trocar leva 2 segundos e dá para ver a troca ----
+  // ---- cor da armadura: cada peça com a sua cor; trocar leva 5 segundos: a peça velha sai, aparece o corpo e a nova entra ----
   armorColors() {
     const e = this.inv.equip; const nb = [0.5, 0.54, 0.48];
     const body = ITEMS[e.body?.id]?.tint || nb; const head = ITEMS[e.head?.id]?.tint || body; const legs = ITEMS[e.legs?.id]?.tint || nb;
@@ -85,10 +85,12 @@ export class Player {
   applyArmorColor() {
     if (!this.skin?.setArmor) return;
     const c = this.armorColors();
-    if (this.armorKey === undefined || this.dead) { this.armorKey = c.key; this.skin.setArmor(c.body, c.head, 1, c.legs); this.mountArmorParts(c); return; }
+    if (this.armorKey === undefined || this.dead) { this.armorKey = c.key; this.armorPrev = c; this.skin.setArmor(c.body, c.head, 1, c.legs); this.mountArmorParts(c); return; }
     if (c.key === this.armorKey) return;
-    this.armorKey = c.key;
-    this.gearChange = { t: 0, body: c.body, head: c.head, legs: c.legs, dur: 2, c };
+    this.armorKey = c.key; const pv = this.armorPrev || c; this.armorPrev = c;
+    const changed = { b: pv.bodyId !== c.bodyId, h: pv.headId !== c.headId, l: pv.legsId !== c.legsId };
+    if (this.gearChange) { this.gearChange.c = c; this.gearChange.body = c.body; this.gearChange.head = c.head; this.gearChange.legs = c.legs; Object.keys(changed).forEach((k) => { this.gearChange.changed[k] = this.gearChange.changed[k] || changed[k]; }); return; }
+    this.gearChange = { t: 0, body: c.body, head: c.head, legs: c.legs, dur: 5, c, changed };
     Audio.play('reload', { vol: 0.7 }); Bus.toast('Trocando de armadura...');
   }
   mountArmorParts(c) {
@@ -100,13 +102,14 @@ export class Player {
   updateGearChange(dt) {
     if (this.lampGlass) this.lampGlass.emissiveIntensity = this.light ? 1.3 : 0;
     const g = this.gearChange; if (!g) return;
-    g.t += dt; const prog = Math.min(1, Math.max(0, (g.t - 0.35) / 1.35));
-    this.skin?.setArmor(g.body, g.head, prog, g.legs);
+    g.t += dt; const k = Math.min(1, g.t / g.dur);
+    if (this.skin?.setArmorSwap) this.skin.setArmorSwap(g.body, g.head, g.legs, g.changed, k); else this.skin?.setArmor(g.body, g.head, k, g.legs);
+    if (k > 0.3 && !g.off) { g.off = true; this.skin?.setParts && this.skin.setParts([]); this.lampGlass = null; Audio.play('pickup', { vol: 0.5 }); Bus.toast('Tirando a armadura velha...'); } // a peça velha sai: o corpo aparece
     // mãos ajustando as placas: primeiro nas pernas, depois no peito e por fim no capacete
-    this.anim.work = 0.15; this.anim.workLow = g.t < 0.8; this.anim.face = null;
-    if (g.t > 0.9 && !g.clank) { g.clank = true; Audio.play('pickup', { vol: 0.6 }); }
-    if (prog >= 0.5 && !g.parts) { g.parts = true; this.mountArmorParts(g.c); } // as peças novas (ombreiras, capacete, lanterna) entram no meio da troca
-    if (g.t >= g.dur) { this.skin?.setArmor(g.body, g.head, 1, g.legs); this.gearChange = null; this.anim.work = 0; Audio.play('reload', { vol: 0.5 }); }
+    this.anim.work = 0.15; this.anim.workLow = (k > 0.08 && k < 0.22) || (k > 0.55 && k < 0.68); this.anim.face = null;
+    if (k > 0.55 && !g.clank) { g.clank = true; Audio.play('pickup', { vol: 0.6 }); Bus.toast('Colocando a armadura nova...'); }
+    if (k >= 0.82 && !g.parts) { g.parts = true; this.mountArmorParts(g.c); } // as peças novas (ombreiras, capacete, lanterna) entram no fim
+    if (g.t >= g.dur) { this.skin?.setArmor(g.body, g.head, 1, g.legs); if (!g.parts) this.mountArmorParts(g.c); this.gearChange = null; this.anim.work = 0; Audio.play('reload', { vol: 0.5 }); }
   }
   // ---- atualização do equipamento visível ----
   refreshGear(weaponSlot) {
@@ -420,7 +423,8 @@ export class Player {
     this.updatePant(dt);
     if (this.mode === 'swim' && !this.sprint) this.stamina = Math.min(1, this.stamina + dt * 0.05);
     const tvx = wx * speed, tvz = wz * speed;
-    if (this.slide) {
+    if (this.steepSlide(dt, tvx, tvz)) { /* deslizando sozinho na ladeira íngreme */ }
+    else if (this.slide) {
       const sl = this.slide; sl.t += dt; const k = sl.t / sl.dur; const sp = Math.max(1.5, 8.8 * Math.pow(1 - Math.min(1, k), 0.75));
       this.vel.x = sl.dx * sp; this.vel.z = sl.dz * sp; this.anim.slide = Math.min(1, k);
       if (sl.t >= sl.dur || this.mode !== 'walk' || col.lastHitWall) { this.slide = null; this.anim.slide = 0; this.crouchToggle = false; }
@@ -516,6 +520,28 @@ export class Player {
     this.updateModel(dt, {});
     this.updateCamera(dt);
   }
+  // ladeira íngreme: o personagem escorrega sozinho morro abaixo (não precisa de botão)
+  steepSlide(dt, tvx, tvz) {
+    const ok = this.onGround && this.mode === 'walk' && !this.roll && !this.hang && !this.climb && !this.mantle && !this.vehicle && !this.dead;
+    let on = false;
+    if (ok) {
+      const col = this.world.col, y = this.p.y + 0.3;
+      const hAt = (x, z) => col.groundAt(x, z, y, 0.15, 1.2, this.level === 'ship' ? INT_Y - 40 : this.level ? this.p.y - 60 : (z > 500.3 ? -6 : terrainG(x, z)));
+      const e = 0.5, x = this.p.x, z = this.p.z;
+      const hx1 = hAt(x + e, z), hx0 = hAt(x - e, z), hz1 = hAt(x, z + e), hz0 = hAt(x, z - e);
+      const gx = (hx1 - hx0) / (2 * e), gz = (hz1 - hz0) / (2 * e), sl = Math.hypot(gx, gz);
+      const cliff = Math.max(Math.abs(hx1 - hx0), Math.abs(hz1 - hz0)) > 1.6; // beirada de muro/degrau alto não é ladeira
+      if (sl > 0.85 && !cliff) {
+        on = true; const dx = -gx / sl, dz = -gz / sl; const sp = Math.min(11, 4 + (sl - 0.85) * 10);
+        this.vel.x = damp(this.vel.x, dx * sp + tvx * 0.25, 5, dt); this.vel.z = damp(this.vel.z, dz * sp + tvz * 0.25, 5, dt);
+        this.bodyYaw = dampAngle(this.bodyYaw, Math.atan2(-dx, -dz), 6, dt);
+        if (!this.steepTold) { this.steepTold = true; Bus.hint('Ladeira íngreme: você escorrega sozinho!', 3); }
+        if ((this.steepDust = (this.steepDust || 0) - dt) <= 0) { this.steepDust = 0.25; Audio.play('step', { pos: this.p, vol: 0.5 }); }
+      }
+    }
+    this.steepK = clamp((this.steepK || 0) + (on ? dt * 5 : -dt * 4), 0, 1);
+    return on;
+  }
   heightAbove() {
     const h = this.world.col.raycast({ x: this.p.x, y: this.p.y + 0.1, z: this.p.z }, { x: 0, y: -1, z: 0 }, 200);
     const g = this.baseGround ? this.baseGround() : -1e9; // o chão da rua conta também
@@ -550,7 +576,7 @@ export class Player {
       lower: kind && (this.sprint || this.anim.throwT > 0 || this.anim.work > 0 || this.anim.pick > 0 || this.slide) && this.aim < 0.2 ? 1 : 0, punch: this.anim.punch, punchSide: this.anim.punchSide, kick: this.anim.kick, throwT: this.anim.throwT, heal: this.anim.heal,
       block: this.anim.block, roll: this.anim.roll, rollSide: this.anim.rollSide, air: !this.onGround && this.mode === 'walk' && (this.vel.y < -1.5 || this.vel.y > 0.5), vy: this.vel.y,
       land: this.anim.land > 0 ? Math.min(1, Math.sin((this.anim.land / (this.anim.landMax || 0.25)) * Math.PI * 0.5) * (this.anim.landMax || 0.25) * 2) : 0,
-      slide: this.slide ? this.anim.slide : 0, pick: this.anim.pick > 0 ? 1 - this.anim.pick / 0.7 : 0, pickLow: this.anim.pickLow, work: this.anim.work > 0, workLow: this.anim.workLow, para: this.mode === 'para', swim: this.mode === 'swim', talk: this.anim.talk,
+      slide: this.slide ? this.anim.slide : (this.steepK > 0.2 ? 0.5 * this.steepK : 0), pick: this.anim.pick > 0 ? 1 - this.anim.pick / 0.7 : 0, pickLow: this.anim.pickLow, work: this.anim.work > 0, workLow: this.anim.workLow, para: this.mode === 'para', swim: this.mode === 'swim', talk: this.anim.talk,
       sit: this.mode === 'drive', drive: this.mode === 'drive', climb: this.mode === 'climb' ? extra.climb : null,
       hit: this.anim.hit, hitDir: this.anim.hitDir, close: this.anim.close > 0 ? 1 - this.anim.close : 0, closeLow: this.anim.closeLow, healKind: this.anim.healKind,
       pant: this.mode === 'walk' ? this.pant || 0 : 0, pantPh: this.pantPh || 0, tired: this.tired && this.mode === 'walk',

@@ -681,10 +681,10 @@ export function generatePlan(seed = 1337) {
       && Math.hypot(bk.lot.cx - POI.start.x, bk.lot.cz - POI.start.z) > 90
       && !spots.some((q) => Math.abs(q.x - bk.lot.cx) < bk.lot.s / 2 + 8 && Math.abs(q.z - bk.lot.cz) < bk.lot.s / 2 + 8)
       && !P.npcs.some((n) => Math.abs(n.x - bk.lot.cx) < bk.lot.s / 2 + 6 && Math.abs(n.z - bk.lot.cz) < bk.lot.s / 2 + 6)).slice());
-    const names = ['CLUBE ATLÂNTICO', 'CLUBE PRIMAVERA', 'CLUBE DO SOL'];
+    const names = ['CLUBE ATLÂNTICO', 'CLUBE PRIMAVERA', 'CLUBE DO SOL', 'CLUBE DAS PALMEIRAS', 'CLUBE ESPERANÇA'];
     for (const bk of cands) {
-      if (P.clubs.length >= 3) break;
-      const lot = bk.lot; if (P.clubs.some((c) => Math.hypot(c.cx - lot.cx, c.cz - lot.cz) < 220)) continue;
+      if (P.clubs.length >= 5) break;
+      const lot = bk.lot; if (P.clubs.some((c) => Math.hypot(c.cx - lot.cx, c.cz - lot.cz) < 170)) continue;
       const ci = P.clubs.length; const h = lot.s / 2 + 1;
       P.clubs.push({ x0: lot.cx - h, x1: lot.cx + h, z0: lot.cz - h, z1: lot.cz + h, cx: lot.cx, cz: lot.cz, name: names[ci] });
       const k = { club: true };
@@ -704,6 +704,12 @@ export function generatePlan(seed = 1337) {
       // sede do clube (dá para entrar) e quadra
       B(lot.cx + 13, lot.cz - 17, 14, 11, r3.int(1, 2), { kind: 'club', style: 2, tint: [0.88, 0.9, 0.92], door: 2, district: bk.dk, enterable: true, damage: r3.pick([0, 1, 1, 2]), breach: false, extra: { club: true, room: 'club' } });
       prop('court', lot.cx - 13, lot.cz - 17, 0, k);
+      // detalhes de clube de verdade: palmeiras, salva-vidas, quiosque de lanches, canteiros e chuveiro
+      for (let n = 0; n < 6; n++) { const sd = n % 2 ? 1 : -1; prop('palm', px + sd * (W / 2 + M + 1.6), pz - D / 2 + (n >> 1) * (D / 2), 0, { dead: r3.chance(0.25), ...k }); }
+      prop('lifeguard', px + W / 2 - 1.5, pz - D / 2 - M + 0.9, Math.PI, { y: H, ...k });
+      prop('kiosk', lot.cx - 22, lot.cz + 21, Math.PI / 2, k);
+      prop('streetlight', px - W / 2 - M - 1, pz - D / 2 - M - 1, 0, { broken: r3.chance(0.5), ...k });
+      prop('streetlight', px + W / 2 + M + 1, pz + D / 2 + M + 1, 0, { broken: r3.chance(0.5), ...k });
       for (let n = 0; n < 4; n++) prop(r3.chance(0.5) ? 'tree' : 'bush', lot.cx + r3.range(-27, 27), lot.cz + r3.pick([-27, 27]), 0, { dead: r3.chance(0.4), s: r3.range(0.8, 1.2), ...k });
       // ossos de pessoas e lixo
       prop('bones', px + W / 2 + M + 1.6, pz - 2, r3.range(0, 6), { rag: true, ...k });
@@ -713,6 +719,22 @@ export function generatePlan(seed = 1337) {
       for (let n = 0; n < 8; n++) prop('weeds', lot.cx + r3.range(-27, 27), lot.cz + r3.range(-27, 27), r3.range(0, 6), { s: r3.range(1, 1.6), ...k });
       C('mochila', px + W / 2 + M + 2.2, pz + D / 2 + M + 1.2, r3.range(0, 6), { tier: 1, club: true });
       C('armario', lot.cx + 26, lot.cz + 24, Math.PI, { tier: 1, club: true, name: 'Armário do salva-vidas' });
+    }
+    // parquinhos: alguns pela cidade (nem poucos, nem demais)
+    P.playgrounds = [];
+    const pcands = r3.shuffle(P.blocks.filter((bk) => (bk.dk === 'R' || bk.dk === 'P' || bk.dk === 'C') && !SPECIAL.has(bk.i + ',' + bk.j) && !inCrater(bk.lot.cx, bk.lot.cz) && !inRefuge(bk.lot.cx, bk.lot.cz, 40)
+      && !P.clubs.some((c) => Math.hypot(c.cx - bk.lot.cx, c.cz - bk.lot.cz) < 40)).slice());
+    for (const bk of pcands) {
+      if (P.playgrounds.length >= 9) break;
+      const lot = bk.lot; if (P.playgrounds.some((q) => Math.hypot(q.x - lot.cx, q.z - lot.cz) < 150)) continue;
+      // procura um canto livre do quarteirão (sem prédio por cima)
+      const opts = [[lot.cx, lot.cz], [lot.cx - lot.s / 4, lot.cz - lot.s / 4], [lot.cx + lot.s / 4, lot.cz + lot.s / 4], [lot.cx - lot.s / 4, lot.cz + lot.s / 4], [lot.cx + lot.s / 4, lot.cz - lot.s / 4]];
+      const spot = opts.find(([x, z]) => !P.buildings.some((b) => Math.abs(b.x - x) < b.w / 2 + 12 && Math.abs(b.z - z) < b.d / 2 + 9) && !P.props.some((q) => (q.type === 'tree' || q.type === 'pine' || q.type === 'car') && Math.abs(q.x - x) < 11 && Math.abs(q.z - z) < 8));
+      if (!spot) continue;
+      P.playgrounds.push({ x: spot[0], z: spot[1] });
+      prop('playground', spot[0], spot[1], r3.pick([0, Math.PI / 2, Math.PI, -Math.PI / 2]), {});
+      if (r3.chance(0.5)) prop('bones', spot[0] + r3.range(-6, 6), spot[1] + r3.range(-5, 5), r3.range(0, 6), { scatter: true });
+      if (r3.chance(0.6)) C('mochila', spot[0] + r3.range(-8, 8), spot[1] + r3.range(-6, 6), r3.range(0, 6), { tier: 0 });
     }
     // pela cidade inteira: lixo, mato nas rachaduras e ossos
     const free = (x, z, pad = 1) => !HOLES.some((h) => x > h.x0 - 2 && x < h.x1 + 2 && z > h.z0 - 2 && z < h.z1 + 2) && !inCrater(x, z) && !inMount(x, z) && z < MAP.COAST - 4 && Math.abs(x) < MAP.HALF - 4 && Math.abs(z) < MAP.HALF - 4

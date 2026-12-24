@@ -896,6 +896,102 @@ function poolDeck(p, X) {
   put(X, 'concrete', parts, p.x, 0, p.z, 0); put(X, 'concrete', st, p.x, 0, p.z, 0); put(X, 'wood', deck, p.x, 0, p.z, 0); put(X, 'plain', junk, p.x, 0, p.z, 0);
   X.add('pool', xform(merge([box(W, 0.02, D, 0, p.wy - 0.02, 0, 0, [1, 1, 1], 0.2)]), p.x, 0, p.z, 0, 0, 0), p.x, p.z);
 }
+
+// ---------- Parquinho: escorregador, balanços, gangorra, trepa-trepa, caixa de areia e bancos ----------
+function playground(p, X) {
+  const rng = X.rng, Y = 0.17; const rust = rng.chance(0.5);
+  const red = rust ? [0.55, 0.28, 0.18] : [0.78, 0.18, 0.14], yel = rust ? [0.62, 0.52, 0.25] : [0.92, 0.74, 0.12], blu = rust ? [0.25, 0.35, 0.45] : [0.16, 0.38, 0.72], grn = [0.2, 0.5, 0.28];
+  const met = [0.62, 0.63, 0.65], wood = [0.48, 0.34, 0.2];
+  const M = [], Pl = [], W = [], S = [];
+  // piso de borracha e areia
+  Pl.push(box(22, 0.05, 16, 0, 0, 0, 0, [0.42, 0.2, 0.17], 0.95));
+  S.push(box(5, 0.12, 4, 6.5, 0.02, 4.5, 0, [0.78, 0.7, 0.52], 1)); for (const [x, z, w, d] of [[6.5, 2.4, 5.3, 0.25], [6.5, 6.6, 5.3, 0.25], [3.9, 4.5, 0.25, 4], [9.1, 4.5, 0.25, 4]]) W.push(box(w, 0.3, d, x, 0, z, 0, wood, 0.8));
+  for (let k = 0; k < 5; k++) Pl.push(sphere(0.12, 5 + rng.range(0, 3), 0.15, 3.5 + rng.range(0, 2), rng.pick([red, blu, yel]), { sy: 0.7 })); // brinquedos esquecidos na areia
+  // torre com escorregador
+  const tx = -5, tz = -2;
+  for (const [dx, dz] of [[-0.9, -0.9], [0.9, -0.9], [-0.9, 0.9], [0.9, 0.9]]) M.push(cyl(0.06, 0.06, 3.4, 8, tx + dx, 0, tz + dz, met, 0.4));
+  W.push(box(1.9, 0.08, 1.9, tx, 1.6, tz, 0, wood, 0.7));
+  Pl.push(cone(1.45, 1.0, 4, tx, 3.4, tz, red, { ry: Math.PI / 4 }));
+  for (const sx of [-1, 1]) M.push(box(0.05, 0.55, 1.8, tx + sx * 0.92, 1.9, tz, 0, met, 0.4));
+  // escorregador curvo (rampa inclinada com bordas)
+  const sl = []; const L = 3.6, ang = Math.atan2(1.55, L);
+  sl.push(box(0.8, 0.06, L / Math.cos(ang), 0, 0, 0, 0, yel, 0.25, { rx: ang }));
+  for (const sx of [-1, 1]) sl.push(box(0.05, 0.22, L / Math.cos(ang), sx * 0.42, 0.08, 0, 0, yel, 0.3, { rx: ang }));
+  for (const g of sl) Pl.push(xform(g, tx, 0.85, tz + 0.95 + L / 2, 0, 0, 0));
+  // escadinha
+  for (let k = 0; k < 5; k++) M.push(cyl(0.025, 0.025, 0.8, 6, tx, 0.3 + k * 0.32, tz - 1.05, met, 0.4, { rz: Math.PI / 2 }));
+  for (const sx of [-0.4, 0.4]) M.push(cyl(0.035, 0.035, 1.9, 6, tx + sx, 0, tz - 1.05, met, 0.4));
+  col(X, p.x + Math.cos(p.rot) * tx, p.z - Math.sin(p.rot) * tx, 1, 1, p.rot, 1.65);
+  // balanços (estrutura em A, 3 assentos, um quebrado pendurado)
+  const bx = 3, bz = -4.5;
+  for (const sx of [-2.6, 2.6]) for (const dz of [-0.9, 0.9]) M.push(cyl(0.06, 0.06, 2.75, 8, bx + sx, 0, bz + dz * 0.5, blu, 0.4, { rx: dz > 0 ? -0.34 : 0.34 }));
+  M.push(cyl(0.07, 0.07, 5.4, 8, bx, 2.55, bz, blu, 0.4, { rz: Math.PI / 2 }));
+  for (let k = 0; k < 3; k++) {
+    const x = bx - 1.6 + k * 1.6, broken = k === 2 && rng.chance(0.6), sw = rng.range(-0.25, 0.25);
+    for (const dx of [-0.22, 0.22]) M.push(cyl(0.012, 0.012, broken && dx > 0 ? 1.0 : 2.0, 4, x + dx, broken && dx > 0 ? 1.55 : 0.55, bz, met, 0.3, { rx: sw }));
+    Pl.push(box(0.5, 0.05, 0.22, x, broken ? 0.35 : 0.55, bz + Math.sin(sw) * 1.9, broken ? 0.6 : 0, [0.12, 0.12, 0.12], 0.6));
+  }
+  // gangorra
+  M.push(cyl(0.12, 0.12, 0.5, 8, -4, 0, 5, met, 0.4, { rx: Math.PI / 2 }));
+  Pl.push(box(0.3, 0.06, 3.6, -4, 0.55, 5, 0, grn, 0.5, { rx: 0.22 }));
+  for (const dz of [-1.6, 1.6]) M.push(cyl(0.02, 0.02, 0.4, 5, -4, 0.55 + Math.sin(0.22) * -dz + 0.15, 5 + dz, met, 0.3, { rz: Math.PI / 2 }));
+  // trepa-trepa (domo de barras)
+  { const cx = 1.15, cz = 5.2, R = 1.3; // domo feito de barras (cada pedaço vai de um ponto a outro)
+    const seg = (A, B) => { const dx = B[0] - A[0], dy = B[1] - A[1], dz = B[2] - A[2], L = Math.hypot(dx, dy, dz), h = Math.hypot(dx, dz); M.push(cyl(0.025, 0.025, L, 5, cx + A[0], A[1], cz + A[2], met, 0.4, { rz: Math.atan2(-h, dy), ry: Math.atan2(-dz, dx) })); };
+    for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI; for (let j = 0; j < 8; j++) { const t0 = j / 8 * Math.PI, t1 = (j + 1) / 8 * Math.PI; seg([Math.cos(t0) * R * Math.cos(a), Math.sin(t0) * R, Math.cos(t0) * R * Math.sin(a)], [Math.cos(t1) * R * Math.cos(a), Math.sin(t1) * R, Math.cos(t1) * R * Math.sin(a)]); } }
+    for (const [hr, hy] of [[R, 0.05], [R * 0.75, R * 0.66]]) for (let j = 0; j < 12; j++) { const a0 = j / 12 * Math.PI * 2, a1 = (j + 1) / 12 * Math.PI * 2; seg([Math.cos(a0) * hr, hy, Math.sin(a0) * hr], [Math.cos(a1) * hr, hy, Math.sin(a1) * hr]); }
+  }
+  // bancos e lixeira
+  for (const [x, z, r] of [[-9.5, -6, 0], [-9.5, 6, 0], [10, -6.5, Math.PI / 2]]) { W.push(box(1.8, 0.06, 0.45, x, 0.45, z, r, wood, 0.8), box(1.8, 0.4, 0.05, x, 0.5, z - 0.22, r, wood, 0.8)); M.push(box(0.06, 0.45, 0.45, x - 0.8, 0, z, r, [0.2, 0.2, 0.2], 0.5), box(0.06, 0.45, 0.45, x + 0.8, 0, z, r, [0.2, 0.2, 0.2], 0.5)); }
+  M.push(cyl(0.28, 0.25, 0.85, 10, 10.2, 0, 3, [0.18, 0.32, 0.2], 0.5));
+  // cerquinha baixa em volta (com aberturas)
+  for (let x = -10.5; x <= 10.5; x += 1.5) for (const z of [-7.8, 7.8]) if (Math.abs(x) > 1.5 || z < 0) { M.push(cyl(0.03, 0.03, 0.8, 5, x, 0, z, grn, 0.4)); if (x < 10.4) M.push(cyl(0.02, 0.02, 1.5, 4, x + 0.75, 0.75, z, grn, 0.4, { rz: Math.PI / 2 })); }
+  put(X, 'metal', M, p.x, Y, p.z, p.rot); put(X, 'plain', Pl, p.x, Y, p.z, p.rot); put(X, 'wood', W, p.x, Y, p.z, p.rot); put(X, 'plain', S, p.x, Y, p.z, p.rot);
+}
+// ---------- Palmeira (clubes) ----------
+function palm(p, X) {
+  const rng = X.rng, h = rng.range(5, 8), lean = rng.range(-0.25, 0.25); const T = [], F = [];
+  for (let k = 0; k < 10; k++) { const t0 = k / 10; T.push(cyl(0.2 - t0 * 0.06, 0.22 - t0 * 0.06, h / 10 + 0.02, 8, Math.sin(lean) * h * t0 * t0, h * t0, 0, k % 2 ? [0.45, 0.36, 0.25] : [0.5, 0.4, 0.28], 0.9)); }
+  const tx = Math.sin(lean) * h, dead = p.dead;
+  // cada folha da palmeira: talo que sobe e cai em arco, com folíolos dos dois lados
+  const piece = (A, B, w, c) => { const d = new THREE.Vector3(B[0] - A[0], B[1] - A[1], B[2] - A[2]); const L = d.length(); const g = box(w, 0.015, L, 0, 0, 0, 0, c, 0.8); g.translate(0, 0, L / 2); const m = new THREE.Matrix4().lookAt(d, new THREE.Vector3(), new THREE.Vector3(0, 1, 0)); g.applyMatrix4(m); g.translate(A[0], A[1], A[2]); F.push(g); };
+  for (let k = 0; k < 11; k++) {
+    const a = k / 11 * Math.PI * 2 + rng.range(-0.2, 0.2), droop = rng.range(0.35, 0.6) + (dead ? 0.6 : 0), up = rng.range(0.45, 0.85) - (dead ? 0.5 : 0), Lf = rng.range(2.6, 3.4);
+    const c = dead ? [0.5, 0.42, 0.22] : rng.pick([[0.22, 0.4, 0.13], [0.27, 0.45, 0.15], [0.32, 0.42, 0.16]]);
+    let prev = [tx, h, 0]; const ca = Math.cos(a), sa = Math.sin(a);
+    for (let j = 1; j <= 6; j++) {
+      const t0 = j / 6, r = t0 * Lf, y = h + up * Lf * t0 - droop * Lf * t0 * t0;
+      const cur = [tx + ca * r, y, sa * r]; piece(prev, cur, 0.05, [0.36, 0.34, 0.16]);
+      const wl = 0.55 * Math.sin(Math.PI * Math.min(1, t0 * 1.1)) + 0.12; // folíolos (mais largos no meio)
+      for (const sd of [-1, 1]) { const px = -sa * sd, pz = ca * sd; piece(cur, [cur[0] + px * wl + ca * 0.15, cur[1] - 0.12 * wl - 0.03, cur[2] + pz * wl + sa * 0.15], 0.24, c); }
+      prev = cur;
+    }
+  }
+  for (let k = 0; k < 4; k++) F.push(sphere(0.13, tx + rng.range(-0.25, 0.25), h - 0.15, rng.range(-0.25, 0.25), [0.35, 0.25, 0.12]));
+  put(X, 'bark', T, p.x, 0.17, p.z, p.rot); put(X, 'plain', F, p.x, 0.17, p.z, p.rot); col(X, p.x, p.z, 0.25, 0.25, 0, h);
+}
+// ---------- Cadeira alta de salva-vidas ----------
+function lifeguard(p, X) {
+  const w = [0.92, 0.92, 0.9], r = [0.85, 0.2, 0.15]; const P = [];
+  for (const [x, z] of [[-0.6, -0.5], [0.6, -0.5], [-0.6, 0.5], [0.6, 0.5]]) P.push(box(0.1, 2.2, 0.1, x, 0, z, 0, w, 0.6, { rx: z * 0.12, rz: -x * 0.08 }));
+  P.push(box(1.1, 0.08, 0.8, 0, 2.1, 0, 0, w, 0.6), box(1.1, 0.8, 0.06, 0, 2.15, 0.4, 0, w, 0.6), box(1.1, 0.25, 0.07, 0, 2.6, 0.42, 0, r, 0.5));
+  for (let k = 0; k < 4; k++) P.push(box(1.0, 0.06, 0.12, 0, 0.4 + k * 0.45, -0.55, 0, w, 0.6));
+  P.push(box(0.9, 0.04, 0.9, 0, 3.0, 0.1, 0, r, 0.6, { rx: 0.15 }), cyl(0.03, 0.03, 0.9, 5, 0, 2.15, 0.35, w, 0.5));
+  put(X, 'plain', P, p.x, p.y ?? 0.17, p.z, p.rot); col(X, p.x, p.z, 0.65, 0.55, p.rot, 2.2);
+}
+// ---------- Quiosque de lanches do clube ----------
+function kiosk(p, X) {
+  const rng = X.rng, c = rng.pick([[0.85, 0.35, 0.15], [0.15, 0.45, 0.6], [0.85, 0.7, 0.2]]); const B = [], P = [], M = [];
+  B.push(box(4, 2.4, 2.6, 0, 0, 0, 0, [0.88, 0.86, 0.8], 0.8));
+  P.push(box(4.2, 0.08, 0.5, 0, 1.05, 1.5, 0, [0.6, 0.6, 0.6], 0.4)); // balcão
+  for (let k = 0; k < 7; k++) P.push(box(0.6, 0.06, 1.4, -1.8 + k * 0.6, 2.75, 1.85, 0, k % 2 ? c : [0.95, 0.95, 0.92], 0.7, { rx: 0.45 })); // toldo listrado
+  P.push(box(4.2, 0.12, 2.8, 0, 2.4, 0, 0, [0.4, 0.4, 0.42], 0.6), box(2.4, 0.5, 0.05, 0, 2.9, -0.2, 0, c, 0.5));
+  P.push(box(3.6, 1.0, 0.04, 0, 1.15, 1.31, 0, [0.06, 0.06, 0.07], 0.2)); // janela escura
+  for (const [x, z] of [[-1.3, 3.2], [1.4, 3.6]]) { M.push(cyl(0.45, 0.45, 0.04, 12, x, 0.72, z, [0.9, 0.9, 0.9], 0.4), cyl(0.04, 0.04, 0.72, 6, x, 0, z, [0.5, 0.5, 0.5], 0.4)); for (const a of [0, 2.1, 4.2]) M.push(box(0.35, 0.04, 0.35, x + Math.cos(a) * 0.75, 0.45, z + Math.sin(a) * 0.75, 0, [0.9, 0.9, 0.9], 0.5)); }
+  if (rng.chance(0.5)) M.push(box(0.35, 0.04, 0.35, 2.4, 0.03, 4.3, 0.8, [0.9, 0.9, 0.9], 0.5, { rz: 1.4 })); // cadeira caída
+  put(X, 'concrete', B, p.x, 0.17, p.z, p.rot); put(X, 'plain', P, p.x, 0.17, p.z, p.rot); put(X, 'plain', M, p.x, 0.17, p.z, p.rot);
+  col(X, p.x, p.z, 2, 1.3, p.rot, 2.6);
+}
 function lounger(p, X) {
   const c = X.rng.pick([[0.85, 0.85, 0.82], [0.2, 0.35, 0.55], [0.75, 0.4, 0.15]]), f = [0.55, 0.56, 0.58];
   const parts = [box(0.65, 0.08, 1.9, 0, 0.32, 0.1, 0, c, 0.5), box(0.65, 0.08, 0.7, 0, 0.42, -0.95, 0, c, 0.5, { rx: -0.9 })];
@@ -1044,7 +1140,7 @@ const BUILDERS = {
   bench, fence: (p, X) => { const c = Math.cos(p.rot), s = Math.sin(p.rot); const L = (p.len || 10) / 2; fenceLine(X, p.x - c * L, p.z + s * L, p.x + c * L, p.z - s * L); },
   fenceRing, container, forklift, chimney, tank: storageTank, barrels, barrel, hangar, tower: watchtower, heliPad, flagpole, station, campfire,
   bau: (p, X) => bau(p, X), tent: (p, X) => tent(p, X), medtent: (p, X) => tent({ ...p, s: 1.3 }, X, true), camptable: (p, X) => table(p, X), radiotable: (p, X) => table(p, X, 'radio'),
-  pine, bush, log, rock, moto, trashbags, dumpster, hydrant, streetsign, newsbox, trashcan, cones, powerline,
+  pine, bush, log, rock, moto, playground, palm, lifeguard, kiosk, trashbags, dumpster, hydrant, streetsign, newsbox, trashcan, cones, powerline,
   stall, campwall, court, radioTower, bunker, crane, boat, pier, hideout, nest, crystal, spire, slab, craterRim, wreckShip, statue, plaza, path: pathProp,
 };
 // Para carregar mais rápido: objetos que se repetem muito (mato, lixo, árvores, carros…) são montados
