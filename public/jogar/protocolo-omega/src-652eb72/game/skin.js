@@ -244,6 +244,13 @@ export function attachSkin(h, gltf, o = {}) {
         for (const nm of SNAP) { const b = bones[nm]; if (!b) continue; b.getWorldPosition(_v).applyMatrix4(rootInv); mn = Math.min(mn, _v.y - (nm === 'Head' ? 0.12 : 0.08)); }
         if (mn < 1e8) { hipsRoot.y += Math.max(-0.6, Math.min(0.6, -mn)); bones.Hips.position.copy(hipsRoot.applyMatrix4(parentInv)); }
       }
+      // pés nunca entram no chão (aterrissar, agachar, deslizar, pegar do chão)
+      else if (loco.lift) {
+        h.root.updateMatrixWorld(true); rootInv.copy(h.root.matrixWorld).invert();
+        let mn = 1e9;
+        for (const nm of ['LeftFoot', 'RightFoot', 'LeftToeBase', 'RightToeBase']) { const b = bones[nm]; if (!b) continue; b.getWorldPosition(_v).applyMatrix4(rootInv); mn = Math.min(mn, _v.y - (nm.includes('Toe') ? 0.03 : 0.07)); }
+        if (mn < 0 && mn > -0.6) { hipsRoot.y -= mn; bones.Hips.position.copy(hipsRoot.applyMatrix4(parentInv)); }
+      }
       // dedos
       const g = this.grip;
       for (const f of fingers) {

@@ -150,10 +150,10 @@ export class Player {
     if (this.inv.equip.offhand?.id === 'escudo' && front) dmg *= 0.5;
     if (this.adren > 0) dmg *= 0.6;
     if (this.roll && this.roll.t < 0.35 && !o.explosion) dmg *= 0.2;
-    const head = this.inv.equip.head; if (head) dmg *= 1 - (ITEMS[head.id].red || 0);
+    if (!o.fall) { const head = this.inv.equip.head; if (head) dmg *= 1 - (ITEMS[head.id].red || 0);
     const legs = this.inv.equip.legs; if (legs) dmg *= 1 - (ITEMS[legs.id]?.red || 0);
     const b = this.inv.equip.body;
-    if (b) { const cur = b.dur ?? armorMax(b); if (cur > 0) { const abs = Math.min(cur, dmg * 0.65); b.dur = cur - abs; dmg -= abs; } }
+    if (b) { const cur = b.dur ?? armorMax(b); if (cur > 0) { const abs = Math.min(cur, dmg * 0.65); b.dur = cur - abs; dmg -= abs; } } } // a armadura não segura a queda
     dmg = Math.max(0, dmg);
     this.hp -= dmg; this.lastHurt = 0; if (dmg > 1) { this.anim.hit = Math.min(1, 0.5 + dmg / 40); this.anim.hitDir = clamp((this.hurtDir || 0) / 1.6, -1, 1); } this.shake = Math.min(1, this.shake + dmg / 30);
     if (o.who) this.lastDamageFrom = o.who;
@@ -439,7 +439,7 @@ export class Player {
     this.chuteChk = (this.chuteChk || 0) - dt;
     if (this.mode === 'walk' && !this.onGround && this.vel.y < -7.5 && !this.hang && !this.roll && !this.climb && this.chuteChk <= 0) {
       this.chuteChk = 0.12;
-      if (this.heightAbove() > 7) { this.mode = 'para'; this.chute = true; this.chuteMesh.visible = true; Audio.play('whoosh', { pos: this.p, vol: 0.9 }); if (!this.chuteTold) { this.chuteTold = true; Bus.hint('O paraquedas da mochila abriu sozinho! Use W A S D para planar.', 4); } }
+      if (this.heightAbove() > 15) { this.mode = 'para'; this.chute = true; this.chuteMesh.visible = true; Audio.play('whoosh', { pos: this.p, vol: 0.9 }); if (!this.chuteTold) { this.chuteTold = true; Bus.hint('O paraquedas da mochila abriu sozinho! Use W A S D para planar.', 4); } }
     }
     if (flipReq) this.startFlip();
     // pulo, rolamento, escalada
@@ -472,7 +472,10 @@ export class Player {
         if (!this.onGround) {
           const fall = this.fallStart - this.p.y; const impact = -this.vel.y;
           if (this.mode === 'para') { this.mode = 'walk'; this.chute = false; this.chuteMesh.visible = false; }
-          else if (impact > 13 && this.level !== 'basement') { const d = (impact - 13) * 7; this.damage(d / DIFF[G.diff].dmgTaken, { who: 'queda' }); }
+          else if (fall > 3.5 && this.level !== 'basement') { // queda de lugar alto: quanto mais alto, mais dano
+            const d = Math.min(150, (fall - 3.5) * 7 + Math.max(0, impact - 13) * 2); this.damage(d / DIFF[G.diff].dmgTaken, { who: 'queda', fall: true });
+            if (fall > 6) this.shake = Math.max(this.shake, Math.min(1, fall / 15));
+          }
           if (fall > 0.5) { Audio.play('step', { pos: this.p, vol: 0.8 }); noise(this.p.x, this.p.y, this.p.z, 8, 'passos'); this.anim.landMax = clamp(0.12 + impact * 0.028, 0.15, 0.6); this.anim.land = this.anim.landMax; }
         }
         if (ground - this.p.y < 0.5) this.p.y = ground;
@@ -515,7 +518,8 @@ export class Player {
   }
   heightAbove() {
     const h = this.world.col.raycast({ x: this.p.x, y: this.p.y + 0.1, z: this.p.z }, { x: 0, y: -1, z: 0 }, 200);
-    return h ? h.dist : 200;
+    const g = this.baseGround ? this.baseGround() : -1e9; // o chão da rua conta também
+    return Math.min(h ? h.dist : 200, Math.max(0, this.p.y - g));
   }
   computeVis(hv) {
     let v = 1;
@@ -568,7 +572,7 @@ export class Player {
       if (on && sp > 0.5) { const a = Math.abs(angDiff(this.bodyYaw, Math.atan2(-this.vel.x, -this.vel.z))); if (a > 2.3) back = true; else if (a > 0.6) on = false; }
       const upper = !s.gun && !(s.punch > 0) && !(s.throwT > 0) && !(s.heal > 0) && !s.block && !s.talk && !s.wave && !(s.hit > 0.1);
       if ((this.tired || this.pant > 0.5) && sp < 0.4) on = false; // parado e cansado: pose de mãos nos joelhos
-      this.skin.update({ on, speed: sp, back, upper: upper && !this.tired, dt, snap: s.roll > 0 && this.onGround, run: this.sprint, tired: this.tired });
+      this.skin.update({ on, speed: sp, back, upper: upper && !this.tired, dt, snap: s.roll > 0 && this.onGround, lift: this.onGround && this.mode === 'walk' && !(s.roll > 0) && (s.land > 0 || s.crouch || s.slide > 0 || s.pick > 0), run: this.sprint, tired: this.tired });
     }
   }
   conversationCamera(cam, dt) {
