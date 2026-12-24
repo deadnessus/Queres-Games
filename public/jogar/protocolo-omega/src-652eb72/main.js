@@ -51,11 +51,13 @@ const ending = { boom: 0 };
 // ---------- configurações ----------
 function loadSettings() {
   const s = store.get(SET_KEY); if (s) Object.assign(G.settings, s);
-  if (G.settings.quality < 0) {
+  // qualidade automática: computador → Alta; celular/tablet bom → Média; aparelho fraco → Baixa.
+  // (qv 2: configurações antigas, que escolhiam Baixa/Média demais, são detectadas de novo uma vez)
+  if (G.settings.quality < 0 || G.settings.qv !== 2) {
     const touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
-    const cores = navigator.hardwareConcurrency || 4; const small = Math.min(screen.width, screen.height) < 700;
-    G.settings.quality = touch || small ? 0 : cores >= 8 ? 2 : 1;
-    G.autoQuality = true;
+    const cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 4; const small = Math.min(screen.width, screen.height) < 500;
+    G.settings.quality = !touch ? (cores >= 4 ? 2 : 1) : cores >= 6 && mem >= 4 && !small ? 1 : 0;
+    G.settings.qv = 2; G.autoQuality = true; saveSettings();
   }
 }
 function saveSettings() { store.set(SET_KEY, G.settings); }
@@ -93,28 +95,28 @@ async function boot() {
   steps.push(['__world', null]);
   steps.push(['A nave-mãe…', () => { ship = new Mothership(scene, q, world, fx); }]);
   steps.push(['Porão e metrô…', () => { levels = new Levels(scene, world); linkLevels(); floors = new Floors(scene, world, levels); }]);
-  let i = 0;
+  let i = 0; const T = window.__bootT = []; let t0 = performance.now(); const mark = (n) => { const t = performance.now(); T.push([n, Math.round(t - t0)]); t0 = t; };
   for (const [label, fn] of steps) {
     if (label === '__world') {
       const ws = world.steps();
-      for (let k = 0; k < ws.length; k++) { ws[k](); if (k % 3 === 0) { bar.style.width = (40 + 50 * k / ws.length) + '%'; txt.textContent = 'Construindo a cidade destruída… ' + Math.round(100 * k / ws.length) + '%'; await nextFrame(); } }
+      for (let k = 0; k < ws.length; k++) { ws[k](); mark('world' + k); if (k % 3 === 0) { bar.style.width = (40 + 50 * k / ws.length) + '%'; txt.textContent = 'Construindo a cidade destruída… ' + Math.round(100 * k / ws.length) + '%'; await nextFrame(); } }
       continue;
     }
-    fn(); i++;
+    fn(); i++; mark(label + i);
     bar.style.width = (i / steps.length * 40) + '%'; txt.textContent = label;
     if (i % 2 === 0) await nextFrame();
   }
   txt.textContent = 'Carregando o personagem…';
-  soldier = await Promise.race([skinP, new Promise((r) => setTimeout(() => r(null), 20000))]);
+  soldier = await Promise.race([skinP, new Promise((r) => setTimeout(() => r(null), 20000))]); mark('soldado');
   bar.style.width = '100%'; txt.textContent = 'Pronto.';
   // aquece shaders
   camera.position.set(-280, 30, 330); camera.lookAt(-280, 0, 280);
   sky.update(0.016, new THREE.Vector3(-280, 0, 280), camera.position, {});
-  try { renderer.compile(scene, camera); } catch (e) { /* ok */ }
+  try { renderer.compile(scene, camera); } catch (e) { /* ok */ } mark('shaders');
   addEventListener('resize', onResize);
   bindMenus();
   requestAnimationFrame(loop);
-  window.__ready = true;
+  window.__ready = true; window.__readyAt = Math.round(performance.now());
   const bootCmd = store.sget(BOOT_KEY);
   hotData = window.__hot || null;
   if (hotData && hotData.save) { startGame({ save: hotData.save }); return; }
@@ -174,7 +176,7 @@ function startGame(o) {
   for (const id of ['menu', 'newgame', 'intro', 'loading', 'death', 'victory']) $(id).classList.add('hidden');
   G.stats = { kills: 0, shots: 0, hits: 0, containers: 0, takedowns: 0, deaths: 0 }; G.time = 0; G.userMark = null; G.timerText = null;
   if (o.save) G.diff = o.save.diff ?? 1; else G.diff = o.diff ?? 1;
-  createGame();
+  const _t0 = performance.now(); createGame(); window.__createT = Math.round(performance.now() - _t0); window.__startAt = Math.round(_t0);
   if (o.save) applySave(o.save);
   else {
     // começo: porão da sua casa, vestindo a armadura de metal

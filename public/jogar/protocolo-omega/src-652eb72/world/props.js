@@ -1047,7 +1047,27 @@ const BUILDERS = {
   pine, bush, log, rock, moto, trashbags, dumpster, hydrant, streetsign, newsbox, trashcan, cones, powerline,
   stall, campwall, court, radioTower, bunker, crane, boat, pier, hideout, nest, crystal, spire, slab, craterRim, wreckShip, statue, plaza, path: pathProp,
 };
-export function buildProp(p, X) { const f = BUILDERS[p.type]; if (f) f(p, X); }
+// Para carregar mais rápido: objetos que se repetem muito (mato, lixo, árvores, carros…) são montados
+// poucas vezes (algumas variações) e depois só copiados para cada lugar, já girados e no tamanho certo.
+const TPL_N = { weeds: 10, trashbags: 8, litter: 10, bones: 8, tree: 8, pine: 6, bush: 8, car: 3, policeCar: 2 };
+const TPL_SCALE = new Set(['tree', 'pine', 'bush', 'weeds']);
+const TPL = new Map();
+function buildFromTemplate(p, X, f) {
+  const N = TPL_N[p.type]; const h = Math.abs(Math.floor(p.x * 73.13 + p.z * 37.71)) % N; const sc = TPL_SCALE.has(p.type);
+  const key = [p.type, h, p.burned ? 1 : 0, p.burnt ? 1 : 0, p.dead ? 1 : 0, p.flipped ? 1 : 0, p.color ?? '', p.rag ? 1 : 0, p.scatter ? 1 : 0, sc ? '' : (p.s ?? 1)].join('|');
+  let t = TPL.get(key);
+  if (!t) {
+    t = { geo: [], col: [] }; const seed = [...key].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
+    const q = { ...p, x: 0, z: 0, rot: 0, y: 0, trunk: null, s: sc ? 1 : p.s };
+    f(q, { ...X, rng: new RNG(seed), add: (mat, g) => t.geo.push([mat, g]), col: (c) => t.col.push(c), decal: () => {}, sign: () => {} });
+    TPL.set(key, t);
+  }
+  const s = sc ? (p.s || 1) : 1, y = p.y || 0, r = p.rot || 0, cr = Math.cos(r), sr = Math.sin(r);
+  for (const [mat, g0] of t.geo) { const g = g0.clone(); if (s !== 1) g.scale(s, s, s); xform(g, p.x, y, p.z, 0, r, 0); X.add(mat, g, p.x, p.z); }
+  for (const c of t.col) { const ox = (c.x || 0) * s, oz = (c.z || 0) * s; X.col({ ...c, x: p.x + ox * cr + oz * sr, z: p.z - ox * sr + oz * cr, hx: c.hx * s, hz: c.hz * s, rot: (c.rot || 0) + r, y0: (c.y0 || 0) * s + y, y1: c.y1 * s + y }); }
+  if (p.trunk) { const c = p.trunk; c.x = p.x - Math.sin(r) * 2.5; c.z = p.z - Math.cos(r) * 2.5; c.rot = r + Math.PI; c.y = 0; c.carTrunk = true; }
+}
+export function buildProp(p, X) { const f = BUILDERS[p.type]; if (!f) return; if (TPL_N[p.type] && !p.drive) buildFromTemplate(p, X, f); else f(p, X); }
 
 // ---------- Recipientes de saque ----------
 export const CONTAINER_INFO = {

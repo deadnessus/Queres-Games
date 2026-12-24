@@ -151,6 +151,14 @@ const FIXED = {
   bunker2: { items: [{ id: 'ar7', r: 3 }, { id: 'fuzil', n: 90 }, { id: 'armadura_pesada', r: 2 }, { id: 'kit', n: 2 }] },
 };
 
+// Armaduras extras: chance de vir uma peça (capacete, peitoral ou calça) em quase todo lugar que dá para revistar
+const ARMOR_POOL = [
+  ['colete_leve', 'capacete', 'calca_leve', 'calca_metal', 'armadura_branca', 'capacete_branco', 'calca_branca', 'armadura_deserto', 'calca_deserto'],
+  ['colete_tatico', 'capacete_tatico', 'calca_tatica', 'armadura_noturna', 'calca_noturna', 'armadura_vermelha', 'calca_vermelha'],
+  ['armadura_pesada', 'calca_pesada', 'visor_noturno'],
+];
+const ARMOR_CHANCE = { armario: 0.45, caixa_militar: 0.7, suprimento: 0.7, mochila: 0.35, cofre: 0.35, porta_malas: 0.25, caixa: 0.25, corpo: 0.3, gaveta: 0.12, ferramentas: 0.15, arquivo: 0.08, armario_armas: 0.3, entulho: 0.06 };
+function rollArmor(rng, tier) { const pool = ARMOR_POOL.slice(0, Math.min(3, Math.max(1, tier))).flat(); const id = pool[rng.int(0, pool.length - 1)]; return { id, r: rollRarity(rng, tier), n: 1 }; }
 export function rollLoot(c, seed) {
   if (FIXED[c.id]) { const f = FIXED[c.id]; return { items: f.items.map((e) => ({ ...e, n: e.n || 1, mag: e.mag ?? (WEAPONS[e.id] ? magSize({ id: e.id, r: e.r || 0 }) : undefined), r: e.r ?? (WEAPONS[e.id] || ['body', 'head', 'offhand'].includes(ITEMS[e.id]?.type) ? 0 : undefined) })), sucata: f.sucata || 0 }; }
   const rng = new RNG(seed);
@@ -172,6 +180,8 @@ export function rollLoot(c, seed) {
     const ex = items.find((x) => x.id === id && !WEAPONS[x.id]);
     if (ex) ex.n += Math.round(cnt * mult); else items.push({ id, n: Math.max(1, Math.round(cnt * mult)) });
   }
+  const ac = c.type === 'corpo' && c.soldier ? 0.6 : ARMOR_CHANCE[c.type] || 0;
+  if (ac && rng.chance(ac)) items.push(rollArmor(rng, tier));
   const sucata = c.type === 'entulho' ? (rng.chance(0.4) ? rng.int(1, 4) : 0) : rng.chance(0.65) ? rng.int(2, 8) * tier : 0;
   return { items, sucata };
 }
@@ -179,6 +189,7 @@ export function rollLoot(c, seed) {
 export function rollGroundItem(seed, tier) {
   const rng = new RNG(seed);
   if (!rng.chance(0.55)) return null;
+  if (rng.chance(0.1)) return rollArmor(rng, tier || 1); // às vezes uma peça de armadura largada no chão
   const id = rng.weighted([['leve', 4], ['bandagem', 3], ['bolinha', 3], ['comida', 2], ['bateria', 2], ['fuzil', 1.5], ['cartucho', 1], ['granada', 0.6], ['cristal', 0.4 * tier]]);
   const n = ITEMS[id].type === 'ammo' ? rng.int(6, 16) : 1;
   return { id, n };
@@ -190,5 +201,6 @@ export function rollAlienDrop(species, rng) {
   if (species === 'sentinela' && rng.chance(0.45)) out.push({ id: 'plasma', n: rng.int(8, 20) });
   if (species === 'sentinela' && rng.chance(0.06)) { const r = rollRarity(rng, 2); out.push({ id: 'rifle_plasma', r, mag: magSize({ id: 'rifle_plasma', r }), n: 1 }); }
   if (species === 'vigia' && rng.chance(0.5)) out.push({ id: 'eletronicos', n: rng.int(1, 3) });
+  if (rng.chance(species === 'colosso' || species === 'ceifador' ? 0.45 : 0.1)) out.push(rollArmor(rng, species === 'colosso' || species === 'ceifador' ? 3 : 2)); // aliens às vezes deixam armadura
   return out;
 }

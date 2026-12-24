@@ -194,7 +194,7 @@ export function generatePlan(seed = 1337) {
       for (let k = 0; k < 4; k++) prop('tree', lot.cx + rng.range(-24, 24), lot.cz + rng.range(-24, 24), 0, { dead: true, s: rng.range(0.9, 1.3) });
       for (let k = 0; k < 3; k++) prop('bench', lot.cx + rng.range(-20, 20), lot.cz + rng.range(-20, 20), rng.range(0, 6));
       if (rng.chance(0.5)) { prop('crater', lot.cx + rng.range(-15, 15), lot.cz + rng.range(-15, 15), 0, { s: rng.range(8, 14) }); }
-      if (rng.chance(0.6)) C(rng.chance(0.3) ? 'corpo' : 'mochila', lot.cx + rng.range(-20, 20), lot.cz + rng.range(-20, 20), rng.range(0, 6));
+      for (let k = rng.int(1, 3); k > 0; k--) C(rng.chance(0.45) ? 'corpo' : 'mochila', lot.cx + rng.range(-20, 20), lot.cz + rng.range(-20, 20), rng.range(0, 6));
       if (rng.chance(0.3)) C('suprimento', lot.cx + rng.range(-18, 18), lot.cz + rng.range(-18, 18), rng.range(0, 6), { tier: 2 });
     }
   }
@@ -251,7 +251,7 @@ export function generatePlan(seed = 1337) {
     }
     prop('path', lot.cx, lot.cz, horizPath ? 0 : Math.PI / 2, { len: lot.s });
     for (let k = 0; k < 2; k++) prop('bench', lot.cx + (horizPath ? rng.range(-25, 25) : 3.2), lot.cz + (horizPath ? 3.2 : rng.range(-25, 25)), horizPath ? Math.PI : -Math.PI / 2);
-    if (rng.chance(0.5)) C(rng.pick(['mochila', 'corpo']), lot.cx + rng.range(-20, 20), lot.cz + rng.range(-20, 20), rng.range(0, 6));
+    for (let k = rng.int(1, 2); k > 0; k--) C(rng.pick(['mochila', 'corpo']), lot.cx + rng.range(-20, 20), lot.cz + rng.range(-20, 20), rng.range(0, 6));
   }
   function military(i, j, lot, dk) {
     const r = rng.next();
@@ -522,9 +522,15 @@ export function generatePlan(seed = 1337) {
           const type = rng.weighted([['car', 80], ['bus', 6], ['truck', 8], ['van', 10], ['moto', 12]]);
           prop(type, x, z, r, { burned: burned || type === 'moto', flipped: type === 'car' && rng.chance(0.08), color: rng.int(0, 7), trunk: type === 'car' && rng.chance(0.25) ? C('porta_malas', x, z, r) : null });
           if (burned && rng.chance(0.12)) P.fires.push({ x, y: 0.9, z, s: 0.9, smoke: true });
+          if (type !== 'moto' && rng.chance(0.22)) { const sd = rng.pick([-1, 1]) * 1.9; C(rng.chance(0.65) ? 'corpo' : 'mochila', x + Math.cos(r) * sd, z - Math.sin(r) * sd, rng.range(0, 6)); } // ao lado da porta do carro
         }
         if (rng.chance(0.18)) prop('crater', mx + rng.range(-20, 20) * (horiz ? 1 : 0), mz + rng.range(-20, 20) * (horiz ? 0 : 1), 0, { s: rng.range(6, 11) });
-        if (rng.chance(0.12)) C(rng.weighted([['mochila', 3], ['corpo', 2], ['entulho', 4]]), horiz ? mid + rng.range(-25, 25) : c + rng.range(-5, 5), horiz ? c + rng.range(-5, 5) : mid + rng.range(-25, 25), rng.range(0, 6));
+        // mochilas e corpos largados na rua e nas calçadas (é uma cidade: muita gente fugiu ou não conseguiu)
+        const nDrop = camp ? 0 : rng.weighted([[0, 15], [1, 35], [2, 30], [3, 15], [4, 5]]);
+        for (let q = 0; q < nDrop; q++) {
+          const t = rng.range(along0 + 4, along1 - 4), off = rng.chance(0.55) ? rng.pick([-1, 1]) * rng.range(5.6, 7.4) : rng.range(-4.5, 4.5);
+          C(rng.weighted([['mochila', 5], ['corpo', 4], ['entulho', 1]]), horiz ? t : c + off, horiz ? c + off : t, rng.range(0, 6));
+        }
         if (rng.chance(0.08)) groundLoot(horiz ? mid + rng.range(-25, 25) : c + rng.range(-5, 5), horiz ? c + rng.range(-5, 5) : mid + rng.range(-25, 25), 1);
         // postes de luz
         for (let t = along0 + 10; t < along1 - 5; t += 22) {
