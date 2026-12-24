@@ -71,6 +71,43 @@ export const SPECIES = {
   cuspidor: { name: 'Cuspidor', who: 'um Cuspidor', hp: 130, walk: 1.9, run: 4.2, radius: 0.75, height: 1.6, eye: 1.3, view: 36, fov: 2.0, night: 0.8, dmg: 14, range: 30, prefer: 17, cd: 2.4, reach: 2.0, rate: 0.9, color: [0.44, 0.47, 0.32], glow: [1.6, 3.0, 0.3], hits: [[0, 1.0, 0, 0.68, 'body'], [0, 1.5, -0.22, 0.46, 'weak'], [0, 0.95, 0.78, 0.3, 'head']] },
 };
 
+// Visual novo: pele furta-cor (verde-água, azul, roxo), veias e antenas brilhando
+const LOOK = {
+  rastejador: { color: [0.13, 0.3, 0.42], glow: [0.3, 1.9, 1.7] },
+  sentinela: { color: [0.36, 0.34, 0.5], glow: [0.4, 1.8, 2.0] },
+  colosso: { color: [0.17, 0.36, 0.3], glow: [1.5, 0.75, 0.2] },
+  espectro: { color: [0.2, 0.11, 0.3], glow: [1.4, 0.5, 2.2] },
+  vigia: { color: [0.17, 0.22, 0.48], glow: [0.4, 1.6, 2.2] },
+  ceifador: { color: [0.15, 0.17, 0.34] },
+  peconhento: { color: [0.15, 0.37, 0.33], glow: [0.5, 2.0, 1.2] },
+  retalhador: { color: [0.46, 0.46, 0.38], glow: [0.3, 1.9, 1.8] },
+  ferrao: { color: [0.14, 0.24, 0.44] },
+  incendiario: { color: [0.24, 0.19, 0.29] },
+  criogenico: { color: [0.36, 0.56, 0.6], glow: [0.6, 1.9, 2.4] },
+  estrangulador: { color: [0.3, 0.15, 0.37], glow: [1.2, 0.6, 2.2] },
+  bombardeiro: { color: [0.22, 0.2, 0.46] },
+  cuspidor: { color: [0.18, 0.4, 0.38], glow: [0.22, 0.85, 0.4] },
+};
+for (const [k, v] of Object.entries(LOOK)) Object.assign(SPECIES[k], v);
+// Ataques extras de cada espécie (além dos que cada uma já tinha)
+const EXTRA = {
+  rastejador: ['tail', 'acid'],
+  sentinela: ['spines', 'roar', 'tail'],
+  colosso: ['spines', 'roar', 'tail', 'acid'],
+  espectro: ['pounce', 'tail'],
+  vigia: ['spines'],
+  ceifador: ['spines', 'roar', 'pounce'],
+  peconhento: ['pounce', 'acid', 'tail'],
+  retalhador: ['pounce', 'roar', 'tail'],
+  ferrao: ['pounce'],
+  incendiario: ['roar', 'tail', 'spines'],
+  criogenico: ['pounce', 'tail', 'spines'],
+  estrangulador: ['acid', 'roar'],
+  bombardeiro: ['pounce', 'tail'],
+  cuspidor: ['pounce', 'tail', 'roar'],
+};
+const XNAME = { pounce: 'bote', tail: 'golpe de cauda', acid: 'cuspe de ácido', roar: 'rugido', spines: 'chuva de espinhos' };
+
 // Tamanho de cada espécie (os aliens pequenos ficaram bem maiores e mais ameaçadores)
 const SCALE = { rastejador: 1.45, sentinela: 1.12, espectro: 1.15, vigia: 1.3, cuspidor: 1.3, peconhento: 1.7, retalhador: 1.3, ferrao: 1.9, incendiario: 1.3, criogenico: 1.18, estrangulador: 1.4, bombardeiro: 1.5 };
 for (const [k, d] of Object.entries(SPECIES)) {
@@ -82,14 +119,34 @@ for (const [k, d] of Object.entries(SPECIES)) {
 const GEO = {};
 const geo = (k, fn) => GEO[k] || (GEO[k] = skinify(fn()));
 let SHIELD_GEO = null, CONE_GEO = null;
+// textura da pele em tons de cinza: a cor vem de cada espécie (verde-água, azul, roxo...)
+const GRAY = new Map();
+function grayTex(t) {
+  if (!t || !t.image || !t.image.width) return t; if (GRAY.has(t)) return GRAY.get(t);
+  const img = t.image, cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0);
+  const d = cx.getImageData(0, 0, cv.width, cv.height), a = d.data; let sum = 0; for (let i = 0; i < a.length; i += 4) sum += a[i] * 0.3 + a[i + 1] * 0.59 + a[i + 2] * 0.11; const k = 215 / (sum / (a.length / 4) || 1);
+  for (let i = 0; i < a.length; i += 4) { const l = Math.min(255, 215 + ((a[i] * 0.3 + a[i + 1] * 0.59 + a[i + 2] * 0.11) * k - 215) * 0.4); a[i] = a[i + 1] = a[i + 2] = l; }
+  cx.putImageData(d, 0, 0); const g = new THREE.CanvasTexture(cv); g.wrapS = t.wrapS; g.wrapT = t.wrapT; g.repeat.copy(t.repeat); g.colorSpace = t.colorSpace; g.anisotropy = t.anisotropy; GRAY.set(t, g); return g;
+}
+function addRim(m, col, k = 1) {
+  m.userData.rim = { value: new THREE.Color(col[0], col[1], col[2]).multiplyScalar(k) };
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.rimCol = m.userData.rim;
+    sh.fragmentShader = 'uniform vec3 rimCol;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  float rimF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.6);\n  totalEmissiveRadiance += rimCol * rimF;');
+  };
+  m.customProgramCacheKey = () => 'alienRim';
+  return m;
+}
 function baseMat(sp) {
   // pele/carapaça orgânica, úmida, com relevo; as rachaduras brilham de leve na cor da espécie
-  const m = new THREE.MeshPhysicalMaterial({ map: TEX.flesh, normalMap: TEX.fleshN, normalScale: new THREE.Vector2(1.6, 1.6), emissiveMap: TEX.fleshE, emissive: new THREE.Color(sp.glow[0] / 14, sp.glow[1] / 14, sp.glow[2] / 14), emissiveIntensity: 1.0, vertexColors: true, roughness: 0.5, metalness: 0.03, clearcoat: 0.55, clearcoatRoughness: 0.28, sheen: 0.35, sheenRoughness: 0.6, sheenColor: new THREE.Color(sp.color[0] * 0.6, sp.color[1] * 0.6, sp.color[2] * 0.6) });
+  const m = new THREE.MeshPhysicalMaterial({ map: grayTex(TEX.flesh), normalMap: TEX.fleshN, normalScale: new THREE.Vector2(0.75, 0.75), emissiveMap: TEX.fleshE, emissive: new THREE.Color(sp.glow[0] / 9, sp.glow[1] / 9, sp.glow[2] / 9), emissiveIntensity: 1.0, vertexColors: true, roughness: 0.4, metalness: 0.04, clearcoat: 0.85, clearcoatRoughness: 0.16, sheen: 0.6, sheenRoughness: 0.45, sheenColor: new THREE.Color(0.25, 0.75, 0.8), iridescence: 0.75, iridescenceIOR: 1.35, iridescenceThicknessRange: [180, 560] });
+  const g = sp.glow, gm = Math.max(g[0], g[1], g[2]) || 1;
+  addRim(m, [g[0] / gm, g[1] / gm, g[2] / gm], 0.45);
   return m;
 }
 function chitinMat(emi = [0.05, 0.02, 0], o = {}) {
   const sh = o.shell; // carapaça de inseto; o padrão é pele orgânica úmida
-  return new THREE.MeshPhysicalMaterial({ map: sh ? TEX.chitin : TEX.flesh, normalMap: sh ? TEX.chitinN : TEX.fleshN, normalScale: new THREE.Vector2(sh ? 1.2 : 1.6, sh ? 1.2 : 1.6), roughness: o.rough ?? (sh ? 0.5 : 0.48), metalness: 0.03, clearcoat: Math.min(o.cc ?? 0.5, 0.55), clearcoatRoughness: sh ? 0.32 : 0.38, sheen: sh ? 0 : 0.5, sheenRoughness: 0.55, sheenColor: new THREE.Color(0.35, 0.22, 0.2), emissive: new THREE.Color(...emi), emissiveMap: sh ? TEX.chitinE : TEX.fleshE, emissiveIntensity: sh ? 0.8 : 1.4, vertexColors: true, ...(o.extra || {}) });
+  return new THREE.MeshPhysicalMaterial({ map: grayTex(sh ? TEX.chitin : TEX.flesh), normalMap: sh ? TEX.chitinN : TEX.fleshN, normalScale: new THREE.Vector2(sh ? 1.2 : 1.6, sh ? 1.2 : 1.6), roughness: o.rough ?? (sh ? 0.5 : 0.48), metalness: 0.03, clearcoat: Math.min(o.cc ?? 0.5, 0.55), clearcoatRoughness: sh ? 0.32 : 0.38, sheen: sh ? 0 : 0.5, sheenRoughness: 0.55, sheenColor: new THREE.Color(0.35, 0.22, 0.2), emissive: new THREE.Color(...emi), emissiveMap: sh ? TEX.chitinE : TEX.fleshE, emissiveIntensity: sh ? 0.8 : 1.4, vertexColors: true, ...(o.extra || {}) });
 }
 function mk(g, mat, parent, x = 0, y = 0, z = 0) { const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; m.position.set(x, y, z); parent.add(m); return m; }
 function grp(parent, x = 0, y = 0, z = 0) { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; }
@@ -318,8 +375,87 @@ function buildModel(species) {
     B.legs = [];
     for (let i = 0; i < 4; i++) { const s = i % 2 ? -1 : 1; const z = i < 2 ? 0.55 : -0.5; const g = grp(body, s * 0.4, 0.95, z); mk(geo('k_leg' + s, () => merge([cyl(0.08, 0.09, 0.55, 6, 0, 0, 0, D, 1, { rz: -s * 0.9 }), cyl(0.05, 0.08, 0.95, 6, s * 0.44, 0.3, 0, D, 1, { rz: s * 2.75 })])), mat, g); g.userData.s = s; g.userData.i = i; B.legs.push(g); }
   }
+  decorate(species, B, mat, glowMat, C, D);
   root.scale.setScalar(sp.scale || 1);
   return B;
+}
+
+// caixa das peças que estão direto dentro de um grupo (no espaço do grupo)
+function localBox(g) {
+  const bb = new THREE.Box3(), t = new THREE.Box3(); let any = false;
+  for (const m of g.children) { if (!m.isMesh || !m.geometry) continue; m.geometry.computeBoundingBox(); t.copy(m.geometry.boundingBox); t.min.add(m.position); t.max.add(m.position); bb.union(t); any = true; }
+  return any ? bb : null;
+}
+function tubeG(pts, r0, r1, color, seg = 18) { // tubo curvo que afina
+  const curve = new THREE.CatmullRomCurve3(pts.map((p) => new THREE.Vector3(...p)));
+  const g = new THREE.TubeGeometry(curve, seg, 1, 8, false); const p = g.attributes.position;
+  const fr = curve.computeFrenetFrames(seg, false);
+  for (let i = 0; i <= seg; i++) { const c = curve.getPointAt(i / seg); const r = lerp(r0, r1, i / seg); for (let j = 0; j <= 8; j++) { const k = i * 9 + j; _v.fromBufferAttribute(p, k).sub(c).multiplyScalar(r).add(c); p.setXYZ(k, _v.x, _v.y, _v.z); } }
+  g.computeVertexNormals(); return prep(g, color);
+}
+const EYE = [1.7, 0.8, 0.14], BULB = [0.45, 1.7, 1.55];
+const NO_TEETH = new Set(['vigia', 'ferrao', 'ceifador', 'estrangulador', 'sentinela', 'cuspidor']);
+const NO_EARS = new Set(['vigia', 'ferrao', 'ceifador', 'estrangulador', 'colosso', 'sentinela']);
+const TAILED = new Set(['rastejador', 'sentinela', 'colosso', 'espectro', 'retalhador', 'incendiario', 'criogenico', 'bombardeiro', 'cuspidor']);
+const UPRIGHT = new Set(['sentinela', 'espectro', 'retalhador', 'incendiario', 'criogenico']);
+function decorate(species, B, mat, glowMat, C, D) {
+  const head = B.head; const hb = head && localBox(head);
+  if (hb) {
+    const sz = hb.getSize(new THREE.Vector3()); const hs = Math.max(sz.x, sz.y, sz.z);
+    const fz = hb.max.z - sz.z * 0.12, ey = hb.min.y + sz.y * 0.62, ex = sz.x * 0.24;
+    // olhos laranja que brilham
+    mk(geo('x_eye' + species, () => merge([sphere(hs * 0.085, -ex, ey, fz, EYE, { sx: 1.25, sy: 0.8 }), sphere(hs * 0.085, ex, ey, fz, EYE, { sx: 1.25, sy: 0.8 })])), glowMat, head);
+    // antenas finas com pontinha brilhando
+    if (species !== 'ceifador' && species !== 'vigia') {
+      const L = hs * 1.25, top = hb.max.y - sz.y * 0.08, zt = hb.min.z + sz.z * 0.55;
+      const parts = [], bulbs = [];
+      for (const s of [-1, 1]) {
+        const x0 = s * sz.x * 0.18;
+        parts.push(tubeG([[x0, top, zt], [x0 + s * L * 0.18, top + L * 0.55, zt - L * 0.25], [x0 + s * L * 0.3, top + L * 0.95, zt + L * 0.05], [x0 + s * L * 0.34, top + L * 1.02, zt + L * 0.25]], hs * 0.035, hs * 0.012, D));
+        bulbs.push(sphere(hs * 0.06, x0 + s * L * 0.34, top + L * 1.02, zt + L * 0.27, BULB, {}));
+      }
+      B.antenna = mk(geo('x_ant' + species, () => merge(parts)), mat, head);
+      mk(geo('x_bulb' + species, () => merge(bulbs)), glowMat, head);
+    }
+    // boca aberta com dentes afiados (sorriso de dentes, como na imagem)
+    if (!NO_TEETH.has(species)) {
+      const my = hb.min.y + sz.y * 0.22, mz = hb.max.z - sz.z * 0.06, mw = sz.x * 0.62;
+      mk(geo('x_mouth' + species, () => sphere(1, 0, my, mz - sz.z * 0.04, [0.05, 0.015, 0.03], { sx: mw * 0.5, sy: sz.y * 0.09, sz: sz.z * 0.12 })), mat, head);
+      mk(geo('x_teeth' + species, () => { const parts = []; const n = 9; for (let i = 0; i < n; i++) { const t = i / (n - 1) - 0.5; const zc = mz - Math.abs(t) * sz.z * 0.28; const L = hs * (0.09 + (i % 2) * 0.04) * (1 - Math.abs(t) * 0.6); parts.push(cone(hs * 0.025, L, 6, t * mw, my + sz.y * 0.08, zc, [0.92, 0.9, 0.8], { rx: Math.PI })); parts.push(cone(hs * 0.022, L * 0.8, 6, t * mw * 0.92 + 0.004, my - sz.y * 0.08, zc - 0.005, [0.9, 0.88, 0.78], {})); } return merge(parts); }), mat, head);
+    }
+    // orelhas pontudas
+    if (!NO_EARS.has(species)) mk(geo('x_ear' + species, () => merge([-1, 1].map((s) => cone(hs * 0.12, hs * 0.55, 8, s * sz.x * 0.5, hb.min.y + sz.y * 0.65, hb.min.z + sz.z * 0.45, C, { rz: -s * 1.05, rx: -0.5, sx: 0.45 })))), mat, head);
+  }
+  // espinhos nas costas
+  const back = UPRIGHT.has(species) || species === 'colosso' ? (B.torso || B.body) : B.body; const bb = localBox(back);
+  if (bb && species !== 'ferrao' && species !== 'vigia') {
+    const sz = bb.getSize(new THREE.Vector3()); const big = species === 'colosso';
+    mk(geo('x_spine' + species, () => {
+      const parts = []; const n = big ? 16 : 7;
+      if (UPRIGHT.has(species)) for (let i = 0; i < n; i++) { const t = i / (n - 1); parts.push(cone(sz.x * 0.035, sz.y * 0.11 * (1 - Math.abs(t - 0.45)) * (i % 2 ? 0.7 : 1), 8, 0, bb.min.y + sz.y * (0.2 + t * 0.7), bb.min.z + sz.z * 0.08, [0.1, 0.11, 0.14], { rx: -2.2 })); }
+      else for (let i = 0; i < n; i++) {
+        const t = i / (n - 1); const ring = big ? (i % 3) - 1 : 0;
+        const h = (big ? sz.y * 0.26 : sz.y * 0.15) * (0.45 + 0.55 * Math.sin(t * Math.PI)) * (i % 2 ? 0.75 : 1);
+        parts.push(cone((big ? sz.x * 0.05 : sz.x * 0.03), h, 8, ring * sz.x * 0.28, bb.max.y - sz.y * (big ? 0.12 + Math.abs(ring) * 0.15 : 0.08), bb.max.z - sz.z * (0.12 + t * 0.78), big ? [0.62, 0.6, 0.42] : [0.1, 0.11, 0.14], { rx: -0.8, rz: -ring * 0.6 }));
+      }
+      return merge(parts);
+    }), mat, back);
+  }
+  // cauda longa com gancho na ponta (balança quando anda)
+  if (TAILED.has(species) && !B.tail) {
+    const at = B.hips || B.body; const ab = localBox(at);
+    const sz = ab ? ab.getSize(new THREE.Vector3()) : new THREE.Vector3(0.4, 0.4, 0.4);
+    const ref = Math.max(sz.x, sz.y * 0.6, 0.3) * (species === 'colosso' ? 1.0 : 1.15);
+    let par = grp(at, 0, ab ? ab.min.y + sz.y * (UPRIGHT.has(species) ? 0.2 : 0.55) : 0, ab ? ab.min.z + sz.z * 0.1 : -0.2);
+    par.rotation.x = UPRIGHT.has(species) ? 0.9 : 0.25; B.xtail = [par];
+    const N = 7;
+    for (let i = 0; i < N; i++) {
+      const r0 = ref * 0.15 * (1 - i / N) + 0.012, r1 = ref * 0.15 * (1 - (i + 1) / N) + 0.01, len = ref * 0.3;
+      mk(geo('x_tail' + species + i, () => cyl(r1, r0, len, 10, 0, 0, 0, i % 2 ? D : C, 1, { rx: -Math.PI / 2 })), mat, par);
+      if (i === N - 1) mk(geo('x_hook' + species, () => merge([cone(ref * 0.09, ref * 0.45, 8, 0, ref * 0.08, -len - ref * 0.05, [0.12, 0.13, 0.16], { rx: -2.4 }), cone(ref * 0.05, ref * 0.22, 8, 0, -ref * 0.02, -len * 0.4, [0.12, 0.13, 0.16], { rx: 2.3 })])), mat, par);
+      const nx = grp(par, 0, 0, -len); nx.rotation.x = -0.12; par = nx; B.xtail.push(nx);
+    }
+  }
 }
 
 // ---------- Sistema ----------
@@ -602,6 +738,7 @@ export class Aliens {
     this.move(a, dx / L * speed, dz / L * speed, dt);
   }
   move(a, vx, vz, dt) {
+    if (a.rage > 0) { vx *= 1.3; vz *= 1.3; }
     a.vel.x = damp(a.vel.x, vx, 8, dt); a.vel.z = damp(a.vel.z, vz, 8, dt);
     a.p.x += a.vel.x * dt; a.p.z += a.vel.z * dt;
     a.speedNow = Math.hypot(a.vel.x, a.vel.z);
@@ -626,6 +763,7 @@ export class Aliens {
     const sees = a.sees || !isP;
     const hurt = (amt, who, o = {}) => tgt.damage(amt * DIFF[G.diff].alienDmg, { from: a.p, who, ...o });
     const inCampT = this.inCamp(tp.x, tp.z);
+    if (this.extra(a, dt, tgt, tp, d, dx, dz, face, sees, hurt, inCampT, isP)) return;
     switch (a.species) {
       case 'rastejador': {
         if (a.act === 'bite') { a.actT -= dt; this.move(a, 0, 0, dt); a.yaw = dampAngle(a.yaw, face, 10, dt); if (a.actT <= 0) { a.act = null; if (d < def.reach + 0.6 && Math.abs(tp.y - a.p.y) < 2) { hurt(def.dmg, def.who, { melee: true }); Audio.play('hitFlesh', { pos: tp, vol: 0.6 }); } } break; }
@@ -1013,7 +1151,66 @@ export class Aliens {
       const k = 1 + Math.sin(a.t * 3) * 0.06 + (a.spitT > 0 ? 0.25 : 0); B.sac.scale.setScalar(k);
       B.head.rotation.x = a.spitT > 0 ? -0.5 : 0;
     }
+    if (B.xtail) B.xtail.forEach((t, i) => { if (i === 0) return; t.rotation.y = Math.sin(a.t * (2 + mv * 3) - i * 0.6) * (0.12 + mv * 0.1); t.rotation.x = -0.12 + Math.sin(a.t * 1.3 - i * 0.5) * 0.04; });
+    if (B.antenna) B.antenna.rotation.z = Math.sin(a.t * 2.2 + a.idx) * 0.05;
+    const x = a.x;
+    if (x && a.alive) {
+      const k = clamp(x.t / x.dur, 0, 1);
+      if (x.k === 'tail') B.root.rotation.y += k < 0.35 ? -k / 0.35 * 0.5 : -0.5 + (k - 0.35) / 0.65 * (Math.PI * 2 + 0.5); // gira o corpo e varre com a cauda
+      if (x.k === 'roar') { if (B.head) B.head.rotation.x = -0.6 * Math.sin(k * Math.PI); B.body.position.y += Math.sin(k * Math.PI * 8) * 0.02; }
+      if (x.k === 'acid' || x.k === 'spines') { if (B.head) B.head.rotation.x = k < 0.6 ? -0.35 * k / 0.6 : -0.35 + (k - 0.6) / 0.4 * 0.6; }
+      if (x.k === 'pounce' && x.air) B.body.rotation.x = -0.35 * Math.sin(k * Math.PI);
+    }
     if (B.shield) B.shield.visible = B.shieldMat.opacity > 0.01;
+  }
+  // ---------- ataques extras: bote, golpe de cauda, cuspe de ácido, rugido e chuva de espinhos ----------
+  extra(a, dt, tgt, tp, d, dx, dz, face, sees, hurt, inCampT, isP) {
+    const X = EXTRA[a.species]; if (!X) return false;
+    if (a.rage > 0) a.rage -= dt;
+    const def = a.def, x = a.x;
+    if (x) {
+      x.t += dt; const k = x.t / x.dur;
+      if (x.k === 'pounce') {
+        if (!x.air) { this.move(a, 0, 0, dt); a.yaw = dampAngle(a.yaw, face, 12, dt); if (x.t > 0.35) { x.air = true; x.t0 = x.t; const L = Math.max(1, d); const sp = Math.min(14, L / 0.55); a.vel.x = dx / L * sp; a.vel.z = dz / L * sp; a.leap = { t: 0, dur: 0.6, y0: a.p.y, h: 1.6 + def.height * 0.15 }; Audio.play('alienVoice', { kind: a.species, pos: a.p }); } }
+        else { this.move(a, a.vel.x, a.vel.z, dt); if (!a.leap || x.t - x.t0 > 0.62) { a.leap = null; if (!x.hit && tgt.p.distanceTo(a.p) < def.radius + 1.6) { x.hit = true; hurt(def.dmg * 1.2 + 8, def.who, { melee: true }); Audio.play('hitFlesh', { pos: tp }); if (isP) { this.player.vel.x += dx / (d || 1) * 6; this.player.vel.z += dz / (d || 1) * 6; this.player.vel.y = 3.5; this.player.onGround = false; } } this.fx.dustBurst(a.p, 1.2); a.x = null; } }
+        return true;
+      }
+      this.move(a, 0, 0, dt);
+      if (x.k !== 'tail') a.yaw = dampAngle(a.yaw, face, 8, dt);
+      if (x.k === 'tail' && k > 0.45 && !x.hit) { x.hit = true; Audio.play('whoosh', { pos: a.p }); if (d < def.radius + def.height * 0.6 + 1.8) { hurt(def.dmg * 0.9 + 6, def.who, { melee: true }); if (isP) { const L = d || 1; this.player.vel.x += dx / L * 9; this.player.vel.z += dz / L * 9; this.player.vel.y = 3; this.player.onGround = false; } } }
+      if (x.k === 'acid' && k > 0.6 && !x.hit) { x.hit = true; this.shoot(a, tgt, 'acid'); }
+      if (x.k === 'spines' && k > 0.55 && !x.hit) {
+        x.hit = true; if (this.combat) {
+          const from = a.p.clone().setY(a.p.y + def.height * 0.8); const to = new THREE.Vector3(tp.x, (tp.y || 0) + 1.1, tp.z); const base = to.sub(from).normalize();
+          for (let i = -2; i <= 2; i++) { const v = base.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), i * 0.09 + this.rng.range(-0.03, 0.03)); v.y += this.rng.range(-0.04, 0.06); this.combat.spawnProjectile({ owner: 'alien', pos: from.clone(), vel: v.multiplyScalar(30), grav: 3, dmg: (def.dmg * 0.35 + 4) * DIFF[G.diff].alienDmg, color: 0xc8ffee, size: 0.09, life: 2.2, who: def.who, effect: { kind: 'bleed', amt: 0.4 } }); }
+          Audio.play('spit', { pos: from });
+        }
+      }
+      if (x.k === 'roar' && k > 0.3 && !x.hit) {
+        x.hit = true; Audio.play('roar', { pos: a.p }); a.rage = 6;
+        for (const o of this.list) if (o !== a && o.alive && o.p.distanceTo(a.p) < 35) this.setAlert(o, tp, true);
+        if (isP && d < 12) { this.player.shake = Math.min(1, (this.player.shake || 0) + 0.4); }
+        if (!this.roarTold) { this.roarTold = true; Bus.notify(def.name + ' rugiu e chamou outros aliens!', 'warn'); }
+      }
+      if (k >= 1) a.x = null;
+      return true;
+    }
+    a.xcd = (a.xcd ?? this.rng.range(2, 5)) - dt;
+    if (a.act || a.leap || a.xcd > 0 || !sees || inCampT || a.stun > 0 || a.def.fly && !X.includes('pounce') && !X.includes('spines')) return false;
+    const ok = [];
+    for (const m of X) {
+      if (m === 'pounce' && d > 4 && d < 13) ok.push(m);
+      if (m === 'tail' && d < def.radius + def.height * 0.6 + 1.6) ok.push(m);
+      if (m === 'acid' && d > 6 && d < 24) ok.push(m);
+      if (m === 'spines' && d > 7 && d < 26) ok.push(m);
+      if (m === 'roar' && !a.roared && d < 40) ok.push(m);
+    }
+    if (!ok.length || !this.rng.chance(0.035)) return false;
+    const m = this.rng.pick(ok); if (m === 'roar') a.roared = true;
+    a.x = { k: m, t: 0, dur: { pounce: 1.2, tail: 0.75, acid: 0.55, roar: 1.1, spines: 0.7 }[m] };
+    a.xcd = this.rng.range(3.5, 7);
+    if (m === 'tail' || m === 'acid' || m === 'spines') Audio.play('alienVoice', { kind: a.species, pos: a.p });
+    return true;
   }
   animDeath(a, dt) {
     const B = a.B; const t = Math.min(1, a.deadT * 2.2);

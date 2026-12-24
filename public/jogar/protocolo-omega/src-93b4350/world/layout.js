@@ -723,23 +723,34 @@ export function generatePlan(seed = 1337) {
     for (let n = 0; n < 110; n++) { const [x, z] = rnd(); if (free(x, z, 1.5) && !inRefuge(x, z, 30)) prop('bones', x, z, r3.range(0, 6), { scatter: r3.chance(0.45), rag: r3.chance(0.6) }); }
   }
   // ovos e gosma alienígena pela cidade (mais perto da cratera e das naves caídas)
-  P.eggs = []; P.goo = [];
+  P.eggs = []; P.goo = []; P.aplants = [];
   const okSpot = (x, z) => !inCrater(x, z) && !inMount(x, z) && z < MAP.COAST - 6 && Math.abs(x) < MAP.HALF - 6 && Math.abs(z) < MAP.HALF - 6 && !inRefuge(x, z, 48) && Math.hypot(x - POI.start.x, z - POI.start.z) > 70;
-  for (let n = 0; n < 60; n++) {
+  for (let n = 0; n < 115; n++) {
     let x, z;
-    if (n < 24) { const a = r2.range(0, 6.28), r = r2.range(CRATER_R + 6, CRATER_R + 90); x = Math.cos(a) * r; z = Math.sin(a) * r; }
-    else if (n < 36) { const sh = P.ships[n % P.ships.length]; const a = r2.range(0, 6.28), r = r2.range(14, 34); x = sh.x + Math.cos(a) * r; z = sh.z + Math.sin(a) * r; }
+    if (n < 40) { const a = r2.range(0, 6.28), r = r2.range(CRATER_R + 6, CRATER_R + 90); x = Math.cos(a) * r; z = Math.sin(a) * r; }
+    else if (n < 60) { const sh = P.ships[n % P.ships.length]; const a = r2.range(0, 6.28), r = r2.range(14, 34); x = sh.x + Math.cos(a) * r; z = sh.z + Math.sin(a) * r; }
     else { x = r2.range(-MAP.HALF + 20, MAP.HALF - 20); z = r2.range(-MAP.HALF + 20, MAP.COAST - 20); }
     if (!okSpot(x, z)) continue;
-    P.eggs.push({ id: 'e' + P.eggs.length, x, z, n: r2.int(3, 7), hatch: r2.chance(0.35), rot: r2.range(0, 6.28) });
-    P.goo.push({ x, z, s: r2.range(2.2, 3.6), rot: r2.range(0, 6.28) });
+    const v = r2.int(0, 3); // formato e cor do ovo; a gosma do ninho combina com ele
+    P.eggs.push({ id: 'e' + P.eggs.length, x, z, n: r2.int(3, 8), hatch: r2.chance(0.35), rot: r2.range(0, 6.28), v });
+    P.goo.push({ x, z, s: r2.range(2.2, 3.8), rot: r2.range(0, 6.28), c: v });
+    for (let k = r2.int(2, 5); k > 0; k--) { const a = r2.range(0, 6.28), r = r2.range(2.5, 7); P.aplants.push({ x: x + Math.cos(a) * r, z: z + Math.sin(a) * r, k: r2.int(0, 2), s: r2.range(0.8, 1.7), rot: r2.range(0, 6.28), c: r2.int(0, 4) }); }
   }
-  for (let n = 0; n < 170; n++) {
+  for (let n = 0; n < 340; n++) {
     let x, z;
     if (n < 60) { const a = r2.range(0, 6.28), r = r2.range(CRATER_R + 4, CRATER_R + 120); x = Math.cos(a) * r; z = Math.sin(a) * r; }
     else { x = r2.range(-MAP.HALF + 10, MAP.HALF - 10); z = r2.range(-MAP.HALF + 10, MAP.COAST - 10); }
     if (!okSpot(x, z)) continue;
-    P.goo.push({ x, z, s: r2.range(0.8, 2.6), rot: r2.range(0, 6.28), trail: r2.chance(0.3) });
+    P.goo.push({ x, z, s: r2.range(0.8, 2.6), rot: r2.range(0, 6.28), trail: r2.chance(0.3), c: r2.weighted([[0, 4], [1, 3], [2, 2], [3, 2]]) });
+  }
+  // plantas alienígenas espalhadas (bulbos que brilham, cogumelos e cristais), em grupinhos
+  for (let n = 0; n < 260; n++) {
+    let x, z;
+    if (n < 90) { const a = r2.range(0, 6.28), r = r2.range(CRATER_R + 3, CRATER_R + 110); x = Math.cos(a) * r; z = Math.sin(a) * r; }
+    else { x = r2.range(-MAP.HALF + 10, MAP.HALF - 10); z = r2.range(-MAP.HALF + 10, MAP.COAST - 10); }
+    if (!okSpot(x, z)) continue;
+    const k = r2.int(0, 2), c = r2.int(0, 4);
+    for (let j = r2.int(1, 4); j > 0; j--) P.aplants.push({ x: x + r2.range(-2.5, 2.5), z: z + r2.range(-2.5, 2.5), k: r2.chance(0.7) ? k : r2.int(0, 2), s: r2.range(0.7, 1.6), rot: r2.range(0, 6.28), c: r2.chance(0.8) ? c : r2.int(0, 4) });
   }
   return P;
 }
