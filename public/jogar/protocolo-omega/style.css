@@ -397,3 +397,7 @@ body.touch #hint{top:96px}
 /* lança-granadas: escada de distâncias (o tiro cai com a distância) */
 #sight.ladder .sg{left:-30px;top:-6px;width:60px;height:80px;background:linear-gradient(#fff,#fff) 50% 0/2px 100% no-repeat,linear-gradient(#fff,#fff) 50% 0/30px 2px no-repeat,linear-gradient(#fff,#fff) 50% 25%/24px 2px no-repeat,linear-gradient(#fff,#fff) 50% 50%/18px 2px no-repeat,linear-gradient(#fff,#fff) 50% 75%/12px 2px no-repeat;filter:drop-shadow(0 0 1px #000)}
 #sight.enemy #sgDist{color:#ff6a5a}
+
+#btnView{pointer-events:auto;margin-left:4px;padding:7px 12px;font:600 13px var(--ui);color:var(--ink);background:rgba(18,19,16,.72);border:1px solid rgba(236,230,214,.35);border-radius:8px;cursor:pointer;text-shadow:0 1px 2px #000}
+#btnView:hover{background:rgba(40,42,36,.85)}
+#btnView:active{transform:scale(.96)}
