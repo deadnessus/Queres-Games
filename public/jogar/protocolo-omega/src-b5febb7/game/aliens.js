@@ -128,15 +128,43 @@ function grayTex(t) {
   for (let i = 0; i < a.length; i += 4) { const l = Math.min(255, 215 + ((a[i] * 0.3 + a[i + 1] * 0.59 + a[i + 2] * 0.11) * k - 215) * 0.4); a[i] = a[i + 1] = a[i + 2] = l; }
   cx.putImageData(d, 0, 0); const g = new THREE.CanvasTexture(cv); g.wrapS = t.wrapS; g.wrapT = t.wrapT; g.repeat.copy(t.repeat); g.colorSpace = t.colorSpace; g.anisotropy = t.anisotropy; GRAY.set(t, g); return g;
 }
-function addRim(m, col, k = 1) {
-  m.userData.rim = { value: new THREE.Color(col[0], col[1], col[2]).multiplyScalar(k) };
+// pele viva: poros e escamas em relevo, sujeira escura nas dobras, faixas molhadas que brilham,
+// veias que pulsam com o coração e contorno brilhante na cor da espécie
+export const ALIEN_T = { value: 0 };
+function skinFX(m, rim, shell) {
+  if (rim) m.userData.rim = { value: rim };
   m.onBeforeCompile = (sh) => {
-    sh.uniforms.rimCol = m.userData.rim;
-    sh.fragmentShader = 'uniform vec3 rimCol;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  float rimF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.6);\n  totalEmissiveRadiance += rimCol * rimF;');
+    sh.uniforms.uAT = ALIEN_T; if (rim) sh.uniforms.rimCol = m.userData.rim;
+    sh.vertexShader = 'varying vec3 vAO;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vAO = position;');
+    sh.fragmentShader = 'varying vec3 vAO;\nuniform float uAT;\n' + (rim ? 'uniform vec3 rimCol;\n' : '')
+      + 'float ah(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\n'
+      + 'float an(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(mix(ah(i), ah(i+vec3(1,0,0)), f.x), mix(ah(i+vec3(0,1,0)), ah(i+vec3(1,1,0)), f.x), f.y), mix(mix(ah(i+vec3(0,0,1)), ah(i+vec3(1,0,1)), f.x), mix(ah(i+vec3(0,1,1)), ah(i+vec3(1,1,1)), f.x), f.y), f.z); }\n'
+      + 'float acell(vec3 p){ vec3 i = floor(p), f = fract(p); float d = 1.0; for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { vec3 o = vec3(x, y, z); vec3 r = o + vec3(ah(i + o), ah(i + o + 7.1), ah(i + o + 3.3)) - f; d = min(d, dot(r, r)); } return sqrt(d); }\n'
+      + sh.fragmentShader
+        .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+  { float w = smoothstep(0.55, 0.8, an(vAO * vec3(3.0, 9.0, 3.0) + vec3(0.0, -uAT * 0.05, 0.0)));   // faixas molhadas escorrendo
+    roughnessFactor = clamp(roughnessFactor - w * 0.2, 0.08, 1.0); }`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  { float fd = clamp(1.0 - length(fwidth(vAO * 9.0)) * 3.5, 0.0, 1.0);
+    float b = (${shell ? '1.0 - smoothstep(0.0, 0.5, acell(vAO * 6.0))' : 'smoothstep(0.05, 0.6, acell(vAO * 9.0))'}) * fd;   // ${shell ? 'placas' : 'escamas e poros'}
+    vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition); float bx = dFdx(b), by = dFdy(b);
+    vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx); float det = dot(dpx, r1);
+    normal = normalize(abs(det) * normal - sign(det) * (bx * r1 + by * r2) * ${shell ? '0.14' : '0.09'}); }`)
+        .replace('#include <lights_physical_fragment>', `{ float cv = clamp(length(fwidth(normalize(vNormal))) * 2.2 - 0.1, 0.0, 1.0);   // dobras e junções mais escuras
+    float sc = ${shell ? 'mix(0.8, 1.0, smoothstep(0.0, 0.15, acell(vAO * 6.0)))' : 'mix(0.9, 1.0, smoothstep(0.0, 0.3, acell(vAO * 9.0)))'};
+    diffuseColor.rgb *= mix(1.0, 0.7, cv * 0.5) * sc; }
+#include <lights_physical_fragment>`)
+        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  { float beat = pow(max(0.0, sin(uAT * 5.2 + vAO.y * 3.0)), 6.0) + 0.6 * pow(max(0.0, sin(uAT * 5.2 + 0.9 + vAO.y * 3.0)), 8.0);
+    totalEmissiveRadiance *= 0.7 + 0.55 * beat;   // veias pulsando
+    ${rim ? 'float rimF = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 2.6); totalEmissiveRadiance += rimCol * rimF;' : ''}
+    float sss = pow(1.0 - clamp(dot(normal, normalize(vViewPosition)), 0.0, 1.0), 1.4);   // luz atravessando a pele fina das bordas
+    totalEmissiveRadiance += diffuseColor.rgb * vec3(0.55, 0.25, 0.2) * sss * ${shell ? '0.05' : '0.12'}; }`);
   };
-  m.customProgramCacheKey = () => 'alienRim';
+  m.customProgramCacheKey = () => 'alienSkin' + (rim ? 'R' : '') + (shell ? 'S' : '');
   return m;
 }
+function addRim(m, col, k = 1) { return skinFX(m, new THREE.Color(col[0], col[1], col[2]).multiplyScalar(k), false); }
 function baseMat(sp) {
   // pele/carapaça orgânica, úmida, com relevo; as rachaduras brilham de leve na cor da espécie
   const m = new THREE.MeshPhysicalMaterial({ map: grayTex(TEX.flesh), normalMap: TEX.fleshN, normalScale: new THREE.Vector2(0.75, 0.75), emissiveMap: TEX.fleshE, emissive: new THREE.Color(sp.glow[0] / 9, sp.glow[1] / 9, sp.glow[2] / 9), emissiveIntensity: 1.0, vertexColors: true, roughness: 0.4, metalness: 0.04, clearcoat: 0.85, clearcoatRoughness: 0.16, sheen: 0.6, sheenRoughness: 0.45, sheenColor: new THREE.Color(0.25, 0.75, 0.8), iridescence: 0.75, iridescenceIOR: 1.35, iridescenceThicknessRange: [180, 560] });
@@ -146,7 +174,7 @@ function baseMat(sp) {
 }
 function chitinMat(emi = [0.05, 0.02, 0], o = {}) {
   const sh = o.shell; // carapaça de inseto; o padrão é pele orgânica úmida
-  return new THREE.MeshPhysicalMaterial({ map: grayTex(sh ? TEX.chitin : TEX.flesh), normalMap: sh ? TEX.chitinN : TEX.fleshN, normalScale: new THREE.Vector2(sh ? 1.2 : 1.6, sh ? 1.2 : 1.6), roughness: o.rough ?? (sh ? 0.5 : 0.48), metalness: 0.03, clearcoat: Math.min(o.cc ?? 0.5, 0.55), clearcoatRoughness: sh ? 0.32 : 0.38, sheen: sh ? 0 : 0.5, sheenRoughness: 0.55, sheenColor: new THREE.Color(0.35, 0.22, 0.2), emissive: new THREE.Color(...emi), emissiveMap: sh ? TEX.chitinE : TEX.fleshE, emissiveIntensity: sh ? 0.8 : 1.4, vertexColors: true, ...(o.extra || {}) });
+  return skinFX(new THREE.MeshPhysicalMaterial({ map: grayTex(sh ? TEX.chitin : TEX.flesh), normalMap: sh ? TEX.chitinN : TEX.fleshN, normalScale: new THREE.Vector2(sh ? 1.2 : 1.6, sh ? 1.2 : 1.6), roughness: o.rough ?? (sh ? 0.5 : 0.48), metalness: 0.03, clearcoat: Math.min(o.cc ?? 0.5, 0.55), clearcoatRoughness: sh ? 0.32 : 0.38, sheen: sh ? 0 : 0.5, sheenRoughness: 0.55, sheenColor: new THREE.Color(0.35, 0.22, 0.2), emissive: new THREE.Color(...emi), emissiveMap: sh ? TEX.chitinE : TEX.fleshE, emissiveIntensity: sh ? 0.8 : 1.4, vertexColors: true, ...(o.extra || {}) }), null, !!sh);
 }
 function mk(g, mat, parent, x = 0, y = 0, z = 0) { const m = new THREE.Mesh(g, mat); m.castShadow = true; m.receiveShadow = true; m.position.set(x, y, z); parent.add(m); return m; }
 function grp(parent, x = 0, y = 0, z = 0) { const g = new THREE.Group(); g.position.set(x, y, z); parent.add(g); return g; }
@@ -224,7 +252,7 @@ function buildModel(species) {
     // aracnídeo gigante: 4 pernas altas e espinhosas, 2 foices na frente, saco ventral brilhante
     const BK = C, BD = D, BL = C.map((c) => c * 0.42); const sc = (c, k) => c.map((v) => v * k);
     // quitina: textura de casca com rachaduras, relevo e verniz úmido (sem listras neon)
-    const cm = new THREE.MeshPhysicalMaterial({ map: TEX.chitin, normalMap: TEX.chitinN, normalScale: new THREE.Vector2(1.3, 1.3), roughness: 0.58, metalness: 0.04, clearcoat: 0.4, clearcoatRoughness: 0.45, emissive: new THREE.Color(0.05, 0.02, 0.0), emissiveMap: TEX.chitinE, emissiveIntensity: 0.8, vertexColors: true });
+    const cm = skinFX(new THREE.MeshPhysicalMaterial({ map: TEX.chitin, normalMap: TEX.chitinN, normalScale: new THREE.Vector2(1.3, 1.3), roughness: 0.58, metalness: 0.04, clearcoat: 0.4, clearcoatRoughness: 0.45, emissive: new THREE.Color(0.05, 0.02, 0.0), emissiveMap: TEX.chitinE, emissiveIntensity: 0.8, vertexColors: true }), null, true);
     mat.dispose(); B.mat = cm; const matC = cm;
     // segmento de perna: tubo afinando com placas sobrepostas, espinhos voltados para trás e nódulo na junta
     const seg = (k, L, r0, r1, n) => geo(k, () => { const rr = new RNG(k.length * 31 + Math.round(L * 10)); const pts = [cyl(r1, r0, L, 12, 0, 0, 0, BK, 0.25), sphere(r0 * 1.12, 0, 0, 0, BD, { ws: 12, hs: 8, sy: 1.1 })];
@@ -621,7 +649,7 @@ export class Aliens {
 
   // ---------- atualização ----------
   update(dt, P) {
-    this.player = P; this.paths = 0; this.revealT = Math.max(0, this.revealT - dt);
+    ALIEN_T.value += dt; this.player = P; this.paths = 0; this.revealT = Math.max(0, this.revealT - dt);
     this.hear(G.noises);
     // ativação por distância
     this.checkT -= dt;
@@ -1022,6 +1050,8 @@ export class Aliens {
     a.phase += dt * (1.5 + sp * (a.species === 'rastejador' ? 3.2 : a.species === 'colosso' ? 1.3 : a.species === 'ceifador' ? 0.9 : a.species === 'retalhador' ? 2.6 : a.species === 'bombardeiro' ? 3.2 : a.species === 'estrangulador' ? 1.4 : 2.0));
     const ph = a.phase, sw = Math.sin(ph), mv = Math.min(1, sp / Math.max(1, def.walk));
     B.root.position.copy(a.p); B.root.rotation.y = a.yaw + Math.PI;
+    // respiração: o peito enche e esvazia (mais rápido quando está caçando você)
+    if (B.torso && a.species !== 'estrangulador' && a.alive !== false) { const br = Math.sin(a.t * (a.state === 'alert' ? 3.4 : 1.5) + (a.seed || 0)); B.torso.scale.set(1 + br * 0.028, 1 + br * 0.012, 1 + br * 0.034); }
     const flash = a.hitT > 0 ? 3 : a.stun > 0 ? 1.6 + Math.sin(a.t * 20) * 0.6 : 0.8;
     B.mat.emissiveIntensity = flash;
     if (a.species === 'rastejador') {
