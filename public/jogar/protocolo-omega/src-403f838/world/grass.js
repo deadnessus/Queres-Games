@@ -51,10 +51,10 @@ export class Grass {
     const okXZ = (x, z) => z < MAP.COAST - 2 && Math.abs(x) < MAP.HALF - 3 && Math.abs(z) < MAP.HALF - 3 && !(HOLES.length && holeAt(x, z)) && !inCrater(x, z)
       && !(plan.waters || []).some((w) => x > w.x0 - 0.3 && x < w.x1 + 0.3 && z > w.z0 - 0.3 && z < w.z1 + 0.3);
     // 1) no chão: tufos em grupinhos por toda a cidade
-    const N = Math.round(6500 * k);
+    const N = Math.round(11000 * k);
     for (let n = 0; n < N; n++) {
       const x0 = rng.range(-MAP.HALF + 4, MAP.HALF - 4), z0 = rng.range(-MAP.HALF + 4, MAP.COAST - 3);
-      const cnt = rng.int(2, 7);
+      const cnt = rng.int(3, 9);
       for (let j = 0; j < cnt; j++) {
         const x = x0 + rng.range(-2.2, 2.2), z = z0 + rng.range(-2.2, 2.2);
         if (!okXZ(x, z) || (nav && !nav.isFree(x, z))) continue;

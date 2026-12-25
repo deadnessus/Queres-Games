@@ -84,7 +84,18 @@ export function attachSkin(h, gltf, o = {}) {
     diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.62, 0.58, 0.50) * (0.9 + 0.2 * n2), dust * 0.45);
     diffuseColor.rgb *= 0.9 + 0.12 * n2; }`)
               .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-  { vec3 q = vOP / uSz; float y = (vOP.y - uY0) / uSz; roughnessFactor = clamp(roughnessFactor + (vn(q * 38.0) - 0.5) * 0.18 + (1.0 - smoothstep(0.02, 0.3, y)) * 0.25, 0.05, 1.0); }`);
+  { vec3 q = vOP / uSz; float y = (vOP.y - uY0) / uSz; roughnessFactor = clamp(roughnessFactor + (vn(q * 38.0) - 0.5) * 0.18 + (1.0 - smoothstep(0.02, 0.3, y)) * 0.25, 0.05, 1.0); }`)
+              .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  { // relevo fino de tecido e de pintura gasta (bump procedural), e bordas das placas com desgaste
+    vec3 q = vOP / uSz; float fd = clamp(1.0 - length(fwidth(q * 70.0)) * 1.6, 0.0, 1.0); float b = vn(q * 70.0) * fd;
+    vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition); float bx = dFdx(b), by = dFdy(b);
+    vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx); float det = dot(dpx, r1);
+    vec3 grad = sign(det) * (bx * r1 + by * r2); normal = normalize(abs(det) * normal - grad * 0.12); }`)
+              .replace('#include <lights_physical_fragment>', `{ // cavidades mais escuras (sujeira acumulada) e quinas com tinta gasta
+    float cv = clamp(length(fwidth(normalize(vNormal))) * 2.0 - 0.1, 0.0, 1.0);
+    vec3 q = vOP / uSz; float n = vn(q * 60.0);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.7, cv * (0.3 + 0.3 * n)); }
+#include <lights_physical_fragment>`);
         };
         pm.customProgramCacheKey = () => 'soldierGrime';
         if (Array.isArray(m.material)) m.material[mats.indexOf(mt)] = pm; else m.material = pm;

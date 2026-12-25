@@ -86,57 +86,156 @@ function car(p, X, kind = 'car') {
   col(X, p.x, p.z, 0.95, 2.2, p.rot, 1.55);
   if (p.trunk) { const c = p.trunk; c.x = p.x - Math.sin(p.rot) * 2.5; c.z = p.z - Math.cos(p.rot) * 2.5; c.rot = p.rot + Math.PI; c.y = 0; c.carTrunk = true; }
 }
+// ---- veículos realistas: perfil lateral extrudado (frente em +z), rodas com pneu, aro e cubo ----
+function ext(shape, depth, bevel = 0.05) { const g = new THREE.ExtrudeGeometry(shape, { depth, bevelEnabled: bevel > 0, bevelSize: bevel, bevelThickness: bevel, bevelSegments: 2, curveSegments: 10 }); g.translate(0, 0, -depth / 2); g.rotateY(-Math.PI / 2); return prep(g); }
+function prof(pts) { const S = new THREE.Shape(); S.moveTo(pts[0][0], pts[0][1]); for (let i = 1; i < pts.length; i++) { const q = pts[i]; if (q[0] === 'arc') S.absarc(q[1], q[2], q[3], Math.PI, 0, true); else if (q.length === 4) S.quadraticCurveTo(q[0], q[1], q[2], q[3]); else S.lineTo(q[0], q[1]); } return S; }
+const VG = {};
+function vgeo(key, fn) { if (!VG[key]) VG[key] = fn(); return VG[key].clone(); }
+function rwheel(T, x, y, z, r, w, sd, burned, o = {}) {
+  const RIM = burned ? [0.12, 0.1, 0.09] : (o.rim || [0.42, 0.43, 0.45]), CH = burned ? [0.15, 0.13, 0.12] : [0.62, 0.63, 0.66];
+  if (burned && o.rng && o.rng.chance(0.4)) { T.push(cyl(r * 0.62, r * 0.62, 0.05, 14, x, r * 0.62, z, RIM, 0.5, { rz: Math.PI / 2 })); return; }
+  T.push(cyl(r, r, w, 22, x, y, z, TIRE, 0.5, { rz: Math.PI / 2 }));
+  T.push(cyl(r * 0.9, r * 0.9, 0.014, 22, x + sd * w / 2, y, z, [0.03, 0.03, 0.03], 0.5, { rz: Math.PI / 2 }));       // lateral do pneu
+  for (let k = 0; k < 18; k++) { const a = k / 18 * Math.PI * 2; T.push(box(w * 0.98, 0.03, 0.05, x, y + Math.cos(a) * r - 0.015, z + Math.sin(a) * r, 0, [0.035, 0.035, 0.035], 1, { rx: a })); } // cravos
+  T.push(cyl(r * 0.6, r * 0.6, 0.03, 18, x + sd * (w / 2 + 0.005), y, z, RIM, 0.5, { rz: Math.PI / 2 }));
+  T.push(cyl(r * 0.18, r * 0.2, 0.06, 10, x + sd * (w / 2 + 0.02), y, z, CH, 0.5, { rz: Math.PI / 2 }));
+  const n = o.lugs || 6; for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2; T.push(cyl(0.018, 0.018, 0.04, 6, x + sd * (w / 2 + 0.03), y + Math.cos(a) * r * 0.27, z + Math.sin(a) * r * 0.27, CH, 0.5, { rz: Math.PI / 2 })); }
+}
+const plate = (a, b, w, c) => bar(a, b, w, 0.03, c);
+function lights(L, z, y, xs, front, broken, w = 0.3, h = 0.16) { for (const x of xs) { L.push(box(w, h, 0.06, x, y, z, 0, broken ? [0.08, 0.08, 0.08] : front ? [0.95, 0.95, 0.9] : [0.65, 0.04, 0.03], 1)); L.push(box(w * 0.35, h * 0.7, 0.064, x + (x > 0 ? -1 : 1) * w * 0.7, y, z, 0, [0.9, 0.5, 0.08], 1)); } }
+function finish(X, p, P, G, T, L, paintMat, y = 0, rx = 0, rz = 0) { put(X, paintMat, P, p.x, y, p.z, p.rot, rx, rz); put(X, 'carglass', G, p.x, y, p.z, p.rot, rx, rz); put(X, 'plain', T, p.x, y, p.z, p.rot, rx, rz); put(X, 'plain', L, p.x, y, p.z, p.rot, rx, rz); }
+function dirt(T, rng, n, w, y, z0, z1) { for (let k = 0; k < n; k++) T.push(box(rng.range(0.3, 0.9), 0.008, rng.range(0.3, 1.0), rng.range(-w, w), y, rng.range(z0, z1), rng.range(0, 3), [0.55, 0.5, 0.42], 1)); }
+
 function van(p, X, amb = false) {
-  const rng = X.rng; const burned = p.burned; const paint = amb ? [0.9, 0.9, 0.88] : PAINT[p.color ?? rng.int(0, 7)];
-  const body = burned ? sc(BURN, rng.range(0.8, 1.2)) : paint;
-  const parts = [box(2.0, 1.95, 5.0, 0, 0.35, 0, 0, body, 0.4), box(2.02, 0.6, 1.2, 0, 1.3, 1.9, 0, GLASS, 0.4)];
-  if (amb && !burned) { parts.push(box(2.04, 0.25, 4.2, 0, 1.05, -0.3, 0, [0.75, 0.08, 0.06], 0.4)); X.add('glow', xform(merge([box(0.6, 0.14, 0.25, -0.4, 2.32, 1.8, 0, [4, 0.2, 0.15], 1), box(0.6, 0.14, 0.25, 0.4, 2.32, 1.8, 0, [0.2, 0.5, 5], 1)]), p.x, 0, p.z, 0, p.rot, 0), p.x, p.z); }
-  wheels(parts, 2.0, [-1.6, 1.6], 0.38, 0.38);
-  put(X, 'metal', parts, p.x, 0, p.z, p.rot);
-  col(X, p.x, p.z, 1.05, 2.55, p.rot, 2.3);
+  const rng = X.rng; const burned = p.burned; const dust = p.drive ? 1 : rng.range(0.75, 0.95);
+  const paint = burned ? sc(BURN, rng.range(0.8, 1.2)) : sc(amb ? [0.92, 0.92, 0.9] : PAINT[p.color ?? rng.int(0, 7)], dust);
+  const P = [], G = [], T = [], L = []; const TRIM = burned ? [0.06, 0.05, 0.05] : [0.07, 0.07, 0.075], CH = burned ? BURN : [0.66, 0.68, 0.7];
+  P.push(recolor(vgeo('van', () => ext(prof([[-2.45, 0.34], ['arc', -1.6, 0.4, 0.47], [1.15, 0.34], ['arc', 1.62, 0.4, 0.47], [2.4, 0.34], [2.5, 0.36, 2.52, 0.6], [2.5, 0.95], [2.42, 1.08, 2.1, 1.22],
+    [1.6, 2.12], [1.3, 2.3, 0.9, 2.32], [-2.3, 2.32], [-2.47, 2.3, -2.48, 2.12], [-2.49, 0.5], [-2.48, 0.36, -2.45, 0.34]]), 1.86, 0.07)), paint));
+  const brk = burned || (!p.drive && rng.chance(0.4)); const gl = burned ? [0.03, 0.03, 0.03] : brk && rng.chance(0.5) ? [0.2, 0.22, 0.23] : GLASS;
+  G.push(plate([0, 1.26, 2.12], [0, 2.1, 1.62], 1.74, gl));                                       // para-brisa
+  for (const sd of [-1, 1]) { const x = sd * 1.0;
+    G.push(box(0.02, 0.62, 0.78, x, 1.36, 1.1, 0, gl, 1)); P.push(bar([x, 1.3, 1.55], [x, 2.08, 1.08], 0.05, 0.1, paint)); // janela da cabine + coluna
+    if (!amb) G.push(box(0.02, 0.55, 2.2, x, 1.45, -0.9, 0, gl, 1));                              // janelas de trás
+    for (const z of [0.6, -0.15, -2.2]) T.push(box(0.014, 1.5, 0.018, x * 1.02, 0.45, z, 0, TRIM, 1)); // linhas das portas
+    T.push(box(0.03, 0.03, 2.0, x * 1.025, 1.92, -0.85, 0, TRIM, 1));                              // trilho da porta corrediça
+    T.push(box(0.03, 0.04, 0.17, x * 1.03, 1.0, 0.45, 0, CH, 1)); T.push(box(0.03, 0.04, 0.17, x * 1.03, 1.0, -0.3, 0, CH, 1));
+    T.push(box(0.06, 0.22, 0.14, sd * 1.12, 1.6, 1.25, 0, TRIM, 1)); G.push(box(0.02, 0.18, 0.11, sd * 1.155, 1.6, 1.25, 0, [0.4, 0.45, 0.5], 1));
+    T.push(box(0.04, 0.12, 4.0, x * 1.025, 0.3, 0, 0, TRIM, 1)); }
+  G.push(box(1.5, 0.5, 0.02, 0, 1.5, -2.5, 0, gl, 1)); T.push(box(0.018, 1.7, 0.02, 0, 0.45, -2.5, 0, TRIM, 1));  // vidros e porta traseira
+  T.push(box(1.95, 0.22, 0.2, 0, 0.32, 2.5, 0, TRIM, 1)); T.push(box(1.95, 0.22, 0.2, 0, 0.32, -2.52, 0, TRIM, 1));
+  T.push(box(1.1, 0.26, 0.04, 0, 0.72, 2.53, 0, [0.03, 0.03, 0.03], 1)); for (let k = 0; k < 5; k++) T.push(box(1.08, 0.012, 0.045, 0, 0.62 + k * 0.05, 2.54, 0, CH, 1));
+  T.push(box(0.42, 0.12, 0.02, 0, 0.34, 2.61, 0, [0.9, 0.9, 0.88], 1)); T.push(box(0.42, 0.12, 0.02, 0, 0.62, -2.53, 0, [0.9, 0.9, 0.88], 1));
+  lights(L, 2.52, 0.86, [-0.7, 0.7], true, burned || (!p.drive && rng.chance(0.25))); lights(L, -2.51, 1.0, [-0.82, 0.82], false, burned, 0.16, 0.36);
+  for (const z of [1.62, -1.6]) { T.push(box(1.75, 0.5, 1.0, 0, 0.34, z, 0, [0.02, 0.02, 0.02], 1)); for (const sd of [-1, 1]) rwheel(T, sd * 0.84, 0.38, z, 0.38, 0.26, sd, burned, { rng }); }
+  if (amb && !burned) { for (const sd of [-1, 1]) { T.push(box(0.012, 0.28, 4.6, sd * 1.012, 1.02, -0.05, 0, [0.78, 0.07, 0.05], 1)); T.push(box(0.012, 0.42, 0.12, sd * 1.012, 1.55, -1.2, 0, [0.78, 0.07, 0.05], 1)); T.push(box(0.012, 0.12, 0.42, sd * 1.012, 1.55, -1.2, 0, [0.78, 0.07, 0.05], 1)); }
+    T.push(box(1.5, 0.08, 0.3, 0, 2.34, 1.0, 0, [0.1, 0.1, 0.1], 1));
+    X.add('glow', xform(merge([box(0.6, 0.14, 0.25, -0.4, 2.45, 1.0, 0, [4, 0.2, 0.15], 1), box(0.6, 0.14, 0.25, 0.4, 2.45, 1.0, 0, [0.2, 0.5, 5], 1)]), p.x, 0, p.z, 0, p.rot, 0), p.x, p.z); }
+  if (!burned && !p.drive) dirt(T, rng, 3, 0.7, 2.4, -2, 1);
+  finish(X, p, P, G, T, L, burned ? 'metal' : 'carpaint');
+  col(X, p.x, p.z, 1.05, 2.55, p.rot, 2.35);
 }
 function bus(p, X) {
-  const burned = p.burned; const body = burned ? BURN : [0.75, 0.6, 0.12];
-  const parts = [box(2.5, 2.5, 11, 0, 0.4, 0, 0, body, 0.3), box(2.52, 0.9, 10.2, 0, 1.55, 0, 0, GLASS, 0.3)];
-  wheels(parts, 2.5, [-3.8, 3.6], 0.5, 0.5);
-  put(X, 'metal', parts, p.x, 0, p.z, p.rot);
-  col(X, p.x, p.z, 1.3, 5.6, p.rot, 3);
+  const rng = X.rng; const burned = p.burned; const paint = burned ? sc(BURN, rng.range(0.85, 1.15)) : sc([0.8, 0.62, 0.12], rng.range(0.8, 0.95));
+  const P = [], G = [], T = [], L = []; const TRIM = [0.06, 0.06, 0.065], gl = burned ? [0.03, 0.03, 0.03] : GLASS;
+  P.push(recolor(vgeo('bus', () => ext(prof([[-5.4, 0.42], ['arc', -3.6, 0.48, 0.6], [2.9, 0.42], ['arc', 3.5, 0.48, 0.6], [5.42, 0.42], [5.52, 0.45, 5.53, 0.8], [5.5, 2.75], [5.46, 3.04, 5.15, 3.06],
+    [-5.15, 3.06], [-5.46, 3.04, -5.5, 2.75], [-5.5, 0.6], [-5.48, 0.44, -5.4, 0.42]]), 2.36, 0.08)), paint));
+  P.push(box(1.6, 0.32, 2.2, 0, 3.22, -1.5, 0, sc(paint, 0.9), 1));                                 // ar-condicionado no teto
+  G.push(box(2.3, 1.5, 0.03, 0, 1.25, 5.53, 0, gl, 1));                                             // para-brisa
+  T.push(box(2.2, 0.32, 0.05, 0, 2.62, 5.55, 0, [0.03, 0.03, 0.03], 1)); if (!burned) X.add('glow', xform(box(1.7, 0.2, 0.02, 0, 2.66, 5.585, 0, [3, 1.6, 0.2], 1), p.x, 0, p.z, 0, p.rot, 0), p.x, p.z); // letreiro
+  for (const sd of [-1, 1]) { const x = sd * 1.25;
+    G.push(box(0.025, 1.0, 9.6, x, 1.55, -0.2, 0, gl, 1));                                          // faixa de janelas
+    for (let k = 0; k < 9; k++) P.push(box(0.05, 1.04, 0.12, x * 1.01, 1.53, -4.9 + k * 1.15, 0, paint, 1)); // colunas
+    T.push(box(0.03, 0.06, 10.6, x * 1.012, 1.48, 0, 0, TRIM, 1)); T.push(box(0.03, 0.2, 10.8, x * 1.012, 0.55, 0, 0, TRIM, 1));
+    T.push(box(0.05, 0.3, 0.18, sd * 1.4, 2.35, 5.45, 0, TRIM, 1)); T.push(bar([sd * 1.2, 2.6, 5.4], [sd * 1.4, 2.55, 5.45], 0.04, 0.04, TRIM)); }
+  // portas do lado direito (frente e meio) com vidro
+  for (const z of [4.4, 0.6]) { T.push(box(0.04, 2.2, 1.15, 1.26, 0.45, z, 0, TRIM, 1)); G.push(box(0.03, 1.6, 0.48, 1.285, 1.0, z - 0.27, 0, gl, 1)); G.push(box(0.03, 1.6, 0.48, 1.285, 1.0, z + 0.27, 0, gl, 1)); }
+  T.push(box(2.45, 0.3, 0.25, 0, 0.45, 5.55, 0, TRIM, 1)); T.push(box(2.45, 0.3, 0.25, 0, 0.45, -5.55, 0, TRIM, 1));
+  T.push(box(1.3, 0.3, 0.03, 0, 0.85, 5.55, 0, [0.03, 0.03, 0.03], 1)); G.push(box(2.0, 0.9, 0.03, 0, 1.9, -5.52, 0, gl, 1)); T.push(box(1.6, 0.5, 0.03, 0, 0.95, -5.53, 0, [0.05, 0.05, 0.05], 1)); // grade e motor traseiro
+  lights(L, 5.55, 0.75, [-0.95, 0.95], true, burned); lights(L, -5.54, 0.9, [-1.0, 1.0], false, burned, 0.22, 0.4);
+  for (const z of [3.5, -3.6]) { T.push(box(2.2, 0.6, 1.25, 0, 0.45, z, 0, [0.02, 0.02, 0.02], 1)); for (const sd of [-1, 1]) rwheel(T, sd * 1.05, 0.5, z, 0.5, 0.32, sd, burned, { rng, lugs: 8, rim: [0.55, 0.56, 0.58] }); }
+  if (!burned) dirt(T, rng, 5, 0.9, 3.08, -5, 5);
+  finish(X, p, P, G, T, L, burned ? 'metal' : 'carpaint');
+  col(X, p.x, p.z, 1.3, 5.6, p.rot, 3.2);
 }
 function truck(p, X) {
-  const rng = X.rng; const burned = p.burned; const c = p.military ? OLIVE : PAINT[rng.int(0, 7)];
-  const body = burned ? sc(BURN, 1.1) : c;
-  const parts = [box(2.3, 2.1, 2.3, 0, 0.5, 3.1, 0, body, 0.3), box(2.32, 0.7, 0.9, 0, 1.6, 3.95, 0, GLASS, 0.3), box(2.5, 2.7, 6.2, 0, 0.7, -1.3, 0, p.military ? sc(OLIVE, 0.85) : (burned ? BURN : [0.7, 0.7, 0.68]), 0.3)];
-  wheels(parts, 2.4, [-3.2, -1.8, 3.1], 0.5, 0.5);
-  put(X, 'metal', parts, p.x, 0, p.z, p.rot);
+  const rng = X.rng; const burned = p.burned; const mil = p.military;
+  const cab = burned ? sc(BURN, 1.1) : mil ? OLIVE : sc(PAINT[rng.int(0, 7)], rng.range(0.8, 0.95));
+  const P = [], G = [], T = [], L = []; const TRIM = [0.06, 0.06, 0.065], CH = burned ? BURN : [0.6, 0.62, 0.64], gl = burned ? [0.03, 0.03, 0.03] : GLASS;
+  // cabine
+  P.push(recolor(vgeo('truckcab', () => ext(prof([[1.9, 0.75], [4.25, 0.75], [4.4, 0.8, 4.42, 1.0], [4.42, 1.75], [4.38, 2.05], [4.1, 2.95], [3.95, 3.05, 3.6, 3.07], [2.05, 3.07], [1.92, 3.05, 1.9, 2.9]]), 2.2, 0.08)), cab));
+  G.push(plate([0, 2.0, 4.4], [0, 2.9, 4.13], 2.0, gl));
+  for (const sd of [-1, 1]) { G.push(box(0.025, 0.7, 1.0, sd * 1.15, 2.3, 3.35, 0, gl, 1)); T.push(box(0.016, 1.9, 0.02, sd * 1.155, 1.2, 2.75, 0, TRIM, 1));
+    T.push(box(0.05, 0.42, 0.2, sd * 1.4, 2.4, 3.95, 0, TRIM, 1)); T.push(bar([sd * 1.15, 2.6, 3.9], [sd * 1.4, 2.55, 3.95], 0.04, 0.04, TRIM));
+    for (let k = 0; k < 3; k++) T.push(box(0.3, 0.04, 0.22, sd * 1.05, 0.55 + k * 0.32, 2.4, 0, TRIM, 1)); }               // degraus
+  T.push(box(1.6, 0.9, 0.05, 0, 1.35, 4.44, 0, [0.03, 0.03, 0.03], 1)); for (let k = 0; k < 7; k++) T.push(box(1.58, 0.03, 0.06, 0, 0.98 + k * 0.12, 4.46, 0, CH, 1));
+  T.push(box(2.4, 0.35, 0.3, 0, 0.6, 4.45, 0, TRIM, 1)); lights(L, 4.45, 1.0, [-0.95, 0.95], true, burned, 0.26, 0.2);
+  // chassi, tanque de combustível, escapamento vertical
+  for (const sd of [-1, 1]) T.push(box(0.12, 0.25, 7.2, sd * 0.45, 0.55, 0.4, 0, TRIM, 1));
+  T.push(cyl(0.28, 0.28, 1.1, 16, 1.15, 0.85, 1.4, CH, 0.5, { rx: Math.PI / 2 })); T.push(cyl(0.07, 0.07, 2.4, 10, -1.2, 2.3, 1.95, CH, 0.5));
+  // carroceria
+  const cargo = burned ? BURN : mil ? sc(OLIVE, 0.85) : [0.72, 0.72, 0.7];
+  if (mil) { T.push(box(2.4, 0.6, 6.0, 0, 0.75, -1.2, 0, sc(OLIVE, 0.75), 1));
+    if (!burned) { const lona = vgeo('lona', () => { const g = new THREE.CylinderGeometry(1.2, 1.2, 5.9, 20, 1, true, -Math.PI / 2, Math.PI); g.rotateX(Math.PI / 2); return prep(g); }); xform(recolor(lona, sc(OLIVE, 0.95)), 0, 1.95, -1.2); P.push(lona);
+      for (let k = 0; k < 5; k++) T.push(cyl(1.22, 1.22, 0.05, 20, 0, 1.95, -3.9 + k * 1.35, sc(OLIVE, 0.6), 0.5, { rx: Math.PI / 2 })); P.push(box(2.36, 0.6, 0.04, 0, 1.35, -4.18, 0, sc(OLIVE, 0.85), 1)); } }
+  else { P.push(box(2.45, 2.5, 6.0, 0, 0.75, -1.2, 0, cargo, 1));
+    for (let k = 0; k < 13; k++) for (const sd of [-1, 1]) T.push(box(0.04, 2.5, 0.06, sd * 1.245, 0.75, -4.1 + k * 0.48, 0, sc(cargo, 0.8), 1)); // nervuras
+    T.push(box(0.03, 2.4, 0.04, 0, 0.8, -4.22, 0, TRIM, 1)); for (const sd of [-1, 1]) for (const y of [1.2, 2.6]) T.push(box(0.06, 0.12, 0.05, sd * 0.25, y, -4.23, 0, CH, 1)); }
+  lights(L, -4.25, 0.6, [-1.0, 1.0], false, burned, 0.22, 0.16);
+  for (const [z, dual] of [[3.4, false], [-2.2, true], [-3.5, true]]) for (const sd of [-1, 1]) { rwheel(T, sd * 1.0, 0.52, z, 0.52, 0.32, sd, burned, { rng, lugs: 8 }); if (dual) rwheel(T, sd * 0.66, 0.52, z, 0.52, 0.3, sd, burned, { rng, lugs: 8 }); }
+  for (const sd of [-1, 1]) T.push(box(0.5, 0.06, 2.4, sd * 1.0, 1.12, -2.85, 0, TRIM, 1));     // para-lamas
+  finish(X, p, P, G, T, L, burned || mil ? 'metal' : 'carpaint');
   col(X, p.x, p.z, 1.3, 4.5, p.rot, 3.3);
 }
 function tankWreck(p, X) {
-  const c = sc(OLIVE, 0.6); const parts = [];
-  parts.push(box(3.0, 1.1, 6.6, 0, 0.55, 0, 0, c, 0.3));
-  for (const s of [-1, 1]) parts.push(box(0.75, 1.0, 7.0, s * 1.75, 0.05, 0, 0, TIRE, 0.3));
-  parts.push(cyl(1.3, 1.55, 0.85, 10, 0, 1.65, -0.4, c, 0.3));
-  const barrel = cyl(0.13, 0.13, 4.6, 8, 0, 0, 0, sc(c, 0.8), 0.5, { rx: Math.PI / 2 - 0.12 }); xform(barrel, 0, 2.05, 0.6); parts.push(barrel);
-  put(X, 'metal', parts, p.x, 0, p.z, p.rot, 0, 0.05);
+  const rng = X.rng; const c = sc(OLIVE, rng.range(0.5, 0.65)); const P = [], T = [];
+  P.push(recolor(vgeo('tankhull', () => ext(prof([[-3.3, 0.55], [2.6, 0.55], [3.45, 1.0], [3.3, 1.35], [2.2, 1.65], [-3.2, 1.65], [-3.4, 1.4], [-3.4, 0.7]]), 2.4, 0.06)), c));
+  for (const sd of [-1, 1]) { const x = sd * 1.55;
+    T.push(box(0.65, 0.12, 6.6, x, 1.18, 0, 0, sc(c, 0.85), 1));                                    // saia sobre a esteira
+    for (let k = 0; k < 66; k++) { const z = -3.3 + k * 0.1; T.push(box(0.62, 0.05, 0.07, x, 0.02, z, 0, TIRE, 1)); }   // elos de baixo
+    for (let k = 0; k < 50; k++) T.push(box(0.62, 0.05, 0.08, x, 1.1, -2.9 + k * 0.118, 0, TIRE, 1));                  // elos de cima
+    for (let k = 0; k < 7; k++) { const z = -2.6 + k * 0.85; T.push(cyl(0.34, 0.34, 0.5, 16, x, 0.42, z, [0.2, 0.21, 0.16], 0.5, { rz: Math.PI / 2 })); T.push(cyl(0.12, 0.12, 0.54, 8, x, 0.42, z, [0.1, 0.1, 0.09], 0.5, { rz: Math.PI / 2 })); }
+    T.push(cyl(0.38, 0.38, 0.5, 12, x, 0.72, 3.15, [0.15, 0.15, 0.12], 0.5, { rz: Math.PI / 2 })); T.push(cyl(0.36, 0.36, 0.5, 12, x, 0.72, -3.15, [0.15, 0.15, 0.12], 0.5, { rz: Math.PI / 2 })); }
+  // torre, canhão com freio de boca, escotilha, metralhadora
+  const tr = vgeo('tankturret', () => { const g = new THREE.LatheGeometry([new THREE.Vector2(0, 0), new THREE.Vector2(1.45, 0), new THREE.Vector2(1.5, 0.15), new THREE.Vector2(1.25, 0.78), new THREE.Vector2(0, 0.85)], 8); return prep(g); });
+  xform(recolor(tr, c), 0, 1.65, -0.4, 0, Math.PI / 8, 0); P.push(tr);
+  const yaw = rng.range(-0.6, 0.6); const bz = Math.cos(yaw), bx = Math.sin(yaw);
+  T.push(bar([bx * 1.2, 2.05, -0.4 + bz * 1.2], [bx * 5.6, 1.85, -0.4 + bz * 5.6], 0.22, 0.22, sc(c, 0.8)));
+  T.push(bar([bx * 5.35, 1.86, -0.4 + bz * 5.35], [bx * 5.9, 1.83, -0.4 + bz * 5.9], 0.34, 0.34, sc(c, 0.7)));
+  T.push(cyl(0.38, 0.4, 0.12, 14, 0.5, 2.55, -0.9, sc(c, 0.75), 0.5)); T.push(bar([0.5, 2.7, -0.9], [0.7, 2.75, 0.2], 0.05, 0.05, [0.1, 0.1, 0.1]));
+  for (let k = 0; k < 4; k++) T.push(box(0.5, 0.3, 0.4, -1.0 + (k % 2) * 0.55, 2.0, -1.6 - (k >> 1) * 0.45, 0, [0.35, 0.33, 0.25], 1)); // caixas na torre
+  put(X, 'metal', P, p.x, 0, p.z, p.rot, 0, 0.05); put(X, 'plain', T, p.x, 0, p.z, p.rot, 0, 0.05);
   col(X, p.x, p.z, 2.1, 3.5, p.rot, 2.6);
   X.decal('scorch', p.x, p.z, 9);
 }
 function apc(p, X) {
-  const c = sc(OLIVE, 0.75); const parts = [box(2.7, 1.7, 6.6, 0, 0.6, 0, 0, c, 0.3), box(2.4, 0.9, 1.6, 0, 1.0, 3.6, 0, c, 0.3, { rx: 0.6 }), cyl(0.5, 0.6, 0.5, 8, 0.3, 2.3, -0.5, c, 0.3)];
-  wheels(parts, 2.8, [-2.4, -0.8, 0.8, 2.4], 0.55, 0.55);
-  put(X, 'metal', parts, p.x, 0, p.z, p.rot);
+  const rng = X.rng; const c = sc(OLIVE, rng.range(0.68, 0.8)); const P = [], G = [], T = [];
+  P.push(recolor(vgeo('apc', () => ext(prof([[-3.3, 0.6], [2.7, 0.6], [3.5, 1.3], [3.5, 1.5], [2.3, 2.15], [-3.2, 2.15], [-3.4, 1.9], [-3.4, 0.8]]), 2.5, 0.08)), c));
+  for (const sd of [-1, 1]) { P.push(bar([sd * 1.3, 1.5, -3.2], [sd * 1.35, 1.5, 2.6], 0.12, 0.25, sc(c, 0.9)));
+    for (let k = 0; k < 3; k++) G.push(box(0.03, 0.12, 0.25, sd * 1.36, 1.85, -1.8 + k * 1.3, 0, [0.15, 0.2, 0.18], 1)); }   // visores
+  for (const z of [-2.4, -0.8, 0.8, 2.3]) for (const sd of [-1, 1]) rwheel(T, sd * 1.25, 0.55, z, 0.55, 0.42, sd, false, { rng, lugs: 8, rim: [0.25, 0.27, 0.2] });
+  T.push(cyl(0.6, 0.68, 0.55, 12, 0.2, 2.42, -0.3, sc(c, 0.9), 0.5)); T.push(bar([0.2, 2.5, 0.2], [0.2, 2.55, 2.4], 0.1, 0.1, [0.08, 0.08, 0.08]));
+  T.push(cyl(0.32, 0.34, 0.1, 12, -0.7, 2.2, -1.9, sc(c, 0.8), 0.5)); T.push(box(1.0, 0.04, 0.6, 0, 1.5, 3.25, 0, [0.1, 0.1, 0.1], 1, { rx: -0.7 }));
+  for (const sd of [-1, 1]) T.push(box(0.3, 0.14, 0.06, sd * 0.85, 1.25, 3.48, 0, p.burned ? [0.08, 0.08, 0.08] : [0.8, 0.8, 0.7], 1));
+  T.push(box(1.2, 1.2, 0.04, 0, 1.3, -3.42, 0, sc(c, 0.75), 1));
+  put(X, 'metal', P, p.x, 0, p.z, p.rot); put(X, 'carglass', G, p.x, 0, p.z, p.rot); put(X, 'plain', T, p.x, 0, p.z, p.rot);
   col(X, p.x, p.z, 1.4, 3.6, p.rot, 2.8);
 }
 function heli(p, X) {
-  const c = p.burned ? sc(OLIVE, 0.45) : OLIVE; const parts = [];
-  parts.push(sphere(1.2, 0, 1.6, 0.6, c, { sx: 1.05, sy: 1.15, sz: 2.4, ws: 12, hs: 8 }));
-  parts.push(cyl(0.22, 0.42, 6.5, 8, 0, 0, 0, c, 0.3, { rx: -Math.PI / 2 }));
-  xform(parts[1], 0, 1.9, -1.2);
-  parts.push(box(0.15, 1.6, 1.0, 0, 1.9, -7.4, 0, c, 0.3));
-  for (const s of [-1, 1]) parts.push(box(0.12, 0.12, 4.2, s * 1.0, 0.05, 0.5, 0, TIRE, 0.3));
-  const rng = X.rng;
-  for (let k = 0; k < 4; k++) { const l = rng.chance(0.4) ? rng.range(1.5, 3) : 5; parts.push(box(0.35, 0.06, l, 0, 2.95, l / 2, k * Math.PI / 2 + 0.3, sc(c, 0.7), 0.3)); }
+  const rng = X.rng; const c = p.burned ? sc(OLIVE, 0.45) : OLIVE; const P = [], G = [], T = [];
+  P.push(sphere(1.15, 0, 1.55, 0.5, c, { sx: 1.0, sy: 1.1, sz: 2.2, ws: 20, hs: 14 }));
+  G.push(sphere(0.95, 0, 1.75, 1.6, p.burned ? [0.03, 0.03, 0.03] : [0.06, 0.09, 0.1], { sx: 0.95, sy: 0.85, sz: 1.2, ws: 18, hs: 12 }));   // cabine de vidro
+  const boom = cyl(0.22, 0.5, 5.6, 14, 0, 0, 0, c, 0.3, { rx: -Math.PI / 2 }); xform(boom, 0, 1.85, -1.7); P.push(boom);
+  P.push(box(0.14, 1.5, 1.0, 0, 1.95, -7.2, 0, c, 1, { rx: -0.3 })); P.push(box(1.6, 0.08, 0.5, 0, 1.9, -6.6, 0, c, 1));
+  T.push(cyl(0.12, 0.12, 0.4, 8, 0.12, 2.6, -7.3, [0.1, 0.1, 0.1], 0.5, { rz: Math.PI / 2 }));
+  for (let k = 0; k < 3; k++) { const a = k / 3 * Math.PI * 2 + 0.4; T.push(bar([0.3, 2.6, -7.3], [0.3, 2.6 + Math.cos(a) * 0.85, -7.3 + Math.sin(a) * 0.85], 0.04, 0.16, sc(c, 0.6))); }
+  P.push(box(1.0, 0.45, 1.6, 0, 2.6, -0.2, 0, sc(c, 0.9), 1)); T.push(cyl(0.12, 0.14, 0.5, 10, 0, 3.05, 0, [0.12, 0.12, 0.12], 0.5)); T.push(cyl(0.3, 0.3, 0.12, 12, 0, 3.3, 0, [0.12, 0.12, 0.12], 0.5));
+  for (let k = 0; k < 4; k++) { const a = k * Math.PI / 2 + 0.3; const l = rng.chance(0.4) ? rng.range(1.5, 3.2) : 5.2; const droop = 0.06 * l; T.push(bar([0, 3.32, 0], [Math.sin(a) * l, 3.32 - droop, Math.cos(a) * l], 0.4, 0.05, sc(c, 0.55))); }
+  for (const sd of [-1, 1]) { T.push(cyl(0.05, 0.05, 4.0, 8, sd * 1.0, 0.08, 0.4, [0.1, 0.1, 0.1], 0.5, { rx: Math.PI / 2 })); T.push(bar([sd * 1.0, 0.08, 2.4], [sd * 1.0, 0.3, 2.6], 0.1, 0.1, [0.1, 0.1, 0.1]));
+    for (const z of [1.4, -0.6]) T.push(bar([sd * 1.0, 0.1, z], [sd * 0.6, 0.85, z], 0.07, 0.07, [0.1, 0.1, 0.1]));
+    T.push(box(0.02, 1.0, 1.2, sd * 1.12, 1.4, 0.0, 0, sc(c, 0.7), 1)); G.push(box(0.02, 0.45, 0.6, sd * 1.13, 1.75, 0.0, 0, [0.06, 0.09, 0.1], 1)); }
   const tilt = p.crashed ? 0.35 : 0;
-  put(X, 'metal', parts, p.x, p.crashed ? -0.3 : 0, p.z, p.rot, 0.1 * tilt, tilt);
+  put(X, 'metal', P, p.x, p.crashed ? -0.3 : 0, p.z, p.rot, 0.1 * tilt, tilt); put(X, 'carglass', G, p.x, p.crashed ? -0.3 : 0, p.z, p.rot, 0.1 * tilt, tilt); put(X, 'plain', T, p.x, p.crashed ? -0.3 : 0, p.z, p.rot, 0.1 * tilt, tilt);
   col(X, p.x, p.z, 1.3, 3.0, p.rot, 3);
   col(X, p.x - Math.sin(p.rot) * 4.5, p.z - Math.cos(p.rot) * 4.5, 0.4, 2.2, p.rot, 2.5);
   if (p.crashed) X.decal('scorch', p.x, p.z, 12);
@@ -834,6 +933,17 @@ function moto(p, X) {
   parts.push(cyl(0.08, 0.09, 0.08, 12, 0, 0.92, 0.66, CH, 0.5, { rx: Math.PI / 2 }));       // farol
   parts.push(cyl(0.035, 0.045, 0.75, 8, 0.17, 0.33, -0.35, CH, 0.5, { rx: Math.PI / 2 - 0.12 })); // escapamento
   parts.push(box(0.18, 0.03, 0.32, 0, 0.72, 0.72, 0, paint, 0.5, { rx: 0.4 }));             // para-lama
+  // detalhes: raios, discos de freio, corrente, carenagem, lanterna, retrovisores, pedaleiras, radiador
+  for (const z of [-0.68, 0.7]) { for (let k = 0; k < 10; k++) { const an = k / 10 * Math.PI * 2; parts.push(bar([0.02, 0.39, z], [0.02, 0.39 + Math.cos(an) * 0.24, z + Math.sin(an) * 0.24], 0.008, 0.008, CH)); }
+    parts.push(cyl(0.13, 0.13, 0.012, 18, 0.07, 0.39, z, [0.45, 0.46, 0.48], 0.5, { rz: Math.PI / 2 })); parts.push(box(0.05, 0.08, 0.06, 0.08, 0.5, z + 0.08, 0, [0.6, 0.08, 0.05], 1)); }
+  parts.push(bar([-0.09, 0.4, 0.0], [-0.09, 0.39, -0.68], 0.02, 0.05, [0.12, 0.12, 0.12]));                   // corrente
+  parts.push(cyl(0.08, 0.08, 0.05, 12, -0.09, 0.4, 0.0, CH, 0.5, { rz: Math.PI / 2 }));
+  parts.push(bar([0, 0.82, 0.62], [0, 1.15, 0.5], 0.36, 0.06, paint)); parts.push(bar([0, 1.12, 0.52], [0, 1.26, 0.44], 0.3, 0.012, [0.3, 0.35, 0.4])); // carenagem e bolha
+  parts.push(box(0.14, 0.06, 0.04, 0, 0.8, -0.9, 0, burned ? BURN : [0.6, 0.05, 0.04], 1));                   // lanterna
+  for (const x of [-0.24, 0.24]) { parts.push(bar([x, 1.08, 0.46], [x * 1.25, 1.28, 0.42], 0.012, 0.012, DK)); parts.push(box(0.08, 0.05, 0.02, x * 1.25, 1.3, 0.42, 0, [0.5, 0.55, 0.6], 1)); }
+  for (const x of [-0.18, 0.18]) parts.push(box(0.1, 0.02, 0.05, x, 0.3, -0.1, 0, DK, 1));
+  parts.push(box(0.26, 0.2, 0.04, 0, 0.55, 0.28, 0, [0.12, 0.12, 0.12], 1));
+  for (let k = 0; k < 5; k++) parts.push(box(0.24, 0.008, 0.045, 0, 0.47 + k * 0.035, 0.3, 0, [0.4, 0.4, 0.42], 1));
   if (burned || p.fallen) put(X, 'metal', parts, p.x, 0.2, p.z, p.rot, 0, Math.PI / 2 * (rng.chance(0.5) ? 1 : -1));
   else put(X, 'metal', parts, p.x, 0, p.z, p.rot, 0, p.drive ? 0 : 0.12); // apoiada no descanso
   if (!X.vehicle) col(X, p.x, p.z, 0.35, 1.0, p.rot, 1.0);
