@@ -401,3 +401,14 @@ body.touch #hint{top:96px}
 #btnView{pointer-events:auto;margin-left:4px;padding:7px 12px;font:600 13px var(--ui);color:var(--ink);background:rgba(18,19,16,.72);border:1px solid rgba(236,230,214,.35);border-radius:8px;cursor:pointer;text-shadow:0 1px 2px #000}
 #btnView:hover{background:rgba(40,42,36,.85)}
 #btnView:active{transform:scale(.96)}
+#tTop #btnView{margin:0;height:38px;border-radius:19px;padding:0 14px;font-size:12px;white-space:nowrap;box-sizing:border-box;line-height:1;display:flex;align-items:center;position:relative;z-index:3}
+@media(max-width:560px){#tTop #btnView{height:32px;padding:0 10px;font-size:11px}}
+/* coluna de botões do celular sempre abaixo do relógio, e o joystick ao lado dela (nada fica por cima de nada) */
+body.touch #tTop{top:240px}
+@media(max-width:700px),(max-height:500px){body.touch #tTop{top:168px;gap:5px} body.touch #tTop .tb.xs,body.touch #tTop #btnView{height:32px;padding:0 10px;font-size:11px}}
+@media(max-height:500px){body.touch #joyBase{left:128px;bottom:24px}}
+@media(max-width:560px){body.touch #tTop{top:8px}}
+body.touch #tTop #btnView{min-height:0}
+body.touch #district{display:none}
+@media(max-width:560px){body.touch #tracker{top:96px}}
+#topLeft #btnView{position:relative;z-index:3}

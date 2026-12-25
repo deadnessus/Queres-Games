@@ -54,7 +54,11 @@ export class Overpasses {
             // degraus invisíveis para conseguir subir andando
             const steps = 36; for (let s = 0; s < steps; s++) { const t = (s + 0.5) / steps; const u = u1 - 1.5 - (L - 3) * t; const y = 0.05 + (D - 0.35) * (1 - t);
               const [x, z] = P(u, 0); C({ x, z, hx: R.ax === 'x' ? (L - 3) / steps / 2 + 0.02 : (W - 1) / 2, hz: R.ax === 'x' ? (W - 1) / 2 : (L - 3) / steps / 2 + 0.02, y0: y - 0.6, y1: y }); }
-            const [ex, ez] = P(u1 - 1.5, 0); const [tx, tz] = P(u0 + 1.5, 0); this.ramps.push({ bottom: [tx, tz], top: [ex, ez] });
+            const [ex, ez] = P(u1 - 1.5, 0); const [tx, tz] = P(u0 + 1.5, 0);
+            // até onde a pista continua inteira depois da rampa (onde os aliens conseguem chegar)
+            let k2 = i + 1; while (k2 < n && !broken.has(k2) && okPier[k2] && okPier[k2 + 1]) k2++;
+            const sgn = R.ax === 'x' ? 1 : 1; void sgn;
+            this.ramps.push({ bottom: [tx, tz], top: [ex, ez], ax: R.ax, c: R.c, u0, u1, uEnd: piers[k2] + 4 });
             // entulho embaixo
             for (let k = 0; k < 10; k++) { const [x, z] = P(rng.range(u0, u1), rng.range(-7, 7)); add('concrete', box(rng.range(0.5, 2), rng.range(0.3, 1), rng.range(0.5, 2), x, 0, z, rng.range(0, 3), sc(CONC, rng.range(0.7, 1)), 0.25, { rx: rng.range(-0.3, 0.3) })); }
           } else {
@@ -93,6 +97,30 @@ export class Overpasses {
     for (const [m, arr] of Object.entries(parts)) { if (!arr.length) continue; const g = merge(arr); const mesh = new THREE.Mesh(g, M[m] || M.plain); mesh.castShadow = true; mesh.receiveShadow = true; this.group.add(mesh); }
     scene.add(this.group);
     this.stats = { vaos: nSpan, rampas: this.ramps.length };
+    world.overpasses = this;
+  }
+  // em qual pista (alcançável pela rampa) o ponto está; -1 se não estiver em nenhuma
+  deckOf(x, z, y) {
+    if (y < D - 2) return -1;
+    for (let k = 0; k < this.ramps.length; k++) { const r = this.ramps[k]; const u = r.ax === 'x' ? x : z, v = (r.ax === 'x' ? z : x) - r.c;
+      if (Math.abs(v) < W / 2 + 0.5 && u > r.u1 - 2 && u < r.uEnd) return k; }
+    return -1;
+  }
+  onRamp(x, z, k) { const r = this.ramps[k]; const u = r.ax === 'x' ? x : z, v = (r.ax === 'x' ? z : x) - r.c; return Math.abs(v) < W / 2 && u > r.u0 - 1 && u < r.u1 + 0.5; }
+  // para onde um alien no chão deve ir para alcançar um alvo em cima do viaduto (ou ao contrário)
+  waypoint(p, tx, tz, ty) {
+    const kt = this.deckOf(tx, tz, ty), ka = this.deckOf(p.x, p.z, p.y);
+    if (kt === ka) return null;
+    const dirOf = (r) => { const dx = r.top[0] - r.bottom[0], dz = r.top[1] - r.bottom[1], L = Math.hypot(dx, dz); return [dx / L, dz / L]; };
+    if (kt >= 0) { // subir: ir até o pé da rampa e depois rampa acima
+      const r = this.ramps[kt]; const [ux, uz] = dirOf(r);
+      if (this.onRamp(p.x, p.z, kt) || Math.hypot(p.x - r.bottom[0], p.z - r.bottom[1]) < 3) return [r.top[0] + ux * 4, r.top[1] + uz * 4];
+      return [r.bottom[0] - ux * 2, r.bottom[1] - uz * 2];
+    }
+    // descer: voltar pela rampa até o chão
+    const r = this.ramps[ka]; const [ux, uz] = dirOf(r);
+    if (this.onRamp(p.x, p.z, ka) || Math.hypot(p.x - r.top[0], p.z - r.top[1]) < 3) return [r.bottom[0] - ux * 4, r.bottom[1] - uz * 4];
+    return [r.top[0] - ux * 1, r.top[1] - uz * 1];
   }
 }
 function sc(c, k) { return [c[0] * k, c[1] * k, c[2] * k]; }

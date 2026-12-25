@@ -397,7 +397,10 @@ function menuFrame(dt) {
   post.render(dt);
 }
 function playFrame(dt) {
-  { const bv = document.getElementById('btnView'), bp = document.getElementById('btnPView'); if (bv) { const t = P.fp ? '👁 3ª pessoa' : '👁 1ª pessoa'; if (bv.textContent !== t) bv.textContent = t; } if (bp) { const t = P.fp ? '👁 Câmera: 1ª pessoa (trocar)' : '👁 Câmera: 3ª pessoa (trocar)'; if (bp.textContent !== t) bp.textContent = t; } }
+  { const bv = document.getElementById('btnView'), bp = document.getElementById('btnPView'); if (bv) {
+    // no celular o botão vai para a coluna dos outros botões (Inventário, Mapa...), assim nunca fica embaixo de nenhum
+    const touch = document.body.classList.contains('touch'), home = touch ? document.getElementById('tTop') : document.getElementById('topLeft');
+    if (home && bv.parentNode !== home) { if (touch) home.prepend(bv); else home.append(bv); } const t = P.fp ? '👁 3ª pessoa' : '👁 1ª pessoa'; if (bv.textContent !== t) bv.textContent = t; } if (bp) { const t = P.fp ? '👁 Câmera: 1ª pessoa (trocar)' : '👁 Câmera: 3ª pessoa (trocar)'; if (bp.textContent !== t) bp.textContent = t; } }
   const panel = ui.isOpen() ? ui.open : null;
   const freeze = panel && FREEZE.has(panel);
   const control = G.state === 'play' && !panel && !P.dead;

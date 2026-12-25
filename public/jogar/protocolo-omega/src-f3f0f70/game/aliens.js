@@ -750,6 +750,11 @@ export class Aliens {
   // segue um caminho (A*) quando não há linha reta
   goTo(a, x, z, speed, dt) {
     if (this.inCamp(x, z) && !a.level) { const rf = this.nearRefuge(x, z); const ang = Math.atan2(z - rf.z, x - rf.x); x = rf.x + Math.cos(ang) * 44; z = rf.z + Math.sin(ang) * 44; }
+    const ov = this.world.overpasses;
+    if (ov && !a.level && !a.def.fly) { // viadutos: subir (ou descer) pela rampa de laje caída
+      const ty = Math.hypot(x - this.player.p.x, z - this.player.p.z) < 4 ? this.player.p.y : this.world.groundBase(x, z);
+      const w = ov.waypoint(a.p, x, z, ty); if (w) { x = w[0]; z = w[1]; a.ovT = 0.6; }
+    }
     let tx = x, tz = z;
     if (!a.level && !a.def.fly) {
       a.pathT -= dt;
@@ -787,7 +792,8 @@ export class Aliens {
   combat_(a, dt) {
     const def = a.def; const tgt = this.pickTarget(a) || this.player; const isP = tgt === this.player;
     const tp = isP ? (a.seenT < 0.5 ? tgt.p : a.lastSeen) : tgt.p;
-    const dx = tp.x - a.p.x, dz = tp.z - a.p.z; const d = Math.hypot(dx, dz); const face = Math.atan2(-dx, -dz);
+    // alvo bem mais alto ou mais baixo (em cima do viaduto): conta como mais longe, para o alien ir até a rampa em vez de atacar de baixo
+    const dx = tp.x - a.p.x, dz = tp.z - a.p.z; const d = Math.hypot(dx, dz) + Math.max(0, Math.abs(tp.y - a.p.y) - 2.5) * 4; const face = Math.atan2(-dx, -dz);
     const sees = a.sees || !isP;
     const hurt = (amt, who, o = {}) => tgt.damage(amt * DIFF[G.diff].alienDmg, { from: a.p, who, ...o });
     const inCampT = this.inCamp(tp.x, tp.z);
