@@ -523,6 +523,12 @@ export class Aliens {
     this.list.push(a);
     return a;
   }
+  // prepara de antemão os gráficos de cada espécie (evita travadas quando um alien novo aparece pela primeira vez)
+  prewarm(at) {
+    const out = [];
+    for (const sp of Object.keys(SPECIES)) { try { const B = buildModel(sp); B.root.position.set(at.x, at.y, at.z); this.scene.add(B.root); out.push(B.root); } catch (e) { /* espécie sem modelo */ } }
+    return out;
+  }
   removeAlien(a) { this.scene.remove(a.B.root); a.B.root.traverse((o) => { if (o.material && o.material !== this.sharedMat) o.material.dispose?.(); }); }
 
   // ---------- interface para o combate ----------
@@ -654,12 +660,12 @@ export class Aliens {
     // ativação por distância
     this.checkT -= dt;
     if (this.checkT <= 0) {
-      this.checkT = 0.5;
+      this.checkT = 0.3; let acts = 0; // no máximo 2 grupos novos por vez: criar muitos aliens no mesmo quadro travava o jogo
       const actR = P.level ? 90 : 170, deR = P.level ? 120 : 235;
       for (const g of this.groups) {
         if (g.level !== P.level) { if (g.active && !g.temp) this.deactivate(g); continue; }
         const d = Math.hypot(g.x - P.p.x, g.z - P.p.z);
-        if (!g.active && d < actR && g.members.some((m) => m.alive) && this.list.length < MAX_ACTIVE) this.activate(g);
+        if (!g.active && d < actR && acts < 2 && g.members.some((m) => m.alive) && this.list.length < MAX_ACTIVE) { this.activate(g); acts++; }
         else if (g.active && d > deR && !g.temp && !this.list.some((a) => a.group === g && a.alive && a.state === 'alert')) this.deactivate(g);
       }
       this.groups = this.groups.filter((g) => !(g.temp && !g.members.some((m) => m.alive) && !this.list.some((a) => a.group === g)));

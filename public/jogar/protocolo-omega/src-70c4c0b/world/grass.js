@@ -75,7 +75,7 @@ export class Grass {
     }
     // em pedaços de 100 m: o que está fora da tela não é desenhado
     const chunks = new Map();
-    for (const p of pts) { const key = Math.floor(p.x / 160) + ',' + Math.floor(p.z / 160) + ',' + p.t; (chunks.get(key) || chunks.set(key, []).get(key)).push(p); }
+    for (const p of pts) { const key = Math.floor(p.x / 64) + ',' + Math.floor(p.z / 64) + ',' + p.t; /* pedaços pequenos: só a grama perto é desenhada */ (chunks.get(key) || chunks.set(key, []).get(key)).push(p); }
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sv = new THREE.Vector3(), pv = new THREE.Vector3(), c = new THREE.Color();
     this.meshes = [];
     for (const [key, list] of chunks) {

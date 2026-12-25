@@ -321,7 +321,7 @@ export class World {
     this.scene = scene; this.q = quality; this.fx = effects; this.plan = plan;
     this.group = new THREE.Group(); this.group.name = 'mundo'; scene.add(this.group);
     this.col = new Collision(700, 16); this.nav = new NavGrid(560, 1);
-    this.B = new Buckets(224, 560);
+    this.B = new Buckets(160, 560);
     this.fires = plan.fires.slice(); this.columns = plan.columns.slice();
     this.containers = plan.containers; this.buildings = plan.buildings;
     this.enterable = []; this.interiors = []; this.doors = {}; this.dyn = {};

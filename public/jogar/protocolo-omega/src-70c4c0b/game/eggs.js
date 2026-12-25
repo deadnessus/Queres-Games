@@ -133,12 +133,16 @@ export class Eggs {
       const shellMat = new THREE.MeshPhysicalMaterial({ map: tex, color: V.color, emissive: V.emi, emissiveMap: tex, emissiveIntensity: 0.1, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.1, sheen: 0.5, sheenColor: new THREE.Color(V.sheen), transparent: true, opacity: 0.82 });
       const coreGeo = new THREE.SphereGeometry(0.22, 12, 10); coreGeo.scale(1, hgt / 0.62, 1); coreGeo.translate(0, hgt * 0.48, 0);
       const coreMat = new THREE.MeshBasicMaterial({ color: V.core, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
-      const shell = new THREE.InstancedMesh(shellGeo, shellMat, total); shell.castShadow = true; shell.receiveShadow = true;
-      const core = new THREE.InstancedMesh(coreGeo, coreMat, total);
+      // um conjunto por pedaço da cidade (128 m): os ovos longe não são desenhados
+      const byChunk = new Map(); for (const d of L) { const key = Math.floor(d.x / 128) + ',' + Math.floor(d.z / 128); (byChunk.get(key) || byChunk.set(key, []).get(key)).push(d); }
+      for (const CL of byChunk.values()) {
+      const ctot = CL.reduce((a, e) => a + e.n, 0);
+      const shell = new THREE.InstancedMesh(shellGeo, shellMat, ctot); shell.castShadow = true; shell.receiveShadow = true;
+      const core = new THREE.InstancedMesh(coreGeo, coreMat, ctot); shell.userData.cullD = core.userData.cullD = 'small';
       const set = { shell, core, shellMat, coreMat, ph: v * 1.3 }; this.eggSets.push(set);
       const m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sv = new THREE.Vector3(), pv = new THREE.Vector3();
       let k = 0;
-      for (const d of L) {
+      for (const d of CL) {
         const y = this.world.groundBase(d.x, d.z);
         const c = { id: d.id, x: d.x, z: d.z, y, hatch: d.hatch, alive: true, hp: 30, i0: k, n: d.n, set };
         for (let i = 0; i < d.n; i++) {
@@ -155,6 +159,7 @@ export class Eggs {
       shell.instanceMatrix.needsUpdate = true; core.instanceMatrix.needsUpdate = true;
       shell.computeBoundingSphere(); core.computeBoundingSphere();
       this.scene.add(shell); this.scene.add(core);
+      }
     }
   }
   buildPlants(list) {
@@ -162,13 +167,18 @@ export class Eggs {
     this.plantMats = [];
     const kinds = [[], [], []]; for (const p of list) if (!this.world.nav || this.world.nav.isFree(p.x, p.z)) kinds[p.k].push(p);
     const col = new THREE.Color(), m = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), sv = new THREE.Vector3(), pv = new THREE.Vector3();
-    const place = (meshes, L, glowIdx) => {
+    const place = (protos, LL, glowIdx) => {
+      const byChunk = new Map(); for (const p of LL) { const key = Math.floor(p.x / 128) + ',' + Math.floor(p.z / 128); (byChunk.get(key) || byChunk.set(key, []).get(key)).push(p); }
+      for (const L of byChunk.values()) {
+      const meshes = protos.map((pr) => { const me = new THREE.InstancedMesh(pr.geometry, pr.material, L.length); me.castShadow = pr.castShadow; me.receiveShadow = pr.receiveShadow; me.userData.cullD = 'small'; return me; });
       L.forEach((p, i) => {
         const y = this.world.groundBase(p.x, p.z); e.set((Math.random() - 0.5) * 0.15, p.rot, (Math.random() - 0.5) * 0.15); q.setFromEuler(e); sv.setScalar(p.s); pv.set(p.x, y - 0.02, p.z); m.compose(pv, q, sv);
         for (const me of meshes) me.setMatrixAt(i, m);
         col.set(PLANT_COL[p.c % PLANT_COL.length]); for (const gi of glowIdx) meshes[gi].setColorAt(i, col);
       });
       for (const me of meshes) { me.instanceMatrix.needsUpdate = true; if (me.instanceColor) me.instanceColor.needsUpdate = true; me.computeBoundingSphere(); this.scene.add(me); }
+      }
+      for (const pr of protos) pr.dispose?.();
     };
     const stemMat = new THREE.MeshStandardMaterial({ color: 0x1c3a40, roughness: 0.55, metalness: 0.05 });
     const glowMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xffffff, emissiveIntensity: 0.0, roughness: 0.3, transparent: true, opacity: 0.95 });
