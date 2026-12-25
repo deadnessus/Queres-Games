@@ -725,8 +725,8 @@ export function generatePlan(seed = 1337) {
     const pcands = r3.shuffle(P.blocks.filter((bk) => (bk.dk === 'R' || bk.dk === 'P' || bk.dk === 'C') && !SPECIAL.has(bk.i + ',' + bk.j) && !inCrater(bk.lot.cx, bk.lot.cz) && !inRefuge(bk.lot.cx, bk.lot.cz, 40)
       && !P.clubs.some((c) => Math.hypot(c.cx - bk.lot.cx, c.cz - bk.lot.cz) < 40)).slice());
     for (const bk of pcands) {
-      if (P.playgrounds.length >= 9) break;
-      const lot = bk.lot; if (P.playgrounds.some((q) => Math.hypot(q.x - lot.cx, q.z - lot.cz) < 150)) continue;
+      if (P.playgrounds.length >= 18) break;
+      const lot = bk.lot; if (P.playgrounds.some((q) => Math.hypot(q.x - lot.cx, q.z - lot.cz) < 95)) continue;
       // procura um canto livre do quarteirão (sem prédio por cima)
       const opts = [[lot.cx, lot.cz], [lot.cx - lot.s / 4, lot.cz - lot.s / 4], [lot.cx + lot.s / 4, lot.cz + lot.s / 4], [lot.cx - lot.s / 4, lot.cz + lot.s / 4], [lot.cx + lot.s / 4, lot.cz - lot.s / 4]];
       const spot = opts.find(([x, z]) => !P.buildings.some((b) => Math.abs(b.x - x) < b.w / 2 + 12 && Math.abs(b.z - z) < b.d / 2 + 9) && !P.props.some((q) => (q.type === 'tree' || q.type === 'pine' || q.type === 'car') && Math.abs(q.x - x) < 11 && Math.abs(q.z - z) < 8));
