@@ -11,6 +11,7 @@ import { Effects } from './gfx/effects.js';
 import { generatePlan, POI } from './world/layout.js';
 import { World } from './world/builder.js';
 import { Grass } from './world/grass.js';
+import { CityInvasion } from './world/vines.js';
 import { Mothership, SHIP_Y } from './world/mothership.js';
 import { Levels } from './world/levels.js';
 import { Floors } from './world/floors.js';
@@ -43,7 +44,7 @@ addEventListener('error', (e) => window.__err.push(String(e.message)));
 addEventListener('unhandledrejection', (e) => window.__err.push(String(e.reason && e.reason.stack || e.reason)));
 
 let renderer, scene, camera, sky, post, fx, plan, world, ship, levels;
-let inv, P, combat, aliens, loot, npcs, vehicles, missions, hud, ui, eggs, floors, space, animals, grass;
+let inv, P, combat, aliens, loot, npcs, vehicles, missions, hud, ui, eggs, floors, space, animals, grass, invasion;
 let started = false, last = performance.now(), deathShown = false, endT = 0, endKind = null;
 let dynScale = 1, frameAvg = 16, hotData = null;
 const _sunV = new THREE.Vector3();
@@ -165,6 +166,7 @@ function createGame() {
   eggs = new Eggs(scene, world, plan, fx); eggs.aliens = aliens; eggs.register(combat);
   animals = new Animals(scene, world, plan);
   grass = new Grass(scene, world, plan, G.settings.quality <= 0 ? 'low' : G.settings.quality === 1 ? 'medium' : 'high');
+  invasion = new CityInvasion(scene, world, plan, G.settings.quality <= 0 ? 'low' : G.settings.quality === 1 ? 'medium' : 'high');
   ui = new UI({ inv, player: P, combat, loot, world, npcs, plan, onClose: onPanelClose });
   missions = new Missions({ world, ship, levels, inv, npcs, aliens, combat, loot, player: P, fx, plan, ui, scene, fade, setLevel, victory, shipExplosion });
   space = new Space({ scene, world, ship, levels, aliens, missions, inv, player: P, camera, fx, setLevel, fade, loot, ui, sky }); missions.c.space = space; ui.c.missions = missions;
@@ -176,7 +178,7 @@ function createGame() {
   Bus.event = (type, d) => { missions.onEvent(type, d); if (type === 'kill') G.stats.kills++; };
   missions.buildCocoons();
   G.save = (kind) => saveGame(kind);
-  window.__g = { Input, G, P, inv, combat, aliens, loot, npcs, eggs, floors, space, animals, grass, plan, vehicles, missions, ui, hud, world, levels, ship, sky, camera, usePortal, setLevel, saveGame, fx, scene, THREE, post };
+  window.__g = { Input, G, P, inv, combat, aliens, loot, npcs, eggs, floors, space, animals, grass, invasion, plan, vehicles, missions, ui, hud, world, levels, ship, sky, camera, usePortal, setLevel, saveGame, fx, scene, THREE, post };
 }
 function startGame(o) {
   if (started) { store.sset(BOOT_KEY, o.save ? { action: 'load' } : { action: 'new', diff: o.diff }); location.reload(); return; }

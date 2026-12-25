@@ -7,9 +7,10 @@ const KEYS = [ // hora, zênite, horizonte, névoa, cor do sol, intensidade dire
   { h: 0, z: [0.006, 0.01, 0.028], hz: [0.03, 0.036, 0.06], f: [0.022, 0.028, 0.045], s: [0, 0, 0], hemi: [0.09, 0.11, 0.2] },
   { h: 4.8, z: [0.008, 0.012, 0.032], hz: [0.04, 0.042, 0.07], f: [0.03, 0.032, 0.05], s: [0, 0, 0], hemi: [0.09, 0.11, 0.2] },
   { h: 6.0, z: [0.1, 0.12, 0.25], hz: [0.95, 0.46, 0.22], f: [0.5, 0.33, 0.24], s: [1.7, 0.75, 0.35], hemi: [0.4, 0.33, 0.35] },
-  { h: 8.5, z: [0.2, 0.3, 0.5], hz: [0.78, 0.64, 0.5], f: [0.6, 0.53, 0.45], s: [2.5, 2.0, 1.55], hemi: [0.55, 0.58, 0.68] },
-  { h: 12, z: [0.19, 0.32, 0.56], hz: [0.8, 0.7, 0.56], f: [0.66, 0.59, 0.5], s: [2.9, 2.55, 2.1], hemi: [0.6, 0.64, 0.74] },
-  { h: 16, z: [0.2, 0.28, 0.48], hz: [0.86, 0.62, 0.44], f: [0.65, 0.52, 0.42], s: [2.6, 1.9, 1.3], hemi: [0.58, 0.55, 0.6] },
+  // dia nublado e cinzento, com nuvens de tempestade (cidade devastada)
+  { h: 8.5, z: [0.17, 0.19, 0.23], hz: [0.47, 0.47, 0.46], f: [0.4, 0.41, 0.42], s: [2.0, 1.82, 1.6], hemi: [0.52, 0.55, 0.6] },
+  { h: 12, z: [0.19, 0.21, 0.25], hz: [0.5, 0.5, 0.5], f: [0.42, 0.43, 0.44], s: [2.4, 2.25, 2.0], hemi: [0.58, 0.61, 0.66] },
+  { h: 16, z: [0.17, 0.18, 0.22], hz: [0.52, 0.47, 0.42], f: [0.42, 0.4, 0.38], s: [2.2, 1.75, 1.35], hemi: [0.54, 0.53, 0.57] },
   { h: 18.2, z: [0.1, 0.08, 0.2], hz: [1.0, 0.34, 0.13], f: [0.48, 0.24, 0.16], s: [1.9, 0.55, 0.22], hemi: [0.35, 0.25, 0.3] },
   { h: 19.6, z: [0.012, 0.014, 0.04], hz: [0.07, 0.05, 0.08], f: [0.04, 0.035, 0.055], s: [0, 0, 0], hemi: [0.1, 0.11, 0.2] },
   { h: 24, z: [0.006, 0.01, 0.028], hz: [0.03, 0.036, 0.06], f: [0.022, 0.028, 0.045], s: [0, 0, 0], hemi: [0.09, 0.11, 0.2] },
@@ -51,7 +52,7 @@ void main(){
     float n = texture2D(uNoise, uv).r*0.55 + texture2D(uNoise, uv*2.3+0.37).g*0.3 + texture2D(uNoise, uv*5.1+0.71).b*0.15;
     float c = smoothstep(1.0-uCloud, 1.0-uCloud+0.32, n) * smoothstep(-0.02, 0.22, h);
     vec3 lit = mix(uHorizon*0.55 + uZenith*0.2, uSunCol*0.45 + uHorizon*0.4, pow(sd, 2.5)*sunUp);
-    vec3 cc = mix(lit, vec3(0.018,0.02,0.032), uNight*0.85);
+    vec3 cc = mix(lit, vec3(0.018,0.02,0.032), uNight*0.85) * mix(0.85, 0.45, smoothstep(0.5, 1.0, n));   // nuvens de tempestade mais escuras por baixo
     col = mix(col, cc, c*0.88);
   }
   col = mix(col, uFog, (1.0 - smoothstep(0.0, 0.22, abs(h))) * 0.6);
@@ -67,7 +68,7 @@ export class SkySystem {
     this.uniforms = {
       uSunDir: { value: new THREE.Vector3(0, 1, 0) }, uMoonDir: { value: new THREE.Vector3(0, 1, 0) },
       uZenith: { value: new THREE.Color() }, uHorizon: { value: new THREE.Color() }, uSunCol: { value: new THREE.Color() }, uFog: { value: new THREE.Color() },
-      uNight: { value: 0 }, uTime: { value: 0 }, uCloud: { value: 0.55 }, uNoise: { value: TEX.noise },
+      uNight: { value: 0 }, uTime: { value: 0 }, uCloud: { value: 0.74 }, uNoise: { value: TEX.noise },
     };
     this.mat = new THREE.ShaderMaterial({ uniforms: this.uniforms, vertexShader: VERT, fragmentShader: FRAG, side: THREE.BackSide, depthWrite: false, fog: false });
     this.mesh = new THREE.Mesh(new THREE.SphereGeometry(500, 32, 16), this.mat);
@@ -116,7 +117,7 @@ export class SkySystem {
     u.uZenith.value.setRGB(...k.z); u.uHorizon.value.setRGB(...k.hz); u.uSunCol.value.setRGB(...k.s); u.uFog.value.setRGB(...k.f);
     this.scene.fog.color.setRGB(...k.f);
     if (this.inside) this.scene.fog.color.setRGB(0.025, 0.035, 0.04);
-    const baseDens = this.inside ? 0.012 : lerp(0.0026, 0.0042, night);
+    const baseDens = this.inside ? 0.012 : lerp(0.0031, 0.0042, night);
     this.scene.fog.density = baseDens * (opts.fogMul || 1);
 
     // Luz direcional: sol de dia, lua de noite
