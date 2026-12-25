@@ -50,6 +50,12 @@ const _sunV = new THREE.Vector3();
 const ending = { boom: 0 };
 
 // ---------- configurações ----------
+// botão no canto da tela para trocar a câmera (1ª / 3ª pessoa); não deixa o clique virar tiro
+{ const bv = document.getElementById('btnView'); if (bv) { let last = 0;
+  const go = (e) => { e.stopPropagation(); if (e.cancelable) e.preventDefault(); const t = performance.now(); if (t - last < 350) return; last = t;
+    if (G.state !== 'play' || P.dead || P.mode === 'drive' || P.talkTo) return; P.setFP(!P.fp); Bus.toast(P.fp ? 'Câmera em 1ª pessoa' : 'Câmera em 3ª pessoa'); };
+  bv.addEventListener('pointerdown', go); bv.addEventListener('touchstart', go, { passive: false }); bv.addEventListener('mousedown', (e) => e.stopPropagation()); bv.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); }); } }
+
 function loadSettings() {
   const s = store.get(SET_KEY); if (s) Object.assign(G.settings, s);
   // qualidade automática: computador → Alta; celular/tablet bom → Média; aparelho fraco → Baixa.
@@ -323,6 +329,7 @@ function bindMenus() {
   click('btnSetBack', () => closeSub('settings'));
   click('btnSetSave', () => { $('setSaveMsg').textContent = ''; if (!saveGame('settings')) $('setSaveMsg').textContent = $('setSaveMsg').textContent || 'Não dá para salvar agora (dirigindo, de paraquedas, na nave-mãe ou no fim do jogo).'; });
   click('btnResume', () => { ui.close(); });
+  click('btnPView', () => { if (P.mode === 'drive') { Bus.toast('Saia do veículo para trocar a câmera.'); return; } P.setFP(!P.fp); ui.close(); Bus.toast(P.fp ? 'Câmera em 1ª pessoa' : 'Câmera em 3ª pessoa'); });
   click('btnSave', () => saveGame('manual') || ($('saveMsg').textContent = $('saveMsg').textContent || 'Não é possível salvar agora.'));
   click('btnLoad', () => { const s = store.get(SAVE_KEY); if (s) startGame({ save: s }); else $('saveMsg').textContent = 'Nenhum jogo salvo.'; });
   click('btnPSettings', () => { ui.show('settings'); fillSettings(); });
@@ -386,6 +393,7 @@ function menuFrame(dt) {
   post.render(dt);
 }
 function playFrame(dt) {
+  { const bv = document.getElementById('btnView'), bp = document.getElementById('btnPView'); if (bv) { const t = P.fp ? '👁 3ª pessoa' : '👁 1ª pessoa'; if (bv.textContent !== t) bv.textContent = t; } if (bp) { const t = P.fp ? '👁 Câmera: 1ª pessoa (trocar)' : '👁 Câmera: 3ª pessoa (trocar)'; if (bp.textContent !== t) bp.textContent = t; } }
   const panel = ui.isOpen() ? ui.open : null;
   const freeze = panel && FREEZE.has(panel);
   const control = G.state === 'play' && !panel && !P.dead;

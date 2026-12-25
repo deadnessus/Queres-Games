@@ -6,7 +6,7 @@
 <title>Protocolo Ômega</title>
 <meta name="claude:search" content="Jogo de tiro e furtividade em 3D, em português, num mundo aberto destruído por uma invasão alienígena. O jogador é um soldado de elite que explora a cidade em ruínas, saqueia armas e armaduras, conversa com refugiados, cumpre missões e leva uma bomba nuclear até a nave-mãe. Tem ciclo de dia e noite, indicadores de alerta ? e ! sobre os inimigos e controles de teclado, mouse e toque.">
 <link rel="stylesheet" href="fonts/fonts.css">
-<link rel="stylesheet" href="style.css?v=4344779">
+<link rel="stylesheet" href="style.css?v=4dfab76">
 <script type="importmap">
 { "imports": { "three": "./vendor/three/three.module.min.js", "three/addons/": "./vendor/three/addons/" } }
 </script>
@@ -69,6 +69,7 @@
       <div id="mmWrap"><canvas id="minimap" width="180" height="180"></canvas><i id="mmPlayer"></i></div>
       <div id="clockRow"><span id="sunIcon"></span><span id="clock">06:30</span></div>
       <div id="district">Base Militar Delta</div>
+      <button id="btnView" title="Trocar câmera (V)">👁 1ª pessoa</button>
     </div>
 
     <div id="compass"><div id="compassStrip"></div><div id="compassMark" class="hidden"><i></i><span></span></div><div id="compassNeedle"></div></div>
@@ -215,6 +216,7 @@
         <button id="btnResume" class="primary">Continuar</button>
         <button id="btnSave">Salvar jogo</button>
         <button id="btnLoad">Carregar último save</button>
+        <button id="btnPView">👁 Câmera: 3ª pessoa</button>
         <button id="btnPSettings">Configurações</button>
         <button id="btnPControls">Controles</button>
         <button id="btnFull">Tela cheia</button>
@@ -297,6 +299,6 @@
   <div id="lockHint" class="hidden">Clique para continuar</div>
 </div>
 
-<script type="module" src="src-4344779/main.js"></script>
+<script type="module" src="src-4dfab76/main.js"></script>
 </body>
 </html>

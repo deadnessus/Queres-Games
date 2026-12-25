@@ -546,6 +546,13 @@ export function animateHuman(h, s, dt) {
     if (tgL) armIK(h.shL, h.elL, tgL, _vt4(0.55, -0.1, -0.35), wik);
     if (tgR) armIK(h.shR, h.elR, tgR, _vt5(-0.55, -0.1, -0.35), wik);
   }
+  // a arma vai junto com a mão direita: se o braço não alcançou o cabo, a arma vem até a mão (nunca flutua)
+  if (h.gripOn && wik > 0.5 && h.gunMount.children.length) {
+    h.torso.updateMatrixWorld(true);
+    const hand = _vt3(0, -0.31, 0); h.elR.localToWorld(hand); h.torso.worldToLocal(hand);
+    const want = h.gripR; const dx = hand.x - want.x, dy = hand.y - want.y, dz = hand.z - want.z;
+    if (dx * dx + dy * dy + dz * dz < 0.09) { h.gunMount.position.x += dx; h.gunMount.position.y += dy; h.gunMount.position.z += dz; }
+  }
 }
 const _pool = [new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3(), new THREE.Vector3()];
 function _vt(x, y, z) { return _pool[0].set(x, y, z); }
@@ -570,8 +577,23 @@ export function buildChute() {
 
 // ---------- Armas ----------
 const DARK = [0.14, 0.15, 0.16], MID = [0.28, 0.29, 0.3], WOODC = [0.42, 0.27, 0.16], OLIVE = [0.27, 0.3, 0.21];
+function edgeWear(m, metal) {
+  if (m.userData.wear) return; m.userData.wear = true;
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = 'varying vec3 vWN;\nvarying vec3 vWP;\n' + sh.vertexShader.replace('#include <worldpos_vertex>', '#include <worldpos_vertex>\n  vWN = normalize(mat3(modelMatrix) * objectNormal);\n  vWP = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'varying vec3 vWN;\nvarying vec3 vWP;\nfloat ewH(vec3 p){ return fract(sin(dot(p, vec3(12.9898, 78.233, 37.719))) * 43758.5453); }\n' + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  float ew = clamp(length(fwidth(vWN)) * 5.0 - 0.15, 0.0, 1.0);          // quinas e chanfros
+  float sp = ewH(floor(vWP * 900.0));                                     // pontinhos de desgaste
+  ew = clamp(ew * (0.55 + 0.6 * sp), 0.0, 1.0);
+  ${metal ? 'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.46, 0.47, 0.49), ew * 0.85);' : 'diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 1.9 + 0.03, ew * 0.6);'}`)
+      .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+  roughnessFactor = clamp(roughnessFactor - ew * ${metal ? '0.3' : '0.15'} + (ewH(floor(vWP * 400.0)) - 0.5) * 0.08, 0.04, 1.0);`);
+  };
+  m.customProgramCacheKey = () => 'gunWear' + (metal ? 'M' : 'P');
+}
 export function buildGun(model, rarity = 0) {
-  const mt = humanMats(); const g = new THREE.Group(); const p = []; const glow = []; const al = []; const po = []; const ln = []; const wd = [];
+  const mt = humanMats(); edgeWear(mt.gun, true); edgeWear(mt.poly, false); const g = new THREE.Group(); const p = []; const glow = []; const al = []; const po = []; const ln = []; const wd = [];
   let muzzle = 0.4;
   const B = (arr, w, h, d, x, y, z, c, o) => arr.push(box(w, h, d, x, y - h / 2, z, 0, c, 2, o || {}));
   const C = (arr, r, len, x, y, z, c, seg = 14, r2 = r) => arr.push(cyl(r, r2, len, seg, x, y, z - len / 2, c, 2, { rx: Math.PI / 2 }));
@@ -709,13 +731,41 @@ export function buildGun(model, rarity = 0) {
       B(p, 0.03, 0.016, 0.03, 0, 0.0, 0.31, BL); C(p, 0.005, 0.18, 0.012, -0.02, 0.41, GM, 8); C(p, 0.005, 0.18, -0.012, -0.02, 0.41, GM, 8);
       muzzle = 0.82; break;
     }
-    case 'plasma':
-      al.push(sphere(0.08, 0, 0, 0.05, [0.8, 0.85, 0.9], { sx: 0.8, sy: 0.9, sz: 3.2, ws: 10, hs: 7 }), box(0.04, 0.14, 0.05, 0, -0.12, -0.02, 0, [0.6, 0.65, 0.7], 2, { rx: 0.3 }), box(0.03, 0.03, 0.2, 0.05, 0.05, 0.15, 0, [0.6, 0.6, 0.7], 2));
-      glow.push(sphere(0.035, 0, 0.02, 0.32, [0.4, 3, 2.6], { ws: 8, hs: 6 }), box(0.012, 0.012, 0.3, -0.055, 0.0, 0.05, 0, [0.4, 3, 2.6], 2), box(0.012, 0.012, 0.3, 0.055, 0.0, 0.05, 0, [0.4, 3, 2.6], 2));
+    case 'plasma': {
+      const SH = [0.62, 0.68, 0.74], DK = [0.16, 0.18, 0.22], E = [0.4, 3, 2.6];
+      // casco liso em forma de gota, aberto em cima para mostrar o núcleo
+      R(al, [[0, -0.2], [0.03, -0.19], [0.055, -0.15], [0.068, -0.06], [0.07, 0.04], [0.062, 0.14], [0.045, 0.24], [0.03, 0.31], [0.022, 0.34], [0, 0.345]], 0, 0.0, SH, 24);
+      // aletas curvas dos lados (como de peixe) e cabo orgânico inclinado
+      for (const sd of [-1, 1]) S(al, [[-0.12, 0.0], [0.05, 0.02], [0.2, 0.0], [0.12, -0.02], [-0.05, -0.03]], 0.01, mul(SH, 0.85), { x: sd * 0.07, bev: 0.003 });
+      S(al, [[-0.06, -0.04], [-0.01, -0.04], [-0.02, -0.1, -0.035, -0.15], [-0.075, -0.15], [-0.08, -0.1, -0.06, -0.04]], 0.034, DK, { bev: 0.006 });
+      S(al, [[0.02, -0.05], [0.09, -0.05], [0.08, -0.08], [0.03, -0.085]], 0.028, DK, { bev: 0.005 }); // apoio da mão da frente
+      // bobinas em volta do cano e canal de energia
+      for (let k = 0; k < 4; k++) R(p, [[0.05, 0], [0.058, 0.004], [0.058, 0.016], [0.05, 0.02]].map(([r, z]) => [r * (1 - k * 0.12), z + 0.12 + k * 0.045]), 0, 0.0, GM, 18);
+      C(glow, 0.012, 0.36, 0, 0.055, 0.17, E, 8);                                   // canal brilhando em cima
+      glow.push(sphere(0.03, 0, 0.0, 0.335, E, { ws: 12, hs: 8 }));               // ponta de energia
+      for (let k = 0; k < 6; k++) glow.push(sphere(0.008, 0.066, 0.0, -0.12 + k * 0.05, E, { ws: 6, hs: 4 }), sphere(0.008, -0.066, 0.0, -0.12 + k * 0.05, E, { ws: 6, hs: 4 })); // luzinhas
       muzzle = 0.36; break;
-    case 'launcher':
-      p.push(cyl(0.05, 0.05, 0.5, 14, 0, 0.0, -0.13, OLIVE, 2, { rx: Math.PI / 2 }), box(0.045, 0.12, 0.05, 0, -0.12, 0.02, 0, DARK, 2, { rx: 0.2 }), box(0.045, 0.08, 0.22, 0, -0.03, -0.24, 0, DARK, 2), box(0.03, 0.06, 0.04, 0, 0.07, 0.05, 0, DARK, 2));
-      muzzle = 0.4; break;
+    }
+    case 'launcher': {
+      // cano grosso com boca alargada e anéis
+      R(p, [[0.026, 0.06], [0.032, 0.06], [0.032, 0.36], [0.036, 0.37], [0.036, 0.42], [0.026, 0.42]], 0, 0.04, BL, 22);
+      for (let k = 0; k < 3; k++) R(p, [[0.033, 0], [0.037, 0.004], [0.037, 0.016], [0.033, 0.02]].map(([r, z]) => [r, z + 0.12 + k * 0.08]), 0, 0.04, GM, 18);
+      // tambor de 6 tiros com câmaras e sulcos
+      R(p, [[0, -0.1], [0.05, -0.1], [0.062, -0.085], [0.062, 0.03], [0.05, 0.045], [0, 0.045]], 0, 0.0, ODG, 24);
+      for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; C(p, 0.017, 0.006, Math.cos(a) * 0.036, Math.sin(a) * 0.036, 0.048, [0.02, 0.02, 0.02], 10); p.push(box(0.008, 0.008, 0.11, Math.cos(a + 0.52) * 0.061, Math.sin(a + 0.52) * 0.061 - 0.004, -0.028, 0, mul(ODG, 0.6), 2, { rz: a + 0.52 })); }
+      // armação, empunhadura, guarda-mato, punho frontal
+      S(po, [[-0.13, 0.03], [0.07, 0.03], [0.07, -0.07], [-0.02, -0.07], [-0.03, -0.09], [-0.045, -0.17], [-0.09, -0.17], [-0.08, -0.09], [-0.13, -0.06]], 0.04, PL, { bev: 0.006, holes: [[[0.0, -0.075], [0.05, -0.075], [0.05, -0.11], [0.0, -0.11]]] });
+      S(po, [[0.16, 0.012], [0.22, 0.012], [0.21, -0.11], [0.17, -0.11]], 0.034, PL, { bev: 0.006 }); R(p, [[0.034, 0.15], [0.04, 0.153], [0.04, 0.227], [0.034, 0.23]], 0, 0.04, BL, 18); // punho frontal preso numa braçadeira
+      trig(0.015, -0.07);
+      // coronha dobrável de tubos e soleira de borracha
+      C(p, 0.008, 0.3, 0.018, -0.0, -0.25, GM, 10); C(p, 0.008, 0.3, -0.018, -0.0, -0.25, GM, 10); C(p, 0.008, 0.26, 0, -0.06, -0.24, GM, 10);
+      S(po, [[-0.43, 0.03], [-0.39, 0.03], [-0.39, -0.12], [-0.43, -0.12]], 0.045, [0.03, 0.03, 0.03], { bev: 0.008 });
+      // mira de escada (sobe com a distância) e trilho
+      B(p, 0.03, 0.012, 0.18, 0, 0.075, 0.15, GM); for (let k = 0; k < 9; k++) B(p, 0.032, 0.006, 0.008, 0, 0.083, 0.07 + k * 0.02, BL);
+      S(p, [[0.075, 0.08], [0.105, 0.08], [0.105, 0.15], [0.075, 0.13]], 0.022, BL, { bev: 0.002 });
+      for (let k = 0; k < 4; k++) B(p, 0.024, 0.003, 0.006, 0, 0.1 + k * 0.012, 0.095, [0.85, 0.85, 0.8]);
+      muzzle = 0.45; break;
+    }
     default: p.push(box(0.05, 0.08, 0.3, 0, 0, 0, 0, DARK, 2));
   }
   if (rarity >= 2) { const rc = [[0, 0, 0], [0, 0, 0], [0.3, 1.2, 2.6], [1.6, 0.5, 2.6], [2.8, 1.4, 0.2]][rarity]; glow.push(box(0.003, 0.005, 0.05, 0.027, 0.006, -0.02, 0, rc.map((v) => v * 0.45), 2)); }

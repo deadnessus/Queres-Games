@@ -214,7 +214,9 @@ export class NPCs {
       }
       n.talkT = Math.max(0, n.talkT - dt);
       n.h.root.position.copy(n.p); n.h.root.rotation.y = n.yaw + Math.PI;
-      const armed = ((n.loc === 'party' && n.mode !== 'down') || n.hostile) && n.gun;
+      // a arma só aparece quando ele está bravo com você (você atacou) ou lutando de verdade ao seu lado; no resto do tempo fica guardada
+      n.armedT = n.aiming ? 4 : Math.max(0, (n.armedT || 0) - dt); // guarda a arma uns segundos depois da luta
+      const armed = (n.hostile || (n.loc === 'party' && n.mode !== 'down' && n.armedT > 0)) && n.gun;
       if (n.gun) n.gun.visible = !!armed;
       const wk = this.weapon(n);
       animateHuman(n.h, { speed: n.speed, sit: (n.sitting || n.mode === 'down') && n.mode !== 'ko', dead: n.mode === 'ko', deadT: n.koAnim || 0, punch: n.punch || 0, punchSide: n.punchSide || 1, hit: n.hitT > 0 ? n.hitT / 0.35 : 0, gun: armed ? (wk === 'pistol' ? 'pistol' : 'rifle') : null, aim: n.aiming ? 1 : 0, talk: n.talkT > 0 ? 'speak' : n.listen ? 'listen' : false, wave: d < 14 && d > 6 && n.mode === 'idle' && !n.sitting && Math.sin(G.time * 0.5 + n.p.x) > 0.6, recoil: n.recoil || 0, crouch: n.loc === 'party' && P.crouch, pitch: 0 }, dt);
