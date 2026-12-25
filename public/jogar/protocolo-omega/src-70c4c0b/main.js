@@ -180,7 +180,8 @@ function createGame() {
   Bus.event = (type, d) => { missions.onEvent(type, d); if (type === 'kill') G.stats.kills++; };
   missions.buildCocoons();
   G.save = (kind) => saveGame(kind);
-  window.__g = { Input, G, P, inv, combat, aliens, loot, npcs, eggs, floors, space, animals, grass, invasion, overpasses, plan, vehicles, missions, ui, hud, world, levels, ship, sky, camera, usePortal, setLevel, saveGame, fx, scene, THREE, post };
+  warmShaders();
+  window.__g = { Input, G, P, inv, combat, aliens, loot, npcs, eggs, floors, space, animals, grass, invasion, overpasses, plan, vehicles, missions, ui, hud, world, levels, ship, sky, camera, usePortal, setLevel, saveGame, fx, scene, THREE, post, renderer };
 }
 function startGame(o) {
   if (started) { store.sset(BOOT_KEY, o.save ? { action: 'load' } : { action: 'new', diff: o.diff }); location.reload(); return; }
@@ -292,6 +293,37 @@ function snapshot() {
     ship: ship.getState(), bunkerOpen: !!world.doors.bunker?.open, slot: combat.slot,
   };
 }
+// aquece os gráficos (shaders) de tudo que já existe e de cada espécie de alien, para o jogo não travar
+// na primeira vez que algo aparece na tela
+// não desenha o que está longe demais para ser visto (na névoa): pedaços da cidade, tufos de grama e cipós
+let cullList = null;
+function distCull() {
+  if (!cullList) {
+    cullList = []; const v = new THREE.Vector3();
+    const addAll = (root, d) => root && root.traverse((o) => { if (!o.isMesh || !o.geometry) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingSphere || !isFinite(g.boundingSphere.radius)) return;
+      o.updateWorldMatrix(true, false); const bs = o.isInstancedMesh && o.boundingSphere ? o.boundingSphere : g.boundingSphere; v.copy(bs.center).applyMatrix4(o.matrixWorld);
+      const r = bs.radius * o.matrixWorld.getMaxScaleOnAxis(); if (r > 900) return; cullList.push({ o, x: v.x, y: v.y, z: v.z, r, d }); });
+    const q = G.settings.quality; const far = q <= 0 ? 430 : q === 1 ? 520 : 640;
+    // objetos pequenos (carros, entulho, folhas, móveis) somem antes: de longe eles nem aparecem na névoa
+    const DET = new Set(['plain', 'metal', 'carpaint', 'carglass', 'fabric', 'wood', 'leaf', 'foliage', 'bark', 'alien', 'glow']);
+    const detMats = new Set(Object.entries(world.M).filter(([k]) => DET.has(k)).map(([, m]) => m));
+    addAll(world.group, far); for (const e of cullList) if (detMats.has(e.o.material)) e.d = Math.round(far * 0.6); addAll(invasion && invasion.group, Math.min(far, 460));
+    for (const o of scene.children) if (o.userData && o.userData.cullD === 'small') addAll(o, q <= 0 ? 110 : q === 1 ? 150 : 200);
+    for (const m of (grass && grass.meshes) || []) addAll(m, q <= 0 ? 55 : q === 1 ? 80 : 105);
+  }
+  const c = camera.position; const inside = !!P.level;
+  for (const e of cullList) { const dx = e.x - c.x, dy = e.y - c.y, dz = e.z - c.z; const show = inside || Math.sqrt(dx * dx + dy * dy + dz * dz) - e.r < e.d; if (show) e.o.layers.enable(0); else e.o.layers.disable(0); }
+}
+function warmShaders() {
+  try {
+    const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd);
+    const at = camera.position.clone().addScaledVector(fwd, 6);
+    const tmp = aliens.prewarm(at);
+    renderer.compile(scene, camera);
+    for (const r of tmp) { r.visible = false; r.position.set(0, -500, 0); }
+    setTimeout(() => { for (const r of tmp) scene.remove(r); }, 4000);
+  } catch (e) { /* ok */ }
+}
 function saveGame(kind) {
   if (!P || P.dead || P.level === 'ship' || P.level === 'espaco' || P.level === 'naveaberta' || G.state === 'victory' || missions.ending) return false;
   if (P.mode === 'drive' || P.mode === 'para') return false;
@@ -387,6 +419,7 @@ function loop(now) {
   dynRes(raw);
 }
 function menuFrame(dt) {
+  renderer.shadowMap.autoUpdate = true;
   const t = performance.now() / 1000;
   const a = t * 0.03; camera.position.set(Math.sin(a) * 330, 70 + Math.sin(t * 0.1) * 8, Math.cos(a) * 330 + 60); camera.lookAt(0, 150, 0);
   const st = sky.update(dt, camera.position, camera.position, {}); G.night = st.night;
@@ -396,7 +429,10 @@ function menuFrame(dt) {
   Audio.update(dt, { music: 0, menu: true, indoor: false, night: st.night > 0.5, shipDist: 400, inside: false });
   post.render(dt);
 }
+let frameNo = 0;
 function playFrame(dt) {
+  // sombras: redesenhadas a cada 2 quadros (metade do trabalho, quase não se nota)
+  frameNo++; if (frameNo % 8 === 1) distCull(); if (renderer.shadowMap.enabled) { renderer.shadowMap.autoUpdate = false; if (frameNo % 2 === 0 || P.mode === 'drive') renderer.shadowMap.needsUpdate = true; }
   { const bv = document.getElementById('btnView'), bp = document.getElementById('btnPView'); if (bv) {
     // no celular o botão vai para a coluna dos outros botões (Inventário, Mapa...), assim nunca fica embaixo de nenhum
     const touch = document.body.classList.contains('touch'), home = touch ? document.getElementById('tTop') : document.getElementById('topLeft');
