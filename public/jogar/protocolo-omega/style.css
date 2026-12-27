@@ -417,3 +417,6 @@ body.touch #tTop #btnView{min-height:0}
 body.touch #district{display:none}
 @media(max-width:560px){body.touch #tracker{top:96px}}
 #topLeft #btnView{position:relative;z-index:3}
+
+/* flash vermelho nas bordas quando um golpe acerta forte */
+#hitFlash{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(255,40,20,.55) 100%);mix-blend-mode:screen}

@@ -124,6 +124,9 @@ export class Effects {
     this.lights = [];
     const nl = [2, 4, 6, 8][quality];
     for (let i = 0; i < nl; i++) { const l = new THREE.PointLight(0xff8840, 0, 30, 2); l.position.set(0, -100, 0); scene.add(l); this.lights.push(l); }
+    // as luzes de fogo mais perto fazem sombra de verdade (a sombra sai da chama para longe dela)
+    this.shadowLights = window.__noPtShadow ? 0 : [0, 1, 2, 2][quality];
+    for (let i = 0; i < this.shadowLights; i++) { const l = this.lights[nl - 1 - i]; l.castShadow = true; l.shadow.mapSize.set(quality >= 2 ? 512 : 256, quality >= 2 ? 512 : 256); l.shadow.bias = -0.004; l.shadow.normalBias = 0.05; l.shadow.camera.near = 0.3; l.shadow.radius = 3; l.shadow.autoUpdate = false; }
     this.flashes = [];
     // Traçantes / feixes
     this.maxTr = 96; this.tracers = [];
@@ -338,22 +341,39 @@ export class Effects {
     for (let i = this.flashes.length - 1; i >= 0; i--) {
       const f = this.flashes[i]; f.t += dt;
       if (f.t > f.life) { this.flashes.splice(i, 1); continue; }
-      if (li < this.lights.length) {
+      if (li < this.lights.length - this.shadowLights) {
         const l = this.lights[li++]; l.position.set(f.x, f.y, f.z); l.color.set(f.color); l.distance = f.range; l.intensity = f.i * (1 - f.t / f.life);
       }
     }
-    if (li < this.lights.length) {
+    // fogueiras mais perto ficam com as luzes que fazem sombra (as últimas da lista)
+    let shadowFires = 0;
+    if (this.shadowLights) {
       const near = [];
-      for (const f of this.fires) { if (!f.on) continue; const dx = f.x - cp.x, dz = f.z - cp.z, d2 = dx * dx + dz * dz; if (d2 < 60 * 60) near.push([d2, f]); }
+      for (const f of this.fires) { if (!f.on) continue; const dx = f.x - cp.x, dz = f.z - cp.z, d2 = dx * dx + dz * dz; if (d2 < 40 * 40) near.push([d2, f]); }
+      near.sort((a, b) => a[0] - b[0]);
+      for (let i = 0; i < this.shadowLights; i++) {
+        const l = this.lights[this.lights.length - 1 - i]; const f = near[i]?.[1];
+        if (!f) { l.intensity = 0; l.shadow.autoUpdate = false; continue; }
+        f._sh = true; shadowFires++;
+        l.position.set(f.x, f.y + f.s * 1.1, f.z); l.color.setRGB(1, 0.5, 0.18); l.distance = 16 * f.s + 8;
+        l.intensity = (16 + 6 * Math.sin(this.time * 13 + f.x) + 4 * Math.sin(this.time * 7.3 + f.z)) * f.s * (0.6 + night * 0.9);
+        l.shadow.autoUpdate = true;
+      }
+    }
+    const nPool = this.lights.length - this.shadowLights;
+    if (li < nPool) {
+      const near = [];
+      for (const f of this.fires) { if (!f.on || f._sh) continue; const dx = f.x - cp.x, dz = f.z - cp.z, d2 = dx * dx + dz * dz; if (d2 < 60 * 60) near.push([d2, f]); }
       near.sort((a, b) => a[0] - b[0]);
       for (const [, f] of near) {
-        if (li >= this.lights.length) break;
+        if (li >= nPool) break;
         const l = this.lights[li++];
         l.position.set(f.x, f.y + f.s * 0.9, f.z); l.color.setRGB(1, 0.5, 0.18); l.distance = 14 * f.s + 6;
         l.intensity = (14 + 6 * Math.sin(this.time * 13 + f.x) + 4 * Math.sin(this.time * 7.3 + f.z)) * f.s * (0.6 + night * 0.8);
       }
     }
-    for (; li < this.lights.length; li++) this.lights[li].intensity = 0;
+    for (; li < nPool; li++) this.lights[li].intensity = 0;
+    for (const f of this.fires) f._sh = false; void shadowFires;
     // Traçantes
     const right = new THREE.Vector3(), dir = new THREE.Vector3(), toCam = new THREE.Vector3(), mid = new THREE.Vector3();
     let q = 0;

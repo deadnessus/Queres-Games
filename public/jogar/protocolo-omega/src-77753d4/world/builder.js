@@ -13,6 +13,7 @@ function cutRect(x0, z0, x1, z1) {
 import { Buckets, box, cyl, sphere, plane, prep, xform, merge } from './geom.js';
 import { Collision, NavGrid } from './collision.js';
 import { buildProp, buildContainer } from './props.js';
+import { buildSerra } from './serra.js';
 
 // ---------- água: mapa de ondinhas (normal) e material com ondas, cor por profundidade e espuma ----------
 function waveNormalTex() {
@@ -377,7 +378,7 @@ export class World {
   constructor(scene, quality, effects, plan) {
     this.scene = scene; this.q = quality; this.fx = effects; this.plan = plan;
     this.group = new THREE.Group(); this.group.name = 'mundo'; scene.add(this.group);
-    this.col = new Collision(700, 16); this.nav = new NavGrid(560, 1);
+    this.col = new Collision(1000, 16); this.nav = new NavGrid(560, 1);
     this.B = new Buckets(160, 560);
     this.fires = plan.fires.slice(); this.columns = plan.columns.slice();
     this.containers = plan.containers; this.buildings = plan.buildings;
@@ -402,6 +403,7 @@ export class World {
     const pr = this.plan.props;
     for (let k = 0; k < pr.length; k += 500) S.push(() => { for (let i = k; i < Math.min(pr.length, k + 500); i++) this.prop(pr[i]); });
     S.push(() => this.buildSpecials());
+    S.push(() => { if (!window.__noSerra) buildSerra(this); });
     S.push(() => {
       for (const c of this.containers) {
         if (c.built || c.removed) continue;
@@ -419,6 +421,7 @@ export class World {
   groundBase(x, z) {
     if (HOLES.length && holeAt(x, z)) return -12;
     if (z > MAP.COAST) return -1.2;
+    if (x < -563) return terrainG(x, z);
     const { i, j } = blockOf(x, z); const dk = districtKey(i, j);
     if (dk === 'X') return 0;
     if (dk === 'T') return terrainG(x, z);
@@ -1200,9 +1203,15 @@ export class World {
     const g = new THREE.Group();
     // o lado do mar vai mais longe (z = 760) para dar para nadar e explorar o oceano
     const SEA = 760;
-    for (const [x, z, ry, len, cz] of [[0, -560, 0, 1120, 0], [0, SEA, 0, 1120, 0], [-560, 0, Math.PI / 2, 560 + SEA, (SEA - 560) / 2], [560, 0, Math.PI / 2, 560 + SEA, (SEA - 560) / 2]]) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(len, 180), mat); m.position.set(x, 89, z === 0 ? cz : z); m.rotation.y = ry; m.renderOrder = 5; m.frustumCulled = false; g.add(m);
-      this.col.add({ x: x === 0 ? 0 : x + Math.sign(x) * 1, z: z === 0 ? cz : z + Math.sign(z) * 1, hx: x === 0 ? 600 : 1, hz: z === 0 ? len / 2 + 20 : 1, y0: -25, y1: 400, kind: 'barrier', noRay: true });
+    // a oeste a barreira dá a volta na Serra Azul (x até -940, z de -300 a 300)
+    const W = -940, ZS = 300;
+    const segs = [ // [centro x, centro z, comprimento, vertical (ao longo de z)?, lado para fora]
+      [0, -560, 1120, false, -1], [0, SEA, 1120, false, 1], [560, (SEA - 560) / 2, 560 + SEA, true, 1],
+      [-560, (-560 - ZS) / 2, 560 - ZS, true, -1], [-560, (SEA + ZS) / 2, SEA - ZS, true, -1],
+      [W, 0, ZS * 2, true, -1], [(W - 560) / 2, -ZS, -560 - W, false, -1], [(W - 560) / 2, ZS, -560 - W, false, 1]];
+    for (const [cx, cz, len, vert, out] of segs) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(len, 180), mat); m.position.set(cx, 89, cz); m.rotation.y = vert ? Math.PI / 2 : 0; m.renderOrder = 5; m.frustumCulled = false; g.add(m);
+      this.col.add({ x: vert ? cx + out : cx, z: vert ? cz : cz + out, hx: vert ? 1 : len / 2 + 2, hz: vert ? len / 2 + 2 : 1, y0: -25, y1: 400, kind: 'barrier', noRay: true });
     }
     this.barrier = g; this.group.add(g);
   }
@@ -1213,7 +1222,7 @@ export class World {
     for (let k = 0; k < 110; k++) {
       const a = rng.range(0, Math.PI * 2), r = rng.range(640, 1100);
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
-      if (z > 470 || (Math.abs(x) < 615 && Math.abs(z) < 615)) continue;
+      if (z > 470 || (Math.abs(x) < 615 && Math.abs(z) < 615) || (x < -540 && x > -1000 && Math.abs(z) < 360)) continue;
       const floors = rng.int(3, 24), style = rng.pick([0, 1, 1, 2, 3]);
       const tint = style === 0 ? [0.85, 0.9, 1] : style === 2 ? [1, 0.92, 0.86] : [rng.range(0.78, 0.95), rng.range(0.76, 0.9), rng.range(0.7, 0.85)];
       this.buildBuilding({ id: 'sky' + k, x, z, w: rng.range(18, 42), d: rng.range(18, 42), floors, h: 4 + (floors - 1) * 3.2, style, tint, damage: rng.weighted([[0, 15], [1, 40], [2, 40], [3, 5]]), enterable: false, door: 0, kind: 'tower', seed: rng.int(0, 1e6) }, { distant: true });

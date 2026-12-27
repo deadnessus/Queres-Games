@@ -145,7 +145,7 @@ export class HUD {
     // relógio e distrito
     const hr = G.hour ?? 12; this.el.clock.textContent = String(Math.floor(hr)).padStart(2, '0') + ':' + String(Math.floor((hr % 1) * 60)).padStart(2, '0');
     this.el.sunIcon.textContent = hr >= 6 && hr < 18.5 ? '☀' : '☾';
-    this.el.district.textContent = P.level === 'basement' ? 'Porão de casa' : P.level === 'metro' ? 'Metrô e cavernas' : P.level === 'caverna' ? 'Caverna da Serra do Vigia' : P.level === 'ship' ? 'Nave-mãe' : (P.indoor ? 'Dentro de construção · ' : '') + (DISTRICTS[districtAt(P.p.x, P.p.z)]?.name || 'Porto Aurora');
+    this.el.district.textContent = P.level === 'basement' ? 'Porão de casa' : P.level === 'metro' ? 'Metrô e cavernas' : P.level === 'caverna' ? 'Caverna da Serra do Vigia' : P.level === 'ship' ? 'Nave-mãe' : (P.indoor ? 'Dentro de construção · ' : '') + (P.p.x < -563 ? (Math.hypot(P.p.x + 770, P.p.z) < 110 ? 'Vila do Alto' : 'Serra Azul') : DISTRICTS[districtAt(P.p.x, P.p.z)]?.name || 'Porto Aurora');
     // furtividade
     const al = this.c.aliens.alertLevel();
     if (al !== this.alShown) { this.alShown = al; this.el.stealth.className = 's' + al; this.el.stealthText.textContent = ['OCULTO', 'PROCURANDO', 'DETECTADO'][al]; this.el.stealthIcon.textContent = ['?', '?', '!'][al]; }

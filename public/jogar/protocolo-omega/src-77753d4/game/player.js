@@ -46,6 +46,8 @@ export class Player {
     this.vm = new THREE.Group(); camera.add(this.vm); this.vmGun = null; this.vmArms = null;
     // lanterna
     this.flash = new THREE.SpotLight(0xfff1d8, 0, 55, 0.42, 0.45, 1.3); this.flash.position.set(0.25, -0.15, 0); camera.add(this.flash); camera.add(this.flash.target); this.flash.target.position.set(0, -0.2, -10);
+    // a lanterna faz sombra: as coisas na frente dela jogam sombra para longe de você
+    if ((G.settings?.quality ?? 2) >= 2) { this.flash.castShadow = true; this.flash.shadow.mapSize.set(512, 512); this.flash.shadow.bias = -0.0015; this.flash.shadow.normalBias = 0.04; this.flash.shadow.camera.near = 0.5; this.flash.shadow.autoUpdate = false; }
     this.gearKey = '';
   }
   get eye() { return this.mode === 'swim' ? 0.35 : this.slide ? 0.85 : this.crouch ? 1.05 : 1.62; }
@@ -152,6 +154,8 @@ export class Player {
     let front = false;
     if (from) { const a = Math.atan2(-(from.x - this.p.x), -(from.z - this.p.z)); this.hurtDir = angDiff(this.yaw, a); front = Math.abs(this.hurtDir) < 1.1; }
     if (this.anim.block && front) dmg *= o.melee ? 0.25 : 0.65;
+    // tranco quando você leva um golpe forte: parada curta, tela treme e faíscas na armadura (ou no bloqueio)
+    if (this.feel && dmg >= 6) { this.feel.stop(Math.min(0.1, 0.03 + dmg / 500)); this.feel.shake(Math.min(0.7, 0.15 + dmg / 60)); if (this.anim.block && front) this.feel.sparks(new THREE.Vector3(this.p.x - Math.sin(this.yaw) * 0.5, this.p.y + 1.3, this.p.z - Math.cos(this.yaw) * 0.5), 12); }
     if (this.inv.equip.offhand?.id === 'escudo' && front) dmg *= 0.5;
     if (this.adren > 0) dmg *= 0.6;
     if (this.roll && this.roll.t < 0.35 && !o.explosion) dmg *= 0.2;
