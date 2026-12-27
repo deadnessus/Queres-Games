@@ -634,7 +634,7 @@ export class Player {
     // olhar da cabeça na direção da câmera
     s.lookYaw = clamp(angDiff(this.bodyYaw, this.yaw), -0.9, 0.9) * (this.mode === 'walk' ? 1 : 0);
     this.updateRod(dt);
-    if (this.gunMesh) this.gunMesh.visible = !(this.fishT > 0) && !this.anim.talk && !(this.anim.heal > 0) && this.mode !== 'swim' && this.mode !== 'climb' && this.mode !== 'mantle' && this.mode !== 'hang' && this.mode !== 'drive';
+    if (this.gunMesh) this.gunMesh.visible = !this.carry && !(this.fishT > 0) && !this.anim.talk && !(this.anim.heal > 0) && this.mode !== 'swim' && this.mode !== 'climb' && this.mode !== 'mantle' && this.mode !== 'hang' && this.mode !== 'drive';
     animateHuman(m, s, dt);
     if (this.skin) {
       const fist = !!s.gun || s.punch > 0 || s.block || s.climb != null || s.drive || s.para;
@@ -648,7 +648,10 @@ export class Player {
       if ((this.tired || this.pant > 0.5) && sp < 0.4) on = false; // parado e cansado: pose de mãos nos joelhos
       // onde as mãos devem segurar a arma (no mundo), só quando a arma está na mão e aparecendo
       const M = this.model; let gripR = null, gripL = null;
-      if (M.gripOn && this.gunMesh && this.gunMesh.visible) { M.torso.updateMatrixWorld(true); gripR = (this._gR || (this._gR = new THREE.Vector3())).copy(M.gripR); M.torso.localToWorld(gripR); if (M.gripLon && M.gripL) { gripL = (this._gL || (this._gL = new THREE.Vector3())).copy(M.gripL); M.torso.localToWorld(gripL); } }
+      if (this.carry) { // segurando uma caixa: as duas mãos nos lados dela
+        const c = this.carry.mesh.position, w = this.carry.K.hx + 0.03, rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
+        gripR = (this._gR || (this._gR = new THREE.Vector3())).set(c.x + rx * w, c.y, c.z + rz * w); gripL = (this._gL || (this._gL = new THREE.Vector3())).set(c.x - rx * w, c.y, c.z - rz * w);
+      } else if (M.gripOn && this.gunMesh && this.gunMesh.visible) { M.torso.updateMatrixWorld(true); gripR = (this._gR || (this._gR = new THREE.Vector3())).copy(M.gripR); M.torso.localToWorld(gripR); if (M.gripLon && M.gripL) { gripL = (this._gL || (this._gL = new THREE.Vector3())).copy(M.gripL); M.torso.localToWorld(gripL); } }
       this.skin.update({ gripR, gripL, on, speed: sp, back, upper: upper && !this.tired, dt, snap: s.roll > 0 && this.onGround, lift: this.onGround && this.mode === 'walk' && !(s.roll > 0) && (s.land > 0 || s.crouch || s.slide > 0 || s.pick > 0), run: this.sprint, tired: this.tired });
     }
   }
@@ -716,7 +719,7 @@ export class Player {
       this.vm.position.set(x, y, z);
       this.vm.rotation.set(this.anim.recoil * (kind === 'pistol' ? 0.35 : 0.12) + (this.anim.reload > 0 ? Math.sin(Math.min(1, this.anim.reload) * Math.PI) * 0.5 : 0) + (this.sprint ? -0.3 : 0), bob * 0.02 + (this.sprint ? 0.5 : 0), this.anim.reload > 0 ? Math.sin(Math.min(1, this.anim.reload) * Math.PI) * 0.4 : 0);
       if (this.vmGun) this.vmGun.visible = !(this.scope && aimK > 0.8);
-      this.vm.visible = !(this.scope && aimK > 0.8) && this.mode !== 'swim' && this.mode !== 'climb';
+      this.vm.visible = !this.carry && !(this.scope && aimK > 0.8) && this.mode !== 'swim' && this.mode !== 'climb';
     } else this.vm.visible = false;
     this.updateSwimArms(dt, dead);
   }

@@ -6,9 +6,9 @@ import { clamp, damp, dampAngle, RNG } from '../core/utils.js';
 import { G, Bus, noise } from './ctx.js';
 import { buildProp } from '../world/props.js';
 import { merge } from '../world/geom.js';
-import { MAP, roadX, POI, CRATER_R, terrainG } from '../world/layout.js';
+import { MAP, roadX, POI, CRATER_R, terrainG, seabedY } from '../world/layout.js';
 
-const NAMES = { car: 'o carro', policeCar: 'a viatura', van: 'a van', moto: 'a moto' };
+const NAMES = { lancha: 'a lancha', car: 'o carro', policeCar: 'a viatura', van: 'a van', moto: 'a moto' };
 
 export class Vehicles {
   constructor(scene, world, plan, houseXZ) {
@@ -32,6 +32,10 @@ export class Vehicles {
       if (!ok) continue;
       this.list.push(this.make(s.type, ok.x, ok.z, (s.rot || 0) + (rng.chance(0.5) ? Math.PI : 0) + rng.range(-0.2, 0.2), rng.int(0, 7)));
     }
+    // lanchas no mar: uma do lado de cada píer de pesca e outras perto da orla
+    const fs = plan.fishSpots || [];
+    for (let k = 0; k + 3 < fs.length; k += 4) this.list.push(this.make('lancha', fs[k].x + 8.2 - 12, 546, Math.PI, 2));
+    for (const [x, z] of [[-150, 575], [260, 580], [520, 600]]) this.list.push(this.make('lancha', x, z, rng.range(0, 6.28), 3));
     this.light = new THREE.SpotLight(0xfff0d0, 0, 60, 0.55, 0.5, 1.2); this.light.visible = false; scene.add(this.light); scene.add(this.light.target);
     this.combat = null; this.aliens = null; this.noiseT = 0;
   }
@@ -39,7 +43,7 @@ export class Vehicles {
   make(type, x, z, yaw, color) {
     const buckets = {};
     const X = { rng: new RNG(color + 7), add: (mat, g) => (buckets[mat] ||= []).push(g), col: () => {}, decal: () => {}, sign: () => {} };
-    buildProp({ type, x: 0, z: 0, rot: 0, burned: false, color, drive: true }, X);
+    buildProp(type === 'lancha' ? { type: 'boat', small: true, x: 0, z: 0, rot: 0, drive: true } : { type, x: 0, z: 0, rot: 0, burned: false, color, drive: true }, X);
     const root = new THREE.Group();
     for (const [mat, list] of Object.entries(buckets)) { const m = new THREE.Mesh(merge(list), mat === 'metal' || mat === 'carpaint' ? (this.paint ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.3, metalness: 0.55 })) : (this.world.M[mat] || this.world.M.metal)); m.castShadow = true; m.receiveShadow = true; root.add(m); }
     root.position.set(x, 0, z); root.rotation.y = yaw + Math.PI; this.scene.add(root);
@@ -48,11 +52,11 @@ export class Vehicles {
     this.addBox(v);
     return v;
   }
-  addBox(v) { const m = v.type === 'moto'; v.box = this.world.col.add({ x: v.p.x, z: v.p.z, hx: m ? 0.35 : 0.95, hz: m ? 1.05 : 2.2, rot: v.yaw, y0: 0, y1: m ? 1.1 : 1.45, kind: 'prop' }); }
+  addBox(v) { if (v.type === 'lancha') { v.box = this.world.col.add({ x: v.p.x, z: v.p.z, hx: 0.9, hz: 2.6, rot: v.yaw, y0: -3, y1: -0.8, kind: 'prop' }); return; } const m = v.type === 'moto'; v.box = this.world.col.add({ x: v.p.x, z: v.p.z, hx: m ? 0.35 : 0.95, hz: m ? 1.05 : 2.2, rot: v.yaw, y0: 0, y1: m ? 1.1 : 1.45, kind: 'prop' }); }
   removeBox(v) { if (v.box) { this.world.col.remove(v.box); v.box = null; } }
   nearest(P, R) {
     let best = null, bd = R;
-    for (const v of this.list) { const d = Math.hypot(v.p.x - P.p.x, v.p.z - P.p.z) - 1.2; if (d < bd && Math.abs(P.p.y - v.p.y) < 2) { bd = d; best = v; } }
+    for (const v of this.list) { const d = Math.hypot(v.p.x - P.p.x, v.p.z - P.p.z) - (v.type === 'lancha' ? 1.8 : 1.2); if (d < bd && Math.abs(P.p.y - v.p.y) < (v.type === 'lancha' ? 3.2 : 2)) { bd = d; best = v; } }
     if (!best && !P.level) for (const p of this.broken) { const d = Math.hypot(p.x - P.p.x, p.z - P.p.z) - 1.4; if (d < Math.min(bd, 1.6)) { bd = d; best = { broken: true, name: p.type === 'bus' ? 'Ônibus' : p.type === 'truck' ? 'Caminhão' : p.type === 'moto' ? 'Moto' : 'Carro', p: new THREE.Vector3(p.x, 0, p.z) }; } }
     return best;
   }
@@ -62,7 +66,8 @@ export class Vehicles {
     if (v.broken) return;
     this.cur = v; v.driver = P; this.removeBox(v);
     P.mode = 'drive'; P.vehicle = this; P.model.root.visible = true; Audio.play('open', { pos: v.p });
-    Bus.hint(v.type === 'moto' ? 'Moto: W/S acelerar e frear · A/D inclinar e virar · E descer. É rápida, mas cuidado com as batidas!' : 'W/S acelerar e frear · A/D virar · E sair. O motor faz barulho e atrai aliens!', 5);
+    if (P.mode === 'swim') { P.depth = 0; P.under = false; }
+    Bus.hint(v.type === 'lancha' ? 'Lancha: W/S acelerar e ré · A/D virar · E sair (você cai na água). Só anda no mar!' : v.type === 'moto' ? 'Moto: W/S acelerar e frear · A/D inclinar e virar · E descer. É rápida, mas cuidado com as batidas!' : 'W/S acelerar e frear · A/D virar · E sair. O motor faz barulho e atrai aliens!', 5);
   }
   exit(P) {
     const v = this.cur; if (!v) return;
@@ -87,6 +92,7 @@ export class Vehicles {
     if (v) {
       const m = inp ? Input.move() : { x: 0, y: 0 };
       const brake = inp && Input.down('jump');
+      if (v.type === 'lancha') { this.updateBoat(v, dt, P, m, brake); return; }
       const moto = v.type === 'moto'; const max = v.type === 'van' ? 18 : moto ? 31 : 24;
       if (m.y > 0.1) v.v += (v.v < 0 ? 18 : moto ? 13 : 9) * m.y * dt; else if (m.y < -0.1) v.v += (v.v > 0 ? -18 : -6) * -m.y * dt; else v.v = damp(v.v, 0, 0.8, dt);
       if (brake) v.v = damp(v.v, 0, 4, dt);
@@ -114,6 +120,28 @@ export class Vehicles {
       Audio.setListener(v.p, v.yaw);
     }
   }
+  updateBoat(v, dt, P, m, brake) {
+    const max = 22;
+    if (m.y > 0.1) v.v += (v.v < 0 ? 12 : 7) * m.y * dt; else if (m.y < -0.1) v.v += (v.v > 0 ? -10 : -4) * -m.y * dt; else v.v = damp(v.v, 0, 0.5, dt);
+    if (brake) v.v = damp(v.v, 0, 2, dt);
+    v.v = clamp(v.v, -5, max); v.steer = damp(v.steer, -m.x, 4, dt);
+    v.yaw += v.steer * dt * clamp(Math.abs(v.v) / 6, 0, 1) * Math.sign(v.v || 1) * 1.1;
+    const fx = -Math.sin(v.yaw), fz = -Math.cos(v.yaw);
+    const ox = v.p.x, oz = v.p.z; v.p.x += fx * v.v * dt; v.p.z += fz * v.v * dt;
+    // só anda na água: bate no cais, nos píeres e nos barcos
+    const q = new THREE.Vector3(v.p.x, -1.3, v.p.z); this.world.col.resolve(q, 1.1, 1.2, 0.05, -12);
+    const shore = v.p.z < 503 || seabedY(v.p.x, v.p.z) > -1.8 || Math.abs(v.p.x) > 740 || v.p.z > 750;
+    if (this.world.col.lastHitWall || shore) { v.p.x = shore ? ox : q.x; v.p.z = shore ? oz : q.z; const hit = Math.abs(v.v); if (hit > 7) { this.damageV(v, hit); Audio.play('hitHard', { pos: v.p, vol: 0.8 }); G.fxShake = Math.min(1, hit / 15); } v.v *= -0.25; }
+    const t = G.time || 0; const bob = Math.sin(t * 1.7 + v.p.x * 0.1) * 0.06 + Math.sin(t * 2.3) * 0.03;
+    v.p.y = bob; const pitch = -clamp(v.v / max, -0.3, 1) * 0.12 + Math.sin(t * 1.3) * 0.02, roll = v.steer * clamp(v.v / max, 0, 1) * 0.12 + Math.sin(t * 1.9) * 0.025;
+    v.root.position.copy(v.p); v.root.rotation.set(pitch, v.yaw + Math.PI, roll, 'YXZ');
+    if (Math.abs(v.v) > 3 && Math.random() < dt * 12) this.world.fx?.splash?.(new THREE.Vector3(v.p.x - fx * 2.4, -1.2, v.p.z - fz * 2.4), 0.4);
+    P.p.set(v.p.x, v.p.y - 1.1, v.p.z); P.bodyYaw = v.yaw; P.updateModel(dt, {});
+    P.model.root.position.set(v.p.x - fx * 0.55, v.p.y - 1.25, v.p.z - fz * 0.55); P.model.root.rotation.set(0, v.yaw + Math.PI, 0);
+    Audio.engine(true, clamp(Math.abs(v.v) / max, 0, 1) * 0.8);
+    this.noiseT -= dt; if (this.noiseT <= 0) { this.noiseT = 0.5; noise(v.p.x, v.p.y, v.p.z, 14 + Math.abs(v.v), 'motor'); }
+    Audio.setListener(v.p, v.yaw);
+  }
   camera(cam, P, dt) {
     const v = this.cur; if (!v) return;
     this.camYaw = dampAngle(this.camYaw ?? v.yaw, Math.abs(v.v) > 2 ? v.yaw : P.yaw, Math.abs(v.v) > 2 ? 3 : 8, dt);
@@ -130,6 +158,6 @@ export class Vehicles {
   save() { return this.list.map((v) => ({ x: v.p.x, z: v.p.z, yaw: v.yaw, hp: v.hp, broken: v.broken })); }
   load(s) {
     if (!s) return;
-    s.forEach((d, i) => { const v = this.list[i]; if (!v) return; this.removeBox(v); v.p.set(d.x, this.world.groundBase(d.x, d.z), d.z); v.yaw = d.yaw; v.hp = d.hp; v.root.position.copy(v.p); v.root.rotation.y = v.yaw + Math.PI; if (d.broken && !v.broken) { v.broken = true; v.root.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.multiplyScalar(0.25); } }); } this.addBox(v); });
+    s.forEach((d, i) => { const v = this.list[i]; if (!v) return; this.removeBox(v); v.p.set(d.x, v.type === 'lancha' ? 0 : this.world.groundBase(d.x, d.z), d.z); v.yaw = d.yaw; v.hp = d.hp; v.root.position.copy(v.p); v.root.rotation.y = v.yaw + Math.PI; if (d.broken && !v.broken) { v.broken = true; v.root.traverse((o) => { if (o.isMesh) { o.material = o.material.clone(); o.material.color.multiplyScalar(0.25); } }); } this.addBox(v); });
   }
 }

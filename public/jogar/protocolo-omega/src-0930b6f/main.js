@@ -4,7 +4,8 @@ import { G, Bus } from './game/ctx.js';
 import { Input } from './core/input.js';
 import { Audio } from './core/audio.js';
 import { clamp, lerp } from './core/utils.js';
-import { generateTextures } from './gfx/textures.js';
+import { generateTextures, TEX } from './gfx/textures.js';
+import { GPUParticles, SmokeVolumes, slopeMask } from './gfx/extras.js';
 import { SkySystem } from './gfx/sky.js';
 import { createPost } from './gfx/post.js';
 import { Effects } from './gfx/effects.js';
@@ -26,6 +27,7 @@ import { Aliens } from './game/aliens.js';
 import { Loot } from './game/loot.js';
 import { NPCs } from './game/npcs.js';
 import { Eggs } from './game/eggs.js';
+import { PhysProps } from './game/physprops.js';
 import { Animals } from './game/animals.js';
 import { Vehicles } from './game/vehicles.js';
 import { Missions } from './game/missions.js';
@@ -45,6 +47,7 @@ addEventListener('error', (e) => window.__err.push(String(e.message)));
 addEventListener('unhandledrejection', (e) => window.__err.push(String(e.reason && e.reason.stack || e.reason)));
 
 let renderer, scene, camera, sky, post, fx, plan, world, ship, levels;
+let props, gpuP, smoke;
 let inv, P, combat, aliens, loot, npcs, vehicles, missions, hud, ui, eggs, floors, space, animals, grass, invasion, overpasses;
 let started = false, last = performance.now(), deathShown = false, endT = 0, endKind = null;
 let dynScale = 1, frameAvg = 16, hotData = null;
@@ -102,6 +105,7 @@ async function boot() {
   steps.push(['Céu e iluminação…', () => { sky = new SkySystem(scene, renderer, q); sky.sun.shadow.camera.layers.enable(1); fx = new Effects(scene, q); post = createPost(renderer, scene, camera, q); }]);
   steps.push(['Planejando a cidade…', () => { plan = generatePlan(G.seed); world = new World(scene, q, fx, plan); world.fx = fx; }]);
   steps.push(['__world', null]);
+  steps.push(['Encostas…', () => { if (q >= 1) { slopeMask(world.M.grass, TEX.concrete); slopeMask(world.M.dirt, TEX.concrete); } }]);
   steps.push(['A nave-mãe…', () => { ship = new Mothership(scene, q, world, fx); }]);
   steps.push(['Porão e metrô…', () => { levels = new Levels(scene, world); linkLevels(); floors = new Floors(scene, world, levels); }]);
   let i = 0; const T = window.__bootT = []; let t0 = performance.now(); const mark = (n) => { const t = performance.now(); T.push([n, Math.round(t - t0)]); t0 = t; };
@@ -165,6 +169,10 @@ function createGame() {
   npcs.aliens = aliens; npcs.combat = combat; npcs.player = P;
   vehicles.aliens = aliens; vehicles.combat = combat;
   eggs = new Eggs(scene, world, plan, fx); eggs.aliens = aliens; eggs.register(combat);
+  props = new PhysProps(scene, world, plan, fx); props.inv = inv; props.player = P; props.aliens = aliens; props.register(combat); combat.props = props;
+  { const q = G.settings.quality; gpuP = new GPUParticles(scene, q);
+    const sp = (world.fires || []).filter((f) => f.smoke).slice(0, q >= 3 ? 60 : q === 2 ? 40 : 22).map((f) => ({ x: f.x, y: f.y, z: f.z, w: 4 + f.s * 3, h: 14 + f.s * 8 }));
+    smoke = new SmokeVolumes(scene, q, sp); }
   animals = new Animals(scene, world, plan);
   grass = new Grass(scene, world, plan, G.settings.quality <= 0 ? 'low' : G.settings.quality === 1 ? 'medium' : 'high');
   overpasses = new Overpasses(scene, world);
@@ -172,7 +180,7 @@ function createGame() {
   ui = new UI({ inv, player: P, combat, loot, world, npcs, plan, onClose: onPanelClose });
   missions = new Missions({ world, ship, levels, inv, npcs, aliens, combat, loot, player: P, fx, plan, ui, scene, fade, setLevel, victory, shipExplosion });
   space = new Space({ scene, world, ship, levels, aliens, missions, inv, player: P, camera, fx, setLevel, fade, loot, ui, sky }); missions.c.space = space; ui.c.missions = missions;
-  ui.c.missions = missions; loot.missions = missions;
+  ui.c.missions = missions; loot.missions = missions; missions.c.props = props; props.ui = ui;
   loot.npcs = npcs; loot.vehicles = vehicles;
   loot.onPortal = (p) => usePortal(p);
   loot.onRest = () => rest();
@@ -181,7 +189,7 @@ function createGame() {
   missions.buildCocoons();
   G.save = (kind) => saveGame(kind);
   warmShaders();
-  window.__g = { Input, G, P, inv, combat, aliens, loot, npcs, eggs, floors, space, animals, grass, invasion, overpasses, plan, vehicles, missions, ui, hud, world, levels, ship, sky, camera, usePortal, setLevel, saveGame, fx, scene, THREE, post, renderer };
+  window.__g = { props, Input, G, P, inv, combat, aliens, loot, npcs, eggs, floors, space, animals, grass, invasion, overpasses, plan, vehicles, missions, ui, hud, world, levels, ship, sky, camera, usePortal, setLevel, saveGame, fx, scene, THREE, post, renderer };
 }
 function startGame(o) {
   if (started) { store.sset(BOOT_KEY, o.save ? { action: 'load' } : { action: 'new', diff: o.diff }); location.reload(); return; }
@@ -289,7 +297,7 @@ function snapshot() {
   return {
     v: 1, diff: G.diff, time: G.time, hour: sky.time, stats: G.stats, userMark: G.userMark,
     player: (() => { const sp = floors?.safeSpot(); return { x: sp ? sp.x : P.p.x, y: sp ? sp.y : P.p.y, z: sp ? sp.z : P.p.z, yaw: P.yaw, level: sp ? null : P.level, hp: P.hp, fp: P.fp }; })(),
-    inv: inv.save(), missions: missions.save(), loot: loot.save(), aliens: aliens.save(), npcs: npcs.save(), vehicles: vehicles.save(), eggs: eggs.save(),
+    inv: inv.save(), missions: missions.save(), loot: loot.save(), aliens: aliens.save(), npcs: npcs.save(), vehicles: vehicles.save(), eggs: eggs.save(), props: props.save(),
     ship: ship.getState(), bunkerOpen: !!world.doors.bunker?.open, slot: combat.slot,
   };
 }
@@ -297,6 +305,7 @@ function snapshot() {
 // na primeira vez que algo aparece na tela
 // não desenha o que está longe demais para ser visto (na névoa): pedaços da cidade, tufos de grama e cipós
 let cullList = null;
+let occList = null, occI = 0; const OCC_KINDS = new Set(['building', 'wall', 'tower']);
 function distCull() {
   if (!cullList) {
     cullList = []; const v = new THREE.Vector3();
@@ -310,9 +319,22 @@ function distCull() {
     addAll(world.group, far); for (const e of cullList) if (detMats.has(e.o.material)) e.d = Math.round(far * 0.6); addAll(invasion && invasion.group, Math.min(far, 460));
     for (const o of scene.children) if (o.userData && o.userData.cullD === 'small') addAll(o, q <= 0 ? 110 : q === 1 ? 150 : 200);
     for (const m of (grass && grass.meshes) || []) addAll(m, q <= 0 ? 55 : q === 1 ? 80 : 105);
+    occList = cullList.filter((e) => e.r < 24); G.occStats = { total: cullList.length, testable: occList.length };
   }
   const c = camera.position; const inside = !!P.level;
-  for (const e of cullList) { const dx = e.x - c.x, dy = e.y - c.y, dz = e.z - c.z; const show = inside || Math.sqrt(dx * dx + dy * dy + dz * dz) - e.r < e.d; if (show) e.o.layers.enable(0); else e.o.layers.disable(0); }
+  // oclusão (como nos jogos de mundo aberto): objetos pequenos escondidos atrás de prédios não são desenhados.
+  // A cada chamada testa um pedaço da lista com raios da câmera até o objeto (centro e topo).
+  if (!inside && occList) {
+    const col = world.col, dir = new THREE.Vector3(); const n = Math.min(occList.length, 260);
+    for (let k = 0; k < n; k++) {
+      const e = occList[occI = (occI + 1) % occList.length]; const dx = e.x - c.x, dz = e.z - c.z; const dh = Math.hypot(dx, dz);
+      if (dh < 22 || dh - e.r > e.d) { e.occ = false; continue; }
+      let blocked = 0;
+      for (const yy of [e.y, e.y + e.r]) { dir.set(dx, yy - c.y, dz); const L = dir.length(); dir.divideScalar(L); const h = col.raycast(c, dir, L - e.r - 1); if (h && h.box && h.box !== 'ground' && OCC_KINDS.has(h.box.kind)) blocked++; else break; }
+      e.occ = blocked === 2;
+    }
+  }
+  for (const e of cullList) { const dx = e.x - c.x, dy = e.y - c.y, dz = e.z - c.z; const show = inside || (Math.sqrt(dx * dx + dy * dy + dz * dz) - e.r < e.d && !e.occ); if (show) e.o.layers.enable(0); else e.o.layers.disable(0); }
 }
 function warmShaders() {
   try {
@@ -336,7 +358,7 @@ function saveGame(kind) {
 function applySave(s) {
   G.time = s.time || 0; G.stats = { ...G.stats, ...(s.stats || {}) }; G.userMark = s.userMark || null; sky.time = s.hour ?? 8;
   inv.load(s.inv);
-  loot.load(s.loot, plan); aliens.load(s.aliens); npcs.load(s.npcs); vehicles.load(s.vehicles); eggs.load(s.eggs);
+  loot.load(s.loot, plan); aliens.load(s.aliens); npcs.load(s.npcs); vehicles.load(s.vehicles); eggs.load(s.eggs); props.load(s.props);
   ship.setState(s.ship);
   if (s.bunkerOpen && world.doors.bunker) world.doors.bunker.unlock();
   missions.load(s.missions);
@@ -464,6 +486,9 @@ function playFrame(dt) {
     sky.mesh.visible = !camUnder; scene.background = camUnder ? scene.fog.color : null; // embaixo d'água não aparece o céu no horizonte
     const uw = document.getElementById('underwater'); if (uw && uw.classList.contains('on') !== camUnder) uw.classList.toggle('on', camUnder);
   }
+  { const under = !P.level && P.mode === 'swim' && camera.position.y < (P.swimY ?? -1.2) - 0.05;
+    gpuP && gpuP.update(sdt, camera, G.night, !!P.level || under || P.indoor, renderer.getPixelRatio());
+    smoke && smoke.update(sdt, camera, G.night, sky.sun ? sky.sun.position : null, !!P.level || under); }
   sky.shade = P.indoor ? 1 : 0; sky.indoor = P.indoor ? 1 : 0;
   if (sdt > 0) {
     if (space.flying) space.update(sdt, inp && !panel);
@@ -474,7 +499,7 @@ function playFrame(dt) {
     }
     aliens.update(sdt, P);
     npcs.update(sdt, P); floors.update(P, setLevel);
-    eggs.update(sdt, P);
+    eggs.update(sdt, P); props.update(sdt, P);
     animals.update(sdt, P); grass.update(sdt);
     loot.update(sdt, P, inp, ui);
     missions.update(sdt);

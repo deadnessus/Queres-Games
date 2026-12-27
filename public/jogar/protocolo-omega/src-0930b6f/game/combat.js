@@ -46,7 +46,7 @@ export class Combat {
     A.throwT = A.throwT > 0 ? A.throwT + dt * 1.8 : 0; if (A.throwT > 1) A.throwT = 0;
     this.bloom = Math.max(0, this.bloom - dt * 3);
     const busy = P.mode !== 'walk' || P.dead || P.roll;
-    const canAct = inp && !busy && !this.healing && !P.gearChange;
+    const canAct = inp && !busy && !this.healing && !P.gearChange && !P.carry;
     // troca de arma
     if (inp && P.mode === 'walk') {
       if (Input.pressed('w1')) this.selectSlot('primary');
@@ -223,12 +223,14 @@ export class Combat {
     const combo = this.melee.comboT > 0 ? this.melee.combo + 1 : 0; this.melee.combo = combo % 4; this.melee.comboT = 0.9;
     const c = this.melee.combo;
     const npcT = !tgt && this.companions ? this.companions.meleeTarget(P.p, P.yaw, 2.4) : null;
+    const propT = !tgt && !npcT && this.props ? this.props.meleeTarget(P.p, P.yaw, 1.7) : null;
     const gun = !!this.def;
     let dmg = gun ? 26 : [16, 16, 26, 34][c]; if (knife) dmg *= 2;
     if (c === 3 && !gun) { P.anim.kick = 0.01; this.melee.cd = 0.6; } else { P.anim.punch = 0.01; P.anim.punchSide = gun ? 2 : [1, -1, 2, 1][c]; this.melee.cd = gun ? 0.55 : 0.38; }
     Audio.play('whoosh', { pos: P.p, vol: 0.45 });
     setTimeout(() => {
       if (npcT && npcT.tgt.alive) { npcT.tgt.hit(dmg * 0.7, npcT.p.clone().setY(npcT.p.y + 1.3), 'player'); Audio.play('hitFlesh', { pos: npcT.p }); Bus.hitmarker(npcT.mode === 'ko'); return; }
+      if (propT && propT.alive) { const pt = propT.pos.clone(); this.props.damage(propT, dmg * (knife ? 0.8 : 1.2), P.p.clone(), 'player'); Bus.dmgNum(pt, dmg, false); this.fx.impact(pt, new THREE.Vector3(0, 1, 0), 'hard'); return; }
       if (!tgt || !tgt.alive) return;
       const r = this.aliens.damage(tgt, dmg, { part: 'body', from: P.p, kind: 'melee', point: tgt.p.clone().setY(tgt.p.y + tgt.def.height * 0.6), knock: c === 3 ? 6 : 2.5 });
       Audio.play('hitFlesh', { pos: tgt.p }); Bus.hitmarker(r && r.kill);
