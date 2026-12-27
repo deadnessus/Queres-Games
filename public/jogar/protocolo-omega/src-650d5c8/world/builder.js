@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { TEX } from '../gfx/textures.js';
 import { RNG, clamp, smooth, fbm } from '../core/utils.js';
+import { seabedY } from './layout.js';
 import { MAP, blockCenter, blockOf, districtKey, DISTRICTS, POI, CRATER_R, terrainH, terrainG, inMount, MOUNT, HOLES, holeAt } from './layout.js';
 // retângulo menos os buracos do chão (descida do metrô): devolve os pedaços que sobram
 function cutRect(x0, z0, x1, z1) {
@@ -9,10 +10,62 @@ function cutRect(x0, z0, x1, z1) {
   const a = Math.max(x0, h.x0), b = Math.min(x1, h.x1), c = Math.max(z0, h.z0), d = Math.min(z1, h.z1); const out = [];
   if (c > z0) out.push([x0, z0, x1, c]); if (d < z1) out.push([x0, d, x1, z1]); if (a > x0) out.push([x0, c, a, d]); if (b < x1) out.push([b, c, x1, d]); return out;
 }
-import { Buckets, box, cyl, sphere, plane, prep, xform } from './geom.js';
+import { Buckets, box, cyl, sphere, plane, prep, xform, merge } from './geom.js';
 import { Collision, NavGrid } from './collision.js';
 import { buildProp, buildContainer } from './props.js';
 
+// ---------- água: mapa de ondinhas (normal) e material com ondas, cor por profundidade e espuma ----------
+function waveNormalTex() {
+  const S = 256, h = new Float32Array(S * S); const r = new RNG(77);
+  const waves = []; for (let k = 0; k < 22; k++) waves.push([Math.round(r.range(1, 7)) * (r.chance(0.5) ? 1 : -1), Math.round(r.range(1, 7)) * (r.chance(0.5) ? 1 : -1), r.range(0, 6.28), 1 / (1 + k * 0.35)]);
+  // ondinhas: várias ondas em direções diferentes + ruído (para não ficar um padrão repetido)
+  const nz = new Float32Array(32 * 32); for (let i = 0; i < nz.length; i++) nz[i] = r.range(-1, 1);
+  const vn = (x, y, f) => { const X = x / S * f, Y = y / S * f, x0 = Math.floor(X), y0 = Math.floor(Y), fx = X - x0, fy = Y - y0; const at = (i, j) => nz[((j % f + f) % f) * 32 + ((i % f + f) % f)]; const sx = fx * fx * (3 - 2 * fx), sy = fy * fy * (3 - 2 * fy); return (at(x0, y0) * (1 - sx) + at(x0 + 1, y0) * sx) * (1 - sy) + (at(x0, y0 + 1) * (1 - sx) + at(x0 + 1, y0 + 1) * sx) * sy; };
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) { let v = 0; for (const [a, b, ph, w] of waves) v += Math.sin((a * x + b * y) / S * Math.PI * 2 + ph + vn(x, y, 4) * 2.5) * w; h[y * S + x] = v * 0.6 + vn(x, y, 8) * 1.2 + vn(x, y, 16) * 0.6 + vn(x, y, 32) * 0.3; }
+  const c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); const im = g.createImageData(S, S);
+  for (let y = 0; y < S; y++) for (let x = 0; x < S; x++) {
+    const dx = h[y * S + (x + 1) % S] - h[y * S + (x + S - 1) % S], dy = h[((y + 1) % S) * S + x] - h[((y + S - 1) % S) * S + x];
+    let nx = -dx * 0.9, ny = -dy * 0.9, nz = 1; const L = Math.hypot(nx, ny, nz); nx /= L; ny /= L; nz /= L;
+    const i = (y * S + x) * 4; im.data[i] = (nx * 0.5 + 0.5) * 255; im.data[i + 1] = (ny * 0.5 + 0.5) * 255; im.data[i + 2] = (nz * 0.5 + 0.5) * 255; im.data[i + 3] = 255;
+  }
+  g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; return t;
+}
+function waterMat(o) {
+  const u = { uTime: { value: 0 }, uAmp: { value: o.amp }, uDeep: { value: new THREE.Color(o.deep) }, uShallow: { value: new THREE.Color(o.shallow) }, uFoamZ: { value: o.foamZ } };
+  const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, metalness: 0, normalMap: o.nrm, normalScale: new THREE.Vector2(o.ns, o.ns), transparent: true, opacity: o.op, envMapIntensity: 1.35, side: THREE.DoubleSide, ior: 1.33, specularIntensity: 1, depthWrite: o.dw !== false });
+  m.userData.u = u; m.customProgramCacheKey = () => 'agua' + o.amp + (o.dw === false ? 'p' : 'm');
+  m.onBeforeCompile = (sh) => {
+    Object.assign(sh.uniforms, u);
+    const W = 'sin(P.x*0.11 + uTime*1.1)*0.5 + sin(P.z*0.17 - uTime*1.4)*0.35 + sin((P.x + P.z)*0.31 + uTime*2.0)*0.15';
+    sh.vertexShader = 'uniform float uTime; uniform float uAmp; varying vec3 vWPos; varying float vWave;\n' + sh.vertexShader
+      .replace('#include <beginnormal_vertex>', `#include <beginnormal_vertex>
+        { vec3 P = (modelMatrix * vec4(position, 1.0)).xyz;
+          float dx = (cos(P.x*0.11 + uTime*1.1)*0.055 + cos((P.x + P.z)*0.31 + uTime*2.0)*0.0465) * uAmp;
+          float dz = (cos(P.z*0.17 - uTime*1.4)*0.0595 + cos((P.x + P.z)*0.31 + uTime*2.0)*0.0465) * uAmp;
+          if (uAmp > 0.0) objectNormal = normalize(vec3(-dx, 1.0, -dz)); }`)
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        { vec3 P = (modelMatrix * vec4(position, 1.0)).xyz; vWave = ${W}; transformed.y += vWave * uAmp; }`)
+      .replace('#include <project_vertex>', '#include <project_vertex>\n vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = 'uniform float uTime; uniform vec3 uDeep; uniform vec3 uShallow; uniform float uFoamZ; varying vec3 vWPos; varying float vWave;\n' + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        { float dpt = clamp((vWPos.z - uFoamZ) / 140.0, 0.0, 1.0); if (uFoamZ < -1e5) dpt = 0.5;
+          vec3 wc = mix(uShallow, uDeep, sqrt(dpt));
+          wc += uShallow * clamp(vWave, 0.0, 1.0) * 0.18; // crista da onda mais clara
+          float fz = uFoamZ > -1e5 ? smoothstep(3.2, 0.2, vWPos.z - uFoamZ) : 0.0;
+          float nz = sin(vWPos.x * 1.7 + uTime * 1.3) * sin(vWPos.x * 0.53 - uTime * 0.7 + vWPos.z * 2.1);
+          fz *= 0.55 + 0.45 * nz; diffuseColor.rgb = mix(wc, vec3(0.86, 0.9, 0.9), clamp(fz, 0.0, 0.85)); diffuseColor.a = mix(diffuseColor.a, 1.0, fz); }`)
+      .replace('#include <opaque_fragment>', `if (cameraPosition.y < vWPos.y) { // vista de baixo: superfície prateada-esverdeada, sem refletir o céu
+          vec3 fn = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); vec3 nn = normalize(mix(fn * sign(dot(fn, normal)), normal, 0.3));
+          float cv = abs(dot(normalize(vViewPosition), nn)); float win = smoothstep(0.55, 0.9, cv); // janela de luz em cima; nos lados reflete o fundo escuro
+          outgoingLight = mix(vec3(0.02, 0.11, 0.13), vec3(0.3, 0.6, 0.6), win) * (0.9 + 0.2 * clamp(vWave * 0.5 + 0.5, 0.0, 1.0)); diffuseColor.a = 0.96; }
+        #include <opaque_fragment>`)
+      .replace('vec3 mapN = texture2D( normalMap, vNormalMapUv ).xyz * 2.0 - 1.0;', `vec3 nA = texture2D(normalMap, vWPos.xz * 0.045 + vec2(uTime * 0.016, uTime * 0.010)).xyz * 2.0 - 1.0;
+        vec3 nB = texture2D(normalMap, vWPos.xz * 0.11 + vec2(-uTime * 0.022, uTime * 0.017)).xyz * 2.0 - 1.0;
+        vec3 nC = texture2D(normalMap, vWPos.xz * 0.37 + vec2(uTime * 0.045, -uTime * 0.035)).xyz * 2.0 - 1.0;
+        vec3 mapN = normalize(vec3(nA.xy + nB.xy * 0.8 + nC.xy * 0.45, nA.z * nB.z));`);
+  };
+  return m;
+}
 export const GROUND = 4, FLOOR = 3.2, LOT_Y = 0.15;
 const sc3 = (c, k) => [c[0] * k, c[1] * k, c[2] * k], mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 export const WT = 0.35;
@@ -162,7 +215,9 @@ function makeMaterials(q) {
     const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
     M.tile = std({ map: t, bumpMap: t, bumpScale: 0.6, roughness: 0.3, metalness: 0, vertexColors: true });
   }
-  M.pool = new THREE.MeshStandardMaterial({ color: 0x3f7f7a, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.72, depthWrite: false, envMapIntensity: 1.2 });
+  M.pool = q === 0 ? new THREE.MeshStandardMaterial({ color: 0x3f7f7a, roughness: 0.05, metalness: 0.1, transparent: true, opacity: 0.72, depthWrite: false, envMapIntensity: 1.2, side: THREE.DoubleSide })
+    : waterMat({ deep: 0x2f7d7a, shallow: 0x5fb3a8, amp: 0, op: 0.72, foamZ: -1e6, nrm: waveNormalTex(), ns: 0.35, dw: false });
+  M.poolU = M.pool.userData.u;
   M.glow = new THREE.MeshBasicMaterial({ vertexColors: true });
   M.mesh = std({ map: chainTexture(), alphaTest: 0.5, side: THREE.DoubleSide, roughness: 0.6, metalness: 0.4, color: 0x8a8c8e });
   M.alien = std({ map: TEX.alien, emissiveMap: TEX.alienE, emissive: 0x45f0c8, emissiveIntensity: 1.3, ...N(TEX.alienN, 1), roughness: 0.35, metalness: 0.2, vertexColors: true });
@@ -170,7 +225,9 @@ function makeMaterials(q) {
   M.crystalB = std({ color: 0x9a5cff, emissive: 0x7a3cff, emissiveIntensity: 1.7, roughness: 0.15, metalness: 0.1, flatShading: true, vertexColors: true });
   M.hull = std({ map: TEX.hull, emissiveMap: TEX.hullE, emissive: 0x58ffe0, emissiveIntensity: 1.0, ...N(TEX.hullN, 1), roughness: 0.35, metalness: 0.6, vertexColors: true });
   const wn = TEX.dirtN.clone(); wn.needsUpdate = true; wn.wrapS = wn.wrapT = THREE.RepeatWrapping;
-  M.water = q === 0 ? new THREE.MeshLambertMaterial({ color: 0x1e2c33 }) : new THREE.MeshStandardMaterial({ color: 0x1a2a32, roughness: 0.1, metalness: 0.1, normalMap: wn, normalScale: new THREE.Vector2(0.45, 0.45) });
+  const wv = waveNormalTex();
+  M.water = q === 0 ? new THREE.MeshLambertMaterial({ color: 0x1b3a44, transparent: true, opacity: 0.9, side: THREE.DoubleSide }) : waterMat({ deep: 0x062430, shallow: 0x1d6670, amp: 0.22, op: 0.9, foamZ: MAP.COAST, nrm: wv, ns: 0.55 });
+  M.waterU = M.water.userData.u;
   M.waterN = wn;
   const sa = signAtlas(); M.signInfo = sa.info;
   M.sign = std({ map: sa.tex, emissiveMap: sa.tex, emissive: 0xffffff, emissiveIntensity: 0.22, roughness: 0.6 });
@@ -403,11 +460,22 @@ export class World {
     }
     this.B.add('scorched', cg, 0, 0);
     // Mar
-    const wg = new THREE.PlaneGeometry(3000, 1400); wg.rotateX(-Math.PI / 2); wg.translate(0, -1.2, MAP.COAST + 700);
+    const wg = new THREE.PlaneGeometry(3000, 1400, this.q === 0 ? 1 : 300, this.q === 0 ? 1 : 140); wg.rotateX(-Math.PI / 2); wg.translate(0, -1.2, MAP.COAST + 700);
+    // fundo do mar: areia que vai ficando mais funda, com pedras e algas
+    for (let tx = -800; tx < 800; tx += 160) for (let tz = MAP.COAST; tz < MAP.COAST + 480; tz += 160) {
+      const sg = new THREE.PlaneGeometry(160, 160, 24, 24); sg.rotateX(-Math.PI / 2); sg.translate(tx + 80, 0, tz + 80); prep(sg, [1, 1, 1]);
+      const sp = sg.attributes.position, sc = sg.attributes.color, su = sg.attributes.uv;
+      for (let k = 0; k < sp.count; k++) { const x = sp.getX(k), z = Math.max(MAP.COAST - 0.5, sp.getZ(k)); sp.setY(k, seabedY(x, z)); sp.setZ(k, z); su.setXY(k, x / 6, z / 6); const v = 0.72 + 0.25 * fbm(x / 22, z / 22, 3, 0, 7); sc.setXYZ(k, v * 0.95, v * 0.88, v * 0.68); }
+      sg.computeVertexNormals(); this.B.add('dirt', sg, tx + 80, tz + 80);
+    }
+    { const rk = new GB(), wd = []; const r5 = new RNG(515);
+      for (let k = 0; k < 260; k++) { const x = r5.range(-780, 780), z = r5.range(MAP.COAST + 4, MAP.COAST + 300), y = seabedY(x, z), s = r5.range(0.4, 1.6); rk.box(x - s, y - 0.3, z - s * 0.8, x + s, y + s * 0.7, z + s * 0.8, 0.5, [0.32, 0.33, 0.31]);
+        for (let j = 0; j < 3; j++) { const ax = x + r5.range(-2.5, 2.5), az = z + r5.range(-2.5, 2.5), h = r5.range(0.8, 2.4); wd.push(box(0.12, h, 0.03, ax, seabedY(ax, az), az, r5.range(0, 3), [0.18, 0.4, 0.2], 0.5, { rz: r5.range(-0.25, 0.25) })); } }
+      this.B.add('concrete', rk.geo()); this.B.add('plain', merge(wd)); }
     const wu = wg.attributes.uv, wp = wg.attributes.position; for (let k = 0; k < wu.count; k++) wu.setXY(k, wp.getX(k) / 18, wp.getZ(k) / 18);
     this.water = new THREE.Mesh(wg, this.M.water); this.water.matrixAutoUpdate = false; this.water.updateMatrix(); this.group.add(this.water);
     // Muro do cais
-    const sw = new GB(); sw.quad(-1400, MAP.COAST, 1400, MAP.COAST, -3, LOT_Y, -350, 350, -0.75, 0.04, [0.42, 0.42, 0.4], [0.62, 0.62, 0.6]);
+    const sw = new GB(); sw.quad(-1400, MAP.COAST, 1400, MAP.COAST, -6, LOT_Y, -350, 350, -0.75, 0.04, [0.42, 0.42, 0.4], [0.62, 0.62, 0.6]);
     this.B.add('concrete', sw.geo());
     // Calçadão
     const pg = new GB(); const pc = [0.82, 0.8, 0.76];
@@ -416,9 +484,9 @@ export class World {
     this.B.add('sidewalk', pg.geo(), 0, 493); this.B.add('concrete', cg2.geo(), 0, 487);
     this.col.add({ x: 0, z: 493.5, hx: 560, hz: 6.5, y0: -2, y1: LOT_Y, kind: 'ground' });
     // Guarda-corpo com aberturas nos píeres
-    const piers = this.plan.props.filter((p) => p.type === 'pier').map((p) => p.x).sort((a, b) => a - b);
+    const piers = this.plan.props.filter((p) => p.type === 'pier' || p.type === 'fishPier').map((p) => [p.x, p.type === 'pier' ? 4.1 : 3.1]).sort((a, b) => a[0] - b[0]);
     const spans = []; let s0 = -560;
-    for (const px of piers) { spans.push([s0, px - 4.1]); s0 = px + 4.1; }
+    for (const [px, hw] of piers) { spans.push([s0, px - hw]); s0 = px + hw; }
     spans.push([s0, 560]);
     for (const [a, b] of spans) {
       const rail = new GB(); const z = MAP.COAST - 0.3;
@@ -1130,9 +1198,11 @@ export class World {
         }`,
     });
     const g = new THREE.Group();
-    for (const [x, z, ry] of [[0, -560, 0], [0, 560, 0], [-560, 0, Math.PI / 2], [560, 0, Math.PI / 2]]) {
-      const m = new THREE.Mesh(new THREE.PlaneGeometry(1120, 180), mat); m.position.set(x, 89, z); m.rotation.y = ry; m.renderOrder = 5; m.frustumCulled = false; g.add(m);
-      this.col.add({ x: x === 0 ? 0 : x + Math.sign(x) * 1, z: z === 0 ? 0 : z + Math.sign(z) * 1, hx: x === 0 ? 600 : 1, hz: z === 0 ? 600 : 1, y0: -5, y1: 400, kind: 'barrier', noRay: true });
+    // o lado do mar vai mais longe (z = 760) para dar para nadar e explorar o oceano
+    const SEA = 760;
+    for (const [x, z, ry, len, cz] of [[0, -560, 0, 1120, 0], [0, SEA, 0, 1120, 0], [-560, 0, Math.PI / 2, 560 + SEA, (SEA - 560) / 2], [560, 0, Math.PI / 2, 560 + SEA, (SEA - 560) / 2]]) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(len, 180), mat); m.position.set(x, 89, z === 0 ? cz : z); m.rotation.y = ry; m.renderOrder = 5; m.frustumCulled = false; g.add(m);
+      this.col.add({ x: x === 0 ? 0 : x + Math.sign(x) * 1, z: z === 0 ? cz : z + Math.sign(z) * 1, hx: x === 0 ? 600 : 1, hz: z === 0 ? len / 2 + 20 : 1, y0: -25, y1: 400, kind: 'barrier', noRay: true });
     }
     this.barrier = g; this.group.add(g);
   }
@@ -1173,6 +1243,7 @@ export class World {
   update(dt, { night = 0, px = 0, pz = 0 } = {}) {
     this.time += dt;
     if (this.M.waterN) { this.M.waterN.offset.set(this.time * 0.012, this.time * 0.007); }
+    if (this.M.waterU) this.M.waterU.uTime.value = this.time; if (this.M.poolU) this.M.poolU.uTime.value = this.time;
     if (this.barrierU) { this.barrierU.uTime.value = this.time; this.barrierU.uPlayer.value.set(px, 0, pz); }
     const ei = 0.22 + night * 1.3;
     for (let k = 0; k < 5; k++) this.M['facade' + k].emissiveIntensity = ei;

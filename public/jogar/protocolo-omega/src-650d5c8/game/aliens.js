@@ -404,6 +404,9 @@ function buildModel(species) {
     for (let i = 0; i < 4; i++) { const s = i % 2 ? -1 : 1; const z = i < 2 ? 0.55 : -0.5; const g = grp(body, s * 0.4, 0.95, z); mk(geo('k_leg' + s, () => merge([cyl(0.08, 0.09, 0.55, 6, 0, 0, 0, D, 1, { rz: -s * 0.9 }), cyl(0.05, 0.08, 0.95, 6, s * 0.44, 0.3, 0, D, 1, { rz: s * 2.75 })])), mat, g); g.userData.s = s; g.userData.i = i; B.legs.push(g); }
   }
   decorate(species, B, mat, glowMat, C, D);
+  // pivô da cabeça (para ela seguir o alvo) e grupo do corpo (para recuar quando leva tiro)
+  if (B.head && B.head.parent) { const piv = new THREE.Group(); piv.position.copy(B.head.position); B.head.parent.add(piv); B.head.position.set(0, 0, 0); piv.add(B.head); B.look = piv; }
+  if (species !== 'ceifador') { const fl = new THREE.Group(); for (const c of [...root.children]) fl.add(c); root.add(fl); B.flinch = fl; }
   root.scale.setScalar(sp.scale || 1);
   return B;
 }
@@ -529,6 +532,44 @@ export class Aliens {
     for (const sp of Object.keys(SPECIES)) { try { const B = buildModel(sp); B.root.position.set(at.x, at.y, at.z); this.scene.add(B.root); out.push(B.root); } catch (e) { /* espécie sem modelo */ } }
     return out;
   }
+  // sangue alienígena: gotas que caem e manchas no chão
+  bleed(a, at, n) {
+    if (!this.fx || !this.player || a.p.distanceTo(this.player.p) > 60) return;
+    const p = at || this.tmpV.set(a.p.x, a.p.y + a.def.height * 0.6, a.p.z); const S = this.fx.smoke;
+    for (let i = 0; i < n; i++) S.spawn(p.x, p.y, p.z, (Math.random() - 0.5) * 3, Math.random() * 2.2, (Math.random() - 0.5) * 3, 0.55 + Math.random() * 0.3, 0.06, 0.03, 0.3, 0.95, 0.55, 1, 15, 0.4);
+    if (Math.random() < 0.6) { const gy = this.groundY(a); this.fx.decal('ichor', new THREE.Vector3(a.p.x + (Math.random() - 0.5) * 1.2, gy + 0.01, a.p.z + (Math.random() - 0.5) * 1.2), null, 0.5 + Math.random() * 0.7); }
+  }
+  // detalhes de bicho vivo: cabeça que segue você, recuo ao levar tiro, baba e rastro de sangue quando está ferido
+  lifeFX(a, dt) {
+    const B = a.B, P = this.player; if (!P) return;
+    const dx = P.p.x - a.p.x, dz = P.p.z - a.p.z, d2 = dx * dx + dz * dz;
+    if (d2 > 8100) return; // longe: ninguém vê
+    if (B.look) {
+      let ty = 0, tp = 0;
+      const hunting = (a.state === 'alert' || a.state === 'suspicious' || a.state === 'search') && a.stun <= 0;
+      if (hunting) {
+        const ry = a.yaw + Math.PI, c = Math.cos(ry), sn = Math.sin(ry);
+        const lx = dx * c - dz * sn, lz = dx * sn + dz * c;
+        ty = Math.max(-0.75, Math.min(0.75, Math.atan2(lx, lz)));
+        const hw = B.look.getWorldPosition(this.tmpV); tp = Math.max(-0.45, Math.min(0.45, -Math.atan2(P.p.y + 1.5 - hw.y, Math.sqrt(d2))));
+      } else { // parado: olha em volta e às vezes dá uma tremida com a cabeça
+        a.twT = (a.twT ?? Math.random() * 3) - dt; if (a.twT <= 0) { a.twT = 1.2 + Math.random() * 3; a.twY = (Math.random() - 0.5) * 1.0; a.twP = (Math.random() - 0.5) * 0.3; }
+        ty = a.twY || 0; tp = a.twP || 0;
+      }
+      const k = hunting ? 6 : (a.twT > 1.0 ? 14 : 3);
+      a.lkY = damp(a.lkY || 0, ty, k, dt); a.lkP = damp(a.lkP || 0, tp, k, dt); B.look.rotation.set(a.lkP, a.lkY, 0);
+    }
+    if (B.flinch) { a.fl = Math.max(0, (a.fl || 0) - dt * 4.5); const f = a.fl * a.fl; B.flinch.rotation.set(-0.24 * f * (a.flF || 1), 0, 0.17 * f * (a.flS || 0)); B.flinch.position.y = -0.05 * f; }
+    if (d2 > 2500 || !this.fx) return;
+    const S = this.fx.smoke;
+    // baba pingando da boca quando está caçando
+    if (B.look && a.state === 'alert') { a.drT = (a.drT ?? Math.random()) - dt; if (a.drT <= 0) { a.drT = 0.5 + Math.random() * 0.9; const hp = B.look.getWorldPosition(this.tmpV); const fx = -Math.sin(a.yaw), fz = -Math.cos(a.yaw), r = a.def.radius * 0.5;
+      S.spawn(hp.x + fx * r, hp.y - 0.08, hp.z + fz * r, fx * 0.3, -0.2, fz * 0.3, 0.9, 0.05, 0.025, 0.55, 0.85, 0.45, 0.9, 9, 0.2); } }
+    // ferido: pinga sangue e deixa rastro no chão
+    if (a.hp < a.maxHp * 0.5) { a.bdT = (a.bdT ?? 0) - dt; if (a.bdT <= 0) { a.bdT = 0.35 + Math.random() * 0.4; const y = a.p.y + a.def.height * (0.35 + Math.random() * 0.3);
+      S.spawn(a.p.x + (Math.random() - 0.5) * a.def.radius, y, a.p.z + (Math.random() - 0.5) * a.def.radius, 0, -0.5, 0, 0.8, 0.055, 0.03, 0.3, 0.95, 0.55, 1, 12, 0);
+      if ((a.speedNow || 0) > 0.8 && Math.random() < 0.35) this.fx.decal('ichor', new THREE.Vector3(a.p.x, this.groundY(a) + 0.01, a.p.z), null, 0.35 + Math.random() * 0.35); } }
+  }
   removeAlien(a) { this.scene.remove(a.B.root); a.B.root.traverse((o) => { if (o.material && o.material !== this.sharedMat) o.material.dispose?.(); }); }
 
   // ---------- interface para o combate ----------
@@ -574,6 +615,9 @@ export class Aliens {
     let d = dmg * mult;
     if (a.shield > 0 && o.kind !== 'melee') { const s = Math.min(a.shield, d); a.shield -= s; d -= s; a.B.shieldMat.opacity = 0.55; a.shieldT = 4; Audio.play('shield', { pos: a.p, vol: 0.5 }); if (a.shield <= 0) this.fx.emp(a.p.clone().setY(a.p.y + 1.3), 1.5); }
     a.hp -= d; a.hitT = 0.12; if (a.species === 'espectro') a.reveal = Math.max(a.reveal, 2);
+    // o corpo recua para o lado contrário do tiro e espirra sangue alienígena
+    { const src = o.from || o.point; if (src) { const dx = src.x - a.p.x, dz = src.z - a.p.z, L = Math.hypot(dx, dz) || 1, ry = a.yaw + Math.PI, c = Math.cos(ry), sn = Math.sin(ry); a.flF = (dx * sn + dz * c) >= 0 ? 1 : -1; a.flS = -(dx * c - dz * sn) / L; }
+      a.fl = Math.min(1, (a.fl || 0) + Math.min(0.7, d / 30) + 0.3); this.bleed(a, o.point, Math.min(10, 3 + d / 6)); }
     if (o.knock && a.species !== 'colosso' && o.from) { const dx = a.p.x - o.from.x, dz = a.p.z - o.from.z; const L = Math.hypot(dx, dz) || 1; a.vel.x += dx / L * o.knock; a.vel.z += dz / L * o.knock; }
     Bus.dmgNum(o.point || a.p.clone().setY(a.p.y + a.def.height), dmg * mult, crit);
     if (o.part === 'weak' && (a.species === 'cuspidor' || a.species === 'incendiario' || a.species === 'bombardeiro') && a.hp > 0 && this.combat) { a.hp = 0; }
@@ -688,7 +732,7 @@ export class Aliens {
       if (a.remove) { this.removeAlien(a); this.list.splice(i, 1); continue; }
       if (!a.alive) { a.deadT += dt; this.animDeath(a, dt); if (a.deadT > 12) { this.removeAlien(a); this.list.splice(i, 1); } continue; }
       this.think(a, dt);
-      this.animate(a, dt);
+      this.animate(a, dt); if (a.alive) this.lifeFX(a, dt);
     }
   }
   think(a, dt) {

@@ -21,6 +21,10 @@ const MISSIONS = {
   s4: { title: 'O Ninho', desc: 'Os aliens estão botando casulos no Parque da Cidade. Destrua-os antes que eclodam.', objs: [['casulos', 'Destrua os 4 casulos no Parque'], ['caio', 'Leve a amostra para o Dr. Caio']] },
   s5: { title: 'Carga Perdida', desc: 'Seu Tonico perdeu três caixas de suprimentos no Porto.', objs: [['c1', 'Carga 1 no Porto'], ['c2', 'Carga 2 no Porto'], ['c3', 'Carga 3 no Porto'], ['tonico', 'Entregue as cargas ao Seu Tonico']] },
   s6: { title: 'Vozes na Escuridão', desc: 'Há sobreviventes escondidos pela cidade. Convença-os a vir para o acampamento.', objs: [['sv', 'Encontre os 4 sobreviventes escondidos'], ['marta', 'Fale com Marta']] },
+  s8: { title: 'O Barco do Zé', desc: 'O irmão do Seu Tonico, o Zé, saiu para pescar antes da invasão e nunca voltou. O barco dele, o Estrela do Mar, de faixa azul, deve estar boiando no mar.', objs: [['barco', 'Nade até o Estrela do Mar e revise a cabine'], ['tonico', 'Leve o diário de bordo ao Seu Tonico']] },
+  s9: { title: 'Tesouro Afundado', desc: 'Rafa achou no rádio a posição de três naufrágios com cofres no fundo do mar.', objs: [['t1', 'Mergulhe no naufrágio a oeste e abra o cofre'], ['t2', 'Mergulhe no naufrágio do meio e abra o cofre'], ['t3', 'Mergulhe no naufrágio a leste e abra o cofre'], ['rafa', 'Leve os 3 cofres ao Rafa']] },
+  s10: { title: 'Peixe para Todos', desc: 'A comida do acampamento está acabando. Marta pediu peixes frescos dos pontos de pesca da orla.', objs: [['pescar', 'Pesque 4 peixes num ponto de pesca'], ['marta', 'Leve os peixes para Marta']] },
+  s11: { title: 'Mergulhador', desc: 'Bruno quer saber se os aliens estão usando os navios afundados como ninho. Mergulhe e confira cada um.', objs: [['w1', 'Mergulhe até o naufrágio a oeste'], ['w2', 'Mergulhe até o naufrágio do meio'], ['w3', 'Mergulhe até o naufrágio a leste'], ['bruno', 'Conte ao Bruno o que viu']] },
   s7: { title: 'Os Túneis', desc: 'Rafa captou vozes vindas dos túneis do metrô, embaixo do acampamento.', objs: [['metro', 'Desça ao metrô pela entrada da Estação Aurora'], ['caverna', 'Encontre os sobreviventes na caverna no fim do túnel']] },
 };
 
@@ -62,6 +66,18 @@ export class Missions {
     if (!this.track) this.track = Object.keys(this.st).find((k) => this.st[k].status === 'active') || null;
     G.save?.('auto');
   }
+  // o que vem no anzol
+  fishCatch(f) {
+    const r = Math.random(); let id, n = 1, msg;
+    if (r < 0.5) { id = 'peixe'; msg = 'Você pescou um peixe!'; }
+    else if (r < 0.68) { id = 'peixe_grande'; msg = 'Você pescou um PEIXE GRANDE!'; }
+    else if (r < 0.8) { id = 'eletronicos'; msg = 'Veio um rádio velho enroscado no anzol. Dá para tirar peças.'; }
+    else if (r < 0.9) { id = Math.random() < 0.5 ? 'leve' : 'cartucho'; n = 8 + Math.floor(Math.random() * 10); msg = 'Você puxou uma bolsa afundada com munição!'; }
+    else if (r < 0.96) { id = 'joia'; msg = 'Um relógio de ouro preso no anzol!'; }
+    else { id = 'cristal'; msg = 'Um cristal alienígena brilhando no fundo do mar!'; }
+    this.give(id, n); Bus.toast(msg); Audio.play('splash', { pos: this.c.player.p, vol: 0.7 });
+  }
+  fishCount() { return this.c.inv.count('peixe') + this.c.inv.count('peixe_grande'); }
   give(id, n = 1, r) { const e = { id, n }; if (r !== undefined) e.r = r; if (magSize({ id, r })) e.mag = magSize({ id, r }); const left = this.c.inv.add(e); if (left) this.c.loot.dropItems(this.c.player.p.clone(), [{ ...e, n: left }], this.c.player.level); Bus.notify('Recebeu: ' + (ITEMS[id]?.name || id) + (n > 1 ? ' ×' + n : ''), 'item', r); }
   // ---------- eventos ----------
   onEvent(type, d) {
@@ -72,6 +88,8 @@ export class Missions {
       if (d.id === 'coronel') this.complete('m4', 'cartao');
       if (d.id === 'ogiva') { this.complete('m5', 'ogiva'); this.bunkerAlarm(); }
       if (d.id === 'remedios') { if (S.s1.status === 'locked') this.start('s1', true); this.complete('s1', 'farm'); }
+      if (d.id === 'diario') { if (S.s8.status === 'locked') this.start('s8', true); this.complete('s8', 'barco'); }
+      for (const k of [1, 2, 3]) if (d.id === 'tesouro' + k) { if (S.s9.status === 'locked') this.start('s9', true); this.complete('s9', 't' + k); }
       for (const k of [1, 2, 3]) if (d.id === 'carga' + k) { if (S.s5.status === 'locked') this.start('s5', true); this.complete('s5', 'c' + k); }
     }
     if (type === 'kill' && S.s3.status === 'active') {
@@ -94,6 +112,8 @@ export class Missions {
     const P = this.c.player, S = this.st;
     if (S.m1.status === 'active' && S.m1.done.sair && !P.level && Math.hypot(P.p.x - POI.camp.x, P.p.z - POI.camp.z) < 40) this.complete('m1', 'camp');
     if (S.m4.status === 'active' && !P.level && Math.hypot(P.p.x - POI.hospital.x, P.p.z - POI.hospital.z) < 45) this.complete('m4', 'hosp');
+    if (S.s10.status === 'active' && !S.s10.done.pescar && this.fishCount() >= 4) this.complete('s10', 'pescar');
+    if (S.s11.status === 'active' && P.under) (this.c.plan.wrecks || []).forEach((w, k) => { if (!S.s11.done['w' + (k + 1)] && Math.hypot(P.p.x - w.x, P.p.z - w.z) < 12) { this.complete('s11', 'w' + (k + 1)); Bus.toast(['Só peixes e algas por aqui.', 'Tem marcas de garras no casco... mas nenhum ninho.', 'Achei ovos alienígenas presos no casco!'][k]); } });
     if (S.m5.status === 'active' && S.m5.done.ogiva && !S.m5.done.fuga) { const b = this.c.plan.special.bunker; if (Math.hypot(P.p.x - b.x, P.p.z - b.z) > 120) this.complete('m5', 'fuga'); }
     if (S.m7.status === 'active') {
       const f = this.c.plan.special.fenix; if (f && !P.level && Math.hypot(P.p.x - f.x, P.p.z - f.z) < 30) this.complete('m7', 'achar');
@@ -127,6 +147,7 @@ export class Missions {
     const stash = { id: 'stash', r: 2.4, label: 'Abrir o baú (guardar itens)', action: () => this.c.ui.openStash() };
     if (P.level === 'basement' && this.c.levels?.stashPoint) out.push({ ...stash, ...this.c.levels.stashPoint });
     if (!P.level) for (const st of (sp.stashes || [sp.stash])) if (st) out.push({ ...stash, x: st.x, z: st.z });
+    if (!P.level && P.mode === 'walk') for (const f of this.c.plan.fishSpots || []) out.push({ id: 'pesca', x: f.x, z: f.z, y: 0.2, r: 1.9, label: 'Pescar (segure E)', hold: 5, fish: f, action: () => this.fishCatch(f) });
     if (!P.level) {
       if (S.m3.status === 'active' && S.m3.done.entregar && !S.m3.done.torre && sp.radioPanel) out.push({ id: 'torre', x: sp.radioPanel.x, z: sp.radioPanel.z, r: 3, label: 'Ativar o transmissor da torre', hold: 1.5, action: () => this.startDefense() });
       const door = this.c.world.doors.bunker;
@@ -222,7 +243,7 @@ export class Missions {
   }
   visibleObjs(id, objs) {
     // objetivos sequenciais: mostra os concluídos + o próximo (peças e geradores aparecem juntos)
-    const grp = { m3: ['p1', 'p2', 'p3'], m6: ['g1', 'g2', 'g3'], m7: ['motor', 'nav', 'comb'], s5: ['c1', 'c2', 'c3'] }[id] || [];
+    const grp = { m3: ['p1', 'p2', 'p3'], m6: ['g1', 'g2', 'g3'], m7: ['motor', 'nav', 'comb'], s5: ['c1', 'c2', 'c3'], s9: ['t1', 't2', 't3'], s11: ['w1', 'w2', 'w3'] }[id] || [];
     const out = []; let open = false;
     for (const o of objs) { if (o.done) { out.push(o); continue; } if (!open || grp.includes(o.id) && out.some((x) => grp.includes(x.id) && !x.done)) { out.push(o); open = true; } }
     return out;
@@ -230,6 +251,8 @@ export class Missions {
   objText(id, o) {
     const s = this.st[id];
     if (id === 's3' && o[0] === 'k15') return o[1] + ' (' + Math.min(15, s.n.kills || 0) + '/15)';
+    if (id === 's10' && o[0] === 'pescar') return o[1] + ' (' + Math.min(4, this.fishCount()) + '/4)';
+    if (id === 's9' && o[0] === 'rafa') return o[1] + ' (' + this.c.inv.count('cofre') + '/3)';
     if (id === 's6' && o[0] === 'sv') return o[1] + ' (' + (s.n.sv || 0) + '/4)';
     if (id === 's4' && o[0] === 'casulos') return o[1] + ' (' + this.cocoons.filter((c) => !c.alive).length + '/4)';
     return o[1];
@@ -249,11 +272,14 @@ export class Missions {
       m8: { plantar: { ...this.c.ship.plantPoint, level: 'ship' }, fugir: { ...this.c.ship.pad, level: 'ship' }, pousar: null },
       s1: { farm: cont('remedios'), caio: npc('caio') }, s2: { lia: npc('lia'), joana: npc('joana') }, s3: { k15: null, col: null, bruno: npc('bruno') },
       s4: { casulos: sp.nest && { x: POI.park.x, z: POI.park.z + 20 }, caio: npc('caio') }, s5: { c1: cont('carga1'), c2: cont('carga2'), c3: cont('carga3'), tonico: npc('tonico') },
+      s8: { barco: sp.estrela, tonico: npc('tonico') }, s9: { t1: cont('tesouro1'), t2: cont('tesouro2'), t3: cont('tesouro3'), rafa: npc('rafa') },
+      s10: { pescar: this.nearestFishSpot(), marta: npc('marta') }, s11: { w1: this.c.plan.wrecks?.[0], w2: this.c.plan.wrecks?.[1], w3: this.c.plan.wrecks?.[2], bruno: npc('bruno') },
       s6: { sv: this.nearestSurvivor(), marta: npc('marta') }, s7: { metro: this.c.levels.portals.find((p) => p.id === 'metro_entrar'), caverna: npc('tuca') },
     }[t.id]?.[obj.id];
     if (!m) return null;
     return { x: m.x, z: m.z, y: m.y, level: m.level ?? null, label: obj.text };
   }
+  nearestFishSpot() { const P = this.c.player; let b = null, bd = 1e9; for (const f of this.c.plan.fishSpots || []) { const d = Math.hypot(f.x - P.p.x, f.z - P.p.z); if (d < bd) { bd = d; b = f; } } return b; }
   genPos(k) { const g = this.c.ship.gens[k]; return g && g.alive ? { x: g.x, z: g.z } : null; }
   nearestSurvivor() { const P = this.c.player; let best = null, bd = 1e9; for (const id of ['sobrevivente1', 'sobrevivente2', 'sobrevivente3', 'sobrevivente4']) { const n = this.c.npcs.get(id); if (!n || n.loc !== 'home') continue; const d = n.p.distanceTo(P.p); if (d < bd) { bd = d; best = { x: n.p.x, z: n.p.z }; } } return best; }
   // ---------- casulos do ninho ----------
@@ -294,8 +320,10 @@ export class Missions {
         if (S.s6.status === 'active' && S.s6.done.sv && !S.s6.done.marta) return say('Os quatro chegaram! Dona Célia já está cozinhando para todo mundo. Você trouxe esperança de volta, soldado.', [
           { t: 'Eles merecem uma chance.', act: () => { M.complete('s6', 'marta'); M.give('armadura_pesada', 1, 1); return say('Fique com esta armadura. Era do meu irmão. Ele ia querer que alguém como você usasse.', [bye]); } },
         ]);
+        if (S.s10.status === 'active' && S.s10.done.pescar && !S.s10.done.marta && this.fishCount() >= 4) return say('Peixe fresco! Hoje ninguém dorme com fome. Obrigada, soldado.', [{ t: 'Bom apetite para todos.', act: () => { let left = 4; for (const id of ['peixe', 'peixe_grande']) { const k = Math.min(left, inv.count(id)); if (k) inv.remove(id, k); left -= k; } M.complete('s10', 'marta'); M.give('kit', 2); M.give('granada', 2); return say('Leve isto para a sua próxima saída.', [bye]); } }]);
         return say(this.martaLine(), [
           S.s6.status === 'locked' && S.m2.status === 'done' ? { t: 'Tem mais gente escondida pela cidade?', act: () => { M.start('s6'); return say('O rádio pegou pedidos de socorro de quatro lugares. Gente escondida em abrigos improvisados. Traga todos para cá.', [bye]); } } : null,
+          S.s10.status === 'locked' && S.m2.status === 'done' ? { t: 'Posso ajudar com a comida?', act: () => { M.start('s10'); return say('Pode! Na orla tem pontos de pesca, uns píeres compridos com uma cabana na ponta. Segure E na beira e espere o peixe morder. Traga quatro peixes.', [bye]); } } : null,
           { t: 'Como está o acampamento?', next: say('Comida para poucos dias, remédio quase nenhum. Mas estamos vivos. Fale com o Dr. Caio e com o Seu Tonico se puder ajudar.', [bye]) },
           { t: 'Onde posso descansar?', next: say('Na fogueira, no meio do acampamento. Descansar passa o tempo e cuida dos seus ferimentos. E o jogo fica salvo.', [bye]) },
           bye,
@@ -311,7 +339,9 @@ export class Missions {
           if (n3 >= 3) return say('Você conseguiu as três! Dá aqui... pronto, transmissor montado. Agora é com você: ligue o painel na Torre de Rádio e segure os aliens enquanto eu transmito.', [{ t: 'Vou para a torre.', act: () => { inv.remove('peca_radio', 3); M.complete('m3', 'entregar'); return null; } }]);
           return say('Você tem ' + n3 + ' de 3 peças. A Delegacia fica a nordeste daqui, a Loja de Eletrônicos no Centro, a leste, e o helicóptero caiu perto da cratera.', [bye]);
         }
+        if (S.s9.status === 'active' && !S.s9.done.rafa && inv.count('cofre') >= 3) return say('Os três cofres! Deixa eu ver... (clique) Ouro, cristais e um mapa antigo. Metade é sua, combinado é combinado.', [{ t: 'Combinado.', act: () => { inv.remove('cofre', 3); M.complete('s9', 'rafa'); M.give('cristal', 5); M.give('joia', 2); M.give('kit', 1); return say('Se precisar de mais coisa do fundo do mar, já sabe onde me achar.', [bye]); } }]);
         return say('Sem novidades no rádio, só chiado. Às vezes acho que escuto vozes... vindas de baixo da terra.', [
+          S.s9.status === 'locked' && S.m2.status === 'done' ? { t: 'Captou mais alguma coisa?', act: () => { M.start('s9'); return say('O rádio do porto ainda manda a posição de três naufrágios: um a oeste, um no meio e um a leste da orla. Cada um tem um cofre no fundo. Mergulhe, abra e traga os cofres. Cuidado com o ar!', [bye]); } } : null,
           S.s7.status === 'locked' ? { t: 'Vozes debaixo da terra?', act: () => { M.start('s7'); return say('A Estação Aurora tem um acesso ao metrô, aqui no acampamento. Os túneis vão longe. Se tiver gente lá embaixo, precisa de ajuda.', [bye]); } } : null,
           bye,
         ]);
@@ -327,11 +357,13 @@ export class Missions {
         ]);
       }
       case 'tonico': {
+        if (S.s8.status === 'active' && inv.count('diario')) return say('O diário do Zé... (lê em silêncio) Ele escreveu que viu luzes caindo no mar e foi para o norte, para as ilhas. Talvez ainda esteja vivo. Obrigado, de verdade.', [{ t: 'Tomara que ele esteja bem.', act: () => { inv.remove('diario', 1); M.complete('s8', 'tonico'); M.give('reparo', 1); M.give('kit', 1); M.give('peixe_grande', 2); return say('Leve isto. E se um dia achar o Zé, diga que o irmão dele está esperando.', [bye]); } }]);
         if (S.s5.status === 'active' && inv.count('carga') >= 3) return say('Minhas cargas! Rapaz, você é uma bênção. A partir de agora, tudo mais barato para você.', [{ t: 'Negócio fechado.', act: () => { inv.remove('carga', 3); M.complete('s5', 'tonico'); inv.sucata += 90; inv.changed(); this.flags.discount = true; return null; } }]);
         const up = inv.canUpgrade();
         return say('Seu Tonico, às ordens. Eu compro, vendo e conserto. Sucata é a moeda agora.', [
           { t: 'Quero negociar.', act: () => { this.c.ui.openTrade(); return null; } },
           { t: up ? (up.max ? 'Minha armadura já está no máximo.' : 'Pode reforçar minha armadura? (' + this.costText(up.cost) + ')') : 'Pode reforçar uma armadura? (equipe uma primeiro)', act: () => { if (!up || up.max) return say(up ? 'Não dá para melhorar mais do que isso.' : 'Vista uma armadura ou colete e volte aqui.', [bye]); if (!up.ok) return say('Faltam materiais. Preciso de ' + this.costText(up.cost) + '.', [bye]); inv.upgrade(); Audio.play('reload'); return say('Pronto! Placas reforçadas. Nível ' + inv.equip.body.u + ' de 3.', [bye]); } },
+          S.s8.status === 'locked' && S.s5.status !== 'locked' ? { t: 'Mais algum serviço?', act: () => { M.start('s8'); return say('Meu irmão Zé saiu para pescar na manhã da invasão. O barco dele, o Estrela do Mar, tem uma faixa azul. Se estiver boiando por aí, o diário de bordo fica na cabine.', [bye]); } } : null,
           S.s5.status === 'locked' ? { t: 'Algum serviço para mim?', act: () => { M.start('s5'); return say('Perdi três caixas de carga no Porto, quando fugimos. Os aliens tomaram tudo por lá. Traga as caixas e eu te pago bem.', [bye]); } } : null,
           bye,
         ]);
@@ -349,9 +381,11 @@ export class Missions {
       }
       case 'bruno': {
         if (S.m6.status === 'active' && !S.m6.done.bruno) return say('Derrubar o escudo? Três geradores alimentam aquilo, em volta da cratera. Tome estas três cargas de demolição. Plante perto do gerador, segure E e corra.', [{ t: 'Pode deixar.', act: () => { M.give('carga_demolicao', 3); M.complete('m6', 'bruno'); return say('Dá para derrubar no tiro também, mas vai gastar muita munição. Granadas e o lança-granadas funcionam bem.', [bye]); } }]);
+        if (S.s11.status === 'active' && S.s11.done.w1 && S.s11.done.w2 && S.s11.done.w3 && !S.s11.done.bruno) return say('Ovos no navio do leste? Então eles estão chegando pelo mar também. Bom trabalho, mergulhador. Fica com isto.', [{ t: 'Valeu, Bruno.', act: () => { M.complete('s11', 'bruno'); M.give('adrenalina', 1); M.give('granada', 3); return say('Com isso você aguenta mais tempo no sufoco.', [bye]); } }]);
         if (S.s3.status === 'active' && S.s3.done.k15 && S.s3.done.col) return say('Quinze aliens e um Colosso? Tá bom, você é dos bons. Fica com o meu rifle de precisão.', [{ t: 'Valeu, Bruno.', act: () => { M.complete('s3', 'bruno'); M.give('sniper', 1, 2); M.give('fuzil', 30); return null; } }]);
         return say('Bruno. Ex-sargento, demolição. Se precisar explodir alguma coisa, sou eu.', [
           recruit(n), dismiss(n),
+          S.s11.status === 'locked' && S.m2.status === 'done' ? { t: 'Tem algum serviço no mar?', act: () => { M.start('s11'); return say('Três navios afundados perto da orla: oeste, meio e leste. Quero saber se os bichos fazem ninho neles. Mergulhe até cada um. Aperte C para descer e fique de olho no ar.', [bye]); } } : null,
           S.s3.status === 'locked' ? { t: 'Quer ver do que eu sou capaz?', act: () => { M.start('s3'); return say('Abata quinze desses bichos e derrube um Colosso. Aí a gente conversa.', [bye]); } } : null,
           bye,
         ]);

@@ -54,6 +54,8 @@ export function terrainH(x, z) {
 // buracos no chão da cidade (a descida do metrô): lá dentro o chão é a escada
 export const HOLES = [];
 export const holeAt = (x, z) => HOLES.find((h) => x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1);
+// fundo do mar: raso junto ao cais e cada vez mais fundo para longe
+export function seabedY(x, z) { const d = Math.max(0, z - 500); return -3.4 - Math.min(7, d * 0.065) + Math.sin(x * 0.045 + z * 0.021) * 0.35 + Math.sin(x * 0.013 - z * 0.05) * 0.5; }
 export function terrainG(x, z) {
   if (HOLES.length && holeAt(x, z)) return -12;
   if (Math.abs(x - MOUNT.cave.x) < 3.1 && z < MOUNT.cave.z + 8 && z > MOUNT.cave.z - 1) return 0;
@@ -115,7 +117,7 @@ function tintFor(style, rng) {
 
 export function generatePlan(seed = 1337) {
   const rng = new RNG(seed);
-  const P = { buildings: [], props: [], containers: [], ground: [], npcs: [], spawns: [], fires: [], columns: [], decals: [], special: {}, blocks: [] };
+  const P = { buildings: [], props: [], containers: [], ground: [], npcs: [], spawns: [], fires: [], columns: [], decals: [], special: {}, blocks: [], fishSpots: [] };
   let cid = 0, sid = 0, bid = 0;
   const C = (type, x, z, rot = 0, extra = {}) => { const c = { id: 'c' + (cid++), type, x, y: extra.y || 0, z, rot, tier: extra.tier || 1, ...extra }; P.containers.push(c); return c; };
   const prop = (type, x, z, rot = 0, extra = {}) => { const p = { type, x, z, rot, ...extra }; P.props.push(p); return p; };
@@ -276,9 +278,33 @@ export function generatePlan(seed = 1337) {
   }
   function waterfront(i, lot) {
     for (let k = 0; k < 4; k++) prop('bench', lot.x0 + rng.range(4, lot.s - 4), 492, 0);
-    if (i >= 9 && i % 2 === 0) prop('pier', lot.cx, 525, 0);
+    if (i === 2 || i === 6 || i === 11) { // ponto de pesca: píer comprido com cabana na ponta
+      const x = lot.cx; prop('fishPier', x, 530, 0);
+      for (const [dx, z, fx, fz] of [[-8.2, 559, -1, 0], [8.2, 559, 1, 0], [-6, 565.2, 0, 1], [6, 565.2, 0, 1]]) P.fishSpots.push({ x: x + dx, z, fx, fz });
+      C('caixa', x + 1.9, 563.6, 0.2, { y: 0.2 }); // dentro da cabana
+      prop('boat', x + 9, 540, 0.05, { sunk: false, small: true });
+      // baú afundado perto do píer (mergulhe para pegar)
+      const bx = x + (rng.chance(0.5) ? -1 : 1) * rng.range(10, 18), bz = rng.range(540, 575); C('caixa_militar', bx, bz, rng.range(0, 6), { y: seabedY(bx, bz), tier: 2, sunk: true });
+    } else if (i >= 9 && i % 2 === 0) prop('pier', lot.cx, 525, 0);
     if (i >= 9 && rng.chance(0.5)) prop('crane', lot.cx + rng.range(-15, 15), 495, 0);
     if (rng.chance(0.5)) prop('boat', lot.cx + rng.range(-25, 25), 535 + rng.range(-5, 10), rng.range(0, 6), { sunk: rng.chance(0.6) });
+    if (!P.oceanDone) { P.oceanDone = true; ocean(); }
+  }
+  // mar aberto: barcos boiando (dá para subir e revistar) e naufrágios no fundo com baús
+  function ocean() {
+    const r = new RNG(9090); P.wrecks = [];
+    const onDeck = (x, z, rot, dz) => [x + Math.sin(rot) * dz, z + Math.cos(rot) * dz];
+    for (let k = 0; k < 18; k++) {
+      const x = r.range(-520, 520), z = r.range(585, 735), rot = r.range(0, 6.28);
+      prop('boat', x, z, rot, { sunk: false, deck: true });
+      if (r.chance(0.7)) { const [cx, cz] = onDeck(x, z, rot, 2.6); C(r.pick(['caixa', 'mochila', 'corpo', 'caixa']), cx, cz, rot, { y: 0.8, tier: 2 }); }
+    }
+    // o barco do irmão do Seu Tonico
+    { const x = -205, z = 690, rot = 0.6; prop('boat', x, z, rot, { sunk: false, deck: true, named: true }); const [cx, cz] = onDeck(x, z, rot, -2.5); C('caixa', cx, cz, rot, { y: 0.8, id: 'diario' }); P.special.estrela = { x, z }; }
+    // naufrágios com baús (três deles têm os cofres da missão)
+    const sites = [[-420, 655], [70, 700], [430, 640]];
+    sites.forEach(([x, z], k) => { prop('boat', x, z, r.range(0, 6.28), { sunk: true }); const bx = x + 5, bz = z + 2; C('caixa_militar', bx, bz, r.range(0, 6.28), { y: seabedY(bx, bz), id: 'tesouro' + (k + 1), tier: 3, sunk: true }); P.wrecks.push({ x, z }); });
+    for (let k = 0; k < 7; k++) { const x = r.range(-520, 520), z = r.range(590, 740); prop('boat', x, z, r.range(0, 6.28), { sunk: true }); if (r.chance(0.7)) { const bx = x + r.range(-4, 4), bz = z + r.range(3, 6); C('caixa_militar', bx, bz, r.range(0, 6.28), { y: seabedY(bx, bz), tier: 2, sunk: true }); } }
   }
 
   // ---------- Blocos ----------

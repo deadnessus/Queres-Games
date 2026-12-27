@@ -94,6 +94,7 @@ export class HUD {
     }
     const ar = inv.armor(); this.el.shBar.style.width = (ar.max ? ar.cur / ar.max * 100 : 0) + '%'; this.el.armNum.textContent = ar.max ? Math.round(ar.cur) + '/' + ar.max : '–';
     this.el.stBar.style.width = (P.stamina * 100) + '%'; this.el.stBar.classList.toggle('tired', !!P.tired);
+    { const br = document.getElementById('brRow'); const show = P.mode === 'swim' || (P.breath ?? 1) < 0.99; br.classList.toggle('hidden', !show); if (show) { const b = document.getElementById('brBar'); b.style.width = ((P.breath ?? 1) * 100) + '%'; b.classList.toggle('low', (P.breath ?? 1) < 0.25); } }
     this.hitPulse = Math.max(0, (this.hitPulse || 0) - dt);
     this.el.vignette.style.opacity = clamp((1 - hf) * 1.1 - 0.15 + this.hitPulse, 0, 1);
     // arma
