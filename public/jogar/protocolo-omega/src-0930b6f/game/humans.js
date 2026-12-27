@@ -76,6 +76,17 @@ export function humanMats() {
     suit: new THREE.MeshStandardMaterial({ map: TEX.fabric, vertexColors: true, roughness: 0.7, metalness: 0.15 }),
     visor: new THREE.MeshStandardMaterial({ color: 0x0b2830, roughness: 0.05, metalness: 1.0, emissive: 0x06303a, emissiveIntensity: 0.55 }),
   };
+  // pele mais real: espalhamento sob a pele (a luz entra, fica avermelhada e sai nas bordas e na parte da sombra),
+  MATS.skin.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>
+      { vec3 Vw = normalize(vViewPosition); float ndv = clamp(dot(normal, Vw), 0.0, 1.0);
+        float rim = pow(1.0 - ndv, 2.5);
+        vec3 sss = diffuseColor.rgb * vec3(1.0, 0.36, 0.24);
+        reflectedLight.indirectDiffuse += sss * (0.18 + rim * 0.55) * 0.35;
+        reflectedLight.directDiffuse = mix(reflectedLight.directDiffuse, reflectedLight.directDiffuse * vec3(1.06, 0.97, 0.94), 0.6); }`);
+  };
+  MATS.skin.customProgramCacheKey = () => 'pele-sss';
+
   return MATS;
 }
 const M = (list, mat, shadow = true) => { const m = new THREE.Mesh(merge(list), mat); m.castShadow = shadow; m.receiveShadow = true; return m; };

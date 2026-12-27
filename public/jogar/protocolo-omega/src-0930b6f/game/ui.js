@@ -158,8 +158,13 @@ export class UI {
   }
   lootAll() { this.c.loot.takeAll(this.lootC); const o = this.c.loot.contents(this.lootC); if (!o.items.length && !o.sucata) this.close(); else this.renderLoot(); }
   // ---------- diálogo ----------
+  // menu em forma de conversa (bancada de trabalho): as escolhas valem na hora, sem o personagem falar
+  openPanelDialogue(who, node) {
+    this.quickDlg = true; this.dlgNpc = { talkT: 0, listen: false, ...who };
+    this.show('dialogue'); this.renderDlg(node); Audio.play('ui');
+  }
   openDialogue(n) {
-    this.dlgNpc = n; n.listen = true;
+    this.quickDlg = false; this.dlgNpc = n; n.listen = true;
     const P = this.c.player; P.beginTalk?.(n); P.anim.talk = 'listen';
     const node = this.c.missions.dialogue(n, P);
     this.show('dialogue'); this.renderDlg(node); Audio.play('ui');
@@ -193,6 +198,7 @@ export class UI {
   choose(i) {
     if (this.saying) { this.finishSay(); return; }
     const o = this.node?.opts[i]; if (!o) return; Audio.play('ui', { vol: 0.5 });
+    if (this.quickDlg) { this.saying = { o }; this.finishSay(); return; }
     const line = String(o.t).replace(/^\s*[\[(][^\])]*[\])]\s*/, '').trim() || o.t;
     const dur = clamp(0.9 + line.length * 0.045, 1.4, 3.4);
     const n = this.dlgNpc; if (n) { n.talkT = 0; n.listen = true; }

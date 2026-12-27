@@ -24,6 +24,15 @@ export class Collision {
     const i0 = this.ci(b.x - b.ex), i1 = this.ci(b.x + b.ex), j0 = this.ci(b.z - b.ez), j1 = this.ci(b.z + b.ez);
     for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const a = this.cells[j * this.n + i]; if (a) { const p = a.indexOf(b); if (p >= 0) a.splice(p, 1); } }
   }
+  // move uma caixa que já existe (objetos que andam: caixas empurradas, barcos) sem duplicar a lista
+  move(b, x, z, y0, y1, rot) {
+    if (b.on !== false) this.remove(b);
+    b.x = x; b.z = z; if (y0 !== undefined) b.y0 = y0; if (y1 !== undefined) b.y1 = y1; if (rot !== undefined) b.rot = rot;
+    b.c = Math.cos(b.rot || 0); b.s = Math.sin(b.rot || 0);
+    b.ex = Math.abs(b.c) * b.hx + Math.abs(b.s) * b.hz; b.ez = Math.abs(b.s) * b.hx + Math.abs(b.c) * b.hz; b.on = true;
+    const i0 = this.ci(b.x - b.ex), i1 = this.ci(b.x + b.ex), j0 = this.ci(b.z - b.ez), j1 = this.ci(b.z + b.ez);
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) { const k = j * this.n + i; (this.cells[k] ||= []).push(b); }
+  }
   query(x0, z0, x1, z1) {
     const out = this.tmp; out.length = 0; const st = ++this.stamp;
     const i0 = this.ci(x0), i1 = this.ci(x1), j0 = this.ci(z0), j1 = this.ci(z1);
