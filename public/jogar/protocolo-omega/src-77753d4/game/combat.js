@@ -112,7 +112,7 @@ export class Combat {
     }
     if (P.nv && !(this.inv.equip.head && ITEMS[this.inv.equip.head.id].nv)) P.nv = false;
     const strong = this.inv.equip.offhand?.id === 'lanterna' || !!P.gearLamp; // lanterna na mão, no capacete ou no peito
-    P.flash.intensity = P.light ? (strong ? 160 : 90) : 0; P.flash.distance = strong ? 75 : 50;
+    P.flash.intensity = P.light ? (strong ? 160 : 90) : 0; P.flash.distance = strong ? 75 : 50; if (P.flash.castShadow) P.flash.shadow.autoUpdate = !!P.light;
     // dispersão atual (para a mira)
     if (def) {
       const mv = Math.min(1, (P.speedNow || 0) / 5);
@@ -198,6 +198,8 @@ export class Combat {
     if (hit.alien) {
       const r = this.aliens.damage(hit.alien, dmg, { part: hit.part, from, kind: def?.projectile ? 'plasma' : 'bullet', point: hit.point });
       this.fx.impact(hit.point, hit.normal, 'alien');
+      // tiros fortes (espingarda, precisão, plasma) também dão um tranco curto e faíscas
+      if (this.feel) { const pw = Math.min(1, dmg / 70); this.feel.sparks(hit.point, Math.round(3 + pw * 8), null, true); if (dmg >= 28 || (r && r.kill)) { this.feel.stop(0.02 + pw * 0.05); this.feel.shake(0.08 + pw * 0.15); } }
       return r;
     }
     if (hit.target) { hit.target.hit(dmg, hit.point, 'player'); this.fx.impact(hit.point, hit.normal, hit.target.npc ? 'hard' : 'alien'); if (!hit.target.npc) Bus.dmgNum(hit.point, dmg, false); return { kill: !hit.target.alive }; }
@@ -228,12 +230,14 @@ export class Combat {
     let dmg = gun ? 26 : [16, 16, 26, 34][c]; if (knife) dmg *= 2;
     if (c === 3 && !gun) { P.anim.kick = 0.01; this.melee.cd = 0.6; } else { P.anim.punch = 0.01; P.anim.punchSide = gun ? 2 : [1, -1, 2, 1][c]; this.melee.cd = gun ? 0.55 : 0.38; }
     Audio.play('whoosh', { pos: P.p, vol: 0.45 });
+    const big = c === 3 || knife || gun; setTimeout(() => this.feel?.slash(P.p, P.yaw, c === 3 && !gun ? 2 : [1, -1, 2, 1][c] || 1, big, knife ? 0xe8f4ff : undefined), 70);
     setTimeout(() => {
-      if (npcT && npcT.tgt.alive) { npcT.tgt.hit(dmg * 0.7, npcT.p.clone().setY(npcT.p.y + 1.3), 'player'); Audio.play('hitFlesh', { pos: npcT.p }); Bus.hitmarker(npcT.mode === 'ko'); return; }
-      if (propT && propT.alive) { const pt = propT.pos.clone(); this.props.damage(propT, dmg * (knife ? 0.8 : 1.2), P.p.clone(), 'player'); Bus.dmgNum(pt, dmg, false); this.fx.impact(pt, new THREE.Vector3(0, 1, 0), 'hard'); return; }
+      if (npcT && npcT.tgt.alive) { npcT.tgt.hit(dmg * 0.7, npcT.p.clone().setY(npcT.p.y + 1.3), 'player'); Audio.play('hitFlesh', { pos: npcT.p }); this.feel?.hit(npcT.p.clone().setY(npcT.p.y + 1.3), P.p, 0.4); Bus.hitmarker(npcT.mode === 'ko'); return; }
+      if (propT && propT.alive) { const pt = propT.pos.clone(); this.props.damage(propT, dmg * (knife ? 0.8 : 1.2), P.p.clone(), 'player'); Bus.dmgNum(pt, dmg, false); this.fx.impact(pt, new THREE.Vector3(0, 1, 0), 'hard'); this.feel?.hit(pt, P.p, 0.35); return; }
       if (!tgt || !tgt.alive) return;
       const r = this.aliens.damage(tgt, dmg, { part: 'body', from: P.p, kind: 'melee', point: tgt.p.clone().setY(tgt.p.y + tgt.def.height * 0.6), knock: c === 3 ? 6 : 2.5 });
       Audio.play('hitFlesh', { pos: tgt.p }); Bus.hitmarker(r && r.kill);
+      this.feel?.hit(tgt.p.clone().setY(tgt.p.y + tgt.def.height * 0.6), P.p, (c === 3 ? 1 : 0.55) + (knife ? 0.2 : 0) + (r && r.kill ? 0.3 : 0));
       noise(P.p.x, P.p.y, P.p.z, 10, 'luta');
     }, 140);
   }

@@ -614,7 +614,7 @@ export class Aliens {
     if (a.stun > 0 && o.kind === 'melee') mult *= 1.5;
     let d = dmg * mult;
     if (a.shield > 0 && o.kind !== 'melee') { const s = Math.min(a.shield, d); a.shield -= s; d -= s; a.B.shieldMat.opacity = 0.55; a.shieldT = 4; Audio.play('shield', { pos: a.p, vol: 0.5 }); if (a.shield <= 0) this.fx.emp(a.p.clone().setY(a.p.y + 1.3), 1.5); }
-    a.hp -= d; a.hitT = 0.12; if (a.species === 'espectro') a.reveal = Math.max(a.reveal, 2);
+    a.hp -= d; a.hitT = o.kind === 'melee' ? 0.16 : 0.1; if (a.species === 'espectro') a.reveal = Math.max(a.reveal, 2);
     // o corpo recua para o lado contrário do tiro e espirra sangue alienígena
     { const src = o.from || o.point; if (src) { const dx = src.x - a.p.x, dz = src.z - a.p.z, L = Math.hypot(dx, dz) || 1, ry = a.yaw + Math.PI, c = Math.cos(ry), sn = Math.sin(ry); a.flF = (dx * sn + dz * c) >= 0 ? 1 : -1; a.flS = -(dx * c - dz * sn) / L; }
       a.fl = Math.min(1, (a.fl || 0) + Math.min(0.7, d / 30) + 0.3); this.bleed(a, o.point, Math.min(10, 3 + d / 6)); }
@@ -1110,6 +1110,8 @@ export class Aliens {
     if (B.torso && a.species !== 'estrangulador' && a.alive !== false) { const br = Math.sin(a.t * (a.state === 'alert' ? 3.4 : 1.5) + (a.seed || 0)); B.torso.scale.set(1 + br * 0.028, 1 + br * 0.012, 1 + br * 0.034); }
     const flash = a.hitT > 0 ? 3 : a.stun > 0 ? 1.6 + Math.sin(a.t * 20) * 0.6 : 0.8;
     B.mat.emissiveIntensity = flash;
+    // flash vermelho no corpo quando leva o golpe
+    if (!B.emi0) B.emi0 = B.mat.emissive.clone(); if (a.hitT > 0) B.mat.emissive.setRGB(1, 0.12, 0.05); else if (!B.mat.emissive.equals(B.emi0)) B.mat.emissive.copy(B.emi0);
     if (a.species === 'rastejador') {
       for (let i = 0; i < 6; i++) { const L = B.legs[i]; const grpA = (i === 0 || i === 2 || i === 4) ? 0 : Math.PI; const s = Math.sin(ph + grpA); L.rotation.y = s * 0.45 * mv * L.userData.s; L.rotation.z = Math.max(0, Math.cos(ph + grpA)) * 0.35 * mv * L.userData.s; }
       B.body.position.y = Math.abs(Math.sin(ph * 2)) * 0.03 * mv;

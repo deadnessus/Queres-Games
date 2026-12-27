@@ -6,6 +6,7 @@ import { Audio } from './core/audio.js';
 import { clamp, lerp } from './core/utils.js';
 import { generateTextures, TEX } from './gfx/textures.js';
 import { GPUParticles, SmokeVolumes, slopeMask } from './gfx/extras.js';
+import { HitFeel } from './gfx/hitfeel.js';
 import { SkySystem } from './gfx/sky.js';
 import { createPost } from './gfx/post.js';
 import { Effects } from './gfx/effects.js';
@@ -47,7 +48,7 @@ addEventListener('error', (e) => window.__err.push(String(e.message)));
 addEventListener('unhandledrejection', (e) => window.__err.push(String(e.reason && e.reason.stack || e.reason)));
 
 let renderer, scene, camera, sky, post, fx, plan, world, ship, levels;
-let props, gpuP, smoke;
+let props, gpuP, smoke, feel;
 let inv, P, combat, aliens, loot, npcs, vehicles, missions, hud, ui, eggs, floors, space, animals, grass, invasion, overpasses;
 let started = false, last = performance.now(), deathShown = false, endT = 0, endKind = null;
 let dynScale = 1, frameAvg = 16, hotData = null;
@@ -158,6 +159,7 @@ function createGame() {
   P = new Player(scene, camera, world, inv); P.fx = fx;
   if (soldier) P.useSkin(soldier);
   combat = new Combat(scene, camera, P, inv, world, fx);
+  feel = new HitFeel(scene, fx); combat.feel = feel; P.feel = feel;
   aliens = new Aliens(scene, world, fx, plan);
   for (const s of levels.metroSpawns) aliens.addGroup({ id: 'metro_' + s.x + '_' + s.z, species: s.species, x: s.x, z: s.z, r: 5, level: 'metro', y: s.y, guard: true });
   for (const s of levels.caveSpawns || []) aliens.addGroup({ id: 'serra_' + Math.round(s.x) + '_' + Math.round(s.z), species: s.species, x: s.x, z: s.z, r: 4, level: 'caverna', y: s.y, guard: true });
@@ -169,7 +171,7 @@ function createGame() {
   npcs.aliens = aliens; npcs.combat = combat; npcs.player = P;
   vehicles.aliens = aliens; vehicles.combat = combat;
   eggs = new Eggs(scene, world, plan, fx); eggs.aliens = aliens; eggs.register(combat);
-  props = new PhysProps(scene, world, plan, fx); props.inv = inv; props.player = P; props.aliens = aliens; props.register(combat); combat.props = props;
+  props = new PhysProps(scene, world, plan, fx); props.inv = inv; props.player = P; props.aliens = aliens; props.register(combat); combat.props = props; aliens.feel = feel;
   { const q = G.settings.quality; gpuP = new GPUParticles(scene, q);
     const sp = (world.fires || []).filter((f) => f.smoke).slice(0, q >= 3 ? 60 : q === 2 ? 40 : 22).map((f) => ({ x: f.x, y: f.y, z: f.z, w: 4 + f.s * 3, h: 14 + f.s * 8 }));
     smoke = new SmokeVolumes(scene, q, sp); }
@@ -475,7 +477,10 @@ function playFrame(dt) {
     }
   }
   $('lockHint').classList.toggle('hidden', !(G.state === 'play' && !panel && !Input.locked && !Input.touchMode && !Input.lockFailed && !P.dead));
-  const sdt = freeze ? 0 : dt;
+  // hit stop: no impacto de um golpe forte o jogo quase para por alguns centésimos de segundo
+  const stopK = G.hitStop > 0 ? 0.05 : 1; if (G.hitStop > 0) G.hitStop = Math.max(0, G.hitStop - dt);
+  const sdt = freeze ? 0 : dt * stopK;
+  feel && feel.update(dt);
   if (!freeze) G.time += dt;
   G.hour = sky.time;
   const st = sky.update(sdt, P.p, camera.position, { fogMul: P.level === 'ship' ? 0.4 : P.level === 'espaco' ? 0.0001 : P.level === 'naveaberta' ? 0.3 : 1 });

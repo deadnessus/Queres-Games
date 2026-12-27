@@ -39,7 +39,23 @@ export const MOUNT = { x: -480, z: -480, cave: { x: -480, z: -451.5 } };
 export const inMount = (x, z) => x < -405 && z < -405;
 const _ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const _n = (x, z) => Math.sin(x * 0.11 + Math.sin(z * 0.07) * 2) * Math.cos(z * 0.09 - Math.sin(x * 0.05) * 1.5) + 0.5 * Math.sin(x * 0.23 + z * 0.19) * Math.cos(z * 0.21 - x * 0.13);
+// Serra Azul: montanhas a oeste da cidade, com a Vila do Alto num platô lá em cima e uma estrada subindo
+export const SERRA = { x0: -940, x1: -563, z0: -300, z1: 300, top: { x: -770, z: 0, r: 72, h: 30 } };
+export function serraH(x, z) {
+  if (x > -563 || x < -960 || Math.abs(z) > 320) return 0;
+  const edge = _ss(-563, -620, x) * (1 - _ss(262, 300, Math.abs(z))) * (1 - _ss(-905, -940, x));
+  const n = _n(x * 0.6, z * 0.6), n2 = _n(x * 0.23 + 40, z * 0.23 - 17);
+  let h = (20 + 16 * n2 + 6 * n) * edge;
+  h += (34 * Math.exp(-(((x + 830) / 55) ** 2 + ((z - 175) / 60) ** 2)) + 38 * Math.exp(-(((x + 690) / 50) ** 2 + ((z + 185) / 55) ** 2)) + 26 * Math.exp(-(((x + 870) / 45) ** 2 + ((z + 120) / 50) ** 2))) * edge;
+  const T = SERRA.top; const d = Math.hypot(x - T.x, z - T.z);
+  const k = 1 - _ss(T.r, T.r + 34, d); h = h * (1 - k) + T.h * k;
+  // estrada: sobe em linha reta da borda da cidade (x = -563) até a entrada da vila
+  const xe = T.x + T.r - 4;
+  if (x > xe - 10) { const t = Math.max(0, Math.min(1, (-563 - x) / (-563 - xe))); const b = (1 - _ss(5, 15, Math.abs(z))) * (x > xe ? 1 : 1 - _ss(xe, xe - 10, x)); h = h * (1 - b) + T.h * t * b; }
+  return Math.max(0, h);
+}
 export function terrainH(x, z) {
+  if (x < -563) return serraH(x, z);
   if (x > -395 || z > -395) return 0;
   const dx = x - MOUNT.x, dz = z - MOUNT.z, r = Math.hypot(dx, dz);
   if (r > 86) return 0;
