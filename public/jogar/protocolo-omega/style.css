@@ -68,6 +68,10 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent)}
 /* HUD */
 #hud{position:absolute;inset:0}
 #vignette{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(160,0,0,.75) 100%);transition:opacity .25s}
+#underwater{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .25s;background:radial-gradient(ellipse at 50% 30%,rgba(40,140,150,.10),rgba(2,30,40,.55) 85%),linear-gradient(180deg,rgba(120,220,220,.16),rgba(0,40,50,.35));mix-blend-mode:normal}
+#underwater::before{content:"";position:absolute;inset:-20% -10%;background:repeating-linear-gradient(100deg,rgba(190,255,250,0) 0 38px,rgba(190,255,250,.07) 46px,rgba(190,255,250,0) 60px);animation:uwRays 7s linear infinite;-webkit-mask:linear-gradient(180deg,#000,transparent 70%);mask:linear-gradient(180deg,#000,transparent 70%)}
+@keyframes uwRays{to{transform:translateX(120px)}}
+#underwater.on{opacity:1}
 #topLeft{position:absolute;top:14px;left:14px;display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 #mmWrap{position:relative;width:180px;height:180px;border-radius:50%;overflow:hidden;border:2px solid rgba(236,230,214,.35);box-shadow:0 0 0 4px rgba(0,0,0,.35);background:#121310}
 #minimap{width:100%;height:100%;display:block}
@@ -100,6 +104,7 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent)}
 .vbar.hp i{background:linear-gradient(90deg,#d8473a,#f06a4f);z-index:2}
 .vbar.hp em{background:#fff6;z-index:1;transition:width .6s .3s}
 .vbar.sh i{background:linear-gradient(90deg,#3aa8d8,#7fd8ff)}
+.vbar.br{height:5px}.vbar.br i{background:linear-gradient(90deg,#3ab0e0,#9fe6ff)}.vbar.br i.low{background:#e05a3a;animation:tiredPulse .6s ease-in-out infinite}
 .vbar.st{height:5px}.vbar.st i{background:#e8e0c8;transition:background .3s}.vbar.st i.tired{background:#e05a3a;animation:tiredPulse .8s ease-in-out infinite}@keyframes tiredPulse{50%{opacity:.45}}
 .vrow b{font:700 14px var(--ui);width:40px;text-align:right;text-shadow:0 1px 2px #000}
 #weaponBox{position:absolute;right:16px;bottom:16px;text-align:right;text-shadow:0 1px 3px #000}

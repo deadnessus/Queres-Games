@@ -82,11 +82,11 @@ export class Inventory {
   weapon(slot) { return this.equip[slot]; }
   reloadInfo(slot) { const w = this.equip[slot]; if (!w) return null; const def = WEAPONS[w.id]; return { def, mag: w.mag ?? 0, max: magSize(w), res: this.ammo[def.ammo] }; }
   bestMed(hp) {
-    const order = hp < 45 ? ['kit', 'bandagem', 'comida', 'agua'] : ['bandagem', 'comida', 'kit', 'agua'];
+    const order = hp < 45 ? ['kit', 'peixe_grande', 'bandagem', 'peixe', 'comida', 'agua'] : ['bandagem', 'peixe', 'comida', 'peixe_grande', 'kit', 'agua'];
     for (const id of order) if (this.count(id) > 0) return id;
     return null;
   }
-  medCount() { return this.count('kit') + this.count('bandagem') + this.count('comida') + this.count('agua'); }
+  medCount() { return this.count('kit') + this.count('bandagem') + this.count('comida') + this.count('agua') + this.count('peixe') + this.count('peixe_grande'); }
   // ---------- baú ----------
   store(i) { // mochila -> baú
     const e = this.bag[i]; if (!e) return false; const max = stackMax(e.id); let n = e.n || 1;

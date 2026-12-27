@@ -458,6 +458,12 @@ function playFrame(dt) {
   G.hour = sky.time;
   const st = sky.update(sdt, P.p, camera.position, { fogMul: P.level === 'ship' ? 0.4 : P.level === 'espaco' ? 0.0001 : P.level === 'naveaberta' ? 0.3 : 1 });
   G.night = P.level ? 0.6 : st.night;
+  { // embaixo d'água: tudo fica azul-esverdeado e a névoa fecha
+    const camUnder = !P.level && P.mode === 'swim' && camera.position.y < (P.swimY ?? -1.2) - 0.05;
+    if (camUnder) { scene.fog.color.setRGB(0.02, 0.13, 0.16).multiplyScalar(1 - G.night * 0.75); scene.fog.density = 0.07; }
+    sky.mesh.visible = !camUnder; scene.background = camUnder ? scene.fog.color : null; // embaixo d'água não aparece o céu no horizonte
+    const uw = document.getElementById('underwater'); if (uw && uw.classList.contains('on') !== camUnder) uw.classList.toggle('on', camUnder);
+  }
   sky.shade = P.indoor ? 1 : 0; sky.indoor = P.indoor ? 1 : 0;
   if (sdt > 0) {
     if (space.flying) space.update(sdt, inp && !panel);

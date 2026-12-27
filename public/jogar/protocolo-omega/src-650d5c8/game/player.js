@@ -9,7 +9,7 @@ import { attachSkin } from './skin.js';
 import { buildHuman, animateHuman, setGear, buildGun, buildChute, gunKind, humanMats } from './humans.js';
 import { WEAPONS, ITEMS, armorMax } from './items.js';
 import { INT_Y } from '../world/mothership.js';
-import { terrainG } from '../world/layout.js';
+import { terrainG, seabedY } from '../world/layout.js';
 
 const WATER_Y = -1.2;
 // quanto cada arma aproxima ao mirar (menor = mais perto): pistola quase nada, fuzil médio, rifle de precisão muito (com 2 níveis de luneta)
@@ -76,7 +76,7 @@ export class Player {
   baseGround() {
     if (this.level === 'ship') return INT_Y - 40;
     if (this.level) return this.p.y - 60;
-    return this.p.z > 500.3 ? -6 : terrainG(this.p.x, this.p.z);
+    return this.p.z > 500.3 ? seabedY(this.p.x, this.p.z) : terrainG(this.p.x, this.p.z);
   }
   // ---- cor da armadura: cada peça com a sua cor; trocar leva 5 segundos: a peça velha sai, aparece o corpo e a nova entra ----
   armorColors() {
@@ -478,7 +478,7 @@ export class Player {
     if (flipReq) this.startFlip();
     // pulo, rolamento, escalada
     else if (inp && Input.pressed('jump') && !this.held()) {
-      if (this.mode === 'swim') this.tryMantle(2.9);
+      if (this.mode === 'swim') { if ((this.depth || 0) < 0.35) this.tryMantle(2.9); }
       else if (this.mode === 'para') { /* nada */ }
       else if (this.onGround) { if (this.slide) { this.slide = null; this.anim.slide = 0; this.crouchToggle = false; } if (!this.tryMantle(1.75)) { this.vel.y = 7.4; this.onGround = false; this.stamina = Math.max(0, this.stamina - 0.06); this.fallStart = this.p.y; if (this.crouchToggle) this.crouchToggle = false; } }
       else if (this.vel.y < -4 && this.heightAbove() > 6) { this.mode = 'para'; this.chute = true; this.chuteMesh.visible = true; Audio.play('whoosh', { pos: this.p, vol: 0.9 }); Bus.hint('Paraquedas aberto! Use W A S D para planar.', 3); }
@@ -489,7 +489,17 @@ export class Player {
     if (this.mode === 'mantle') { this.updateModel(dt, {}); this.updateCamera(dt); return; }
     if (inp && !flipReq && Input.pressed('dodge') && this.onGround && this.mode === 'walk' && !this.held()) this.startRoll(mvIn.x, mvIn.y);
     // gravidade
-    if (this.mode === 'swim') { this.vel.y = 0; this.p.y = damp(this.p.y, (this.swimY ?? WATER_Y) - 1.32 + Math.sin(G.time * 1.6) * 0.05, 4, dt); }
+    if (this.mode === 'swim') {
+      // mergulho: [C] desce, [ESPAÇO] sobe; olhando para baixo e nadando para frente também desce
+      const sy = this.swimY ?? WATER_Y; const dIn = inp && (Input.down('crouch') || (Input.touchMode && document.getElementById('tCrouch')?.classList.contains('on')));
+      const maxD = Math.max(0, (sy - 1.32) - (this.baseGround() + 0.25));
+      let vd = 0; if (dIn) vd += 2.2; if (inp && Input.down('jump') && (this.depth || 0) > 0.02) vd -= 2.8;
+      if (mvIn.y > 0.3 && ((this.depth || 0) > 0.3 || this.pitch < -0.45)) vd += -Math.sin(this.pitch) * 2.2 * mvIn.y;
+      if (!dIn && !(inp && Input.down('jump')) && mvIn.y <= 0.3) vd -= 0.18; // o corpo boia devagar para cima
+      this.depthVel = damp(this.depthVel || 0, vd, 5, dt);
+      this.depth = Math.min(maxD, Math.max(0, (this.depth || 0) + this.depthVel * dt)); if (this.depth <= 0 || this.depth >= maxD) this.depthVel = 0;
+      this.vel.y = 0; this.p.y = damp(this.p.y, sy - 1.32 - this.depth + (this.depth < 0.3 ? Math.sin(G.time * 1.6) * 0.05 : 0), 6, dt);
+    }
     else if (this.mode === 'para') { this.vel.y = damp(this.vel.y, -3.2, 3, dt); this.vel.x = damp(this.vel.x, f.x * 3 + tvx * 0.6, 1.5, dt); this.vel.z = damp(this.vel.z, f.z * 3 + tvz * 0.6, 1.5, dt); }
     else this.vel.y -= 19 * dt;
     // integra
@@ -522,8 +532,15 @@ export class Player {
     }
     // água
     const wy = this.waterAt();
-    if (wy !== null && this.p.y < wy - 1.0 && this.mode !== 'swim') { this.swimY = wy; this.mode = 'swim'; this.vel.y = 0; this.chute = false; this.chuteMesh.visible = false; Audio.play('splash', { pos: this.p, vol: 1 }); Bus.hint('Nadando. [ESPAÇO] perto da borda para sair da água.', 3); }
-    if (this.mode === 'swim' && (wy === null || ground > wy - 1.5)) { this.mode = 'walk'; }
+    if (wy !== null && this.p.y < wy - 1.0 && this.mode !== 'swim') { const fallV = -this.vel.y; this.swimY = wy; this.mode = 'swim'; this.depth = Math.min(Math.max(0, (wy - 1.32) - (this.baseGround() + 0.25)), Math.max(0, fallV * 0.12)); this.vel.y = 0; this.chute = false; this.chuteMesh.visible = false; Audio.play('splash', { pos: this.p, vol: 1 }); this.fx?.splash?.(new THREE.Vector3(this.p.x, wy, this.p.z), Math.min(2, 0.6 + fallV * 0.08));
+      if (!this.swimTold) { this.swimTold = true; Bus.hint('Nadando! [C] mergulha, [ESPAÇO] sobe. Na borda, [ESPAÇO] sai da água. Fique de olho na barra de Ar.', 5); } }
+    if (this.mode === 'swim' && (wy === null || ground > wy - 1.5)) { this.mode = 'walk'; this.depth = 0; }
+    // respiração: embaixo d'água o ar vai acabando; na superfície volta
+    this.under = this.mode === 'swim' && (this.depth || 0) > 0.42;
+    if (this.under) { this.breath = Math.max(0, (this.breath ?? 1) - dt / 30); if (this.breath <= 0) { this.drownT = (this.drownT || 0) + dt; if (this.drownT > 0.5) { this.drownT = 0; this.damage(6 / DIFF[G.diff].dmgTaken, { who: 'afogamento', fall: true }); Bus.hint('Sem ar! Suba para respirar!', 1.5); } } else if (this.breath < 0.25 && !this.airTold) { this.airTold = true; Bus.hint('O ar está acabando! Suba para a superfície.', 2.5); } }
+    else { if ((this.breath ?? 1) < 0.5 && this.wasUnder && this.mode === 'swim') Audio.play('splash', { pos: this.p, vol: 0.5 }); this.breath = Math.min(1, (this.breath ?? 1) + dt / 2.5); if (this.breath > 0.5) this.airTold = false; }
+    this.wasUnder = this.under;
+    if (this.under && Math.random() < dt * 2.5) this.fx?.bubble?.(this.camera.position, this.p);
     if (this.mode === 'swim') { this.swimAcc = (this.swimAcc || 0) + dt * mag; if (this.swimAcc > 0.9) { this.swimAcc = 0; Audio.play('splash', { pos: this.p, vol: 0.3 }); } }
     // passos e barulho
     const hv = Math.hypot(this.p.x - px, this.p.z - pz) / Math.max(dt, 1e-4);
@@ -597,7 +614,7 @@ export class Player {
     const still = this.mode === 'walk' && (this.speedNow || 0) < 0.25 && this.onGround && !this.anim.talk && !(this.anim.recoil > 0.05) && !(this.anim.reload > 0) && !(this.anim.heal > 0) && !this.anim.block && this.aim < 0.2 && !(this.anim.pick > 0) && !(this.anim.work > 0);
     this.idleT = still ? (this.idleT || 0) + dt : 0;
     m.root.position.copy(this.p);
-    if (this.mode === 'swim') m.root.position.y = (this.swimY ?? WATER_Y) - 1.45;
+    if (this.mode === 'swim') { m.root.position.y = (this.swimY ?? WATER_Y) - 1.45 - (this.depth || 0); m.root.rotation.x = 0; }
     m.root.rotation.y = this.bodyYaw + Math.PI;
     const w = this.gunMesh ? this.inv.equip[this.curSlot] : null;
     const kind = w ? WEAPONS[w.id].model : null;
@@ -610,13 +627,14 @@ export class Player {
       sit: this.mode === 'drive', drive: this.mode === 'drive', climb: this.mode === 'climb' ? extra.climb : null,
       hit: this.anim.hit, hitDir: this.anim.hitDir, close: this.anim.close > 0 ? 1 - this.anim.close : 0, closeLow: this.anim.closeLow, healKind: this.anim.healKind,
       pant: this.mode === 'walk' ? this.pant || 0 : 0, pantPh: this.pantPh || 0, tired: this.tired && this.mode === 'walk',
-      idleT: this.idleT || 0, turn: this.turnRate || 0, swimSp: this.mode === 'swim' ? this.speedNow || Math.hypot(this.vel.x, this.vel.z) : 0, ...extra,
+      idleT: this.idleT || 0, turn: this.turnRate || 0, swimSp: this.mode === 'swim' ? this.speedNow || Math.hypot(this.vel.x, this.vel.z) : 0, swimDive: this.mode === 'swim' ? Math.max(-1, Math.min(1, (this.depthVel || 0) / 2.2)) : 0, swimUnder: !!this.under, ...extra,
     };
     if (this.anim.talk) s.gun = null;
     if (s.slide) s.crouch = false; if (s.work && s.workLow) s.crouch = true;
     // olhar da cabeça na direção da câmera
     s.lookYaw = clamp(angDiff(this.bodyYaw, this.yaw), -0.9, 0.9) * (this.mode === 'walk' ? 1 : 0);
-    if (this.gunMesh) this.gunMesh.visible = !this.anim.talk && !(this.anim.heal > 0) && this.mode !== 'swim' && this.mode !== 'climb' && this.mode !== 'mantle' && this.mode !== 'hang' && this.mode !== 'drive';
+    this.updateRod(dt);
+    if (this.gunMesh) this.gunMesh.visible = !(this.fishT > 0) && !this.anim.talk && !(this.anim.heal > 0) && this.mode !== 'swim' && this.mode !== 'climb' && this.mode !== 'mantle' && this.mode !== 'hang' && this.mode !== 'drive';
     animateHuman(m, s, dt);
     if (this.skin) {
       const fist = !!s.gun || s.punch > 0 || s.block || s.climb != null || s.drive || s.para;
@@ -652,9 +670,9 @@ export class Player {
     if (this.mode === 'drive' && this.vehicle) { this.vehicle.camera(cam, this, dt); return; }
     if (this.talkTo && !dead) { this.conversationCamera(cam, dt); return; }
     const aimK = this.aim;
-    const eye = this.mode === 'swim' ? (this.swimY ?? WATER_Y) + 0.35 - this.p.y : this.mode === 'climb' ? 1.62 : this.eye;
+    const eye = this.mode === 'swim' ? (this.swimY ?? WATER_Y) + 0.35 - (this.depth || 0) - this.p.y : this.mode === 'climb' ? 1.62 : this.eye;
     const piv = new THREE.Vector3(this.p.x, this.p.y + eye + (this.fp ? 0 : 0.12), this.p.z);
-    if (this.mode === 'swim') piv.y = (this.swimY ?? WATER_Y) + 0.5;
+    if (this.mode === 'swim') piv.y = (this.swimY ?? WATER_Y) + (this.fp ? 0.3 : 0.5) - (this.depth || 0);
     if (this.anim.roll > 0 && this.anim.rollSide !== 'flip') piv.y -= Math.sin(this.anim.roll * Math.PI) * 0.6;
     const yaw = this.yaw, pitch = this.pitch;
     const fwd = new THREE.Vector3(-Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), -Math.cos(yaw) * Math.cos(pitch));
@@ -677,13 +695,15 @@ export class Player {
       if (sideHit) base.copy(piv).addScaledVector(right, Math.max(0, sideHit.dist - 0.25));
       this.camDist = d < this.camDist ? d : damp(this.camDist, d, 6, dt);
       pos = base.addScaledVector(back, this.camDist);
-      const minY = (this.level ? this.p.y - 1 : (this.p.z > 500.3 ? WATER_Y : 0)) + 0.25;
+      const minY = this.under ? this.baseGround() + 0.4 : (this.level ? this.p.y - 1 : (this.p.z > 500.3 ? WATER_Y : 0)) + 0.25;
       if (pos.y < minY) pos.y = minY;
+      if (this.mode === 'swim' && !this.under && pos.y < (this.swimY ?? WATER_Y) + 0.3) pos.y = (this.swimY ?? WATER_Y) + 0.3; // não fica na linha da água
+      if (this.under && pos.y > (this.swimY ?? WATER_Y) - 0.25) pos.y = (this.swimY ?? WATER_Y) - 0.25;
     }
     // tremor
     this.shake = Math.max(0, this.shake - dt * 2.5);
     const sk = (this.shake * this.shake * 0.12) + (G.fxShake || 0) * 0.08;
-    if (!this.level) { const th = terrainG(pos.x, pos.z) + 0.35; if (pos.y < th) pos.y = th; } // câmera não entra na montanha
+    if (!this.level && pos.z < 500.3) { const th = terrainG(pos.x, pos.z) + 0.35; if (pos.y < th) pos.y = th; } // câmera não entra na montanha
     cam.position.copy(pos);
     cam.rotation.order = 'YXZ'; cam.rotation.y = yaw + (Math.random() - 0.5) * sk * 0.3; cam.rotation.x = pitch + (Math.random() - 0.5) * sk * 0.3 + this.anim.recoil * 0.012; cam.rotation.z = 0;
     // arma em 1ª pessoa
@@ -698,5 +718,68 @@ export class Player {
       if (this.vmGun) this.vmGun.visible = !(this.scope && aimK > 0.8);
       this.vm.visible = !(this.scope && aimK > 0.8) && this.mode !== 'swim' && this.mode !== 'climb';
     } else this.vm.visible = false;
+    this.updateSwimArms(dt, dead);
+  }
+  // vara de pesca na mão enquanto pesca: vara curvada, linha até a água e boia balançando
+  updateRod(dt) {
+    this.fishT = Math.max(0, (this.fishT || 0) - dt);
+    if (!this.rod) { if (!(this.fishT > 0)) return;
+      const g = new THREE.Group(); const rm = new THREE.MeshStandardMaterial({ color: 0x1c1d20, roughness: 0.35, metalness: 0.4 });
+      const seg = []; for (let k = 0; k < 6; k++) { const m = new THREE.Mesh(new THREE.CylinderGeometry(0.012 - k * 0.0016, 0.014 - k * 0.0016, 0.5, 6), rm); g.add(m); seg.push(m); }
+      const reel = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.05, 10), new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.8, roughness: 0.3 })); g.add(reel);
+      const line = new THREE.Mesh(new THREE.CylinderGeometry(0.0025, 0.0025, 1, 3), new THREE.MeshBasicMaterial({ color: 0xe8e8e0 })); g.add(line);
+      const bob = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshStandardMaterial({ color: 0xff4a20, emissive: 0x551000, roughness: 0.4 })); g.add(bob);
+      for (const m of g.children) m.layers.set(0);
+      this.scene.add(g); this.rod = { g, seg, reel, line, bob };
+    }
+    const R = this.rod; R.g.visible = this.fishT > 0 && !this.fp; if (this.fp && this.fishT > 0) R.g.visible = true; if (!R.g.visible) return;
+    const fx = -Math.sin(this.bodyYaw), fz = -Math.cos(this.bodyYaw), rx = Math.cos(this.bodyYaw), rz = -Math.sin(this.bodyYaw);
+    const t = G.time; const base = new THREE.Vector3(this.p.x + fx * 0.35 + rx * 0.12, this.p.y + 1.05, this.p.z + fz * 0.35 + rz * 0.12);
+    let prev = base.clone(); const up = new THREE.Vector3(0, 1, 0);
+    for (let k = 0; k < R.seg.length; k++) { // vara curvando para baixo na ponta (com o peixe puxando)
+      const a = 0.95 - k * (0.13 + Math.sin(t * 7) * 0.02); const d = new THREE.Vector3(fx * Math.cos(a), Math.sin(a), fz * Math.cos(a)).normalize();
+      const nx = prev.clone().addScaledVector(d, 0.5); const m = R.seg[k]; m.position.copy(prev).add(nx).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(up, d); prev = nx;
+    }
+    R.reel.position.copy(base).addScaledVector(new THREE.Vector3(fx, 0.6, fz).normalize(), 0.3); R.reel.rotation.set(0, this.bodyYaw, Math.PI / 2);
+    const bob = new THREE.Vector3(base.x + fx * 4.6 + Math.sin(t * 0.8) * 0.15, (this.waterLine ?? -1.2) + Math.sin(t * 2.2) * 0.04 - (Math.sin(t * 9) > 0.7 ? 0.06 : 0), base.z + fz * 4.6);
+    R.bob.position.copy(bob);
+    const dl = bob.clone().sub(prev); const L = dl.length(); R.line.position.copy(prev).addScaledVector(dl, 0.5); R.line.quaternion.setFromUnitVectors(up, dl.normalize()); R.line.scale.set(1, L, 1);
+  }
+  // braços nadando em 1ª pessoa (nado peito): estica para frente, abre para os lados, puxa e volta
+  updateSwimArms(dt, dead) {
+    const on = this.fp && !dead && this.mode === 'swim';
+    if (!this.vmSwim) { if (!on) return; this.buildSwimArms(); }
+    this.vmSwim.visible = on; if (!on) return;
+    const sp = this.speedNow || 0, mv = Math.min(1, sp / 2.5) + Math.min(1, Math.abs(this.depthVel || 0) / 2);
+    this.swimPh = (this.swimPh || 0) + dt * (0.55 + mv * 0.75);
+    const t = this.swimPh % 1; const P0 = [0.07, -0.13, -0.62], P1 = [0.43, -0.22, -0.4], P2 = [0.16, -0.3, -0.24];
+    const L = (a, b, k) => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+    const e = (k) => k * k * (3 - 2 * k);
+    let h = t < 0.42 ? L(P0, P1, e(t / 0.42)) : t < 0.62 ? L(P1, P2, e((t - 0.42) / 0.2)) : L(P2, P0, e((t - 0.62) / 0.38));
+    if (mv < 0.15) { const a = this.swimPh * Math.PI * 2; h = [0.3 + Math.cos(a) * 0.1, -0.3 + Math.sin(a) * 0.04, -0.42 + Math.sin(a) * 0.08]; } // boiando: remadinha
+    const up = new THREE.Vector3(0, 1, 0);
+    for (const A of this.vmSwim.userData.arms) {
+      const sx = A.side; const hand = new THREE.Vector3(h[0] * sx, h[1], h[2]); const sh = new THREE.Vector3(0.24 * sx, -0.42, 0.12);
+      const dir = hand.clone().sub(sh); const len = dir.length(); dir.normalize();
+      A.arm.position.copy(sh).addScaledVector(dir, len / 2); A.arm.quaternion.setFromUnitVectors(up, dir); A.arm.scale.set(1, len / 0.6, 1);
+      A.hand.position.copy(hand); A.hand.quaternion.setFromUnitVectors(up, dir); A.hand.rotateY(sx * (t < 0.42 ? 0.9 : 0.2));
+    }
+  }
+  buildSwimArms() {
+    const g = new THREE.Group(); const mt = humanMats(); g.userData.arms = [];
+    const bid = this.inv.equip.body?.id; const metal = bid === 'armadura_metal' || bid === 'armadura_pesada';
+    const sleeve = metal ? mt.armor : mt.cloth; const col = metal ? [0.17, 0.225, 0.13] : [0.13, 0.14, 0.13];
+    const paint = (geo, c) => { const n = geo.attributes.position.count; const a = new Float32Array(n * 3); for (let i = 0; i < n; i++) a.set(c, i * 3); geo.setAttribute('color', new THREE.BufferAttribute(a, 3)); return geo; };
+    for (const side of [-1, 1]) {
+      const arm = new THREE.Mesh(paint(new THREE.CylinderGeometry(0.03, 0.042, 0.6, 14), col), sleeve);
+      const gm = this._gloveM || (this._gloveM = new THREE.MeshStandardMaterial({ color: 0x1b1c1e, roughness: 0.75, metalness: 0.05 }));
+      const hg = new THREE.BoxGeometry(0.07, 0.085, 0.026); hg.translate(0, 0.045, 0); const hand = new THREE.Mesh(hg, gm);
+      const fg = new THREE.BoxGeometry(0.066, 0.075, 0.02); fg.translate(0, 0.12, 0.004); fg.rotateX(-0.25); hand.add(new THREE.Mesh(fg, gm)); // dedos juntos, levemente dobrados
+      const tg = new THREE.BoxGeometry(0.022, 0.055, 0.02); tg.rotateZ(0.6); tg.translate(-0.045, 0.05, 0.01); hand.add(new THREE.Mesh(tg, gm)); // polegar
+      const cuff = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.04, 12), gm); cuff.position.y = -0.005; hand.add(cuff);
+      for (const m of [arm, hand, ...hand.children]) { m.frustumCulled = false; m.renderOrder = 5; }
+      g.add(arm, hand); g.userData.arms.push({ side, arm, hand });
+    }
+    this.camera.add(g); this.vmSwim = g;
   }
 }

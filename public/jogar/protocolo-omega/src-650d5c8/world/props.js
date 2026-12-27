@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { box, cyl, sphere, cone, plane, mesh, xform, prep, merge } from './geom.js';
 import { RNG } from '../core/utils.js';
+import { seabedY } from './layout.js';
 
 const PAINT = [[0.55, 0.08, 0.06], [0.12, 0.22, 0.45], [0.82, 0.82, 0.8], [0.08, 0.08, 0.09], [0.6, 0.62, 0.64], [0.8, 0.6, 0.1], [0.15, 0.35, 0.2], [0.7, 0.62, 0.48]];
 const BURN = [0.17, 0.14, 0.12], TIRE = [0.05, 0.05, 0.05], GLASS = [0.04, 0.05, 0.06], OLIVE = [0.3, 0.34, 0.22];
@@ -770,7 +771,101 @@ function crane(p, X) {
 function boat(p, X) {
   const c = X.rng.pick([[0.8, 0.8, 0.78], [0.6, 0.15, 0.1], [0.15, 0.25, 0.45]]);
   const parts = [box(3.5, 2.2, 12, 0, 0, 0, 0, c, 0.25), cone(1.75, 3, 4, 0, 0, 7.4, c, { rx: Math.PI / 2, sx: 1, sz: 0.8 }), box(2.6, 2.2, 4, 0, 2.2, -2.5, 0, [0.85, 0.85, 0.82], 0.25)];
-  put(X, 'metal', parts, p.x, p.sunk ? -2.6 : -1.4, p.z, p.rot, p.sunk ? 0.18 : 0, p.sunk ? 0.25 : 0);
+  if (p.small) { // barquinho de pesca amarrado: casco de madeira, bancos e motor
+    const hull = [box(1.8, 0.7, 4.6, 0, 0, 0, 0, [0.78, 0.76, 0.7], 0.45), cone(0.9, 1.3, 4, 0, 0.0, 2.95, [0.78, 0.76, 0.7], { rx: Math.PI / 2, sx: 1, sz: 0.55 }), box(1.84, 0.12, 4.64, 0, 0.62, 0, 0, [0.2, 0.35, 0.55], 0.4)];
+    const inner = [box(1.5, 0.05, 4.2, 0, 0.32, 0, 0, [0.42, 0.32, 0.22], 0.6), box(1.5, 0.08, 0.3, 0, 0.5, 0.8, 0, [0.45, 0.34, 0.22], 0.6), box(1.5, 0.08, 0.3, 0, 0.5, -1.1, 0, [0.45, 0.34, 0.22], 0.6)];
+    const mot = [box(0.35, 0.5, 0.4, 0, 0.55, -2.45, 0, [0.15, 0.15, 0.16], 0.4), cyl(0.04, 0.04, 0.6, 6, 0, 0.0, -2.5, [0.3, 0.3, 0.3], 0.4)];
+    put(X, 'wood', [...hull, ...inner], p.x, -1.45, p.z, p.rot); put(X, 'metal', mot, p.x, -1.45, p.z, p.rot);
+    put(X, 'plain', [cyl(0.015, 0.015, 7, 4, 0, 0, 0, [0.85, 0.82, 0.7], 1, { rz: 1.25 })], p.x - 2.6, -0.8, p.z + 1.5, p.rot); // corda até o píer
+    return;
+  }
+  const y = p.sunk ? seabedY(p.x, p.z) + 1.0 : -1.4;
+  put(X, 'metal', parts, p.x, y, p.z, p.rot, p.sunk ? 0.18 : 0, p.sunk ? 0.25 : 0);
+  if (p.deck) { // barco boiando: dá para subir no convés (tábuas, grade, cabine com porta) e revistar
+    const sn = Math.sin(p.rot), cs = Math.cos(p.rot); const at = (lx, lz) => [p.x + lx * cs + lz * sn, p.z - lx * sn + lz * cs];
+    put(X, 'wood', [box(3.3, 0.06, 11.6, 0, 2.2, 0.2, 0, [0.5, 0.4, 0.3], 0.5)], p.x, y, p.z, p.rot);
+    put(X, 'metal', [box(0.06, 0.6, 11, 1.7, 2.2, 0.3, 0, [0.6, 0.6, 0.58], 0.5), box(0.06, 0.6, 11, -1.7, 2.2, 0.3, 0, [0.6, 0.6, 0.58], 0.5), box(1.2, 1.9, 0.05, 0, 2.25, -0.45, 0, [0.12, 0.12, 0.12], 0.5)], p.x, y, p.z, p.rot);
+    if (p.named) put(X, 'plain', [box(0.03, 0.4, 3.2, 1.77, 1.3, 1.2, 0, [0.95, 0.95, 0.9], 0.5), box(0.03, 0.4, 3.2, -1.77, 1.3, 1.2, 0, [0.95, 0.95, 0.9], 0.5), box(0.035, 0.12, 2.6, 1.78, 1.45, 1.2, 0, [0.15, 0.25, 0.6], 0.5), box(0.035, 0.12, 2.6, -1.78, 1.45, 1.2, 0, [0.15, 0.25, 0.6], 0.5)], p.x, y, p.z, p.rot); // faixa com o nome
+    X.col({ x: p.x, z: p.z, hx: 1.75, hz: 6, rot: p.rot, y0: -3.5, y1: y + 2.2, kind: 'ground' });
+    for (const s of [-1, 1]) { const [cx, cz] = at(s * 1.7, 0.3); X.col({ x: cx, z: cz, hx: 0.08, hz: 5.5, rot: p.rot, y0: y + 2.2, y1: y + 2.8, kind: 'prop' }); }
+    { const [cx, cz] = at(0, -4.5); X.col({ x: cx, z: cz, hx: 1.3, hz: 0.1, rot: p.rot, y0: y + 2.2, y1: y + 4.4, kind: 'prop' }); } // fundo da cabine
+    for (const s of [-1, 1]) { const [cx, cz] = at(s * 1.3, -2.5); X.col({ x: cx, z: cz, hx: 0.1, hz: 2, rot: p.rot, y0: y + 2.2, y1: y + 4.4, kind: 'prop' }); }
+    for (const s of [-1, 1]) { const [cx, cz] = at(s * 0.95, -0.5); X.col({ x: cx, z: cz, hx: 0.35, hz: 0.1, rot: p.rot, y0: y + 2.2, y1: y + 4.4, kind: 'prop' }); } // frente com porta
+  }
+}
+// ---------- ponto de pesca: píer comprido, ponta em T com cabana, varas, baldes, boias e escada para o mar ----------
+function fishPier(p, X) {
+  const rng = X.rng, W = [0.52, 0.43, 0.32], Wd = [0.36, 0.29, 0.21], R = [0.3, 0.31, 0.3];
+  const deck = [box(6, 0.3, 55, 0, -0.1, -1.5, 0, W, 0.6), box(18, 0.3, 10, 0, -0.1, 31, 0, W, 0.6)];
+  for (let z = -28.5; z < 26; z += 1.1) deck.push(box(6.02, 0.012, 0.05, 0, 0.2, z, 0, Wd, 0.9)); // vãos entre as tábuas
+  for (let x = -8.5; x < 9; x += 1.1) deck.push(box(0.05, 0.012, 10.02, x, 0.2, 31, 0, Wd, 0.9));
+  if (rng.chance(1)) deck.push(box(1.1, 0.02, 1.0, rng.range(-2, 2), 0.2, rng.range(-20, 15), rng.range(0, 1), [0.24, 0.2, 0.15], 1)); // tábua manchada
+  const piles = [];
+  for (let z = -28; z <= 24; z += 4) for (const sx of [-2.8, 2.8]) piles.push(cyl(0.18, 0.22, 5.4, 7, sx, -5.2, z, Wd, 0.7));
+  for (const [sx, sz] of [[-8.6, 26.5], [8.6, 26.5], [-8.6, 35.6], [8.6, 35.6], [-4, 35.6], [4, 35.6], [-4, 26.5], [4, 26.5]]) piles.push(cyl(0.2, 0.24, 5.6, 7, sx, -5.4, sz, Wd, 0.7));
+  for (let z = -28; z <= 24; z += 8) piles.push(box(5.8, 0.18, 0.18, 0, -0.7, z, 0, Wd, 0.7)); // travessas
+  put(X, 'wood', [...deck, ...piles], p.x, 0, p.z, 0);
+  X.col({ x: p.x, z: p.z - 1.5, hx: 3, hz: 27.5, rot: 0, y0: -4, y1: 0.2, kind: 'ground' });
+  X.col({ x: p.x, z: p.z + 31, hx: 9, hz: 5, rot: 0, y0: -4, y1: 0.2, kind: 'ground' });
+  // guarda-corpo (com aberturas para pescar e para a escada)
+  const rails = [];
+  const railX = (x, z0, z1) => { for (let z = z0; z <= z1 + 0.01; z += 2.2) rails.push(box(0.09, 1.0, 0.09, x, 0.2, z, 0, Wd, 0.6)); rails.push(box(0.08, 0.08, z1 - z0, x, 1.12, (z0 + z1) / 2, 0, Wd, 0.6), box(0.05, 0.05, z1 - z0, x, 0.66, (z0 + z1) / 2, 0, Wd, 0.6)); X.col({ x: p.x + x, z: p.z + (z0 + z1) / 2, hx: 0.1, hz: (z1 - z0) / 2, rot: 0, y0: 0, y1: 1.3, kind: 'prop' }); };
+  const railZ = (z, x0, x1) => { for (let x = x0; x <= x1 + 0.01; x += 2.2) rails.push(box(0.09, 1.0, 0.09, x, 0.2, z, 0, Wd, 0.6)); rails.push(box(x1 - x0, 0.08, 0.08, (x0 + x1) / 2, 1.12, z, 0, Wd, 0.6), box(x1 - x0, 0.05, 0.05, (x0 + x1) / 2, 0.66, z, 0, Wd, 0.6)); X.col({ x: p.x + (x0 + x1) / 2, z: p.z + z, hx: (x1 - x0) / 2, hz: 0.1, rot: 0, y0: 0, y1: 1.3, kind: 'prop' }); };
+  railX(-2.95, -28.5, 26); railX(2.95, -28.5, 26);
+  railX(-8.95, 26.1, 27.8); railX(-8.95, 30.2, 35.9); railX(8.95, 26.1, 27.8); railX(8.95, 30.2, 35.9);
+  railZ(26.1, -8.95, -2.95); railZ(26.1, 2.95, 8.95);
+  railZ(35.9, -8.95, -7.1); railZ(35.9, -4.9, 4.9); railZ(35.9, 7.1, 8.95);
+  put(X, 'wood', rails, p.x, 0, p.z, 0);
+  // escada de metal descendo para o mar (no canto do T)
+  const lad = [];
+  for (const s of [-0.35, 0.35]) lad.push(cyl(0.03, 0.03, 4.4, 6, -8.4 + s, -3.4, 36.05, [0.55, 0.55, 0.52], 0.4));
+  for (let k = 0; k < 9; k++) lad.push(cyl(0.022, 0.022, 0.7, 6, -8.4, -3.0 + k * 0.42, 36.05, [0.55, 0.55, 0.52], 0.4, { rz: Math.PI / 2 }));
+  for (const s of [-0.35, 0.35]) lad.push(cyl(0.03, 0.03, 0.9, 6, -8.4 + s, 0.2, 35.95, [0.55, 0.55, 0.52], 0.4, { rx: -0.25 }));
+  put(X, 'metal', lad, p.x, 0, p.z, 0);
+  // cabana de pesca: 6 x 5 m, porta virada para o píer, janelas, telhado de zinco
+  const hx = 3, hz0 = 30.4, hz1 = 35.4, H = 2.6, plank = [0.46, 0.33, 0.24], plank2 = [0.4, 0.29, 0.21];
+  const hut = [];
+  hut.push(box(6, H, 0.12, 0, 0.2, hz1, 0, plank, 0.7)); // fundo
+  for (const sx of [-1, 1]) { hut.push(box(0.12, 0.9, 5, sx * hx, 0.2, (hz0 + hz1) / 2, 0, plank, 0.7), box(0.12, 0.6, 5, sx * hx, 2.2, (hz0 + hz1) / 2, 0, plank, 0.7), box(0.12, 1.1, 1.6, sx * hx, 1.1, hz0 + 0.8, 0, plank, 0.7), box(0.12, 1.1, 1.6, sx * hx, 1.1, hz1 - 0.8, 0, plank, 0.7)); } // laterais com janela
+  hut.push(box(2.3, H, 0.12, -1.85, 0.2, hz0, 0, plank, 0.7), box(2.3, H, 0.12, 1.85, 0.2, hz0, 0, plank, 0.7), box(1.4, 0.55, 0.12, 0, 2.25, hz0, 0, plank, 0.7)); // frente com porta
+  for (let x = -2.9; x < 3; x += 0.32) hut.push(box(0.025, H, 0.13, x, 0.2, hz1 + 0.005, 0, plank2, 0.9)); // ripas
+  hut.push(box(1.5, 0.1, 0.16, 0, 2.2, hz0, 0, plank2, 0.7), box(0.1, 2.0, 0.16, -0.72, 0.2, hz0, 0, plank2, 0.7), box(0.1, 2.0, 0.16, 0.72, 0.2, hz0, 0, plank2, 0.7)); // batente
+  const roof = [box(6.8, 0.06, 3.0, 0, H + 0.2, hz0 + 1.25, 0, [0.5, 0.48, 0.44], 0.35, { rx: 0.32 }), box(6.8, 0.06, 3.0, 0, H + 0.2, hz1 - 1.25, 0, [0.48, 0.46, 0.42], 0.35, { rx: -0.32 })];
+  for (let x = -3.3; x < 3.4; x += 0.4) roof.push(box(0.03, 0.03, 3.0, x, H + 0.26, hz0 + 1.25, 0, [0.42, 0.4, 0.37], 0.35, { rx: 0.32 }), box(0.03, 0.03, 3.0, x, H + 0.26, hz1 - 1.25, 0, [0.42, 0.4, 0.37], 0.35, { rx: -0.32 }));
+  roof.push(box(1.1, 0.4, 0.02, -1.4, H + 0.5, hz0 + 0.3, 0, [0.55, 0.25, 0.12], 0.7, { rx: 0.32 })); // ferrugem
+  put(X, 'wood', hut, p.x, 0, p.z, 0); put(X, 'metal', roof, p.x, 0, p.z, 0);
+  put(X, 'carglass', [box(0.02, 1.0, 1.7, -hx, 1.1, (hz0 + hz1) / 2, 0, [0.5, 0.6, 0.62], 0.1), box(0.02, 1.0, 1.7, hx, 1.1, (hz0 + hz1) / 2, 0, [0.5, 0.6, 0.62], 0.1)], p.x, 0, p.z, 0);
+  X.col({ x: p.x, z: p.z + hz1, hx: 3, hz: 0.1, rot: 0, y0: 0.2, y1: H + 0.2, kind: 'prop' });
+  for (const sx of [-1, 1]) X.col({ x: p.x + sx * hx, z: p.z + (hz0 + hz1) / 2, hx: 0.1, hz: 2.5, rot: 0, y0: 0.2, y1: H + 0.2, kind: 'prop' });
+  for (const sx of [-1, 1]) X.col({ x: p.x + sx * 1.85, z: p.z + hz0, hx: 1.15, hz: 0.1, rot: 0, y0: 0.2, y1: H + 0.2, kind: 'prop' });
+  X.col({ x: p.x, z: p.z + (hz0 + hz1) / 2, hx: 3, hz: 2.5, rot: 0, y0: H + 0.25, y1: H + 0.8, kind: 'ceil', noRay: true, walk: false });
+  // dentro: mesa, banquinho, prateleira com potes, rede pendurada, lampião e anzóis na parede
+  const inside = [box(1.4, 0.06, 0.8, -1.6, 0.95, 33.6, 0, plank2, 0.6), box(0.06, 0.75, 0.06, -2.2, 0.2, 33.3, 0, plank2, 0.6), box(0.06, 0.75, 0.06, -1.0, 0.2, 33.3, 0, plank2, 0.6), box(0.06, 0.75, 0.06, -2.2, 0.2, 33.9, 0, plank2, 0.6), box(0.06, 0.75, 0.06, -1.0, 0.2, 33.9, 0, plank2, 0.6),
+    box(0.4, 0.04, 0.4, -1.5, 0.62, 32.6, 0, plank2, 0.6), cyl(0.025, 0.025, 0.42, 5, -1.5, 0.2, 32.6, plank2, 0.6),
+    box(2.4, 0.05, 0.35, 0.4, 1.6, hz1 - 0.25, 0, plank2, 0.6), box(2.4, 0.05, 0.35, 0.4, 1.1, hz1 - 0.25, 0, plank2, 0.6)];
+  put(X, 'wood', inside, p.x, 0, p.z, 0);
+  const jars = []; for (let k = 0; k < 7; k++) jars.push(cyl(0.06, 0.06, 0.16 + rng.range(0, 0.08), 7, -0.6 + k * 0.33, 1.65, hz1 - 0.25, rng.pick([[0.55, 0.45, 0.2], [0.3, 0.45, 0.35], [0.7, 0.7, 0.66]]), 0.3));
+  jars.push(box(0.5, 0.25, 0.3, 0.9, 1.15, hz1 - 0.25, 0, [0.2, 0.35, 0.55], 0.5), box(0.35, 0.2, 0.25, -0.2, 1.15, hz1 - 0.25, 0, [0.75, 0.2, 0.12], 0.5)); // caixas de anzol
+  put(X, 'plain', jars, p.x, 0, p.z, 0);
+  const net = []; for (let k = 0; k < 9; k++) net.push(box(0.012, 1.4, 0.012, 2.92, 0.9, 31.2 + k * 0.17, 0, [0.35, 0.38, 0.3], 1)); for (let k = 0; k < 8; k++) net.push(box(0.012, 0.012, 1.4, 2.92, 1.0 + k * 0.17, 31.9, 0, [0.35, 0.38, 0.3], 1));
+  put(X, 'plain', net, p.x, 0, p.z, 0);
+  put(X, 'glow', [box(0.14, 0.2, 0.14, -1.6, 1.01, 33.6, 0, [1.0, 0.75, 0.35], 1)], p.x, 0, p.z, 0); // lampião
+  // pontos de pesca: suporte com vara apontando para o mar, linha, balde e caixa térmica
+  for (const [sx, sz, dir] of [[-8.6, 29, -1], [8.6, 29, 1]]) {
+    const r = []; r.push(cyl(0.05, 0.05, 0.5, 6, sx, 0.75, sz, [0.25, 0.25, 0.26], 0.4));
+    r.push(cyl(0.012, 0.025, 3.2, 6, sx + dir * 1.15, 0.95, sz, [0.12, 0.12, 0.13], 0.3, { rz: -dir * 1.05 }));
+    r.push(cyl(0.004, 0.004, 3.2, 3, sx + dir * 2.55, -1.25, sz, [0.85, 0.85, 0.8], 1));
+    put(X, 'metal', r, p.x, 0, p.z, 0);
+    put(X, 'plain', [cyl(0.2, 0.17, 0.35, 10, sx - dir * 0.8, 0.2, sz + 1.0, rng.pick([[0.75, 0.3, 0.1], [0.2, 0.35, 0.6]]), 0.5), box(0.6, 0.38, 0.4, sx - dir * 0.7, 0.2, sz - 1.3, 0, [0.92, 0.92, 0.9], 0.4), box(0.62, 0.08, 0.42, sx - dir * 0.7, 0.58, sz - 1.3, 0, [0.2, 0.45, 0.7], 0.4)], p.x, 0, p.z, 0);
+    put(X, 'glow', [sphere(0.05, sx + dir * 2.55, -1.22, sz, [1, 0.35, 0.2])], p.x, 0, p.z, 0); // boia da linha
+  }
+  // boia salva-vidas presa no guarda-corpo e postes de luz
+  const ring = []; for (let k = 0; k < 10; k++) { const a = k / 10 * Math.PI * 2; ring.push(box(0.18, 0.12, 0.1, Math.cos(a) * 0.3, 0.75 + Math.sin(a) * 0.3, 0, a, k % 2 ? [0.95, 0.95, 0.92] : [0.9, 0.25, 0.12], 0.5, { rz: a })); }
+  put(X, 'plain', ring, p.x - 3.05, 0, p.z + 5, Math.PI / 2);
+  for (const z of [-15, 10]) { put(X, 'metal', [cyl(0.05, 0.06, 3.2, 6, 2.85, 0.2, z, [0.25, 0.26, 0.27], 0.4), box(0.5, 0.05, 0.05, 2.6, 3.4, z, 0, [0.25, 0.26, 0.27], 0.4)], p.x, 0, p.z, 0); put(X, 'glow', [box(0.2, 0.15, 0.2, 2.4, 3.25, z, 0, [1, 0.85, 0.6], 1)], p.x, 0, p.z, 0); }
+  // boias de marcação flutuando em volta
+  const buoys = []; for (let k = 0; k < 5; k++) { const bx = rng.range(-22, 22), bz = rng.range(10, 60); if (Math.abs(bx) < 11) continue; buoys.push(sphere(0.35, bx, -1.25, bz, k % 2 ? [0.9, 0.3, 0.1] : [0.95, 0.85, 0.2]), cyl(0.04, 0.04, 0.9, 5, bx, -1.0, bz, [0.3, 0.3, 0.3], 0.5)); }
+  put(X, 'plain', buoys, p.x, 0, p.z, 0);
 }
 function pier(p, X) {
   const parts = [box(8, 0.3, 46, 0, -0.1, 0, 0, [0.5, 0.42, 0.32], 0.5)];
@@ -1251,7 +1346,7 @@ const BUILDERS = {
   fenceRing, container, forklift, chimney, tank: storageTank, barrels, barrel, hangar, tower: watchtower, heliPad, flagpole, station, campfire,
   bau: (p, X) => bau(p, X), tent: (p, X) => tent(p, X), medtent: (p, X) => tent({ ...p, s: 1.3 }, X, true), camptable: (p, X) => table(p, X), radiotable: (p, X) => table(p, X, 'radio'),
   pine, bush, log, rock, moto, playground, palm, lifeguard, kiosk, trashbags, dumpster, hydrant, streetsign, newsbox, trashcan, cones, powerline,
-  stall, campwall, court, radioTower, bunker, crane, boat, pier, hideout, nest, crystal, spire, slab, craterRim, wreckShip, statue, plaza, path: pathProp,
+  stall, campwall, court, radioTower, bunker, crane, boat, pier, fishPier, hideout, nest, crystal, spire, slab, craterRim, wreckShip, statue, plaza, path: pathProp,
 };
 // Para carregar mais rápido: objetos que se repetem muito (mato, lixo, árvores, carros…) são montados
 // poucas vezes (algumas variações) e depois só copiados para cada lugar, já girados e no tamanho certo.

@@ -291,6 +291,13 @@ export class Effects {
   acidSplash(pos) {
     for (let i = 0; i < 16; i++) this.smoke.spawn(pos.x, pos.y + 0.2, pos.z, (Math.random() - 0.5) * 6, Math.random() * 5, (Math.random() - 0.5) * 6, 0.6, 0.2, 0.5, 0.45, 0.95, 0.2, 0.9, 12, 1);
   }
+  // respingo ao cair na água: gotas brancas para cima e um anel na superfície
+  splash(pos, s = 1) {
+    for (let i = 0; i < 26 * s; i++) { const a = Math.random() * 6.28, r = Math.random() * 2.2 * s; this.smoke.spawn(pos.x + Math.cos(a) * 0.3, pos.y + 0.05, pos.z + Math.sin(a) * 0.3, Math.cos(a) * r, 2.5 + Math.random() * 4 * s, Math.sin(a) * r, 0.7 + Math.random() * 0.4, 0.12, 0.35, 0.92, 0.96, 1, 0.9, 12, 0.3); }
+    this.ring(pos.clone().setY(pos.y + 0.03), 1.6 * s, 0xdff4ff, 0.8);
+  }
+  // bolhas de ar saindo da boca embaixo d'água
+  bubble(cam, p) { for (let i = 0; i < 3; i++) this.smoke.spawn(p.x + (Math.random() - 0.5) * 0.4, p.y + 1.5 + Math.random() * 0.2, p.z + (Math.random() - 0.5) * 0.4, (Math.random() - 0.5) * 0.3, 0.8 + Math.random() * 0.6, (Math.random() - 0.5) * 0.3, 1.6, 0.025, 0.06, 0.85, 0.95, 1, 0.7, -1.5, 1); }
   dustBurst(pos, radius) {
     for (let i = 0; i < 24; i++) { const a = Math.random() * 6.28; this.smoke.spawn(pos.x + Math.cos(a) * radius * 0.3, pos.y + 0.3, pos.z + Math.sin(a) * radius * 0.3, Math.cos(a) * radius * 1.4, 0.8 + Math.random(), Math.sin(a) * radius * 1.4, 1.4, 1, 3.2, 0.5, 0.45, 0.38, 0.6, -0.1, 2.5, 0.5, 0.05); }
     this.ring(pos, radius, 0xb39a7a, 0.5);

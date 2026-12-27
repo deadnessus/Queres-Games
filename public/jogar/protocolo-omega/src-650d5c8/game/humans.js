@@ -370,10 +370,14 @@ export function animateHuman(h, s, dt) {
     const p = h.t * 2.2; hipY = 0.95; bodyX = 0.15; tX = 0.05; hX = -0.15;
     thL = -0.4 + Math.sin(p) * 0.35; thR = -0.4 - Math.sin(p) * 0.35; knL = 0.7 + Math.max(0, Math.sin(p)) * 0.5; knR = 0.7 + Math.max(0, -Math.sin(p)) * 0.5;
     sLx = -0.9; sRx = -0.9; sLz = 0.9 + Math.sin(p * 1.3) * 0.35; sRz = -sLz; eL = eR = -0.5 + Math.cos(p * 1.3) * 0.2;
-  } else if (s.swim) {
-    const p = h.t * 3.2; hipY = 0.95; bodyX = 1.25; tX = 0; hX = -1.0;
-    thL = Math.sin(p) * 0.4; thR = -Math.sin(p) * 0.4; knL = 0.3 + Math.max(0, Math.sin(p)) * 0.6; knR = 0.3 + Math.max(0, -Math.sin(p)) * 0.6;
-    sLx = sRx = -2.6 + Math.sin(p * 0.5) * 0.9; sLz = 0.4 + Math.cos(p * 0.5) * 0.6; sRz = -sLz; eL = eR = -0.4;
+  } else if (s.swim) { // nado crawl: braços alternados dando a volta inteira, corpo girando de lado, pernas batendo rápido
+    h.swP = (h.swP || 0) + dt * (2.4 + Math.min(1.6, (s.swimSp || 0) * 0.45)); const p = h.swP;
+    const aL = p % (Math.PI * 2), aR = (p + Math.PI) % (Math.PI * 2);
+    hipY = 0.95; bodyX = 1.3 + (s.swimDive || 0) * 0.55; tX = 0; hX = -1.05 - (s.swimDive || 0) * 0.2;
+    tZ = Math.sin(p) * 0.32; tY = Math.sin(p) * 0.08; hY = Math.pow(Math.max(0, Math.sin(p * 0.5)), 6) * 1.0; // vira a cabeça para respirar a cada duas braçadas
+    sLx = -aL; sRx = -aR; sLz = 0.22 + Math.max(0, Math.sin(aL)) * 0.25; sRz = -(0.22 + Math.max(0, Math.sin(aR)) * 0.25);
+    eL = -0.15 - Math.max(0, Math.sin(aL)) * 1.1; eR = -0.15 - Math.max(0, Math.sin(aR)) * 1.1; // cotovelo dobra quando o braço volta por cima
+    const k = Math.sin(p * 3); thL = k * 0.32; thR = -k * 0.32; knL = 0.22 + Math.max(0, k) * 0.35; knR = 0.22 + Math.max(0, -k) * 0.35; ftL = ftR = 0.9;
   } else if (s.hang !== undefined) { // pendurado na beirada: as duas mãos seguram em cima, pernas soltas balançando
     const sw = Math.sin(h.t * 2.1) * Math.exp(-s.hang * 1.5) * 0.25; pelvY = 0; pelvX = 0; tY = 0; tZ = 0;
     // mãos apoiadas EM CIMA da beirada (do outro lado do topo), dedos por cima

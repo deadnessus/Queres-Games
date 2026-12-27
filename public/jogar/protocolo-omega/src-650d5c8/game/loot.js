@@ -67,7 +67,7 @@ export class Loot {
     if (this.npcs) { const n = this.npcs.nearest(P, 2.8); if (n) cands.push({ kind: 'npc', npc: n, label: 'Falar com ' + n.name, s: score(n.p.x, n.p.z, n.p.distanceTo(P.p)) - 1 }); }
     if (this.vehicles && P.mode === 'walk') { const v = this.vehicles.nearest(P, 3.2); if (v) cands.push({ kind: 'vehicle', v, label: v.broken ? v.name + ' (quebrado)' : 'Dirigir ' + v.name, s: score(v.p.x, v.p.z, v.p.distanceTo(P.p)) + 0.3, disabled: v.broken }); }
     if (this.missions) for (const m of this.missions.interactables(P)) { const d = Math.hypot(m.x - P.p.x, m.z - P.p.z); if (d < (m.r || 2.2) && Math.abs((m.y ?? P.p.y) - P.p.y) < 2.5) cands.push({ kind: 'mission', m, label: m.label, hold: m.hold || 0, s: score(m.x, m.z, d) - 0.5, disabled: m.disabled }); }
-    if (P.mode === 'walk') {
+    if (P.mode === 'walk' || P.mode === 'swim') {
       for (const c of this.containers) {
         if ((c.level || null) !== P.level) continue;
         const dx = c.x - P.p.x, dz = c.z - P.p.z; if (Math.abs(dx) > 2.4 || Math.abs(dz) > 2.4) continue;
@@ -102,7 +102,7 @@ export class Loot {
     if (t && !t.disabled && inp) {
       const held = Input.down('interact');
       if (t.hold > 0) {
-        if (held) { this.hold += dt; this.animWork(t, P); if (this.hold >= t.hold) { this.hold = 0; this.activate(t, P, ui); } }
+        if (held) { this.hold += dt; this.animWork(t, P); if (t.m && t.m.fish) { P.fishT = 0.2; P.fishDir = t.m.fish; P.anim.face = { x: t.m.fish.x + t.m.fish.fx * 4, z: t.m.fish.z + t.m.fish.fz * 4 }; P.anim.workLow = false; } if (this.hold >= t.hold) { this.hold = 0; this.activate(t, P, ui); } }
         else this.hold = 0;
       } else if (Input.pressed('interact')) this.activate(t, P, ui);
     } else if (t && t.disabled && inp && Input.pressed('interact') && t.kind === 'vehicle') Bus.toast('Este veículo está destruído. Procure um que não esteja queimado.');
