@@ -1,4 +1,4 @@
-import{$ as e,H as t,J as n,N as r,Q as i,R as a,Y as o,ct as s,et as c,ut as l,vt as u,yt as d}from"./index-Ctq8k0Pd.js";var f=Object.freeze({x:o.x,z:o.z,raio:4});Object.freeze([0,.1,.2]);var p=Object.freeze({largura:.42,margem:.56,pedacos:160,aneis:6,acima:.025,cor:`#efb52c`,pingos:.22}),m=e=>e.toFixed(4),h=`
+import{$ as e,H as t,J as n,N as r,Q as i,R as a,Y as o,ct as s,et as c,ut as l,vt as u,yt as d}from"./index-blS4YV6b.js";var f=Object.freeze({x:o.x,z:o.z,raio:4});Object.freeze([0,.1,.2]);var p=Object.freeze({largura:.42,margem:.56,pedacos:160,aneis:6,acima:.025,cor:`#efb52c`,pingos:.22}),m=e=>e.toFixed(4),h=`
 varying vec3 vCirculoMundo;
 `,g=`
 uniform vec2 circuloCentro;
