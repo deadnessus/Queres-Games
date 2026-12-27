@@ -13,7 +13,9 @@ function cutRect(x0, z0, x1, z1) {
 import { Buckets, box, cyl, sphere, plane, prep, xform, merge } from './geom.js';
 import { Collision, NavGrid } from './collision.js';
 import { buildProp, buildContainer } from './props.js';
+import { addWind } from '../gfx/wind.js';
 import { buildSerra } from './serra.js';
+import { buildLeste } from './leste.js';
 
 // ---------- água: mapa de ondinhas (normal) e material com ondas, cor por profundidade e espuma ----------
 function waveNormalTex() {
@@ -206,7 +208,12 @@ function makeMaterials(q) {
   M.bark = std({ map: TEX.bark, roughness: 1, vertexColors: true });
   M.leaf = std({ roughness: 1, vertexColors: true });
   M.foliage = std({ map: TEX.leaves, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.82, vertexColors: true }); // cartões de folhas
+  addWind(M.foliage, 'world', { windK: 0.14, pushK: 0.45, hRef: 6, y0: 1.5 }); addWind(M.leaf, 'world', { windK: 0.11, pushK: 0.4, hRef: 6, y0: 1.5 });
   M.plain = std({ roughness: 0.75, vertexColors: true });
+  M.brick = std({ map: TEX.brick, ...N(TEX.brickN, 1), roughness: 0.92, vertexColors: true }); // tijolo à vista
+  M.plaster = std({ map: TEX.plaster, ...N(TEX.plasterN, 0.8), roughness: 0.9, vertexColors: true }); // reboco pintado
+  M.rooftile = std({ map: TEX.rooftile, ...N(TEX.rooftileN, 1), roughness: 0.78, vertexColors: true }); // telha de barro
+  M.shard = std({ color: 0xbfd8e0, roughness: 0.04, metalness: 0.2, transparent: true, opacity: 0.42, vertexColors: true, side: THREE.DoubleSide, depthWrite: false }); // cacos de vidro
   M.carpaint = std({ roughness: 0.32, metalness: 0.45, vertexColors: true }); // pintura de carro, brilhante
   M.carglass = std({ roughness: 0.06, metalness: 0.6, vertexColors: true });
   { // azulejo de metrô, inteiro (sem rachaduras): placas claras com rejunte
@@ -404,6 +411,7 @@ export class World {
     for (let k = 0; k < pr.length; k += 500) S.push(() => { for (let i = k; i < Math.min(pr.length, k + 500); i++) this.prop(pr[i]); });
     S.push(() => this.buildSpecials());
     S.push(() => { if (!window.__noSerra) buildSerra(this); });
+    S.push(() => { if (!window.__noLeste) buildLeste(this); });
     S.push(() => {
       for (const c of this.containers) {
         if (c.built || c.removed) continue;
@@ -422,6 +430,7 @@ export class World {
     if (HOLES.length && holeAt(x, z)) return -12;
     if (z > MAP.COAST) return -1.2;
     if (x < -563) return terrainG(x, z);
+    if (x > 563) return 0; // Zona Leste (aeroporto, shopping e abrigo): chão plano
     const { i, j } = blockOf(x, z); const dk = districtKey(i, j);
     if (dk === 'X') return 0;
     if (dk === 'T') return terrainG(x, z);
@@ -703,7 +712,8 @@ export class World {
       if (h > GROUND) fq(ax, az, bx, bz, GROUND, h, uA, uB);
     };
     const CUT = [0.28, 0.27, 0.26];
-    const cut = (ax, az, bx, bz, y0, y1) => { const L = Math.hypot(bx - ax, bz - az); G('facade0').quad(ax, az, bx, bz, y0, y1, 0, L / 12.8, (y0 - 0.8) / 12.8, (y1 - 0.8) / 12.8, CUT, CUT); };
+    // parede exposta pelo dano: tijolo à vista (não mais um bloco escuro)
+    const BC = [0.9, 0.86, 0.82]; const cut = (ax, az, bx, bz, y0, y1) => { const L = Math.hypot(bx - ax, bz - az); G('brick').quad(ax, az, bx, bz, y0, y1, 0, L / 1.85, y0 / 1.85, y1 / 1.85, BC, BC); };
     const uN = (x) => (xmax - x) / 12.8, uW = (z) => (b.w + z - zmin) / 12.8, uS = (x) => (b.w + b.d + x - xmin) / 12.8, uE = (z) => (2 * b.w + b.d + zmax - z) / 12.8;
     // Vizinho: -1 = fora do prédio (ou vazio do formato); senão [altura atual, altura do formato]
     const nb = (i, j) => (i < 0 || j < 0 || i >= nx || j >= nz || shp[j * nx + i] <= 0 ? -1 : j * nx + i);
@@ -800,6 +810,22 @@ export class World {
     }
     if (roof) this.roofGeo(b, G, roof, T, rng);
     if (opt.distant) return;
+    // Torre redonda na esquina: quebra a forma de caixa (com cúpula, telhado cônico ou terraço)
+    if (!roof && !b.special && !b.start && !b.half && b.kind !== 'hq' && b.floors >= 3 && b.damage <= 1 && rng.chance(0.32)) {
+      const cs = [[0, 0, -1, -1], [nx - 1, 0, 1, -1], [0, nz - 1, -1, 1], [nx - 1, nz - 1, 1, 1]].filter(([i, j]) => shp[j * nx + i] > 0 && hs[j * nx + i] >= shp[j * nx + i] - 0.01);
+      if (cs.length) { const [i, j, sx, sz] = rng.pick(cs); const R = Math.min(cw, cd) * rng.range(0.28, 0.34);
+        // a torre fica bem na esquina, quase toda para fora, para não atrapalhar os cômodos de dentro
+        const cx = (sx < 0 ? xmin : xmax) + sx * R * 0.25, cz = (sz < 0 ? zmin : zmax) + sz * R * 0.25; const th = hs[j * nx + i] + (rng.chance(0.55) ? FLOOR * rng.int(1, 2) : 0);
+        const tg = cyl(R, R, th, 20, cx, 0, cz, shade(th), 1 / 12.8, { open: true }); G(fm).addGeo(tg); b.tower = { x: cx, z: cz, R };
+        G('concrete').addGeo(cyl(R + 0.12, R + 0.12, 0.35, 20, cx, th, cz, [0.6, 0.59, 0.56], 0.25));
+        for (let y = GROUND; y < th - 1; y += FLOOR) G('concrete').addGeo(cyl(R + 0.06, R + 0.06, 0.22, 20, cx, y - 0.11, cz, [0.62, 0.6, 0.57], 0.25, { open: true })); // faixas de laje
+        const cap = rng.next();
+        if (cap < 0.35) { const dg = new THREE.SphereGeometry(R * 0.98, 20, 10, 0, Math.PI * 2, 0, Math.PI / 2); dg.translate(cx, th + 0.35, cz); prep(dg, rng.chance(0.5) ? [0.36, 0.52, 0.46] : [0.5, 0.5, 0.52]); G('metal').addGeo(dg); } // cúpula (cobre esverdeado ou chumbo)
+        else if (cap < 0.65) G('metal').addGeo(cyl(0.05, R + 0.2, R * 1.3, 20, cx, th + 0.35, cz, [0.32, 0.3, 0.3], 0.5)); // telhado cônico
+        else G('concrete').addGeo(cyl(R + 0.1, R + 0.1, 0.9, 20, cx, th + 0.35, cz, [0.58, 0.57, 0.54], 0.25, { open: true })); // terraço com mureta
+        this.col.add({ x: cx + sx * R * 0.2, z: cz + sz * R * 0.2, hx: R * 0.72, hz: R * 0.72, rot: 0, y0: 0, y1: th + 0.35, kind: 'building' });
+      }
+    }
     // Objetos no telhado
     const intact = []; if (!roof) for (let k = 0; k < hs.length; k++) if (shp[k] > GROUND + 0.1 && hs[k] >= shp[k] - 0.01) intact.push(k);
     for (let n = 0, cnt = rng.int(0, 3) + (b.kind === 'tower' ? 1 : 0); n < cnt && intact.length; n++) {
@@ -993,9 +1019,25 @@ export class World {
         // aresta compartilhada (lado da célula quebrada)
         const ex = di ? xmin + (di > 0 ? i + 1 : i) * cw : xmin + (i + 0.5) * cw, ez = dj ? zmin + (dj > 0 ? j + 1 : j) * cd : zmin + (j + 0.5) * cd;
         const len = di ? cd : cw, ry = di ? Math.PI / 2 : 0; const ox = -di * 0.06, oz = -dj * 0.06;
-        G('concrete').addGeo(box(len, top - a, 0.1, ex + ox, a, ez + oz, ry, DK, 0.5)); // cômodos expostos (escuros)
+        // cômodos expostos: cada andar mostra a parede pintada do cômodo (cores diferentes), a laje e o rodapé
+        const tint = () => { const c = r.pick([[0.86, 0.82, 0.72], [0.74, 0.8, 0.78], [0.84, 0.74, 0.66], [0.78, 0.76, 0.84], [0.9, 0.88, 0.84], [0.7, 0.62, 0.52]]); const k = r.range(0.85, 1.05); return [c[0] * k, c[1] * k, c[2] * k]; };
+        for (let y = Math.max(GROUND, a); y < top - 0.3; y += FLOOR) { const fh = Math.min(FLOOR, top - y); const tc = tint();
+          G('plaster').addGeo(box(len, fh - 0.28, 0.1, ex + ox, y, ez + oz, ry, tc, 0.4));
+          G('concrete').addGeo(box(len, 0.28, 0.12, ex + ox * 0.5, y + fh - 0.28, ez + oz * 0.5, ry, [0.6, 0.58, 0.55], 0.5)); // laje
+          G('plain').addGeo(box(len, 0.1, 0.13, ex + ox * 0.6, y, ez + oz * 0.6, ry, [0.35, 0.28, 0.22], 1)); // rodapé
+          if (r.chance(0.35)) G('plaster').addGeo(box(r.range(0.6, 1.4), r.range(0.4, 0.9), 0.02, ex + ox * 1.3 + (di ? 0 : r.range(-len / 3, len / 3)), y + r.range(1.0, 1.6), ez + oz * 1.3 + (dj ? 0 : r.range(-len / 3, len / 3)), ry, [r.range(0.2, 0.7), r.range(0.2, 0.6), r.range(0.2, 0.5)], 1)); // quadro na parede
+        }
+        // borda rasgada de tijolo à vista nas duas pontas do corte, em degraus irregulares
+        for (const sgn of [-1, 1]) { let w = r.range(0.3, 0.9);
+          for (let y = a; y < top - 0.2; y += 0.55) { w = Math.max(0.2, Math.min(1.5, w + r.range(-0.35, 0.35))); const hh = Math.min(0.55, top - y);
+            const t = sgn * (len / 2 - w / 2); G('brick').addGeo(box(w, hh, 0.32, ex - di * 0.1 + (di ? 0 : t), y, ez - dj * 0.1 + (dj ? 0 : t), ry, [0.95, 0.9, 0.86], 0.9)); } }
+        // pedaços de tijolo soltos no topo da parte que caiu
+        for (let k = 0; k < 6; k++) G('brick').addGeo(box(r.range(0.25, 0.6), r.range(0.12, 0.3), r.range(0.15, 0.35), ex - di * r.range(0.3, 2) + (di ? 0 : r.range(-len / 2, len / 2)), a, ez - dj * r.range(0.3, 2) + (dj ? 0 : r.range(-len / 2, len / 2)), r.range(0, 3), [0.9, 0.85, 0.8], 0.9, { rx: r.range(-0.5, 0.5), rz: r.range(-0.5, 0.5) }));
         for (let y = GROUND; y <= top + 0.01; y += FLOOR) {
           if (y < a - 0.1) continue;
+          // janela quebrada: moldura com cacos de vidro presos nos cantos
+          if (r.chance(0.55) && y + 2 < top) { const t = (di ? 0 : r.range(-len / 4, len / 4)), u = (dj ? 0 : r.range(-len / 4, len / 4)); const wx = ex - di * 0.02 + t, wz = ez - dj * 0.02 + u;
+            for (let q = 0; q < 3; q++) G('shard').addGeo(box(r.range(0.15, 0.5), r.range(0.2, 0.7), 0.01, wx + (di ? 0 : r.range(-0.6, 0.6)), y + 1.0 + r.range(0, 0.8), wz + (dj ? 0 : r.range(-0.6, 0.6)), ry, [1, 1, 1], 1, { rz: r.range(-0.9, 0.9) })); }
           for (let s = 0; s < 3; s++) { const sl = len / 3; const t = (s - 1) * sl; const out = r.range(0.25, 1.3);
             G('concrete').addGeo(box(sl * r.range(0.75, 1), 0.26, out, ex + (di ? -di * out / 2 : t), y - 0.26 - r.range(0, 0.2), ez + (dj ? -dj * out / 2 : t), ry, SL, 0.5, { rx: r.range(-0.12, 0.12), rz: r.range(-0.1, 0.1) }));
             if (r.chance(0.6)) for (let k = 0; k < 3; k++) G('plain').addGeo(box(0.03, 0.03, r.range(0.4, 1.2), ex + (di ? -di * (out + 0.3) : t + r.range(-1, 1)), y - 0.15, ez + (dj ? -dj * (out + 0.3) : t + r.range(-1, 1)), ry + r.range(-0.4, 0.4), [0.25, 0.18, 0.12], 1, { rx: r.range(-0.5, 0.2) }));
@@ -1006,6 +1048,8 @@ export class World {
       // entulho em cima da parte desabada e no chão em volta
       const cx = xmin + (i + 0.5) * cw, cz = zmin + (j + 0.5) * cd;
       for (let k = 0; k < 9; k++) G('concrete').addGeo(box(r.range(0.5, 2.2), r.range(0.3, 1.1), r.range(0.5, 2), cx + r.range(-cw / 2, cw / 2), a - 0.1, cz + r.range(-cd / 2, cd / 2), r.range(0, 3), RB, 0.5, { rx: r.range(-0.4, 0.4), rz: r.range(-0.4, 0.4) }));
+      for (let k = 0; k < 7; k++) G('shard').addGeo(box(r.range(0.1, 0.35), 0.01, r.range(0.1, 0.3), cx + r.range(-cw / 2, cw / 2), a + 0.02, cz + r.range(-cd / 2, cd / 2), r.range(0, 3), [1, 1, 1], 1));
+      for (let k = 0; k < 4; k++) G('brick').addGeo(box(r.range(0.3, 0.9), r.range(0.15, 0.4), r.range(0.2, 0.5), cx + r.range(-cw / 2, cw / 2), a - 0.05, cz + r.range(-cd / 2, cd / 2), r.range(0, 3), [0.9, 0.85, 0.8], 0.9, { rx: r.range(-0.4, 0.4) }));
       const edgeX = i === 0 ? -1 : i === nx - 1 ? 1 : 0, edgeZ = j === 0 ? -1 : j === nz - 1 ? 1 : 0;
       if ((edgeX || edgeZ) && !b.enterable) for (let k = 0; k < 7; k++) { const px = cx + edgeX * (cw / 2 + r.range(0.5, 3)) + (edgeX ? 0 : r.range(-cw / 2, cw / 2)), pz = cz + edgeZ * (cd / 2 + r.range(0.5, 3)) + (edgeZ ? 0 : r.range(-cd / 2, cd / 2));
         G('concrete').addGeo(box(r.range(0.6, 2.4), r.range(0.3, 1.2), r.range(0.6, 2), px, 0, pz, r.range(0, 3), RB, 0.5, { rx: r.range(-0.3, 0.3) })); }
@@ -1204,9 +1248,11 @@ export class World {
     // o lado do mar vai mais longe (z = 760) para dar para nadar e explorar o oceano
     const SEA = 760;
     // a oeste a barreira dá a volta na Serra Azul (x até -940, z de -300 a 300)
-    const W = -940, ZS = 300;
+    const W = -940, ZS = 300, EAST = 940;
     const segs = [ // [centro x, centro z, comprimento, vertical (ao longo de z)?, lado para fora]
-      [0, -560, 1120, false, -1], [0, SEA, 1120, false, 1], [560, (SEA - 560) / 2, 560 + SEA, true, 1],
+      [0, -560, 1120, false, -1], [0, SEA, 1120, false, 1],
+      // a leste a barreira dá a volta na Zona Leste (aeroporto e shopping), até x = 940
+      [560, (-560 - ZS) / 2, 560 - ZS, true, 1], [560, (SEA + ZS) / 2, SEA - ZS, true, 1], [EAST, 0, ZS * 2, true, 1], [(EAST + 560) / 2, -ZS, EAST - 560, false, -1], [(EAST + 560) / 2, ZS, EAST - 560, false, 1],
       [-560, (-560 - ZS) / 2, 560 - ZS, true, -1], [-560, (SEA + ZS) / 2, SEA - ZS, true, -1],
       [W, 0, ZS * 2, true, -1], [(W - 560) / 2, -ZS, -560 - W, false, -1], [(W - 560) / 2, ZS, -560 - W, false, 1]];
     for (const [cx, cz, len, vert, out] of segs) {
@@ -1222,7 +1268,7 @@ export class World {
     for (let k = 0; k < 110; k++) {
       const a = rng.range(0, Math.PI * 2), r = rng.range(640, 1100);
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
-      if (z > 470 || (Math.abs(x) < 615 && Math.abs(z) < 615) || (x < -540 && x > -1000 && Math.abs(z) < 360)) continue;
+      if (z > 470 || (Math.abs(x) < 615 && Math.abs(z) < 615) || (Math.abs(x) > 540 && Math.abs(x) < 1000 && Math.abs(z) < 360)) continue;
       const floors = rng.int(3, 24), style = rng.pick([0, 1, 1, 2, 3]);
       const tint = style === 0 ? [0.85, 0.9, 1] : style === 2 ? [1, 0.92, 0.86] : [rng.range(0.78, 0.95), rng.range(0.76, 0.9), rng.range(0.7, 0.85)];
       this.buildBuilding({ id: 'sky' + k, x, z, w: rng.range(18, 42), d: rng.range(18, 42), floors, h: 4 + (floors - 1) * 3.2, style, tint, damage: rng.weighted([[0, 15], [1, 40], [2, 40], [3, 5]]), enterable: false, door: 0, kind: 'tower', seed: rng.int(0, 1e6) }, { distant: true });

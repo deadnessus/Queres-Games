@@ -6,7 +6,7 @@ export const G = {
   time: 0, // segundos jogados nesta partida
   stats: { kills: 0, shots: 0, hits: 0, containers: 0, takedowns: 0, deaths: 0 },
   flags: {},
-  noises: [],
+  noises: [], noiseLog: [],
   inShip: false,
 };
 
@@ -18,7 +18,8 @@ export const DIFF = [
 
 // Evento de barulho: os aliens próximos podem ouvir.
 export function noise(x, y, z, r, kind = 'geral', src = null) {
-  G.noises.push({ x, y, z, r, kind, src, t: G.time });
+  const n = { x, y, z, r, kind, src, t: G.time }; G.noises.push(n);
+  G.noiseLog.push(n); if (G.noiseLog.length > 48) G.noiseLog.shift(); // o HUD usa para mostrar o seu barulho
 }
 
 // Notificações simples usadas por vários sistemas (o HUD substitui estas funções).

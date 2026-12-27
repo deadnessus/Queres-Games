@@ -9,8 +9,8 @@ import { GTAOPass } from 'three/addons/postprocessing/GTAOPass.js';
 
 const GradeShader = {
   uniforms: {
-    tDiffuse: { value: null }, uTime: { value: 0 }, uVig: { value: 0.32 }, uGrain: { value: 0.035 },
-    uAber: { value: 0.0 }, uSharp: { value: 0.35 }, uRes: { value: new THREE.Vector2(1280, 720) }, uDamage: { value: 0 }, uSat: { value: 1.0 }, uFlash: { value: 0 }, uFlashCol: { value: new THREE.Color(1, 1, 1) },
+    tDiffuse: { value: null }, uTime: { value: 0 }, uVig: { value: 0.28 }, uGrain: { value: 0.03 },
+    uAber: { value: 0.0016 }, uSharp: { value: 0.3 }, uRes: { value: new THREE.Vector2(1280, 720) }, uDamage: { value: 0 }, uSat: { value: 1.0 }, uFlash: { value: 0 }, uFlashCol: { value: new THREE.Color(1, 1, 1) },
   },
   vertexShader: `varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }`,
   fragmentShader: `
@@ -27,8 +27,11 @@ const GradeShader = {
       vec2 px = 1.0 / uRes;
       vec3 nb = texture2D(tDiffuse, vUv + vec2(px.x, 0.0)).rgb + texture2D(tDiffuse, vUv - vec2(px.x, 0.0)).rgb + texture2D(tDiffuse, vUv + vec2(0.0, px.y)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, px.y)).rgb;
       col = max(vec3(0.0), col + (col - nb * 0.25) * uSharp);
-      // curva de contraste suave (pretos mais firmes, brancos sem estourar)
-      col = clamp(col, 0.0, 1.0); col = mix(col, col * col * (3.0 - 2.0 * col), 0.32);
+      // halation: as luzes fortes "vazam" um pouco de vermelho alaranjado em volta, como em filme fotográfico
+      vec3 hb = (texture2D(tDiffuse, vUv + vec2(px.x * 3.0, 0.0)).rgb + texture2D(tDiffuse, vUv - vec2(px.x * 3.0, 0.0)).rgb + texture2D(tDiffuse, vUv + vec2(0.0, px.y * 3.0)).rgb + texture2D(tDiffuse, vUv - vec2(0.0, px.y * 3.0)).rgb) * 0.25;
+      col += vec3(0.05, 0.018, 0.004) * smoothstep(0.75, 1.0, dot(hb, vec3(0.333)));
+      // curva de contraste suave (pretos mais firmes, brancos sem estourar) e um pouco de "toe" de filme nos pretos
+      col = clamp(col, 0.0, 1.0); col = mix(col, col * col * (3.0 - 2.0 * col), 0.3); col = max(vec3(0.0), col - 0.006) * 1.006;
       float l = dot(col, vec3(0.299,0.587,0.114));
       // sombras levemente frias, luzes levemente quentes (como fotografia de cinema)
       col += mix(vec3(-0.012, 0.0, 0.018), vec3(0.02, 0.008, -0.018), smoothstep(0.15, 0.75, l));
@@ -36,7 +39,8 @@ const GradeShader = {
       col *= mix(vec3(1.0), vec3(1.04,0.98,0.92), 0.6); // leve tom quente/poeirento
       col = mix(col, col * vec3(1.0,0.25,0.2) + vec3(0.12,0.0,0.0), uDamage * smoothstep(0.25, 0.75, r));
       col *= 1.0 - uVig * smoothstep(0.35, 0.85, r);
-      col += (rnd(vUv * 917.0) - 0.5) * uGrain;
+      // grão de filme: mais forte nas sombras e meios-tons, quase nada nas luzes
+      float gr = rnd(vUv * 917.0) - 0.5; col += gr * uGrain * mix(1.2, 0.35, l);
       col = mix(col, uFlashCol, uFlash);
       gl_FragColor = vec4(col, 1.0);
     }`,
@@ -77,13 +81,15 @@ export function createPost(renderer, scene, camera, quality) {
   composer.addPass(rp);
   // oclusão de ambiente (cantos, frestas e contato com o chão escurecem como na vida real) em meia resolução
   let gtao = null;
-  if (quality >= 2) {
+  if (quality >= 1) {
     try {
+      // na qualidade média em 1/3 da resolução e com menos amostras; na alta em meia resolução
+      const div = quality >= 2 ? 2 : 3;
       gtao = new GTAOPass(scene, camera, size.x, size.y);
-      gtao.updateGtaoMaterial({ radius: 1.6, distanceExponent: 1.4, thickness: 3.0, scale: 1.0, samples: 12, distanceFallOff: 1.0 });
-      gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: 6, rings: 2, samples: 12 });
-      gtao.blendIntensity = 0.85;
-      const ss = gtao.setSize.bind(gtao); gtao.setSize = (w, h) => ss(Math.max(1, w >> 1), Math.max(1, h >> 1)); gtao.setSize(size.x, size.y);
+      gtao.updateGtaoMaterial({ radius: 2.2, distanceExponent: 1.6, thickness: 2.4, scale: 1.15, samples: quality >= 3 ? 16 : quality >= 2 ? 12 : 8, distanceFallOff: 0.9 });
+      gtao.updatePdMaterial({ lumaPhi: 10, depthPhi: 2, normalPhi: 3, radius: quality >= 2 ? 6 : 4, rings: 2, samples: quality >= 2 ? 12 : 8 });
+      gtao.blendIntensity = 1.0;
+      const ss = gtao.setSize.bind(gtao); gtao.setSize = (w, h) => ss(Math.max(1, Math.round(w / div)), Math.max(1, Math.round(h / div))); gtao.setSize(size.x, size.y);
       composer.addPass(gtao);
     } catch (e) { gtao = null; }
   }

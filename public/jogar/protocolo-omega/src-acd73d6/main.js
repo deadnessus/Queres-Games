@@ -7,6 +7,9 @@ import { clamp, lerp } from './core/utils.js';
 import { generateTextures, TEX } from './gfx/textures.js';
 import { GPUParticles, SmokeVolumes, slopeMask } from './gfx/extras.js';
 import { HitFeel } from './gfx/hitfeel.js';
+import { Puzzles } from './game/puzzles.js';
+import { updateWind } from './gfx/wind.js';
+const windPush = [];
 import { SkySystem } from './gfx/sky.js';
 import { createPost } from './gfx/post.js';
 import { Effects } from './gfx/effects.js';
@@ -44,11 +47,11 @@ const store = {
   sset(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
 };
 window.__err = window.__err || [];
-addEventListener('error', (e) => window.__err.push(String(e.message)));
+addEventListener('error', (e) => window.__err.push(String(e.message) + ' @ ' + String(e.error && e.error.stack || '').split('\n').slice(1, 4).join(' | ')));
 addEventListener('unhandledrejection', (e) => window.__err.push(String(e.reason && e.reason.stack || e.reason)));
 
 let renderer, scene, camera, sky, post, fx, plan, world, ship, levels;
-let props, gpuP, smoke, feel;
+let props, gpuP, smoke, feel, puzzles;
 let inv, P, combat, aliens, loot, npcs, vehicles, missions, hud, ui, eggs, floors, space, animals, grass, invasion, overpasses;
 let started = false, last = performance.now(), deathShown = false, endT = 0, endKind = null;
 let dynScale = 1, frameAvg = 16, hotData = null;
@@ -162,6 +165,7 @@ function createGame() {
   feel = new HitFeel(scene, fx); combat.feel = feel; P.feel = feel;
   aliens = new Aliens(scene, world, fx, plan);
   for (const s of levels.metroSpawns) aliens.addGroup({ id: 'metro_' + s.x + '_' + s.z, species: s.species, x: s.x, z: s.z, r: 5, level: 'metro', y: s.y, guard: true });
+  for (const s of levels.abrigoSpawns || []) aliens.addGroup({ id: 'abr_' + Math.round(s.x) + '_' + Math.round(s.z), species: s.species, x: s.x, z: s.z, r: 4, level: 'abrigo', y: s.y, guard: true });
   for (const s of levels.caveSpawns || []) aliens.addGroup({ id: 'serra_' + Math.round(s.x) + '_' + Math.round(s.z), species: s.species, x: s.x, z: s.z, r: 4, level: 'caverna', y: s.y, guard: true });
   loot = new Loot(scene, world, levels, inv, plan); floors.loot = loot;
   npcs = new NPCs(scene, world, plan, levels);
@@ -183,6 +187,7 @@ function createGame() {
   missions = new Missions({ world, ship, levels, inv, npcs, aliens, combat, loot, player: P, fx, plan, ui, scene, fade, setLevel, victory, shipExplosion });
   space = new Space({ scene, world, ship, levels, aliens, missions, inv, player: P, camera, fx, setLevel, fade, loot, ui, sky }); missions.c.space = space; ui.c.missions = missions;
   ui.c.missions = missions; loot.missions = missions; missions.c.props = props; props.ui = ui;
+  puzzles = new Puzzles({ world, levels, props, ui, player: P, inv, combat }); missions.c.puzzles = puzzles; window.__g && (window.__g.puzzles = puzzles);
   loot.npcs = npcs; loot.vehicles = vehicles;
   loot.onPortal = (p) => usePortal(p);
   loot.onRest = () => rest();
@@ -191,7 +196,7 @@ function createGame() {
   missions.buildCocoons();
   G.save = (kind) => saveGame(kind);
   warmShaders();
-  window.__g = { props, Input, G, P, inv, combat, aliens, loot, npcs, eggs, floors, space, animals, grass, invasion, overpasses, plan, vehicles, missions, ui, hud, world, levels, ship, sky, camera, usePortal, setLevel, saveGame, fx, scene, THREE, post, renderer };
+  window.__g = { puzzles, props, Input, G, P, inv, combat, aliens, loot, npcs, eggs, floors, space, animals, grass, invasion, overpasses, plan, vehicles, missions, ui, hud, world, levels, ship, sky, camera, usePortal, setLevel, saveGame, fx, scene, THREE, post, renderer };
 }
 function startGame(o) {
   if (started) { store.sset(BOOT_KEY, o.save ? { action: 'load' } : { action: 'new', diff: o.diff }); location.reload(); return; }
@@ -258,6 +263,7 @@ function usePortal(p) {
     Bus.event('portal', { id: p.id });
     if (t.level === 'metro') Bus.notify('Metrô da Estação Aurora', 'ok');
     if (t.level === 'caverna') Bus.notify('Caverna da Serra do Vigia', 'ok');
+    if (t.level === 'abrigo') Bus.notify('Abrigo Ω-0', 'ok');
     // saiu do porão de casa: salva o jogo
     if (p.id === 'porao_sair') saveGame('porao');
   });
@@ -299,7 +305,7 @@ function snapshot() {
   return {
     v: 1, diff: G.diff, time: G.time, hour: sky.time, stats: G.stats, userMark: G.userMark,
     player: (() => { const sp = floors?.safeSpot(); return { x: sp ? sp.x : P.p.x, y: sp ? sp.y : P.p.y, z: sp ? sp.z : P.p.z, yaw: P.yaw, level: sp ? null : P.level, hp: P.hp, fp: P.fp }; })(),
-    inv: inv.save(), missions: missions.save(), loot: loot.save(), aliens: aliens.save(), npcs: npcs.save(), vehicles: vehicles.save(), eggs: eggs.save(), props: props.save(),
+    inv: inv.save(), missions: missions.save(), loot: loot.save(), aliens: aliens.save(), npcs: npcs.save(), vehicles: vehicles.save(), eggs: eggs.save(), props: props.save(), puzzles: puzzles ? puzzles.save() : null,
     ship: ship.getState(), bunkerOpen: !!world.doors.bunker?.open, slot: combat.slot,
   };
 }
@@ -360,7 +366,7 @@ function saveGame(kind) {
 function applySave(s) {
   G.time = s.time || 0; G.stats = { ...G.stats, ...(s.stats || {}) }; G.userMark = s.userMark || null; sky.time = s.hour ?? 8;
   inv.load(s.inv);
-  loot.load(s.loot, plan); aliens.load(s.aliens); npcs.load(s.npcs); vehicles.load(s.vehicles); eggs.load(s.eggs); props.load(s.props);
+  loot.load(s.loot, plan); aliens.load(s.aliens); npcs.load(s.npcs); vehicles.load(s.vehicles); eggs.load(s.eggs); props.load(s.props); puzzles && puzzles.load(s.puzzles);
   ship.setState(s.ship);
   if (s.bunkerOpen && world.doors.bunker) world.doors.bunker.unlock();
   missions.load(s.missions);
@@ -504,8 +510,15 @@ function playFrame(dt) {
     }
     aliens.update(sdt, P);
     npcs.update(sdt, P); floors.update(P, setLevel);
-    eggs.update(sdt, P); props.update(sdt, P);
+    eggs.update(sdt, P); props.update(sdt, P); puzzles && puzzles.update(sdt, P);
     animals.update(sdt, P); grass.update(sdt);
+    { // vento: quem passa pelas plantas empurra elas (você, o carro e os aliens mais perto)
+      const pu = windPush; pu.length = 0;
+      const v = vehicles.driven(); if (v) pu.push({ x: v.p.x, y: v.p.y, z: v.p.z, r: v.type === 'moto' ? 1.3 : 2.6 }); else pu.push({ x: P.p.x, y: P.p.y, z: P.p.z, r: P.mode === 'swim' ? 0 : 0.95 });
+      const near = []; for (const a of aliens.list) { if (!a.alive || a.level) continue; const d = Math.abs(a.p.x - P.p.x) + Math.abs(a.p.z - P.p.z); if (d < 50) near.push([d, a]); }
+      near.sort((x, y) => x[0] - y[0]); for (let i = 0; i < near.length && pu.length < 8; i++) { const a = near[i][1]; pu.push({ x: a.p.x, y: a.p.y, z: a.p.z, r: (a.def.radius || 0.6) + 0.6 }); }
+      updateWind(sdt, pu);
+    }
     loot.update(sdt, P, inp, ui);
     missions.update(sdt);
     G.noises.length = 0;

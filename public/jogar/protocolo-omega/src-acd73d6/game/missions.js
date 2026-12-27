@@ -145,6 +145,7 @@ export class Missions {
   interactables(P) {
     const out = []; const S = this.st; const sp = this.c.plan.special; const inv = this.c.inv;
     if (this.c.props) out.push(...this.c.props.interactables(P));
+    if (this.c.puzzles) out.push(...this.c.puzzles.interactables(P));
     const stash = { id: 'stash', r: 2.4, label: 'Abrir o baú (guardar itens)', action: () => this.c.ui.openStash() };
     if (P.level === 'basement' && this.c.levels?.stashPoint) out.push({ ...stash, ...this.c.levels.stashPoint });
     if (!P.level) for (const st of (sp.stashes || [sp.stash])) if (st) out.push({ ...stash, x: st.x, z: st.z });

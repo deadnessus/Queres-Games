@@ -9,6 +9,7 @@ import { buildHuman } from '../game/humans.js';
 export const BASE_Y = 1500, METRO_Y = 1300;
 export const BASE_C = { x: -600, z: -600 }, METRO_C = { x: -600, z: 300 };
 export const CAVE_Y = 1100, CAVE_C = { x: 260, z: -640 };
+export const ABR_Y = 900, ABR_C = { x: -200, z: -650 };
 
 export class Levels {
   constructor(scene, world) {
@@ -18,12 +19,13 @@ export class Levels {
     this.buildBasement();
     this.buildMetro();
     this.buildCave();
+    this.buildAbrigo();
     this.buildLadders();
     this.buildLevelContainers();
   }
   // modelos dos recipientes dentro dos níveis (o porão tem os seus próprios)
   buildLevelContainers() {
-    for (const lv of ['metro', 'caverna']) {
+    for (const lv of ['metro', 'caverna', 'abrigo']) {
       const B = new Buckets(4000, 4000);
       const X = { rng: new RNG(77), add: (m, g) => B.add(m, g), col: (b) => this.col.add({ ...b, y0: (b.y0 || 0) + 1000 }), decal: () => {}, sign: () => {} };
       for (const c of this.world.containers) if (c.level === lv && !c.built) { buildContainer(c, X); c.built = true; }
@@ -355,6 +357,97 @@ export class Levels {
     this.mesh(R, rockM, g); this.mesh(D, this.M.dirt, g); this.mesh(Gl, this.M.glow, g, false); this.mesh(Al, this.M.alien || this.M.metal, g);
     this.caveSpawns = [{ species: ['rastejador', 'rastejador'], x: H1.x + 4, z: H1.z - 4, y: Y }, { species: ['peconhento', 'estrangulador'], x: H2.x - 4, z: H2.z + 7, y: Y }, { species: ['peconhento', 'retalhador', 'bombardeiro'], x: H3.x - 4, z: H3.z - 4, y: Y }];
     this.caveIn = { x: H0.x - 6, y: Y, z: H0.z };
+  }
+  // ---------- Abrigo Ω-0 (bunker secreto embaixo do morro no fim da avenida leste) ----------
+  // Corredor com dormitório, enfermaria, refeitório e sala de comando; no fim, a porta do cofre.
+  // Quebra-cabeça: ache os 3 fusíveis e coloque na caixa de força para religar a energia e abrir o cofre.
+  buildAbrigo() {
+    const Y = ABR_Y, { x: ox, z: oz } = ABR_C;
+    const g = new THREE.Group(); g.visible = false; this.scene.add(g); this.groups.abrigo = g;
+    const L = { c: [], m: [], p: [], w: [], gl: [], f: [], t: [] }; const rng = new RNG(1717);
+    const X = (x) => ox + x, Z = (z) => oz + z; const H = 3.4;
+    const CW = [0.62, 0.62, 0.58], CW2 = [0.42, 0.46, 0.42];
+    const col = (x, z, hx, hz, y0, y1, kind = 'wall') => this.col.add({ x: X(x), z: Z(z), hx, hz, y0: Y + y0, y1: Y + y1, kind });
+    const wall = (axis, c, a0, a1, gaps = []) => { let s = a0; const segs = [];
+      for (const gp of gaps) { if (gp.at - gp.w / 2 > s) segs.push([s, gp.at - gp.w / 2]); s = gp.at + gp.w / 2; } if (s < a1) segs.push([s, a1]);
+      for (const [p0, p1] of segs) { const Ln = p1 - p0, m = (p0 + p1) / 2;
+        if (axis === 'x') { L.c.push(box(Ln, H, 0.4, X(m), Y, Z(c), 0, CW, 0.3)); L.p.push(box(Ln, 1.1, 0.42, X(m), Y, Z(c), 0, CW2, 0.5)); col(m, c, Ln / 2, 0.2, -1, H + 1); }
+        else { L.c.push(box(0.4, H, Ln, X(c), Y, Z(m), 0, CW, 0.3)); L.p.push(box(0.42, 1.1, Ln, X(c), Y, Z(m), 0, CW2, 0.5)); col(c, m, 0.2, Ln / 2, -1, H + 1); } }
+      for (const gp of gaps) { if (axis === 'x') L.c.push(box(gp.w, H - 2.3, 0.4, X(gp.at), Y + 2.3, Z(c), 0, CW, 0.3)); else L.c.push(box(0.4, H - 2.3, gp.w, X(c), Y + 2.3, Z(gp.at), 0, CW, 0.3)); }
+    };
+    // piso e teto
+    this.col.add({ x: X(31), z: Z(0), hx: 37, hz: 15, y0: Y - 3, y1: Y, kind: 'ground' });
+    L.t.push(box(70, 0.2, 30, X(31), Y - 0.2, Z(0), 0, [0.55, 0.55, 0.52], 0.4));
+    L.c.push(box(70, 0.4, 30, X(31), Y + H, Z(0), 0, [0.5, 0.5, 0.48], 0.3)); this.col.add({ x: X(31), z: Z(0), hx: 37, hz: 15, y0: Y + H, y1: Y + H + 2, kind: 'wall' });
+    // sala de entrada (escada que sobe para a porta blindada) e corredor principal
+    wall('z', -4, -4, 4); wall('x', -4, -4, 6); wall('x', 4, -4, 6);
+    for (let k = 0; k < 9; k++) { L.c.push(box(0.34, 0.3 + k * 0.33, 3, X(-1.15 - k * 0.32), Y, Z(0), 0, [0.5, 0.5, 0.48], 0.3)); L.p.push(box(0.36, 0.03, 3, X(-1.15 - k * 0.32), Y + 0.3 + k * 0.33, Z(0), 0, [0.95, 0.78, 0.1], 1)); }
+    col(-2.6, 0, 1.4, 1.5, 0, 3.2, 'wall'); // escada (sobe até a porta blindada)
+    wall('x', 2, 6, 44, [{ at: 16, w: 1.6 }, { at: 33, w: 1.6 }]); wall('x', -2, 6, 44, [{ at: 16, w: 1.6 }, { at: 33, w: 1.6 }]);
+    wall('z', 6, -4, -2); wall('z', 6, 2, 4);
+    // salas
+    const room = (x0, x1, z0, z1, doorAt, north) => { wall('z', x0, Math.min(z0, z1), Math.max(z0, z1)); wall('z', x1, Math.min(z0, z1), Math.max(z0, z1)); wall('x', north ? z1 : z0, x0, x1); void doorAt; };
+    room(10, 22, 2, 12, 16, true); room(10, 22, -12, -2, 16, false); room(26, 40, 2, 12, 33, true); room(26, 40, -12, -2, 33, false);
+    // fim do corredor: antessala do cofre
+    wall('x', 6, 44, 56); wall('x', -6, 44, 56); wall('z', 44, 2, 6); wall('z', 44, -6, -2);
+    wall('z', 56, -6, -2.1); wall('z', 56, 2.1, 6);
+    wall('x', 6, 56, 66); wall('x', -6, 56, 66); wall('z', 66, -6, 6);
+    // canos e luminárias no teto do corredor
+    for (const z of [-1.4, 1.2]) L.m.push(cyl(0.12, 0.12, 38, 8, X(25), Y + H - 0.3, Z(z), [0.5, 0.48, 0.45], 0.4, { rz: Math.PI / 2 }));
+    for (let x = 0; x < 66; x += 0.9) if (x > 6 && x < 56) L.p.push(box(0.6, 0.02, 0.12, X(x), Y + 0.005, Z(-1.85), 0, x % 1.8 < 0.9 ? [0.95, 0.78, 0.1] : [0.1, 0.1, 0.1], 1));
+    const lampsAt = [[1, 0], [12, 0], [24, 0], [36, 0], [50, 0], [16, 7], [16, -7], [33, 7], [33, -7], [61, 0]];
+    const lamps = [];
+    for (const [x, z] of lampsAt) { const gm = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.08, 0.3), new THREE.MeshBasicMaterial({ color: 0xff2010 })); gm.position.set(X(x), Y + H - 0.06, Z(z)); g.add(gm); lamps.push(gm); }
+    const lights = [[6, 0], [30, 0], [50, 0], [16, 7], [33, -7], [61, 0]].map(([x, z]) => this.addLight(g, 0xff2a14, 3.5, 14, X(x), Y + H - 0.4, Z(z)));
+    // dormitório: beliches e armários (fusível 1 em cima de um beliche)
+    for (let k = 0; k < 4; k++) { const x = 12 + k * 2.6; for (const y of [0.45, 1.6]) { L.m.push(box(0.9, 0.08, 2.0, X(x), Y + y, Z(10.4), 0, [0.35, 0.37, 0.33], 1)); L.f.push(box(0.85, 0.15, 1.9, X(x), Y + y + 0.08, Z(10.4), 0, [0.4, 0.45, 0.35], 1)); }
+      for (const sx of [-0.42, 0.42]) for (const sz of [-0.95, 0.95]) L.m.push(box(0.05, 2.2, 0.05, X(x + sx), Y, Z(10.4 + sz), 0, [0.3, 0.3, 0.3], 1)); col(x, 10.4, 0.45, 1.0, 0, 2.2, 'prop'); }
+    this.addContainer({ id: 'abr1', type: 'armario', name: 'Armário do dormitório', x: X(21), y: Y, z: Z(5), rot: -Math.PI / 2, tier: 2, level: 'abrigo' });
+    // enfermaria (fusível 2 na bandeja)
+    for (let k = 0; k < 3; k++) { const x = 12.5 + k * 3.4; L.m.push(box(0.9, 0.6, 2.0, X(x), Y, Z(-10.4), 0, [0.8, 0.8, 0.82], 1)); L.f.push(box(0.85, 0.12, 1.9, X(x), Y + 0.6, Z(-10.4), 0, [0.85, 0.88, 0.9], 1)); col(x, -10.4, 0.45, 1.0, 0, 0.7, 'prop'); }
+    L.m.push(box(1.4, 0.9, 0.6, X(20.5), Y, Z(-4), 0, [0.7, 0.72, 0.74], 1)); col(20.5, -4, 0.7, 0.3, 0, 0.9, 'prop');
+    this.addContainer({ id: 'abr2', type: 'armario_medico', x: X(11), y: Y, z: Z(-3.2), rot: 0, tier: 3, level: 'abrigo' });
+    // refeitório
+    for (let k = 0; k < 2; k++) { const x = 30 + k * 6; L.w.push(box(4, 0.08, 1.2, X(x), Y + 0.75, Z(7), 0, [0.55, 0.4, 0.25], 0.5)); for (const sx of [-1.7, 1.7]) L.m.push(box(0.08, 0.75, 1.0, X(x + sx), Y, Z(7), 0, [0.3, 0.3, 0.3], 1)); for (const sz of [-1, 1]) L.w.push(box(4, 0.45, 0.35, X(x), Y, Z(7 + sz), 0, [0.5, 0.36, 0.22], 0.5)); col(x, 7, 2, 0.6, 0, 0.8, 'prop'); }
+    L.m.push(box(10, 1.0, 0.8, X(33), Y, Z(11.3), 0, [0.6, 0.6, 0.62], 0.5)); col(33, 11.3, 5, 0.4, 0, 1.0, 'prop');
+    this.addContainer({ id: 'abr3', type: 'geladeira', x: X(39), y: Y, z: Z(10.6), rot: -Math.PI / 2, tier: 2, level: 'abrigo' });
+    // sala de comando: mesa com mapa luminoso, telas e o diário do comandante (fusível 3 no rack do rádio)
+    L.m.push(box(5, 0.9, 3, X(33), Y, Z(-7), 0, [0.25, 0.27, 0.3], 1)); col(33, -7, 2.5, 1.5, 0, 0.9, 'prop');
+    L.gl.push(box(4.6, 0.02, 2.6, X(33), Y + 0.91, Z(-7), 0, [0.2, 0.6, 0.45], 1));
+    for (let k = 0; k < 4; k++) L.gl.push(box(1.6, 0.9, 0.04, X(28 + k * 3.4), Y + 1.6, Z(-11.75), 0, k === 1 ? [0.9, 0.25, 0.15] : [0.15, 0.5, 0.8], 1));
+    L.m.push(box(1.2, 2.0, 0.6, X(39), Y, Z(-3), 0, [0.2, 0.22, 0.2], 1)); col(39, -3, 0.6, 0.3, 0, 2.0, 'prop');
+    this.addContainer({ id: 'abr4', type: 'arquivo', name: 'Arquivo do comando', x: X(27), y: Y, z: Z(-3.2), rot: 0, tier: 2, level: 'abrigo' });
+    const note = { x: X(31.6), y: Y + 0.92, z: Z(-6.2) }; L.p.push(box(0.32, 0.01, 0.24, note.x, note.y, note.z, 0.4, [0.95, 0.93, 0.85], 1));
+    // fusíveis (cilindros amarelos com tampas pretas), visíveis até você pegar
+    const fuses = [[13.2, 1.6 + 0.25, 10.4], [20.5, 0.92, -4], [39, 2.02, -3]].map(([x, y, z], i) => { const fm = new THREE.Group();
+      const b = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.3, 12), new THREE.MeshStandardMaterial({ color: 0xe0b020, emissive: 0x553300, emissiveIntensity: 0.6, roughness: 0.4 })); b.rotation.z = Math.PI / 2; fm.add(b);
+      for (const s of [-1, 1]) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.05, 12), new THREE.MeshStandardMaterial({ color: 0x222222, metalness: 0.7, roughness: 0.3 })); c.rotation.z = Math.PI / 2; c.position.x = s * 0.15; fm.add(c); }
+      fm.position.set(X(x), Y + y + 0.07, Z(z)); g.add(fm); return { i, x: X(x), y: Y + y, z: Z(z), mesh: fm }; });
+    // caixa de força com 3 encaixes e luzes, ao lado da porta do cofre
+    const fb = { x: X(54), y: Y + 1.4, z: Z(-5.75), leds: [] }; L.m.push(box(1.0, 1.2, 0.25, fb.x, Y + 0.8, fb.z, 0, [0.3, 0.32, 0.3], 1));
+    for (let k = 0; k < 3; k++) { const led = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 6), new THREE.MeshBasicMaterial({ color: 0x441010 })); led.position.set(fb.x - 0.3 + k * 0.3, Y + 1.75, fb.z + 0.14); g.add(led); fb.leds.push(led); }
+    L.p.push(box(0.9, 0.25, 0.02, fb.x, Y + 1.15, fb.z + 0.13, 0, [0.95, 0.78, 0.1], 1));
+    // porta redonda do cofre
+    const vg = new THREE.CylinderGeometry(2.0, 2.0, 0.6, 32); vg.rotateZ(Math.PI / 2); const vm = new THREE.Mesh(vg, new THREE.MeshStandardMaterial({ color: 0x8a8f92, metalness: 0.85, roughness: 0.32 }));
+    for (let k = 0; k < 6; k++) { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 1.6, 8), vm.material); s.position.set(-0.32, Math.cos(k / 6 * Math.PI * 2) * 0.9, Math.sin(k / 6 * Math.PI * 2) * 0.9); s.rotation.x = k / 6 * Math.PI * 2; vm.add(s); }
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 0.3, 16), vm.material); hub.rotation.z = Math.PI / 2; hub.position.x = -0.4; vm.add(hub);
+    vm.position.set(X(56), Y + 2.0, Z(0)); vm.castShadow = true; g.add(vm);
+    L.c.push(box(0.4, H - 4.0 + 0.6, 4.2, X(56), Y + 3.4, Z(0), 0, CW, 0.3));
+    const vbox = this.col.add({ x: X(56), z: Z(0), hx: 0.35, hz: 2.1, y0: Y - 1, y1: Y + H + 1, kind: 'wall' });
+    // dentro do cofre: o melhor equipamento do abrigo
+    this.addContainer({ id: 'abr5', type: 'armario_armas', name: 'Armário de armas do Abrigo Ω-0', x: X(65.4), y: Y, z: Z(-3), rot: -Math.PI / 2, tier: 3, level: 'abrigo' });
+    this.addContainer({ id: 'abr6', type: 'caixa_militar', name: 'Caixa do Abrigo Ω-0', x: X(62), y: Y, z: Z(4.6), rot: 0.2, tier: 3, level: 'abrigo' });
+    this.addContainer({ id: 'abr7', type: 'cofre', name: 'Cofre do comandante', x: X(65.2), y: Y, z: Z(3), rot: -Math.PI / 2, tier: 3, level: 'abrigo' });
+    this.addContainer({ id: 'abr8', type: 'caixa_militar', name: 'Caixa de munição', x: X(60), y: Y, z: Z(-4.6), rot: -0.3, tier: 3, level: 'abrigo' });
+    // malhas
+    this.mesh(L.c, this.M.concrete, g); this.mesh(L.p, this.M.plain, g); this.mesh(L.m, this.M.metal, g); this.mesh(L.w, this.M.wood, g); this.mesh(L.f, this.M.fabric, g); this.mesh(L.t, this.M.tile || this.M.concrete, g); this.mesh(L.gl, this.M.glow, g, false);
+    this.abrigo = { Y, g, fuses, fuseBox: fb, vault: { mesh: vm, box: vbox }, note, lamps, lights, inP: { x: X(1.5), y: Y, z: Z(0) } };
+    this.abrigoSpawns = [{ species: ['rastejador', 'rastejador'], x: X(16), z: Z(8), y: Y }, { species: ['peconhento'], x: X(36), z: Z(6), y: Y }, { species: ['estrangulador', 'retalhador'], x: X(48), z: Z(0), y: Y }];
+  }
+  linkAbrigo(b) {
+    const A = this.abrigo; if (!A) return;
+    this.portals.push({ id: 'abrigo_sair', level: 'abrigo', x: A.inP.x - 2.2, y: ABR_Y, z: A.inP.z, r: 2.0, label: 'Subir a escada e sair do abrigo', to: { level: null, x: b.x - 3, y: 0.1, z: b.z, yaw: Math.PI / 2 } });
+    this.portals.push({ id: 'abrigo_entrar', level: null, x: b.x - 1.2, y: 0.1, z: b.z, r: 2.4, label: 'Descer para o Abrigo Ω-0', locked: () => !b.open(), to: { level: 'abrigo', x: A.inP.x, y: ABR_Y, z: A.inP.z, yaw: -Math.PI / 2 } });
   }
   addLight(g, color, I, dist, x, y, z) { const l = new THREE.PointLight(color, I, dist, 1.4); l.position.set(x, y, z); g.add(l); this.lights.push(l); return l; }
   linkCave(m) {

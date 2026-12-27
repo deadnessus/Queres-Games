@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { RNG } from '../core/utils.js';
 import { MAP, CRATER_R, holeAt, HOLES } from './layout.js';
+import { addWind } from '../gfx/wind.js';
 const inCrater = (x, z) => Math.hypot(x, z) < CRATER_R - 6;
 
 function clumpGeo(blades, h, spread) {
@@ -34,13 +35,12 @@ export class Grass {
       sh.uniforms.uTime = this.time;
       sh.vertexShader = 'attribute float h01;\nvarying float vH;\nuniform float uTime;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
         vH = h01;
-        vec4 wp = instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0);
-        float sway = sin(uTime * 1.7 + wp.x * 0.35 + wp.z * 0.21) * 0.07 + sin(uTime * 3.1 + wp.z * 0.5) * 0.025;
-        transformed.x += sway * h01 * h01; transformed.z += sway * 0.6 * h01 * h01;`);
+`);
       sh.fragmentShader = 'varying float vH;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
         diffuseColor.rgb *= mix(0.35, 1.08, vH);`);
     };
     this.mat.customProgramCacheKey = () => 'grassSway';
+    addWind(this.mat, 'grass', { windK: 0.24, pushK: 0.5 }); // vento em rajadas e grama que deita quando alguém passa
     const k = quality === 'low' ? 0.45 : quality === 'medium' ? 0.75 : 1;
     const rng = new RNG((plan.seed || 1) + 991);
     const geos = [clumpGeo(34, 0.5, 0.55), clumpGeo(22, 0.34, 0.4), clumpGeo(48, 0.72, 0.75)];

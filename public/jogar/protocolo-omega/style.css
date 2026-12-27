@@ -89,6 +89,20 @@ input[type=checkbox]{width:22px;height:22px;accent-color:var(--accent)}
 #compassMark span{font:600 11px var(--ui);color:var(--warn);text-shadow:0 1px 2px #000;margin-top:1px}
 #stealth{position:absolute;top:52px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:7px;font:700 13px var(--ui);letter-spacing:.08em;padding:4px 12px;border-radius:3px;background:rgba(0,0,0,.35);transition:color .2s,background .2s}
 #stealth.s0{color:#b5b5b0}
+#noise{position:absolute;top:82px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:6px;font:700 10px var(--ui);letter-spacing:.1em;color:#b5b5b0;padding:2px 9px;border-radius:3px;background:rgba(0,0,0,.28);opacity:.55;transition:opacity .25s,color .25s}
+#noise.on{opacity:1}
+#noise .nIco{position:relative;width:16px;height:12px}
+#noise .nIco i{position:absolute;left:0;top:50%;width:4px;height:4px;margin-top:-2px;border-radius:50%;background:currentColor}
+#noise .nIco i+i{left:-2px;width:10px;height:10px;margin-top:-5px;background:none;border:2px solid currentColor;border-left-color:transparent;border-top-color:transparent;border-bottom-color:transparent;opacity:0}
+#noise .nIco i+i+i{left:-4px;width:16px;height:16px;margin-top:-8px}
+#noise.on .nIco i+i{animation:nWave .9s linear infinite}
+#noise.on .nIco i+i+i{animation-delay:.3s}
+@keyframes nWave{0%{opacity:0;transform:scale(.6)}30%{opacity:1}100%{opacity:0;transform:scale(1.25)}}
+#noise .nBars{display:flex;gap:2px;align-items:flex-end;height:11px}
+#noise .nBars i{width:4px;background:rgba(255,255,255,.18);border-radius:1px}
+#noise .nBars i:nth-child(1){height:3px}#noise .nBars i:nth-child(2){height:5px}#noise .nBars i:nth-child(3){height:7px}#noise .nBars i:nth-child(4){height:9px}#noise .nBars i:nth-child(5){height:11px}
+#noise .nBars i.f{background:currentColor}
+#noise.n1{color:#9fd8a0}#noise.n2{color:#e6d36a}#noise.n3{color:#ffa94d}#noise.n4{color:#ff6b5a}#noise.n5{color:#ff3b30}
 #stealth.s1{color:var(--warn);background:rgba(80,60,0,.45)}
 #stealth.s2{color:#fff;background:rgba(200,20,10,.7)}
 #stealthIcon{width:20px;height:14px;display:inline-block}
@@ -360,6 +374,7 @@ body.touch #hint{top:96px}
   #clockRow{font-size:12px}
   #compass{display:none}
   #stealth{top:196px;left:12px;transform:none;font-size:11px;padding:3px 8px}
+  #noise{top:222px;left:12px;transform:none}
   #tTop{top:auto;bottom:auto;top:8px;left:auto;right:8px;flex-direction:row;flex-wrap:wrap;justify-content:flex-end;max-width:56vw;gap:5px}
   .tb.xs{height:32px;padding:0 10px;font-size:11px}
   body.touch #tracker{top:84px;bottom:auto;left:auto;right:8px;transform:none;text-align:right;max-width:52vw}
