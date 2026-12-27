@@ -145,7 +145,16 @@ export class HUD {
     // relógio e distrito
     const hr = G.hour ?? 12; this.el.clock.textContent = String(Math.floor(hr)).padStart(2, '0') + ':' + String(Math.floor((hr % 1) * 60)).padStart(2, '0');
     this.el.sunIcon.textContent = hr >= 6 && hr < 18.5 ? '☀' : '☾';
-    this.el.district.textContent = P.level === 'basement' ? 'Porão de casa' : P.level === 'metro' ? 'Metrô e cavernas' : P.level === 'caverna' ? 'Caverna da Serra do Vigia' : P.level === 'ship' ? 'Nave-mãe' : (P.indoor ? 'Dentro de construção · ' : '') + (P.p.x < -563 ? (Math.hypot(P.p.x + 770, P.p.z) < 110 ? 'Vila do Alto' : 'Serra Azul') : DISTRICTS[districtAt(P.p.x, P.p.z)]?.name || 'Porto Aurora');
+    this.el.district.textContent = P.level === 'basement' ? 'Porão de casa' : P.level === 'metro' ? 'Metrô e cavernas' : P.level === 'caverna' ? 'Caverna da Serra do Vigia' : P.level === 'abrigo' ? 'Abrigo Ω-0 (secreto)' : P.level === 'ship' ? 'Nave-mãe' : (P.indoor ? 'Dentro de construção · ' : '') + (P.p.x < -563 ? (Math.hypot(P.p.x + 770, P.p.z) < 110 ? 'Vila do Alto' : 'Serra Azul') : P.p.x > 563 ? (P.p.z < -12 ? 'Aeroporto de Porto Aurora' : P.p.z > 14 && P.p.x < 910 ? 'Shopping Horizonte' : 'Zona Leste') : DISTRICTS[districtAt(P.p.x, P.p.z)]?.name || 'Porto Aurora');
+    // barulho que você faz (passos, tiros, motor, batidas...): mostra o nível e desenha ondas no minimapa
+    { const pv = this.c.player; const vv = pv.vehicle && pv.vehicle.cur; const px = vv ? vv.p.x : pv.p.x, pz = vv ? vv.p.z : pv.p.z;
+      this.noiseSeen = this.noiseSeen ?? 0; this.noiseLvl = Math.max(0, (this.noiseLvl || 0) - dt * 14); this.noiseRings = this.noiseRings || [];
+      for (const n of G.noiseLog) { if (n.t <= this.noiseSeen) continue; if (Math.abs(n.x - px) + Math.abs(n.z - pz) < 5 && n.r > 0) { this.noiseLvl = Math.max(this.noiseLvl, n.r); this.noiseKind = n.kind; if (this.noiseRings.length < 12) this.noiseRings.push({ x: n.x, z: n.z, r: n.r, t: 0 }); } }
+      if (G.noiseLog.length) this.noiseSeen = G.noiseLog[G.noiseLog.length - 1].t;
+      for (const r of this.noiseRings) r.t += dt; this.noiseRings = this.noiseRings.filter((r) => r.t < 1.1);
+      const L = this.noiseLvl, lv = L <= 0.5 ? 0 : L < 7 ? 1 : L < 13 ? 2 : L < 24 ? 3 : L < 60 ? 4 : 5;
+      if (lv !== this.noiseShown) { this.noiseShown = lv; const el = this.el.noise || (this.el.noise = document.getElementById('noise'));
+        if (el) { el.className = 'n' + lv + (lv ? ' on' : ''); const bars = el.querySelectorAll('.nBars i'); bars.forEach((b, i) => b.classList.toggle('f', i < lv)); const t = el.querySelector('#noiseText'); if (t) t.textContent = ['SILÊNCIO', 'BAIXO', 'MÉDIO', 'ALTO', 'MUITO ALTO', 'ENSURDECEDOR'][lv]; } } }
     // furtividade
     const al = this.c.aliens.alertLevel();
     if (al !== this.alShown) { this.alShown = al; this.el.stealth.className = 's' + al; this.el.stealthText.textContent = ['OCULTO', 'PROCURANDO', 'DETECTADO'][al]; this.el.stealthIcon.textContent = ['?', '?', '!'][al]; }
@@ -252,6 +261,7 @@ export class HUD {
       x.save(); x.translate(dx, dz); x.rotate(Math.PI / 4); x.fillStyle = '#ffd23f'; x.fillRect(-5, -5, 10, 10); x.restore();
     }
     if (G.userMark && !P.level) dot(G.userMark.x, G.userMark.z, '#6fd3ff', 4);
+    for (const r of this.noiseRings || []) { const k = r.t / 1.1; x.strokeStyle = `rgba(255,${200 - Math.min(160, r.r * 3) | 0},90,${(1 - k) * 0.75})`; x.lineWidth = 2; x.beginPath(); x.arc((r.x - P.p.x) * sc, (r.z - P.p.z) * sc, Math.max(2, r.r * sc * k), 0, TAU); x.stroke(); } // ondas do seu barulho: até onde os aliens escutam
     x.restore();
   }
 }

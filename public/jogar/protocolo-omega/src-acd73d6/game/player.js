@@ -164,7 +164,13 @@ export class Player {
     const b = this.inv.equip.body;
     if (b) { const cur = b.dur ?? armorMax(b); if (cur > 0) { const abs = Math.min(cur, dmg * 0.65); b.dur = cur - abs; dmg -= abs; } } } // a armadura não segura a queda
     dmg = Math.max(0, dmg);
-    this.hp -= dmg; this.lastHurt = 0; if (dmg > 1) { this.anim.hit = Math.min(1, 0.5 + dmg / 40); this.anim.hitDir = clamp((this.hurtDir || 0) / 1.6, -1, 1); } this.shake = Math.min(1, this.shake + dmg / 30);
+    this.hp -= dmg; this.lastHurt = 0; if (dmg > 1) { this.anim.hit = Math.min(1, 0.5 + dmg / 40); this.anim.hitDir = clamp((this.hurtDir || 0) / 1.6, -1, 1); }
+    { // cada tipo de dano tem uma reação diferente (explosão: protege o rosto; soco: cabeça vai para trás; queda: joelhos cedem...)
+      const w = (o.who || '').toLowerCase(); const ek = o.effect?.kind;
+      this.anim.hitKind = o.explosion || w.includes('explos') ? 'blast' : o.fall || w.includes('queda') ? 'fall' : ek === 'burn' || w.includes('fogo') || w.includes('chama') || w.includes('incend') ? 'burn' : ek === 'poison' || w.includes('ácido') || w.includes('veneno') || w.includes('cusp') ? 'toxic' : ek === 'frost' || w.includes('gelo') || w.includes('crio') ? 'frost' : o.melee ? 'melee' : 'shot';
+      this.anim.hitFront = front; this.lastHitFrom = from ? { x: from.x, z: from.z } : null; this.lastHitKind = this.anim.hitKind;
+      if (this.anim.hitKind === 'blast' && dmg > 1) this.anim.hit = Math.min(1, 0.75 + dmg / 60);
+    } this.shake = Math.min(1, this.shake + dmg / 30);
     if (o.who) this.lastDamageFrom = o.who;
     if (o.effect) this.addEffect(o.effect, o.effectWho || o.who);
     Audio.play('hurt'); if (from) Bus.hurtFrom?.(from);
@@ -201,8 +207,30 @@ export class Player {
   die(who) {
     if (this.dead) return; this.hp = 0; this.dead = true; this.deadT = 0; this.killer = who; G.stats.deaths++;
     if (this.vehicle) this.vehicle.exit?.(this);
+    this.chooseDeath();
     // morreu pendurado, escalando, de paraquedas ou no meio de um pulo: o corpo cai até o chão
     if (this.mode === 'hang' || this.mode === 'mantle' || this.mode === 'climb' || this.mode === 'para') { this.mode = 'walk'; this.hang = null; this.mantle = null; this.climb = null; this.chute = false; if (this.chuteMesh) this.chuteMesh.visible = false; this.onGround = false; this.vel.set(0, 0, 0); }
+  }
+  // como o corpo cai: para trás (tiro de frente), de cara (golpe por trás), de lado, jogado longe (explosão),
+  // escorado sentado numa parede atrás, ajoelhado apoiado numa parede na frente, ou desabando (queda)
+  chooseDeath() {
+    const col = this.world.col, fx = -Math.sin(this.bodyYaw ?? this.yaw), fz = -Math.cos(this.bodyYaw ?? this.yaw);
+    const o = new THREE.Vector3(this.p.x, this.p.y + 1.0, this.p.z);
+    const wallAt = (dx, dz) => { const h = col.raycast(o, new THREE.Vector3(dx, 0, dz), 1.15); return h && h.box !== 'ground' ? h : null; };
+    const kind = this.lastHitKind, hd = this.hurtDir || 0; let dk = 'back', side = Math.sign(hd) || 1;
+    const fresh = this.lastHurt < 0.4;
+    if (this.mode === 'swim') dk = 'float';
+    else if (kind === 'blast' && fresh) { dk = 'blast'; const f = this.lastHitFrom; if (f) { const dx = this.p.x - f.x, dz = this.p.z - f.z, L = Math.hypot(dx, dz) || 1; this.vel.set(dx / L * 6, 5.5, dz / L * 6); this.onGround = false; this.bodyYaw = Math.atan2(-(f.x - this.p.x), -(f.z - this.p.z)); } }
+    else if (kind === 'fall' && fresh) dk = 'crumple';
+    else if (wallAt(-fx, -fz)) dk = 'wall';
+    else if (wallAt(fx, fz)) dk = 'wallFront';
+    else if (fresh && Math.abs(hd) > 2.1) dk = 'front';
+    else if (fresh && Math.abs(hd) > 1.0) dk = 'side';
+    else if (Math.random() < 0.3) dk = 'knees';
+    this.deathKind = dk; this.deathSide = side;
+    // o embalo continua: se estava correndo o corpo ainda anda um pouco (e pode cair de um lugar alto)
+    if (dk !== 'blast') { this.vel.x *= 0.6; this.vel.z *= 0.6; }
+    this.edgeCheckT = 0.55;
   }
   heal(n) { this.hp = Math.min(this.maxHp, this.hp + n); }
 
@@ -355,13 +383,19 @@ export class Player {
     for (const k of ['recoil']) this.anim[k] = Math.max(0, this.anim[k] - dt * 6);
     if (this.dead) {
       this.deadT += dt; this.fxs.grab = null;
+      // depois de cair: se a cabeça ou o tronco ficaram para fora de uma beirada alta, o corpo escorrega e cai
+      if (this.onGround && this.edgeCheckT > 0 && this.mode === 'walk') { this.edgeCheckT -= dt; if (this.edgeCheckT <= 0) {
+        const dk = this.deathKind, by = this.bodyYaw ?? this.yaw; let dir = dk === 'front' || dk === 'knees' || dk === 'wallFront' ? 1 : dk === 'side' ? 0 : -1;
+        let dx = -Math.sin(by) * dir, dz = -Math.cos(by) * dir; if (dk === 'side') { dx = Math.cos(by) * this.deathSide; dz = -Math.sin(by) * this.deathSide; }
+        if (dk !== 'wall' && dk !== 'float') { const tx = this.p.x + dx * 1.3, tz = this.p.z + dz * 1.3; const base = this.p.z > 500.3 ? seabedY(tx, tz) : terrainG(tx, tz); const g2 = this.world.col.groundAt(tx, tz, this.p.y + 0.5, 0.2, 0.9, base);
+          if (this.p.y - g2 > 1.6) { this.onGround = false; this.vel.set(dx * 2.6, 0.5, dz * 2.6); this.slipT = 0.6; } } } }
       if (!this.onGround && this.mode === 'walk') { // o corpo não fica flutuando no ar
         this.vel.x *= 0.9; this.vel.z *= 0.9; this.vel.y -= 19 * dt;
         this.p.x += this.vel.x * dt; this.p.y += this.vel.y * dt; this.p.z += this.vel.z * dt;
         const gr = this.world.col.resolve(this.p, this.r, this.h, 0.45, this.baseGround());
         if (this.p.y <= gr + 0.02) { this.p.y = gr; this.vel.set(0, 0, 0); this.onGround = true; }
       }
-      this.updateModel(dt, { dead: true, deadT: this.deadT }); this.updateCamera(dt, true); return;
+      this.updateModel(dt, { dead: true, deadT: this.deadT, deathKind: this.deathKind, deathSide: this.deathSide, deadAir: !this.onGround && this.vel.y < -3 }); this.updateCamera(dt, true); return;
     }
     this.tickEffects(dt, inp); this.updateGearChange(dt); if (this.grabCD > 0) this.grabCD -= dt; if (this._smoothT > 0) this._smoothT -= dt;
     // olhar
@@ -629,7 +663,7 @@ export class Player {
       land: this.anim.land > 0 ? Math.min(1, Math.sin((this.anim.land / (this.anim.landMax || 0.25)) * Math.PI * 0.5) * (this.anim.landMax || 0.25) * 2) : 0,
       slide: this.slide ? this.anim.slide : (this.steepK > 0.2 ? 0.5 * this.steepK : 0), pick: this.anim.pick > 0 ? 1 - this.anim.pick / 0.7 : 0, pickLow: this.anim.pickLow, work: this.anim.work > 0, workLow: this.anim.workLow, para: this.mode === 'para', swim: this.mode === 'swim', talk: this.anim.talk,
       sit: this.mode === 'drive', drive: this.mode === 'drive', climb: this.mode === 'climb' ? extra.climb : null,
-      hit: this.anim.hit, hitDir: this.anim.hitDir, close: this.anim.close > 0 ? 1 - this.anim.close : 0, closeLow: this.anim.closeLow, healKind: this.anim.healKind,
+      hit: this.anim.hit, hitDir: this.anim.hitDir, hitKind: this.anim.hitKind, hitFront: this.anim.hitFront, burning: this.fxs.burn > 0, poisoned: this.fxs.poison > 0, frostK: Math.min(1, this.fxs.frost || 0) + (this.fxs.frozen > 0 ? 1 : 0), close: this.anim.close > 0 ? 1 - this.anim.close : 0, closeLow: this.anim.closeLow, healKind: this.anim.healKind,
       pant: this.mode === 'walk' ? this.pant || 0 : 0, pantPh: this.pantPh || 0, tired: this.tired && this.mode === 'walk',
       idleT: this.idleT || 0, turn: this.turnRate || 0, swimSp: this.mode === 'swim' ? this.speedNow || Math.hypot(this.vel.x, this.vel.z) : 0, swimDive: this.mode === 'swim' ? Math.max(-1, Math.min(1, (this.depthVel || 0) / 2.2)) : 0, swimUnder: !!this.under, ...extra,
     };

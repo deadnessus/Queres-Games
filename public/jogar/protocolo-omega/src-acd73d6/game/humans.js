@@ -342,7 +342,7 @@ export function animateHuman(h, s, dt) {
   let hipY = 0.95 - cr * 0.36 - Math.abs(cw) * 0.06 * mv * (1 - cr * 0.5) + breathe * 0.3;
   // quadril gira com a passada e os ombros compensam (o tronco fica estável para mirar)
   let pelvY = -sw * 0.11 * mv * (1 - cr * 0.6), pelvX = sw * 0.018 * mv;
-  let tX = cr * 0.28 + mv * 0.06 + run * 0.18, tY = sw * 0.07 * mv - pelvY, tZ = -sw * 0.035 * mv * (1 - cr), hX = 0, hY = 0;
+  let tX = cr * 0.28 + mv * 0.06 + run * 0.18, tY = sw * 0.07 * mv - pelvY, tZ = -sw * 0.035 * mv * (1 - cr), hX = 0, hY = 0, hZ = 0;
   let thL = sw * A - cr * 1.1, thR = -sw * A - cr * 1.1, knL = Math.max(0, cw) * A * 1.5 + cr * 1.85 + run * 0.4 * Math.max(0, -sw), knR = Math.max(0, -cw) * A * 1.5 + cr * 1.85 + run * 0.4 * Math.max(0, sw);
   let ftL = -cr * 0.75 + (sp > 0.2 ? -0.2 * Math.max(0, -cw) : 0), ftR = -cr * 0.75 + (sp > 0.2 ? -0.2 * Math.max(0, cw) : 0);
   let thLz = 0, thRz = 0, bodyX = 0, bodyZ = 0, bodyY = 0;
@@ -368,8 +368,34 @@ export function animateHuman(h, s, dt) {
   let ik = 0; let tgL = null, tgR = null;
   const kind = s.gun ? gunKind(s.gun) : null;
   if (s.dead) {
-    const t = Math.min(1, (s.deadT || 0) * 1.6);
-    bodyX = -t * 1.45; hipY = 0.95 - t * 0.78; thL = thR = -0.3 * t; knL = knR = 0.4 * t; sLx = sRx = -2.2 * t; sLz = 0.4 * t; sRz = -0.4 * t;
+    // morte em duas fases: primeiro os joelhos cedem, depois o corpo desaba do jeito que a situação pede
+    const T = s.deadT || 0, ss = (x) => { x = Math.max(0, Math.min(1, x)); return x * x * (3 - 2 * x); };
+    const k1 = ss(T * 3.2), dk = s.deathKind || 'back', sd = s.deathSide || 1;
+    const k2 = ss((T - (dk === 'blast' ? 0 : dk === 'knees' ? 0.45 : 0.16)) * (dk === 'blast' ? 2.6 : 1.7));
+    const limp = ss((T - 0.9) * 1.5); // depois de cair, o corpo amolece
+    if (s.deadAir) { // caindo de um lugar alto: braços e pernas soltos no ar
+      const w = Math.sin(T * 7); bodyX = -0.5; hipY = 0.95; thL = -0.6 + w * 0.3; thR = -0.3 - w * 0.3; knL = 0.8; knR = 0.5; sLx = -2.4 + w * 0.4; sRx = -2.0 - w * 0.4; sLz = 0.9; sRz = -0.9; eL = eR = -0.6; hX = -0.3;
+    } else if (dk === 'front' || dk === 'knees') { // de cara no chão (golpe por trás ou caiu de joelhos primeiro)
+      const kn = dk === 'knees' ? k1 : k1 * 0.5;
+      bodyX = 1.42 * k2; hipY = 0.95 - 0.42 * kn - 0.36 * k2 + (dk === 'knees' ? 0.0 : 0); thL = thR = -0.15 * kn * (1 - k2); knL = 1.5 * kn * (1 - k2) + 0.25 * k2; knR = 1.4 * kn * (1 - k2) + 0.5 * k2;
+      sLx = -1.1 * k1 * (1 - k2) - 2.4 * k2; sRx = -0.9 * k1 * (1 - k2) - 0.5 * k2; sLz = 0.5 * k2; sRz = -0.35 * k2; eL = -1.3 * k2; eR = -0.3; hY = 1.0 * k2; tX = 0.1 * k2;
+    } else if (dk === 'side' || dk === 'crumple') { // de lado (tiro de lado) ou desabando depois de uma queda
+      bodyZ = -sd * 1.4 * k2; hipY = 0.95 - 0.35 * k1 - 0.45 * k2; thL = -0.6 * k2 - 0.2 * k1; thR = -0.25 * k2; knL = 1.1 * k2 + 0.5 * k1 * (1 - k2); knR = 0.4 * k2 + 0.6 * k1 * (1 - k2);
+      sLx = -1.6 * k2; sRx = -0.4 * k2; sLz = 0.3 + 0.4 * k2; sRz = -0.3; eL = -1.0 * k2; eR = -0.5 * k2; hZ = sd * 0.35 * k2; hX = 0.2 * k2; tX = 0.15 * k2;
+    } else if (dk === 'wall') { // escorado sentado na parede atrás, cabeça caída
+      bodyX = -0.22 * k2; hipY = 0.95 - 0.18 * k1 - 0.55 * k2; thL = -1.25 * k2; thR = -1.4 * k2; knL = 0.35 * k2 + 0.4 * k1 * (1 - k2); knR = 0.9 * k2; ftL = ftR = 0.2 * k2;
+      sLx = -0.15 * k2; sRx = -0.35 * k2; sLz = 0.22 + 0.15 * k2; sRz = -0.22 - 0.1 * k2; eL = -0.25; eR = -0.55 * k2; tX = 0.2 * k2 + 0.15 * limp; hX = 0.55 * k2 + 0.2 * limp; hY = 0.35 * k2 * sd; hZ = 0.2 * k2 * sd;
+    } else if (dk === 'wallFront') { // ajoelha e desaba apoiado na parede da frente
+      bodyX = 0.38 * k2; hipY = 0.95 - 0.5 * k1 - 0.12 * k2; thL = thR = -0.15 * k1 + 0.3 * k2; knL = knR = 1.7 * k1; ftL = ftR = -0.5 * k1;
+      sLx = -1.7 * k2 + 0.3 * limp; sRx = -1.5 * k2 + 0.6 * limp; sLz = 0.25; sRz = -0.25; eL = eR = -0.9 * k2; tX = 0.35 * k2; hX = 0.35 * k2; hY = 0.4 * k2;
+    } else if (dk === 'float') { // na água: boiando de bruços
+      bodyX = 1.5 * k1; hipY = 0.95; thL = thR = -0.1; knL = knR = 0.3; sLx = sRx = -1.3 * k1; sLz = 0.6; sRz = -0.6; eL = eR = -0.4; hX = 0.2;
+    } else { // para trás (tiro de frente) ou jogado longe pela explosão
+      const bl = dk === 'blast';
+      bodyX = -1.45 * k2; hipY = 0.95 - (bl ? 0.1 : 0.28) * k1 - (bl ? 0.68 : 0.5) * k2; thL = -0.3 * k2 - (bl ? 0.5 : 0) * (1 - k2); thR = -0.15 * k2 - (bl ? 0.3 : 0.25 * k1) * (1 - k2);
+      knL = 0.4 * k2 + 0.6 * k1 * (1 - k2); knR = 0.15 * k2 + 0.4 * k1 * (1 - k2);
+      sLx = -2.2 * k2 - (bl ? 0.6 : 0) * (1 - k2); sRx = -1.6 * k2; sLz = 0.4 * k2 + 0.4 * (1 - limp); sRz = -0.6 * k2; eL = -0.4 * k2; eR = -1.0 * k2 * (1 - limp * 0.5); hY = 0.5 * k2 * sd; hX = -0.15 * k2;
+    }
   } else if (s.sit) {
     hipY = 0.5; thL = thR = -1.45; knL = knR = 1.45; ftL = ftR = 0; tX = -0.05;
     if (s.moto) { // na moto: pernas abertas nos pedais, corpo inclinado para a frente, mãos no guidão
@@ -519,6 +545,23 @@ export function animateHuman(h, s, dt) {
     tY += sd * 0.4 * k; tX -= 0.22 * k * (1 - Math.abs(sd)); tZ += sd * 0.15 * k; hX -= 0.3 * k; hY += sd * 0.35 * k; knL += 0.3 * k; knR += 0.3 * k; hipY -= 0.05 * k; thL -= 0.15 * k; thR -= 0.15 * k;
     if (!tgL) { sLz += 0.35 * k; eL -= 0.4 * k; } if (!tgR) { sRz -= 0.35 * k; eR -= 0.4 * k; }
   }
+  if (!s.dead && !s.sit && !s.swim) {
+    const k = s.hit > 0 ? Math.sin(Math.min(1, s.hit) * Math.PI * 0.5) * s.hit : 0, hk = s.hitKind;
+    if (k > 0 && hk === 'blast') { // explosão: braços na frente do rosto, corpo encolhe e dá um passo para trás
+      sLx = -1.9 * k + sLx * (1 - k); sRx = -1.8 * k + sRx * (1 - k); eL = -2.1 * k + eL * (1 - k); eR = -2.0 * k + eR * (1 - k); sLz = 0.45 * k + sLz * (1 - k); sRz = -0.45 * k + sRz * (1 - k);
+      hX += 0.35 * k; tX += 0.25 * k; hipY -= 0.12 * k; knL += 0.45 * k; knR += 0.35 * k; bodyX -= 0.12 * k; tgL = tgR = null; ik *= 1 - k;
+    } else if (k > 0 && hk === 'melee') { // soco/garra: cabeça vai para trás com o golpe, um braço sobe para se proteger
+      if (s.hitFront) { hX -= 0.45 * k; tX -= 0.25 * k; bodyX -= 0.08 * k; } else { hX += 0.35 * k; tX += 0.3 * k; }
+      if (!tgR) { sRx = sRx * (1 - k) - 1.6 * k; eR = eR * (1 - k) - 1.9 * k; }
+    } else if (k > 0 && hk === 'fall') { hipY -= 0.25 * k; knL += 0.9 * k; knR += 0.9 * k; thL -= 0.5 * k; thR -= 0.5 * k; tX += 0.35 * k; if (!tgL) sLx -= 0.6 * k; if (!tgR) sRx -= 0.6 * k; }
+    else if (k > 0 && hk === 'shot' && s.hitFront && !tgL && !tgR) { sLx -= 0.5 * k; eL -= 0.6 * k; } // tiro de frente: o braço sobe um pouco, como quem se protege
+    if (s.burning) { // pegando fogo: bate as mãos no corpo e se debate
+      const b = h.t * 11; tgL = tgR = null; ik = 0; sLx = -0.9 + Math.sin(b) * 0.6; sRx = -0.9 - Math.sin(b) * 0.6; eL = -1.6 + Math.cos(b) * 0.4; eR = -1.6 - Math.cos(b) * 0.4; sLz = 0.3; sRz = -0.3; tY += Math.sin(b * 0.5) * 0.25; hX += 0.15;
+    } else if (s.poisoned) { // envenenado: de vez em quando curva e tosse com a mão na boca
+      const c = Math.pow(Math.max(0, Math.sin(h.t * 1.4)), 10); if (c > 0.02) { tX += 0.45 * c; hX += 0.35 * c; if (!tgL) { sLx = sLx * (1 - c) - 1.9 * c; eL = eL * (1 - c) - 2.2 * c; sLz = sLz * (1 - c) - 0.25 * c; } knL += 0.15 * c; knR += 0.15 * c; }
+    }
+    if (s.frostK > 0.25) { const f = Math.min(1, s.frostK); const j = Math.sin(h.t * 47) * 0.04 * f; tZ += j; hY += j * 1.5; sLz += 0.15 * f; sRz -= 0.15 * f; tX += 0.12 * f; } // com frio/congelando: treme e se encolhe
+  }
   if ((s.idleT || 0) > 5 && !s.dead && !s.sit && !s.swim) { // parado há um tempo: olha em volta, troca o peso de perna, confere a arma
     const c = ((s.idleT - 5) % 11) / 11; const env = Math.sin(clamp(c / 0.45, 0, 1) * Math.PI);
     hY += Math.sin(c / 0.45 * Math.PI * 2) * 0.75 * env; hX += -0.08 * env; tY += Math.sin(c / 0.45 * Math.PI * 2) * 0.18 * env;
@@ -539,8 +582,8 @@ export function animateHuman(h, s, dt) {
   // aplica com suavização
   const R = 16;
   h.hips.position.y = d(h, 'hy', hipY, R, dt); h.hips.position.x = d(h, 'hpx', pelvX, 10, dt); h.hips.rotation.y = d(h, 'hpy', pelvY, 10, dt);
-  h.body.rotation.x = s.roll > 0 || s.dead ? bodyX : d(h, 'bx', bodyX, 8, dt); h.body.rotation.z = s.roll > 0 ? bodyZ : d(h, 'bz', bodyZ, 8, dt); h.body.rotation.y = bodyY;
-  if (s.roll > 0) { h.cur.bx = bodyX; h.cur.bz = bodyZ; }
+  h.body.rotation.x = s.roll > 0 || s.dead ? bodyX : d(h, 'bx', bodyX, 8, dt); h.body.rotation.z = s.roll > 0 || s.dead ? bodyZ : d(h, 'bz', bodyZ, 8, dt); h.body.rotation.y = bodyY;
+  if (s.roll > 0 || s.dead) { h.cur.bx = bodyX; h.cur.bz = bodyZ; }
   if (s.swim) h.body.position.y = -0.95 * 0.5;
   else if (s.roll > 0) {
     // gira em volta do centro do corpo encolhido (como uma bola), sem afundar no chão
@@ -549,7 +592,7 @@ export function animateHuman(h, s, dt) {
     h.cur.by = h.body.position.y;
   } else { h.body.position.x = d(h, 'bpx', 0, 12, dt); h.body.position.z = d(h, 'bpz', 0, 12, dt); h.body.position.y = d(h, 'by', 0, 10, dt); }
   h.torso.rotation.set(d(h, 'tx', tX, R, dt), d(h, 'ty', tY, R, dt), d(h, 'tz', tZ, R, dt));
-  h.head.rotation.set(d(h, 'hx', hX, 10, dt), d(h, 'hY', hY, 8, dt), 0);
+  h.head.rotation.set(d(h, 'hx', hX, 10, dt), d(h, 'hY', hY, 8, dt), d(h, 'hZ', hZ, 8, dt));
   h.thL.rotation.set(d(h, 'thL', thL, R, dt), 0, thLz); h.thR.rotation.set(d(h, 'thR', thR, R, dt), 0, thRz);
   h.knL.rotation.x = d(h, 'knL', knL, R, dt); h.knR.rotation.x = d(h, 'knR', knR, R, dt);
   h.ftL.rotation.x = d(h, 'ftL', ftL, R, dt); h.ftR.rotation.x = d(h, 'ftR', ftR, R, dt);

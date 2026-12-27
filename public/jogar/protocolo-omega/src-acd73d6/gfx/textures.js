@@ -586,13 +586,53 @@ function gunmetal() {
   const h = new Float32Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) h[y * n + x] = F(fieldC, x * 8, y * 8) * 0.7 + F(fieldC, x * 16 + 99, y * 16) * 0.3;
   TEX.stipple = normalFromHeight(h, n, 4); TEX.stipple.repeat.set(14, 14);
 }
+// Tijolo à vista (para as partes quebradas dos prédios): fiadas com rejunte, tijolos de tons diferentes, lascados
+function brick() {
+  const rng = new RNG(71); const n = 512, bw = 64, bh = 24; const c = cv(n), hc = cv(n);
+  const ctx = c.getContext('2d'), hx = hc.getContext('2d');
+  ctx.fillStyle = '#8a8378'; ctx.fillRect(0, 0, n, n); hx.fillStyle = '#000'; hx.fillRect(0, 0, n, n);
+  for (let r = 0; r < n / bh; r++) for (let k = -1; k < n / bw + 1; k++) {
+    const ox = (r % 2) * bw / 2, x = k * bw + ox + 2, y = r * bh + 2, w = bw - 4, h = bh - 4;
+    const t = rng.range(0, 1); const base = t < 0.15 ? [120, 58, 40] : t < 0.3 ? [150, 85, 60] : t < 0.4 ? [95, 50, 38] : [138, 70, 48];
+    const v = rng.range(0.85, 1.12);
+    ctx.fillStyle = `rgb(${base[0] * v | 0},${base[1] * v | 0},${base[2] * v | 0})`; ctx.fillRect(x, y, w, h);
+    for (let i = 0; i < 18; i++) { ctx.fillStyle = `rgba(${rng.chance(0.5) ? '40,20,12' : '190,130,100'},${rng.range(0.08, 0.22)})`; ctx.fillRect(x + rng.range(0, w), y + rng.range(0, h), rng.range(1, 6), rng.range(1, 3)); }
+    if (rng.chance(0.18)) { ctx.fillStyle = 'rgba(70,64,58,.85)'; ctx.beginPath(); const cx = x + rng.range(0, w), cy = y + rng.range(0, h); ctx.arc(cx, cy, rng.range(3, 8), 0, 6.28); ctx.fill(); }
+    const hv = 150 + rng.range(-30, 40) | 0; hx.fillStyle = `rgb(${hv},${hv},${hv})`; hx.fillRect(x, y, w, h);
+  }
+  grime(c, 0.35, 1, fieldA);
+  TEX.brick = tex(c); TEX.brickN = normalFromHeight(heightFromCanvas(hc), n, 3.2);
+}
+// Reboco pintado (casas da serra): textura de massa, manchas de chuva escorrendo e trincas finas
+function plaster() {
+  const rng = new RNG(73); const c = cv(S);
+  paint(c, (x, y) => { const v = 0.86 + F(fieldC, x * 2, y * 2) * 0.12 - F(fieldA, x, y * 0.4) * 0.1 - Math.max(0, F(fieldB, x * 3, y * 0.35) - 0.55) * 0.5; const g = clamp(v, 0, 1) * 245; return [g, g * 0.985, g * 0.96]; });
+  const ctx = c.getContext('2d'); cracks(ctx, rng, S, 6, 'rgba(60,55,50,.5)', 0.9);
+  for (let i = 0; i < 40; i++) { const x = rng.range(0, S), w = rng.range(4, 20); const g = ctx.createLinearGradient(0, 0, 0, S); g.addColorStop(0, 'rgba(70,64,55,0.22)'); g.addColorStop(1, 'rgba(70,64,55,0)'); ctx.fillStyle = g; ctx.fillRect(x, 0, w, rng.range(60, 300)); }
+  const hc = cv(S); paint(hc, (x, y) => { const v = (F(fieldC, x * 4, y * 4) * 0.6 + F(fieldA, x * 2, y * 2) * 0.4) * 255; return [v, v, v]; });
+  TEX.plaster = tex(c); TEX.plasterN = normalFromHeight(heightFromCanvas(hc), S, 1.6);
+}
+// Telha de barro (capa e canal), em fileiras
+function rooftile() {
+  const rng = new RNG(79); const n = 256, tw = 32, th = 40; const c = cv(n), hc = cv(n);
+  const ctx = c.getContext('2d'), hx = hc.getContext('2d');
+  for (let r = 0; r < n / th + 1; r++) for (let k = 0; k < n / tw + 1; k++) {
+    const x = k * tw + (r % 2) * tw / 2 - tw / 2, y = r * th - th / 2; const v = rng.range(0.8, 1.1);
+    const g = ctx.createLinearGradient(x, 0, x + tw, 0); g.addColorStop(0, `rgb(${110 * v | 0},${48 * v | 0},${30 * v | 0})`); g.addColorStop(0.5, `rgb(${178 * v | 0},${86 * v | 0},${56 * v | 0})`); g.addColorStop(1, `rgb(${105 * v | 0},${45 * v | 0},${28 * v | 0})`);
+    ctx.fillStyle = g; ctx.fillRect(x, y, tw, th);
+    ctx.fillStyle = 'rgba(30,15,10,.55)'; ctx.fillRect(x, y + th - 4, tw, 4);
+    const hg = hx.createLinearGradient(x, 0, x + tw, 0); hg.addColorStop(0, '#222'); hg.addColorStop(0.5, '#eee'); hg.addColorStop(1, '#222'); hx.fillStyle = hg; hx.fillRect(x, y, tw, th);
+  }
+  grime(c, 0.45, 2, fieldB);
+  TEX.rooftile = tex(c); TEX.rooftileN = normalFromHeight(heightFromCanvas(hc), n, 2.5);
+}
 export function generateTextures(renderer, onStep) {
   maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const steps = [
     () => { fieldA = makeField(1, 8, 5); }, () => { fieldB = makeField(2, 4, 4); }, () => { fieldC = makeField(3, 16, 3); },
     concrete, () => asphalt(true), () => asphalt(false), sidewalk, dirt, grass, scorched,
     () => { TEX.facades = [0, 1, 2, 3, 4].map(facade); }, storefront,
-    burnedMetal, corrugated, wood, military, fabric, bark, leaves, gunmetal, alien, chitin, flesh, sac, hull, decals, particles,
+    burnedMetal, corrugated, wood, brick, plaster, rooftile, military, fabric, bark, leaves, gunmetal, alien, chitin, flesh, sac, hull, decals, particles,
   ];
   return steps;
 }

@@ -5,10 +5,11 @@ import * as THREE from 'three';
 import { RNG, clamp } from '../core/utils.js';
 import { SERRA, serraH } from './layout.js';
 import { box, cyl, sphere, cone, merge } from './geom.js';
+import { addWind } from '../gfx/wind.js';
 
 const T = SERRA.top;
 
-function textTex(lines, o = {}) {
+export function textTex(lines, o = {}) {
   const W = o.w || 512, H = o.h || 256; const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d');
   g.fillStyle = o.bg || '#1f6b3a'; g.fillRect(0, 0, W, H); g.strokeStyle = o.fg || '#fff'; g.lineWidth = 10; g.strokeRect(12, 12, W - 24, H - 24);
   g.fillStyle = o.fg || '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle';
@@ -59,12 +60,14 @@ export function buildSerra(W) {
     ['araucaria', K.araucaria(), 260], ['ipe_am', K.ipe([0.95, 0.78, 0.12]), 120], ['ipe_rosa', K.ipe([0.88, 0.42, 0.62]), 80], ['eucalipto', K.eucalipto(), 220],
     ['palmeira', K.palmeira(), 70], ['arbusto', K.arbusto(), 600], ['samambaia', K.samambaia(), 700], ['flores_am', K.flores([0.95, 0.85, 0.2]), 260], ['flores_rx', K.flores([0.7, 0.35, 0.85]), 260],
   ];
-  const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 });
+  // árvores balançam no alto; plantas baixas balançam e deitam quando alguém passa
+  const mat = addWind(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82 }), 'inst', { windK: 0.22, pushK: 0, hRef: 14 });
+  const matLow = addWind(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), 'inst', { windK: 0.12, pushK: 0.5, hRef: 1.2 });
   const dummy = new THREE.Object3D();
   const okSpot = (x, z) => { if (x > SERRA.x1 - 6 || x < SERRA.x0 + 12 || Math.abs(z) > SERRA.z1 - 12) return false; if (x > T.x + T.r - 14 && Math.abs(z) < 10) return false; if (Math.hypot(x - T.x, z - T.z) < T.r + 4) return false; return true; };
   for (const [name, def, n0] of kinds) {
     const n = Math.round(n0 * (W.q <= 0 ? 0.45 : W.q === 1 ? 0.75 : 1));
-    const geo = merge(def.p); const im = new THREE.InstancedMesh(geo, mat, n); im.castShadow = def.h > 2; im.receiveShadow = true;
+    const geo = merge(def.p); const im = new THREE.InstancedMesh(geo, def.h > 2 ? mat : matLow, n); im.castShadow = def.h > 2; im.receiveShadow = true;
     let c = 0;
     for (let t = 0; t < n * 6 && c < n; t++) {
       const x = rng.range(SERRA.x0, SERRA.x1), z = rng.range(SERRA.z0, SERRA.z1); if (!okSpot(x, z)) continue;
@@ -108,12 +111,12 @@ export function buildSerra(W) {
     const a = k / 18 * Math.PI * 2 + 0.17; const r = k % 2 ? 44 : 30; if (Math.abs(Math.cos(a)) > 0.94 && Math.cos(a) > 0) continue; // deixa a entrada da estrada livre
     const x = T.x + Math.cos(a) * r, z = T.z + Math.sin(a) * r; const rot = Math.atan2(T.x - x, T.z - z);
     const w = rng.range(6, 9), d = rng.range(6, 8), h = rng.range(3, 3.6);
-    const at = house(x, z, rot, w, d, h, rng.pick(WALLC), rng.pick([[0.62, 0.28, 0.2], [0.5, 0.25, 0.18], [0.4, 0.35, 0.32]]), rng.chance(0.25));
+    const at = house(x, z, rot, w, d, h, rng.pick(WALLC), rng.pick([[1.15, 1.05, 1.0], [0.95, 0.88, 0.85], [0.75, 0.72, 0.72]]), rng.chance(0.25));
     const [fx, fz] = at(rng.range(-2, 2), d / 2 + 1.4); C(rng.pick(['mochila', 'caixa', 'corpo', 'caixa', 'geladeira']), fx, fz, rot);
   }
   // igreja com torre
-  { const x = T.x - 12, z = T.z + 0; const rot = Math.PI / 2; const at = house(x, z, rot, 9, 16, 6, [0.95, 0.94, 0.9], [0.45, 0.25, 0.2], false);
-    walls.push(box(3.2, 13, 3.2, x - 9.2, base, z, 0, [0.95, 0.94, 0.9], 0.25)); roofs.push(cone(2.6, 4, 4, x - 9.2, base + 13, z, [0.45, 0.25, 0.2], { ry: Math.PI / 4 })); metals.push(box(0.12, 1.6, 0.12, x - 9.2, base + 17, z, 0, [0.3, 0.3, 0.3]), box(0.9, 0.12, 0.12, x - 9.2, base + 17.9, z, 0, [0.3, 0.3, 0.3]));
+  { const x = T.x - 12, z = T.z + 0; const rot = Math.PI / 2; const at = house(x, z, rot, 9, 16, 6, [0.95, 0.94, 0.9], [1.0, 0.95, 0.9], false);
+    walls.push(box(3.2, 13, 3.2, x - 9.2, base, z, 0, [0.95, 0.94, 0.9], 0.25)); roofs.push(cone(2.6, 4, 4, x - 9.2, base + 13, z, [0.9, 0.85, 0.8], { ry: Math.PI / 4 })); metals.push(box(0.12, 1.6, 0.12, x - 9.2, base + 17, z, 0, [0.3, 0.3, 0.3]), box(0.9, 0.12, 0.12, x - 9.2, base + 17.9, z, 0, [0.3, 0.3, 0.3]));
     W.col.add({ x: x - 9.2, z, hx: 1.6, hz: 1.6, rot: 0, y0: base - 1, y1: base + 13, kind: 'building' }); void at;
     C('caixa_militar', x + 6, z + 6, 0, { tier: 3 }); }
   // caixa-d'água
@@ -122,7 +125,7 @@ export function buildSerra(W) {
   walls.push(cyl(3.2, 3.4, 0.6, 20, T.x + 10, base, T.z, [0.75, 0.73, 0.68], 0.3), cyl(0.5, 0.6, 1.6, 10, T.x + 10, base, T.z, [0.75, 0.73, 0.68], 0.3), cyl(1.2, 0.6, 0.3, 14, T.x + 10, base + 1.6, T.z, [0.75, 0.73, 0.68], 0.3));
   W.col.add({ x: T.x + 10, z: T.z, hx: 3.2, hz: 3.2, rot: 0, y0: base - 1, y1: base + 0.6, kind: 'prop' });
   for (let k = 0; k < 6; k++) { const a = k / 6 * Math.PI * 2; const x = T.x + 10 + Math.cos(a) * 8, z = T.z + Math.sin(a) * 8; woods.push(box(1.8, 0.08, 0.45, x, base + 0.45, z, -a, [0.5, 0.35, 0.2], 0.5), box(1.8, 0.45, 0.06, x + Math.cos(a) * 0.22, base + 0.5, z + Math.sin(a) * 0.22, -a, [0.5, 0.35, 0.2], 0.5)); metals.push(cyl(0.06, 0.08, 4, 6, T.x + 10 + Math.cos(a + 0.5) * 12, base, T.z + Math.sin(a + 0.5) * 12, [0.15, 0.15, 0.15], 0.3)); }
-  if (walls.length) add('plain', merge(walls)); if (roofs.length) add('plain', merge(roofs)); if (woods.length) add('wood', merge(woods)); if (metals.length) add('metal', merge(metals));
+  if (walls.length) add('plaster', merge(walls)); if (roofs.length) add('rooftile', merge(roofs)); if (woods.length) add('wood', merge(woods)); if (metals.length) add('metal', merge(metals));
 
   // ---------- placas ----------
   const signs = [];
