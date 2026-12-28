@@ -1,4 +1,4 @@
-// A comissão técnica de um presidente: quem contratar, quanto custa e o que cada um faz sozinho, toda semana.
+// A comissão técnica de um presidente: quem contratar, quanto custa e o que cada um faz sozinho, toda semana. O trabalho do olheiro está em olheiro.js.
 import { PAPEIS, COMISSAO, membro, papel } from '../dados/comissao.js';
 import { DIVS } from './regras.js';
 import { com, nome } from './clubes.js';
@@ -6,11 +6,12 @@ import { tem } from './estrutura.js';
 import { lancar } from './financas.js';
 import { usarAgenda, temAgenda } from './mesa.js';
 import { livreEmCaixa, noticia } from './mercado.js';
+import { relatar } from './olheiro.js';
 
 const ZERO = { cura: 0, sequela: 0, evita: 0, recaida: 0, volta: 0, energia: 0, folego: 0, gol: 0, penal: 0, jovem: 0, luva: 0, forca: 0 };
 export const semComissao = () => Object.fromEntries(PAPEIS.map((p) => [p.id, null]));
-export function efeitos(t) { // a soma dos quatro e do centro de treinamento
-  const s = { ...ZERO }; for (const p of PAPEIS) { const x = t.comissao?.[p.id], d = x && membro(x.id); if (d) for (const k of Object.keys(d.ef)) s[k] += d.ef[k]; }
+export function efeitos(t) { // o que a comissão e o centro de treinamento fazem pelos jogadores. Os números do olheiro são de outra conta e ficam de fora
+  const s = { ...ZERO }; for (const p of PAPEIS) { const x = t.comissao?.[p.id], d = x && membro(x.id); if (d) for (const k of Object.keys(d.ef)) if (k in s) s[k] += d.ef[k]; }
   const { energia, evita } = tem(t, 'academia'); s.energia += energia; s.evita += evita; s.jovem += tem(t, 'campos').jovem; return s;
 }
 export const ondeTrabalha = (m, id) => (membro(id)?.sempre ? null : Object.values(m.times).find((t) => Object.values(t.comissao).some((x) => x?.id === id))?.id ?? null);
@@ -31,7 +32,7 @@ export function contratar(m, t, id) {
   const nao = porQueNaoContrata(m, t, id); if (nao) return nao;
   const x = membro(id), atual = t.comissao[x.papel];
   if (atual) { usarAgenda(t, 'comissao'); lancar(t, `Rescisão: ${membro(atual.id).nome}`, -multaDoMembro(atual), 'decisao'); }
-  t.comissao[x.papel] = { id, salario: x.salario };
+  t.comissao[x.papel] = { id, salario: x.salario }; if (x.papel === 'olheiro') relatar(m, t); // o primeiro relatório sai na hora
   if (m.modo !== 'solo' && !x.sempre) { const p = papel(x.papel); noticia(m, `${nome(t.id)} contrata ${x.f ? 'a' : 'o'} ${(x.f ? p.ela : p.nome).toLowerCase()} ${x.nome}.`, [t.id]); }
   return null;
 }

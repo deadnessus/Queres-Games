@@ -1,6 +1,6 @@
 // A ajuda do jogo: como se joga, dúvidas comuns e o glossário. Quem desenha é telas/ajuda.js.
 // Os números vêm das regras do motor: se uma regra mudar, o texto muda junto. Palavra nova na tela pede uma linha aqui.
-import { AGENDA, SEMANAS, RODADAS, NIVEL, ECON, ELENCO_MAX, ELENCO_MIN, EMPRESTADOS_MAX, ENTRE_PRESIDENTES, FALTAS_PARA_NAO_ESPERAR, DESPEDIDA, COPA_SEMANAS, ANO0, ENTRADA_DA_OBRA, FECHADO_NA_OBRA, FERIAS_DA_OBRA, MARCA, MEIO_DO_ANO } from '../motor/regras.js';
+import { AGENDA, SEMANAS, RODADAS, NIVEL, ECON, ELENCO_MAX, ELENCO_MIN, EMPRESTADOS_MAX, ENTRE_PRESIDENTES, LUVAS, FALTAS_PARA_NAO_ESPERAR, DESPEDIDA, COPA_SEMANAS, ANO0, ENTRADA_DA_OBRA, FECHADO_NA_OBRA, FERIAS_DA_OBRA, MARCA, MEIO_DO_ANO } from '../motor/regras.js';
 import { PAPEIS } from './comissao.js';
 import { obra } from './estrutura.js';
 
@@ -12,6 +12,7 @@ export const COMO = [
   ['Escolha um clube.', `São os 40 da Série D de ${ANO0}. Você é o presidente: cuida do dinheiro, das contratações e de quem trabalha no clube.`],
   ['Monte a temporada.', 'Antes da estreia, contrate o técnico e a comissão, assine o patrocínio, combine a meta com o conselho e lance a camisa do ano. Nada disso usa a agenda.'],
   ['Resolva a semana.', `A agenda tem ${AGENDA} espaços. Use para responder aos assuntos da mesa, negociar jogadores e tomar iniciativas.`],
+  ['Ouça o olheiro.', 'Toda semana, na aba Mercado, ele diz quem trazer, quem vender e por quanto. Ele sugere, e quem decide é você.'],
   ['Vá para o jogo.', 'Assista ao resumo, de cerca de um minuto, ou pule para o resultado. O placar é o mesmo nos dois casos.'],
   ['Deixe o campo com o técnico.', 'Ele escala, escolhe o esquema e mexe no time sozinho. Se você não gostar, troque de técnico.'],
   ['Faça o clube crescer.', 'Em Clube ficam as obras no estádio e no centro de treinamento, a base, a marca e a camisa. A obra sai cara agora e fica para sempre.'],
@@ -22,6 +23,8 @@ export const COMO = [
 export const DUVIDAS = [
   ['Por que o meu reforço não joga?', 'Quem escala é o técnico. Ele pode estar vendo errado, o jogador pode estar cansado ou machucado, ou o setor já tem gente melhor. No Elenco, a faixa laranja marca os prováveis titulares.'],
   ['Por que um jogador não quer vir?', `Quem é bom demais para a sua divisão recusa a conversa. Subir de série abre o mercado. Confira também o caixa livre, a agenda da semana e o tamanho do elenco, que vai até ${ELENCO_MAX}.`],
+  ['Por que não consigo vender um jogador?', 'Quem foi contratado há menos de um ano ainda não pode sair. Também ficam o emprestado, quem avisou que vai parar e quem deixaria o setor sem gente. A ficha dele diz o motivo.'],
+  ['O olheiro errou o preço. Pode?', 'Pode. O valor é palpite, e a ficha dele diz de quanto costuma ser o erro. Para não perder o negócio, use o valor “Para garantir”, que já cobre o erro. Num leilão não há garantia: ele só calcula a chance.'],
   ['Como entra mais dinheiro?', 'Cota de TV e patrocínio entram toda semana. O resto depende de você: ingresso no preço certo, vitórias, camisas, Copa do Brasil e venda de jogador, que costuma ser o que salva clube pequeno.'],
   ['Vale a pena fazer obra logo no começo?', 'O dinheiro da obra é o mesmo dos reforços. Quem constrói cedo sobe menos no primeiro ano e colhe mais tarde, principalmente na Série A. Se sobra gente do lado de fora, a arquibancada se paga. Se sobra lugar, ela só aumenta a manutenção.'],
   ['O caixa ficou negativo. E agora?', 'O clube paga 3% de juros por semana, e o conselho não gosta. Venda alguém, pegue um empréstimo ou corte gastos antes de chegar ao limite da dívida, que aparece em Dinheiro.'],
@@ -88,11 +91,17 @@ export const GLOSSARIO = [
     ['Aluguel', `O jogador muda de clube só até o fim da temporada. Quem recebe paga uma taxa e o salário. Cada clube pode ter até ${EMPRESTADOS_MAX} alugados.`],
     ['Oferecer para aluguel', 'Avisa aos outros clubes que o jogador pode sair emprestado. Quem se interessar manda proposta, e você ainda pode recusar.'],
     ['Sem clube', 'Jogador livre, que não pertence a ninguém. Dá para contratar na hora, pagando só as luvas. Usa um espaço da agenda.'],
-    ['Luvas', 'O dinheiro que o jogador recebe para assinar. Na renovação, são 4 semanas de salário. Para quem estava sem clube, 5.'],
+    ['Luvas', `O dinheiro que o jogador recebe para assinar. Na renovação, são 4 semanas de salário. Quem está sem clube pede ${POR_EXTENSO[LUVAS]} do que passa a valer com o contrato novo.`],
+    ['Um ano de clube', 'O tempo que um jogador contratado precisa ficar antes de ser vendido ou emprestado. Não vale para quem já estava no elenco nem para quem subiu da base.'],
     ['Contrato', 'Vai até o fim do ano indicado. Quem não renova sai de graça.'],
     ['Renovação', 'Só dá para renovar no último ano de contrato. Ele pede aumento e luvas.'],
     ['Rescisão', 'O preço de dispensar um jogador: de 2 a 8 semanas de salário, conforme o que falta da temporada.'],
     ['“+6 na defesa”', 'A comparação com o seu time: ele tem 6 de força a mais que o titular mais fraco daquele setor. “Reserva” quer dizer que ele não entraria no time.'],
+    ['Relatório do olheiro', 'Sai toda semana, na aba Mercado: quem trazer, quem vender, renovar ou emprestar, e por quanto. Dá para pedir reforço para já, promessas ou gente barata, e escolher o setor. Pedir não usa a agenda.'],
+    ['Palpite', 'Quanto o olheiro acha que o outro clube aceita. Cada olheiro erra até um limite, que está na ficha dele.'],
+    ['Para garantir', 'O palpite mais o maior erro do olheiro. Com esse valor o clube aceita, a não ser que alguém tenha levado o jogador antes.'],
+    ['Chance de levar', 'A conta do olheiro para o leilão: quanto maior a oferta, maior a chance. Na liga online, não conta as ofertas dos outros presidentes, que são secretas.'],
+    ['Chance de vender', 'A mesma conta para um jogador seu. Quanto mais baixo o preço de saída, mais fácil aparecer comprador.'],
     ['Tamanho do elenco', `De ${ELENCO_MIN} a ${ELENCO_MAX} jogadores. Fora disso, o jogo não deixa vender ou não deixa comprar.`],
     ['Jornal', 'As notícias do país: transferências, trocas de técnico, lesões sérias e goleadas.'],
   ] },
@@ -124,6 +133,7 @@ export const GLOSSARIO = [
     ['Técnico novo', 'Quem chega com o campeonato andando leva umas semanas para o time render.'],
     ['Técnicos da Série A', `São reais, de ${ANO0} a 2026, cada um no clube em que trabalhou. Quando o seu clube chega lá, dá para contratar um livre ou tirar um de outro clube, pagando a multa. Alguns aceitam a Série B.`],
     ['Médico', papel.medico], ['Fisioterapeuta', papel.fisio], ['Preparador físico', papel.preparador], ['Treinador de goleiros', papel.goleiros],
+    ['Olheiro', papel.olheiro], ['Área do olheiro', 'Até onde ele conhece os clubes: só a sua divisão, as vizinhas ou as quatro. Fora dela, ele não indica ninguém nem dá palpite de preço.'],
     ['Carga do treino', 'Leve, normal ou forte. O preparador decide sozinho: alivia quando o time está cansado ou joga duas vezes, e aperta quando sobra perna.'],
   ] },
   { id: 'conselho', nome: 'Conselho, torcida e estádio', termos: [

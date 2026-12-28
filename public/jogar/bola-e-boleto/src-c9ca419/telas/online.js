@@ -12,6 +12,8 @@ export function telaOnline(e) {
   if (e.estado === 'abrindo') return '<main class="escolha"><p class="carregando">Procurando o servidor...</p></main>';
   const corpo = {
     'sem-servidor': `<p>A liga online funciona dentro do queres.games, com a conta do site. Aqui ela não está disponível.</p>${regras}<button type="button" class="grande largo-todo" id="btn-solo">Jogar a carreira solo</button>`,
+    'jogo-antigo': '<p>O jogo foi atualizado enquanto estava aberto aqui. Recarregue a página para continuar. A sua liga está guardada, do jeito que você deixou.</p><p class="miudo">Se este aviso voltar, espere alguns minutos e recarregue de novo.</p><button type="button" class="grande largo-todo" id="btn-recarregar">Recarregar a página</button>',
+    'servidor-antigo': '<p>A liga online está sendo atualizada. Isso leva alguns minutos, e as ligas ficam guardadas.</p><button type="button" class="grande largo-todo" id="btn-online">Tentar de novo</button><button type="button" class="largo-todo" id="btn-solo">Jogar a carreira solo</button>',
     'sem-conta': `<p>Entre na conta do queres.games para o servidor saber qual clube é o seu. A conta tem só um apelido, sem nome nem e-mail.</p>${regras}<button type="button" class="grande" id="btn-conta">Entrar ou criar conta</button>`,
     pronto: pronto(e),
   }[e.estado];

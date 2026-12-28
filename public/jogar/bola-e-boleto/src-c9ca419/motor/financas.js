@@ -22,7 +22,7 @@ export function publicoEsperado(t, atracao = 1, publico = 1) {
 // Ganhar torcida fica mais difícil quanto maior ela já é para a divisão, e quando falta lugar no estádio. Perder é sempre igual.
 export function mexerTorcida(t, fracao) { if (fracao > 0) fracao *= limitar(1.6 - t.torcida / (2 * TORCIDA_ESPERADA[t.div]), 0.08, 1.3) * espacoParaCrescer(t); t.torcida = Math.max(500, Math.round(t.torcida * (1 + fracao))); }
 export const folha = (t) => t.elenco.reduce((s, j) => s + j.salario, 0);
-export const custoDaComissao = (t) => Object.values(t.comissao ?? {}).reduce((s, x) => s + (x?.salario ?? 0), 0); // médico, fisioterapeuta, preparador e treinador de goleiros
+export const custoDaComissao = (t) => Object.values(t.comissao ?? {}).reduce((s, x) => s + (x?.salario ?? 0), 0); // os salários da comissão técnica inteira
 export const parcelas = (t) => t.emprestimos.reduce((s, x) => s + x.parcela, 0);
 export const verba = (t, qual) => (qual === 'base' ? VERBAS.base[t.base.verba] : VERBAS.comunicacao[t.comunicacao]).custo;
 

@@ -1,5 +1,6 @@
 // Os números que mandam no jogo, num lugar só. Dinheiro em reais do jogo (não são valores do futebol real).
-export const VERSAO = 7, ANO0 = 2012, SEMANAS = 20, AGENDA = 6;
+// VERSAO: aumente quando mudar o que o mundo guarda ou o que cada presidente recebe. As carreiras antigas passam por migrar.js, e quem está com uma liga aberta é avisado para recarregar.
+export const VERSAO = 8, ANO0 = 2012, SEMANAS = 20, AGENDA = 6;
 export const DIVS = ['A', 'B', 'C', 'D'], ACIMA = { D: 'C', C: 'B', B: 'A', A: null }, ABAIXO = { A: 'B', B: 'C', C: 'D', D: null };
 // Como no Brasileiro de 2012: 20 clubes na A, na B e na C e 40 na D, que tem dois grupos. Todo mundo joga 19 rodadas, em turno único; a semana 20 é do mata-mata do acesso.
 export const LIGAS = ['A', 'B', 'C', 'D1', 'D2'], VAGAS = 20, RODADAS = VAGAS - 1;
@@ -40,6 +41,9 @@ export const VENDA_DE_CAMISA = 0.12;  // parte da torcida que compra a camisa do
 // Elenco e mercado
 export const ELENCO_MAX = 34, ELENCO_MIN = 18, ANUNCIOS_MAX = 4, EMPRESTADOS_MAX = 5;
 export const ENTRE_PRESIDENTES = [0.5, 2.5];   // preço entre dois presidentes: de metade a duas vezes e meia o valor de mercado
+// Sem estas duas regras, contratar quem está sem clube e revender na semana seguinte rendia mais do que todo o resto do jogo (medido com um presidente-robô que só faz isso).
+export const LUVAS = 0.5;                      // quanto pede quem está sem clube, em partes do que ele passa a valer com o contrato novo
+export const ANO_DE_CLUBE = SEMANAS;           // semanas até o clube poder vender ou emprestar quem acabou de chegar
 export const FALTAS_PARA_NAO_ESPERAR = 3;      // depois de tantas semanas seguidas sem aparecer, a liga não espera mais a pessoa
 
 // O corpo do jogador (corpo.js). Energia vai de 20 a 100: quem joga gasta GASTO, e a cada semana volta VOLTA mais uma parte (PUXA) do que falta.
@@ -51,7 +55,8 @@ export const DESPEDIDA = 12; // a semana em que os veteranos avisam que vão par
 const maquina = (cura, evita, recaida, volta, energia, folego) => ({ cura, sequela: recaida, evita, recaida, volta, energia, folego, gol: 0, penal: 0, jovem: 0, luva: 0, forca: 0 });
 export const COMISSAO_DA_MAQUINA = { A: maquina(0.3, 0.25, 0.5, 14, 4.5, 2), B: maquina(0.22, 0.18, 0.35, 10, 3.5, 1.5), C: maquina(0.14, 0.1, 0.2, 6, 2.5, 1), D: maquina(0.07, 0.05, 0.1, 3, 1.5, 0.5) };
 
-export const FIRMEZA = 1.6; // pontos de força a mais de todo clube da máquina: é o botão da dificuldade (medido com tools/simular.mjs)
+// Pontos de força a mais de todo clube da máquina: é o botão da dificuldade de cada divisão (medido com tools/simular.mjs). Na D e na C é menor porque lá o dinheiro é curto, e as luvas e o ano de clube pesam mais.
+export const FIRMEZA = { D: 1.2, C: 1.2, B: 1.6, A: 1.6 };
 
 // Presidentes: quem assume no meio do caminho só pega clube da metade de baixo da tabela.
 export const ENTRADA_POSICAO = 9;

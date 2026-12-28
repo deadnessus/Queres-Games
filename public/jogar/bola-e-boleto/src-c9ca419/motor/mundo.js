@@ -15,6 +15,7 @@ import * as Mesa from './mesa.js';
 import * as Mercado from './mercado.js';
 import * as Gestao from './gestao.js';
 import * as Comissao from './comissao.js';
+import * as Olheiro from './olheiro.js';
 import * as Obras from './obras.js';
 import * as Base from './base.js';
 import * as Marca from './marca.js';
@@ -49,7 +50,7 @@ function assumirClube(m, pid, id, elenco) {
   const geral = mediaDosTitulares(elenco), p = presidente(m, pid), tinha = m.clubes[id]?.est; // o que outro presidente construiu aqui continua de pé
   const t = m.times[id] = { id, div: 'D', pres: pid, rng: Math.floor(fixo(`${m.semente}|${pid}|${id}|${agora(m)}`) * 2 ** 31), desde: { temporada: m.temporada, semana: m.semana },
     caixa: caixaInicial(geral), torcida: torcidaInicial(geral), moral: 60, gramado: 72, preco: ECON.D.ingresso, conselho: 60,
-    tecnico: { ...Gestao.INTERINO, desde: agora(m) }, comissao: Comissao.semComissao(), treino: null, seguro: 0, imprevisto: null, patrocinio: null, ofertas: [], meta: null, emprestimos: [], semanais: [], mods: {}, vistos: {}, agendados: [], agenda: { usadas: 0, feitas: [] }, assuntos: [], extrato: [], avisos: [], historico: [], cedidos: [], forma: m.ligas[ligaDe(m, id)]?.tab[id].forma ?? '', pronto: false, rel: null, visto: 0,
+    tecnico: { ...Gestao.INTERINO, desde: agora(m) }, comissao: Comissao.semComissao(), olheiro: Olheiro.novoRelatorio(), treino: null, seguro: 0, imprevisto: null, patrocinio: null, ofertas: [], meta: null, emprestimos: [], semanais: [], mods: {}, vistos: {}, agendados: [], agenda: { usadas: 0, feitas: [] }, assuntos: [], extrato: [], avisos: [], historico: [], cedidos: [], forma: m.ligas[ligaDe(m, id)]?.tab[id].forma ?? '', pronto: false, rel: null, visto: 0,
     estrutura: { ...semEstrutura(), ...tinha?.estrutura }, obras: [], base: null, marca: tinha?.marca ?? MARCA.D, comunicacao: 0, campanhas: {}, camisa: null,
     elenco: elenco.map((j) => { const dono = Object.values(m.times).find((x) => x.cedidos?.some((c) => c.id === j.id)); // quem estava aqui emprestado por outro presidente continua sendo dele
       if (!dono) return doPresidente(j, { salario: pedidaSalarialPadrao(j) }); const c = dono.cedidos.find((x) => x.id === j.id); dono.cedidos = dono.cedidos.filter((x) => x !== c); return doPresidente(j, { salario: c.salario, emp: dono.id }); }) };
@@ -102,6 +103,7 @@ const ACOES = {
   tecnico: (m, t, a) => Gestao.contratarTecnico(m, t, a.id),
   comissao: (m, t, a) => Comissao.contratar(m, t, a.id),
   dispensarComissao: (m, t, a) => Comissao.dispensar(m, t, a.papel),
+  olheiro: (m, t, a) => Olheiro.pedir(m, t, a),
   emprestimo: (m, t, a) => Gestao.pegarEmprestimo(m, t, a.id),
   quitar: (m, t, a) => Gestao.quitar(m, t, a.id),
   patrocinio: (m, t, a) => Gestao.escolherPatrocinio(t, a.id),
@@ -310,7 +312,7 @@ export function virarSemana(m) {
   if (m.semana === DESPEDIDA) despedidas(m);
   for (const t of times) if (t.caixa < ECON[t.div].falencia) perderClube(m, t, 'falencia'); else if (t.conselho <= 0) perderClube(m, t, 'demissao');
   if (m.semana === 1) { Mercado.renovarLivres(m); Mercado.abrirLotes(m); } else Mercado.abrirMercado(m);
-  for (const t of Object.values(m.times)) Mesa.prepararMesa(m, t);
+  for (const t of Object.values(m.times)) { Mesa.prepararMesa(m, t); Olheiro.relatar(m, t, true); }
 }
 
 // Vira a semana com rede de proteção: se algo falhar no meio, volta ao estado de antes e tenta com outra sorte.
@@ -348,25 +350,25 @@ export function visao(m, pid) {
   if (!t) return v;
   const esc = escalar(t.tecnico, t.elenco), titulares = esc.time.map((x) => x.j.id), lotes = new Map(m.mercado.lotes.map((l) => [l.jog, l.id]));
   // a oferta é fechada: cada um vê só a sua, e quem vende sabe apenas quantas chegaram
-  const verLote = (l) => { const j = Mercado.jogadorDoLote(m, l), meu = l.de === t.id, minha = l.ofertas[t.id] ?? null; return j && { id: l.id, j: publicoDoElenco(m, j, { salario: Mercado.pedidaSalarial(j) }), de: l.de, min: l.min, faltam: l.ate - agora(m), meu, minha, humano: !meu && !!m.times[l.de], chegaram: meu ? Object.keys(l.ofertas).length : null, nao: meu || minha ? null : Mercado.porQueNaoOferta(m, t, l) }; };
+  const verLote = (l) => { const j = Mercado.jogadorDoLote(m, l), meu = l.de === t.id, minha = l.ofertas[t.id] ?? null; return j && { id: l.id, j: publicoDoElenco(m, j, { salario: Mercado.pedidaSalarial(j) }), de: l.de, min: l.min, faltam: l.ate - agora(m), meu, minha, humano: !meu && !!m.times[l.de], chegaram: meu ? Object.keys(l.ofertas).length : null, nao: meu || minha ? null : Mercado.porQueNaoOferta(m, t, l), palpite: meu || minha ? null : Olheiro.palpiteNoLeilao(m, t, l, j) }; };
   v.eu = { id: t.id, div: t.div, pos: Mesa.posicao(m, t.id), caixa: t.caixa, livre: Mercado.livreEmCaixa(m, t), reservado: Mercado.reservado(m, t), torcida: t.torcida, moral: t.moral, gramado: t.gramado, preco: t.preco, conselho: t.conselho, forma: t.forma, pronto: t.pronto,
     agenda: { usadas: t.agenda.usadas, preco: Mesa.temAgenda(t, 'preco'), contratos: Mesa.temAgenda(t, 'contratos') }, assuntos: t.assuntos.map((a) => Mesa.assunto(m, t, a)), iniciativas: Mesa.iniciativas(m, t), imprevisto: Mesa.verImprevisto(t), jogos: Mesa.jogosDaSemana(m, t.id).map((j) => ({ ...j, faltam: desfalques(m, j.rival), tecnico: comando(m, j.rival)?.nome ?? null, arquibancada: arquibancadaDe(m, j.casa ? t.id : j.rival) })),
-    comissao: Object.fromEntries(Object.entries(t.comissao).map(([k, x]) => [k, x && { ...x, multa: Comissao.multaDoMembro(x) }])), profissionais: Comissao.listaDaComissao(m, t), treino: t.treino, seguro: t.seguro,
+    comissao: Object.fromEntries(Object.entries(t.comissao).map(([k, x]) => [k, x && { ...x, multa: Comissao.multaDoMembro(x) }])), olheiro: Olheiro.ver(m, t, (j, mais) => publicoDoElenco(m, j, mais)), profissionais: Comissao.listaDaComissao(m, t), treino: t.treino, seguro: t.seguro,
     tecnico: { ...t.tecnico, multa: Gestao.multaDoTecnico(t) }, formacao: esc.formacao, titulares, fora: desfalques(m, t.id), pede: setorFraco(esc), tecnicos: Gestao.listaDeTecnicos(m, t),
     patrocinio: t.patrocinio, ofertas: t.patrocinio ? null : t.ofertas, meta: t.meta === null ? null : Gestao.METAS[t.div][t.meta], metas: t.meta === null ? Gestao.METAS[t.div] : null,
     banco: Gestao.linhasDoBanco(m, t), emprestimos: t.emprestimos.map((x) => ({ ...x, quitar: Gestao.paraQuitar(x) })),
     financas: { ...indicadores(t, semanas), ...diagnostico(t, semanas), rotina: rotina(t), lugares: lugares(t), consumo: consumo(t), referencia: econ(t).ingresso, falencia: econ(t).falencia, folha$: folha(t), semanas }, semanais: t.semanais, extrato: t.extrato, caixas: t.caixas ?? [], historico: t.historico,
-    elenco: t.elenco.map((j) => ({ ...j, origem: origemDe(j), valor: valorDe(j, m.temporada), renova: j.fim === m.temporada && !j.emp ? { ...Mercado.proposta(t, j, m.temporada), nao: Mercado.porQueNaoRenova(m, t, j) } : null, lote: lotes.get(j.id) ?? null, naoVende: Mercado.porQueNaoVende(m, t, j), naoSai: Mercado.porQueNaoSai(m, t, j), rescisao: Mercado.custoDispensa(m, j), para: avisouQuePara(m, j), risco: chanceDeParar(j) })),
+    elenco: t.elenco.map((j) => ({ ...j, origem: origemDe(j), valor: valorDe(j, m.temporada), renova: j.fim === m.temporada && !j.emp ? { ...Mercado.proposta(t, j, m.temporada), nao: Mercado.porQueNaoRenova(m, t, j) } : null, lote: lotes.get(j.id) ?? null, naoVende: Mercado.porQueNaoVende(m, t, j), chances: Olheiro.chances(m, t, j), naoSai: Mercado.porQueNaoSai(m, t, j), rescisao: Mercado.custoDispensa(m, j), para: avisouQuePara(m, j), risco: chanceDeParar(j) })),
     cedidos: t.cedidos.map((c) => { const l = m.clubes[c.para]?.el.find((x) => x[0] === c.id), j = l && ficha(l); return j && { nome: j.nome, pos: j.pos, forca: j.forca, para: c.para, jogos: j.jogos, gols: j.gols, lesao: j.lesao, tipo: j.tipo }; }).filter(Boolean),
     ...foraDoCampo(m, t), rel: t.rel && t.visto < agora(m) ? t.rel : null, avisos: t.avisos.filter((x) => x.s >= agora(m) - 2) };
-  v.lotes = m.mercado.lotes.map(verLote).filter(Boolean); v.livres = m.livres.map(ficha).map((j) => publicoDoElenco(m, j, { luvas: Mercado.luvasDe(j), salario: Mercado.pedidaSalarial(j), nao: Mercado.porQueNaoAssina(m, t, j) })).sort((a, b) => !!a.nao - !!b.nao || b.forca - a.forca).slice(0, 40);
-  v.propostas = m.mercado.propostas.filter((x) => x.de === t.id || x.para === t.id).map((x) => { const a = Mercado.achar(m, x.jog); return a && { id: x.id, j: publicoDoElenco(m, a.j), de: x.de, para: x.para, tipo: x.tipo, valor: x.valor, estado: x.estado, pede: x.pede, faltam: x.ate - agora(m), minha: x.de === t.id, humano: !!m.times[x.de === t.id ? x.para : x.de] }; }).filter(Boolean);
+  v.lotes = m.mercado.lotes.map(verLote).filter(Boolean); v.livres = m.livres.map(ficha).map((j) => publicoDoElenco(m, j, { luvas: Mercado.luvasDe(j, m.temporada), salario: Mercado.pedidaSalarial(j), nao: Mercado.porQueNaoAssina(m, t, j) })).sort((a, b) => !!a.nao - !!b.nao || b.forca - a.forca).slice(0, 40);
+  v.propostas = m.mercado.propostas.filter((x) => x.de === t.id || x.para === t.id).map((x) => { const a = Mercado.achar(m, x.jog); return a && { id: x.id, j: publicoDoElenco(m, a.j), de: x.de, para: x.para, tipo: x.tipo, valor: x.valor, estado: x.estado, pede: x.pede, faltam: x.ate - agora(m), minha: x.de === t.id, humano: !!m.times[x.de === t.id ? x.para : x.de], palpite: Olheiro.opinar(m, t, x, a.j) }; }).filter(Boolean);
   return v;
 }
-export const procurar = (m, pid, filtro) => { const t = timeDe(m, pid); return t ? Mercado.procurar(m, t, filtro ?? {}) : []; };
+export const procurar = (m, pid, filtro) => { const t = timeDe(m, pid); return t ? Mercado.procurar(m, t, filtro ?? {}).map((j) => ({ ...j, pede: Olheiro.palpite(m, t, j.clube, j, 'compra') })) : []; }; // pede: quanto o clube aceita, pelo olheiro
 // O que dá para propor por um jogador: usado pela janela de proposta.
 export function negociacao(m, pid, jog) {
   const t = timeDe(m, pid), a = t && Mercado.achar(m, jog); if (!a) return null;
-  return { j: publicoDoElenco(m, a.j, { salario: a.j.salario ?? Mercado.pedidaSalarial(a.j) }), clube: a.clube, humano: a.humano, valor: valorDe(a.j, m.temporada), aluguel: Mercado.taxaDeAluguel(a.j, m.temporada), naoCompra: Mercado.porQueNaoPropor(m, t, a, 'compra', 0), naoAluga: Mercado.porQueNaoPropor(m, t, a, 'aluguel', 0), livre: Mercado.livreEmCaixa(m, t) };
+  return { j: publicoDoElenco(m, a.j, { salario: a.j.salario ?? Mercado.pedidaSalarial(a.j) }), clube: a.clube, humano: a.humano, valor: valorDe(a.j, m.temporada), aluguel: Mercado.taxaDeAluguel(a.j, m.temporada), naoCompra: Mercado.porQueNaoPropor(m, t, a, 'compra', 0), naoAluga: Mercado.porQueNaoPropor(m, t, a, 'aluguel', 0), livre: Mercado.livreEmCaixa(m, t), palpite: { compra: Olheiro.palpite(m, t, a.clube, a.j, 'compra'), aluguel: Olheiro.palpite(m, t, a.clube, a.j, 'aluguel') } };
 }
 export { porId };

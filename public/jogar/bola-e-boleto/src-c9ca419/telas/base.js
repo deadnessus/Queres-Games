@@ -48,6 +48,7 @@ export function perfil(t, ano) {
 export const semanas = (n) => plural(n, 'semana', 'semanas');
 export const baixa = (j) => (j.lesao ? `${lesaoDe(j).nome}, ${semanas(j.lesao)}` : j.suspenso ? 'suspenso' : ''); // por que não pode jogar agora
 export const noAno = (j) => (j.jogos ? plural(j.jogos, 'jogo', 'jogos') + (j.gols ? `, ${plural(j.gols, 'gol', 'gols')}` : '') : '');
+export const linhaJogador = (j, extra = '') => `<span class="forca">${j.forca}</span><span class="quem"><b>${esc(j.nome)}</b><small>${j.pos}, ${idade(j)}${extra}</small></span>`;
 export const avisosDe = (j) => `${baixa(j) ? `<span class="tag ruim">${esc(baixa(j))}</span>` : ''}${j.para ? '<span class="tag ruim">para no fim do ano</span>' : ''}`;
 export const FASE = { 2: 'grande fase', 1: 'boa fase', '-1': 'má fase', '-2': 'péssima fase' };
 // Um jogo de qualquer clube: o placar e, embaixo, gols, expulsões e lesões. Os mais antigos de uma carreira salva só têm o placar.
@@ -130,6 +131,10 @@ export function etiquetasDaComissao(ef) {
   if (ef.penal) põe(true, `+${pct(ef.penal)} nos pênaltis`);
   if (ef.jovem) põe(true, ef.jovem > 0.02 ? 'garotos evoluem rápido' : 'garotos evoluem mais');
   if (ef.luva) põe(true, ef.luva > 0.035 ? 'goleiro evolui rápido' : 'goleiro pode evoluir');
+  if (ef.nomes) { // olheiro
+    v.push(`<span class="tag ${ef.raio ? 'bom' : ''}">${['conhece só a sua divisão', 'conhece a sua divisão e as vizinhas', 'conhece as quatro divisões'][ef.raio]}</span>`); põe(true, `${ef.nomes} reforços por semana`); põe(ef.erro < 0.2, `erra o preço em até ${pct(ef.erro)}`);
+    if (ef.compra) põe(true, `compra ${pct(ef.compra)} mais barato`); if (ef.venda) põe(true, `vende ${pct(ef.venda)} mais caro`); if (ef.garimpo) põe(true, `garotos novos com +${ef.garimpo} de futuro`);
+  }
   return v.join('');
 }
 

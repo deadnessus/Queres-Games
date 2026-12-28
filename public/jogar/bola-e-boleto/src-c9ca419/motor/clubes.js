@@ -98,7 +98,7 @@ export function equipe(m, id) { // o time ideal, com todo mundo inteiro: serve a
 }
 export function ladoDaMaquina(m, id) { // o time de hoje: sem lesionado, sem suspenso e com o cansaço de cada um
   const c = m.clubes[id], tec = treinador(m, id), elenco = c.el.map(ficha), esc = escalar(tec, elenco);
-  return { id, setores: setores(esc), estilo: tec.estilo, time: esc.time.map((x) => x.j), banco: esc.banco, elenco, ef: COMISSAO_DA_MAQUINA[c.div], bonus: (m.fase[id] ?? 0) + FIRMEZA + (c.prof ? efeito(tec) : 0) + normal(m, 0, 1.6) };
+  return { id, setores: setores(esc), estilo: tec.estilo, time: esc.time.map((x) => x.j), banco: esc.banco, elenco, ef: COMISSAO_DA_MAQUINA[c.div], bonus: (m.fase[id] ?? 0) + FIRMEZA[c.div] + (c.prof ? efeito(tec) : 0) + normal(m, 0, 1.6) };
 }
 // Titulares que não podem jogar hoje. É público: sai no jornal.
 export function desfalques(m, id) {

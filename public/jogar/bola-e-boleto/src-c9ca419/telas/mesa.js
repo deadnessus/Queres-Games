@@ -10,6 +10,7 @@ import { classificar, ligaDe, nomeDaLiga } from '../motor/liga.js';
 import { PAPEIS, COMISSAO, membro, papel } from '../dados/comissao.js';
 import { obra } from '../dados/estrutura.js';
 import { modelo } from '../motor/marca.js';
+import { recadoDoOlheiro } from './olheiro.js';
 
 export const lugar = (v, id) => { const k = ligaDe(v, id), { tab } = v.ligas[k]; return { k, pos: classificar(tab).indexOf(id) + 1, t: tab[id] }; };
 export const pendentes = (v) => (v.propostas ?? []).filter((p) => (p.minha ? p.estado === 'contra' : p.estado === 'aberta')).length;
@@ -42,7 +43,7 @@ function comeco(v) {
   if (!semTecnico && e.patrocinio && !e.metas && !vagas.length && e.camisa) return '';
   return `<h2>Antes de começar</h2><p class="nota">Escolhas da temporada. Não usam a agenda. As verbas da base e da marca, em Clube, também não usam nesta semana.${v.presidente.carreira.length ? '' : ' Se uma palavra for nova, toque no ? do alto da tela.'}</p><div class="comecos">
 ${cartao(e, 'ver-tecnicos', 'Técnico', !semTecnico, semTecnico ? 'Quem escala e decide o jogo. Sem contratar, fica o auxiliar da casa.' : esc(e.tecnico.nome))}
-${cartao(e, 'ver-comissao', 'Comissão técnica', !vagas.length, vagas.length === PAPEIS.length ? 'Médico, fisioterapeuta, preparador físico e treinador de goleiros. Trabalham sozinhos a temporada inteira.' : vagas.length ? `${vagas.length > 1 ? 'Faltam' : 'Falta'} ${emLista(vagas.map((p) => p.nome.toLowerCase()))}.` : 'As quatro vagas estão preenchidas.')}
+${cartao(e, 'ver-comissao', 'Comissão técnica', !vagas.length, vagas.length === PAPEIS.length ? 'Médico, fisioterapeuta, preparador físico, treinador de goleiros e olheiro. Trabalham sozinhos a temporada inteira.' : vagas.length ? `${vagas.length > 1 ? 'Faltam' : 'Falta'} ${emLista(vagas.map((p) => p.nome.toLowerCase()))}.` : 'As cinco vagas estão preenchidas.')}
 ${cartao(e, 'ver-patrocinios', 'Patrocínio', !!e.patrocinio, e.patrocinio ? esc(e.patrocinio.nome) : 'Três propostas: segura, por vitória ou aposta no acesso.')}
 ${cartao(e, 'ver-metas', 'Meta do conselho', !e.metas, e.metas ? 'Prometer mais traz verba agora e cobrança depois.' : esc(e.meta.nome))}
 ${cartao(e, 'ver-camisa', 'Camisa do ano', !!e.camisa, e.camisa ? `${modelo(e.camisa.modelo).nome}, ${reais(e.camisa.preco)}. ${plural(e.camisa.feitas, 'peça', 'peças')}.` : 'Você paga a encomenda agora e recebe conforme vende. Dá para lançar depois.')}</div>`;
@@ -66,7 +67,7 @@ export function mesa(v) {
 ${e.pronto ? `<div class="recado verde"><strong>Semana encerrada</strong><p>${esperando(v)}</p></div>` : ''}${junto ? presentes(v) : ''}
 ${e.financas.cor === 'verde' || e.pronto ? '' : `<button type="button" class="alerta ${e.financas.cor}" id="btn-ver-dinheiro"><b>${esc(e.financas.frase)}</b><span>Ver Dinheiro</span></button>`}
 ${semGoleiro(e)}${faltaNaComissao(v)}${acaso(e.imprevisto)}
-${comeco(v)}${canteiro(e)}
+${comeco(v)}${canteiro(e)}${recadoDoOlheiro(v)}
 ${novos.length ? `<h2>Recados</h2><ul class="avisos">${novos.map(aviso).join('')}</ul>` : ''}
 ${e.assuntos.length ? `<h2>Na sua mesa</h2>${e.assuntos.map((x, i) => boleto(e, x, i, livre)).join('')}` : ''}
 <h2>Iniciativas</h2><div class="iniciativas">${[...e.iniciativas].sort((a, b) => b.pode - a.pode).map((i) => `<button type="button" class="opcao" data-acao="iniciativa-${i.id}" data-id="${i.id}" ${i.feita || !i.pode || !livre || e.pronto ? 'disabled' : ''}><b>${i.nome}${i.feita ? ' ✓' : ''}</b><span>${i.texto}</span><span class="tags">${etiquetas(i)}</span></button>`).join('')}</div>
@@ -110,9 +111,9 @@ ${e.div === 'A' ? '' : `<p class="nota">Estes são inventados. ${e.div === 'B' ?
 // Uma vaga por vez: quem já trabalha no clube, e quem dá para contratar.
 export function janelaComissao(v, qual) {
   const e = v.eu, p = papel(qual), atual = e.comissao[qual], x = atual && membro(atual.id), nao = Object.fromEntries(e.profissionais.map((k) => [k.id, k.nao]));
-  const chip = PAPEIS.map((k) => `<button type="button" data-acao="ver-comissao" data-papel="${k.id}" ${k.id === qual ? 'aria-current="true"' : ''}>${{ medico: 'Médico', fisio: 'Fisio', preparador: 'Preparador', goleiros: 'Goleiros' }[k.id]}${e.comissao[k.id] ? ' ✓' : ''}</button>`).join('');
+  const chip = PAPEIS.map((k) => `<button type="button" data-acao="ver-comissao" data-papel="${k.id}" ${k.id === qual ? 'aria-current="true"' : ''}>${{ medico: 'Médico', fisio: 'Fisio', preparador: 'Preparador', goleiros: 'Goleiros', olheiro: 'Olheiro' }[k.id]}${e.comissao[k.id] ? ' ✓' : ''}</button>`).join('');
   const lista = COMISSAO.filter((k) => k.papel === qual && k.id !== atual?.id).sort((a, b) => !!nao[a.id] - !!nao[b.id] || a.salario - b.salario);
-  return `<h2>${p.nome}</h2><div class="chips quatro" role="group" aria-label="Vagas da comissão técnica">${chip}</div><p>${p.texto} ${x ? '' : p.falta}</p>
+  return `<h2>${p.nome}</h2><div class="chips vagas-da-comissao" role="group" aria-label="Vagas da comissão técnica">${chip}</div><p>${p.texto} ${x ? '' : p.falta}</p>
 ${x ? `<div class="ficha atual"><b>${esc(x.nome)}</b><span>${esc(x.frase)}</span><span class="tags">${etiquetasDaComissao(x.ef)}<span class="tag ruim">${reais(atual.salario)} por semana</span></span><button type="button" class="perigo" data-acao="dispensar-membro" data-papel="${qual}">Dispensar: ${reais(atual.multa)}</button></div><p class="dica">Trocar custa a rescisão de ${reais(atual.multa)} e um espaço da agenda, por mais mudanças que você faça na semana.</p>` : ''}
 ${lista.map((k) => `<button type="button" class="ficha" data-acao="contratar-membro" data-id="${k.id}" ${nao[k.id] ? 'disabled' : ''}><b>${esc(k.nome)}</b><span>${esc(k.frase)}</span><span class="tags">${etiquetasDaComissao(k.ef)}<span class="tag ruim">${reais(k.salario)} por semana</span></span>${nao[k.id] ? `<span class="motivo">${esc(nao[k.id])}</span>` : ''}</button>`).join('')}<button type="button" class="texto" id="btn-cancelar">Voltar</button>`;
 }

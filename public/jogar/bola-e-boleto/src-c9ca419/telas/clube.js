@@ -1,13 +1,15 @@
 // Elenco, Tabela, Dinheiro e Clube.
-import { esc, num, reais, plural, barra, forma, clube, nomeDe, comNome, idade, teto, setorDe, NOME_SETOR, FASE, baixa, noAno, semanas, jogoDoPais, etiquetasDaComissao, ela, perfil, ESTILO } from './base.js';
+import { esc, num, reais, plural, barra, forma, clube, nomeDe, comNome, idade, teto, setorDe, NOME_SETOR, FASE, baixa, noAno, semanas, jogoDoPais, etiquetasDaComissao, ela, perfil, ESTILO, linhaJogador } from './base.js';
 import { escudo } from './desenhos.js';
 import { desenho, abaEstadio, abaCT, abaMarca } from './estrutura.js';
 import { carreira } from './inicio.js';
-import { linhaJogador, deOnde } from './mercado.js';
+import { deOnde } from './mercado.js';
+import { noJogador } from './olheiro.js';
 import { classificar, vencedor, ligaDe } from '../motor/liga.js';
 import { lesaoDe } from '../motor/corpo.js';
 import { PAPEIS, membro } from '../dados/comissao.js';
 import { publicoEsperado } from '../motor/financas.js';
+import { PRECO_DE_SAIDA } from '../motor/mercado.js';
 import { COPA_FASES, COPA_PREMIO, AGENDA, COPA_SEMANAS, RODADAS, TORCIDA_ESPERADA } from '../motor/regras.js';
 import { fama } from '../dados/estrutura.js';
 
@@ -27,20 +29,20 @@ ${f ? `<ul class="lista toque">${[...e.elenco].sort(f).map(linha).join('')}</ul>
 ${e.cedidos.length ? `<h2>Emprestados a outros clubes</h2><ul class="extrato">${e.cedidos.map((c) => `<li><span>${esc(c.nome)}, ${c.pos}, força ${c.forca}<small>${[noAno(c), baixa(c)].filter(Boolean).join('. ') || 'ainda não jogou'}</small></span><b>${nomeDe(c.para)}</b></li>`).join('')}</ul><p class="nota">Voltam no fim da temporada.</p>` : ''}`;
 }
 export function janelaJogador(v, j) {
-  const e = v.eu, r = j.renova, trava = e.pronto, cheia = e.agenda.usadas >= AGENDA, preco = (f) => reais(Math.round(j.valor * f / 100) * 100);
+  const e = v.eu, r = j.renova, trava = e.pronto, cheia = e.agenda.usadas >= AGENDA, olho = noJogador(v, j), preco = (f) => reais(Math.round(j.valor * f / 100) * 100);
   const partes = [`<div class="cabeca"><h2>${esc(j.nome)}</h2><p>${j.pos}, ${idade(j)}, força ${j.forca}${teto(j) ? `, ${teto(j)}` : ''}.${deOnde(j)}</p></div>
 <ul class="numeros"><li><strong>${reais(j.valor)}</strong><span>valor</span></li><li><strong>${reais(j.salario)}</strong><span>por semana</span></li><li><strong>${j.fim}</strong><span>fim do contrato</span></li></ul>`];
   const ano = [plural(j.jogos, 'jogo', 'jogos'), (j.gols || j.pos !== 'GOL') && plural(j.gols, 'gol', 'gols'), j.ass && `${plural(j.ass, 'passe', 'passes')} para gol`, j.amarelos && plural(j.amarelos, 'amarelo', 'amarelos')].filter(Boolean).join(', '), corpo = [
     j.lesao ? `Machucado: ${lesaoDe(j).nome}. Volta em ${semanas(j.lesao)}.` : j.suspenso ? 'Suspenso: não joga a próxima.' : `Energia ${Math.round(j.energia)} de 100.${j.fragil ? ' Voltou de lesão há pouco: o risco de sentir de novo é maior.' : ''}`,
     j.fase ? `Vive ${FASE[j.fase]}.` : '', j.para ? 'Avisou que para de jogar no fim do ano.' : j.risco ? `Aos ${Math.floor(j.idade)} anos, pode parar de jogar no fim da temporada.` : ''].filter(Boolean).join(' ');
-  partes.push(`<p><b>Nesta temporada:</b> ${ano}. ${corpo}</p>`);
+  partes.push(`<p><b>Nesta temporada:</b> ${ano}. ${corpo}</p>${trava ? '' : olho.conselho}`);
   if (trava) partes.push('<p class="dica">A sua semana está encerrada.</p>');
   else if (j.emp) partes.push(`<p class="dica">Emprestado ${comNome('pelo', j.emp)} até o fim da temporada. Não dá para vender nem renovar.</p>`);
   else if (j.lote) partes.push('<p class="dica">Está em leilão. Acompanhe no Mercado.</p>');
   else {
     if (r) partes.push(`<h3>Renovar até ${r.fim}</h3><p>Ele pede ${reais(r.salario)} por semana e ${reais(r.luvas)} de luvas.</p>${r.nao ? `<p class="dica">${esc(r.nao)}</p>` : `<button type="button" class="grande" data-acao="renovar" data-jog="${j.id}">Renovar contrato</button>`}`);
-    if (j.naoVende) partes.push(`<p class="dica">Não dá para negociar: ${esc(j.naoVende)}</p>${j.naoSai ? '' : `<button type="button" class="perigo" data-acao="dispensar" data-jog="${j.id}">Dispensar: ${reais(j.rescisao)}</button>`}`);
-    else partes.push(`<h3>Pôr em leilão</h3><p>Escolha o preço de saída. Barato atrai mais clubes.</p><div class="acao tripla">${[['anunciar-barato', 0.7, 'Barato'], ['anunciar-justo', 1, 'Justo'], ['anunciar-caro', 1.35, 'Caro']].map(([a, f, t]) => `<button type="button" data-acao="${a}" data-jog="${j.id}" data-fator="${f}" ${cheia ? 'disabled' : ''}><b>${t}</b><small>${preco(f)}</small></button>`).join('')}</div>
+    if (j.naoVende) partes.push(`<p class="dica">Não dá para negociar. ${esc(j.naoVende)}</p>${j.naoSai ? '' : `<button type="button" class="perigo" data-acao="dispensar" data-jog="${j.id}">Dispensar: ${reais(j.rescisao)}</button>`}`);
+    else partes.push(`<h3>Pôr em leilão</h3><p>Escolha o preço de saída. Barato atrai mais clubes.</p><div class="acao tripla">${Object.entries(PRECO_DE_SAIDA).map(([k, f]) => `<button type="button" data-acao="anunciar-${k}" data-jog="${j.id}" data-fator="${f}" ${cheia ? 'disabled' : ''}><b>${{ barato: 'Barato', justo: 'Justo', caro: 'Caro' }[k]}</b><small>${preco(f)}</small>${olho.chance(k)}</button>`).join('')}</div>
 <h3>Outras saídas</h3><div class="acao dupla"><button type="button" data-acao="oferecer-aluguel" data-jog="${j.id}">${j.vitrine ? 'Não alugar mais' : 'Oferecer para aluguel'}</button><button type="button" class="perigo" data-acao="dispensar" data-jog="${j.id}">Dispensar: ${reais(j.rescisao)}</button></div>`);
   }
   return partes.join('') + '<button type="button" class="texto" id="btn-cancelar">Voltar</button>';
