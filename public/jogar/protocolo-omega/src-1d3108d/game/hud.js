@@ -264,6 +264,7 @@ export class HUD {
     else { x.fillStyle = '#222'; x.fillRect(-R * 2, -R * 2, S * 2, S * 2); }
     const dot = (wx, wz, col, r) => { const dx = (wx - P.p.x) * sc, dz = (wz - P.p.z) * sc; if (dx * dx + dz * dz > (R + 4) * (R + 4)) return; x.fillStyle = col; x.beginPath(); x.arc(dx, dz, r, 0, TAU); x.fill(); };
     for (const n of N.list) if (n.h.root.visible && (n.level || null) === (P.level || null)) dot(n.p.x, n.p.z, n.loc === 'party' ? '#6fd3ff' : '#5fe07a', 3);
+    if (this.c.coop) for (const m of this.c.coop.near) dot(m.p.x, m.p.z, m.color, 4);
     const detect = this.c.player.detector > 0;
     for (const a of A.list) if (a.alive && (a.level || null) === (P.level || null) && (a.state === 'alert' || a.reveal > 0 || detect || (a.state !== 'patrol' && a.p.distanceTo(P.p) < 40))) dot(a.p.x, a.p.z, a.state === 'alert' ? '#ff3b2f' : '#ffd23f', 3);
     const m = this.marker;

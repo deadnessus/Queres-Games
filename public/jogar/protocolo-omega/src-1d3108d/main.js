@@ -30,7 +30,8 @@ import { Space } from './world/space.js';
 import { Inventory } from './game/inventory.js';
 import { Player, makeFlash } from './game/player.js';
 import { loadSoldier } from './game/skin.js';
-let soldier = null;
+import { clone as cloneSkinned } from 'three/addons/utils/SkeletonUtils.js';
+let soldier = null, mateSrc = null;
 import { Combat } from './game/combat.js';
 import { Breach } from './game/breach.js';
 import { SunShadow } from './gfx/sunshadow.js';
@@ -44,6 +45,10 @@ import { Vehicles } from './game/vehicles.js';
 import { Missions } from './game/missions.js';
 import { HUD } from './game/hud.js';
 import { UI } from './game/ui.js';
+import { Coop } from './game/coop.js';
+import { CoopUI } from './game/coopui.js';
+import { Room } from './net/room.js';
+let coop = null;
 
 const $ = (id) => document.getElementById(id);
 const SAVE_KEY = 'protocolo-omega-save-v1', SET_KEY = 'protocolo-omega-settings-v1', BOOT_KEY = 'protocolo-omega-boot', ALIVE_KEY = 'protocolo-omega-aberto';
@@ -196,6 +201,7 @@ function thin(plan, lite) { let k = 0; plan.props = plan.props.filter((p) => !TI
 function createGame() {
   inv = new Inventory();
   P = new Player(scene, camera, world, inv); P.fx = fx;
+  mateSrc = soldier ? { scene: cloneSkinned(soldier.scene), animations: soldier.animations } : null; // cópia limpa do soldado, para os amigos da sala online
   if (soldier) P.useSkin(soldier);
   combat = new Combat(scene, camera, P, inv, world, fx);
   combat.breach = new Breach(world, scene); sunShadow = new SunShadow(scene, world);
@@ -233,11 +239,12 @@ function createGame() {
   hud = new HUD({ camera, player: P, combat, inv, aliens, npcs, missions, loot, world, sky, levels });
   Bus.event = (type, d) => { missions.onEvent(type, d); if (type === 'kill') G.stats.kills++; };
   missions.buildCocoons();
+  coop = new Coop({ scene, camera, player: P, aliens, combat, loot, hud, ui, npcs, ship, sky, fx, vehicles, plan, world, src: mateSrc, fade, respawn }, Room); missions.c.coop = coop; if (space) space.c.coop = coop;
   G.save = (kind) => saveGame(kind);
   for (const o of [invasion, overpasses, playg]) for (const k of ['group', 'g', 'root']) if (o && o[k] && o[k].isObject3D) leanTree(o[k]);
   freeTextures([scene]);
   warmShaders();
-  window.__g = { playg, rain, carpet, puzzles, props, Input, G, P, inv, combat, aliens, loot, npcs, eggs, floors, space, animals, grass, invasion, overpasses, plan, vehicles, missions, ui, hud, world, levels, ship, sky, camera, usePortal, setLevel, saveGame, fx, scene, THREE, post, renderer };
+  window.__g = { coop, Room, CoopUI, playg, rain, carpet, puzzles, props, Input, G, P, inv, combat, aliens, loot, npcs, eggs, floors, space, animals, grass, invasion, overpasses, plan, vehicles, missions, ui, hud, world, levels, ship, sky, camera, usePortal, setLevel, saveGame, fx, scene, THREE, post, renderer };
 }
 function startGame(o) {
   if (started) { store.sset(BOOT_KEY, o.save ? { action: 'load' } : { action: 'new', diff: o.diff }); location.reload(); return; }
@@ -324,6 +331,11 @@ function rest() {
 function victory(kind) {
   endKind = kind; G.state = 'cutscene';
   if (kind === 'sacrifice') { $('fade').classList.add('white'); $('fade').style.opacity = 1; Audio.play('explosion', { vol: 1.6 }); setTimeout(() => showVictory(kind), 2200); }
+}
+// voltar à luta sem carregar o save (só com amigos na sala)
+function respawn(x, y, z, level, hp) {
+  const was = P.dead; P.dead = false; P.deadT = 0; if (hp) P.hp = Math.min(P.maxHp, hp); P.stamina = 1; P.clearEffects(['poison', 'bleed', 'burn', 'frost', 'grab']); P.roll = null; P.slide = null; P.smash = null; P.invuln = 3;
+  if (P.vehicle) P.vehicle.exit?.(P); if (level === null && floors?.cur) floors.leave(setLevel, true); P.place(x, y, z, P.yaw, level); setLevel(level); if (was) { deathShown = false; ui.hideDeath(); G.state = 'play'; hud.show(true); $('touch').classList.toggle('hidden', !Input.touchMode); if (!Input.touchMode) Input.requestLock(); }
 }
 function shipExplosion() {
   G.state = 'cutscene'; endKind = 'escape'; ending.boom = 0.001;
@@ -456,6 +468,7 @@ function bindMenus() {
   // o som liga (ou volta) com qualquer toque, clique ou tecla
   for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, () => Audio.unlock(), { capture: true, passive: true });
   const click = (id, fn) => $(id).addEventListener('click', (e) => { Audio.init(); applySettings(); Audio.play('ui'); fn(e); });
+  CoopUI.init({ sound: () => { Audio.init(); applySettings(); Audio.play('ui'); }, playing: () => started && G.state !== 'menu', panel: () => !!ui?.isOpen() || CoopUI.open || G.state !== 'play', hasSave: () => !!store.get(SAVE_KEY), coop: () => coop, cont: () => { const s = store.get(SAVE_KEY); if (s) startGame({ save: s }); }, novo: () => { $('menu').classList.add('hidden'); $('newgame').classList.remove('hidden'); }, resume: () => { if (ui?.isOpen()) ui.close(); } });
   click('btnContinue', () => { const s = store.get(SAVE_KEY); if (s) startGame({ save: s }); });
   click('btnNew', () => { $('menu').classList.add('hidden'); $('newgame').classList.remove('hidden'); });
   click('btnNewBack', () => { $('newgame').classList.add('hidden'); $('menu').classList.remove('hidden'); });
@@ -475,7 +488,7 @@ function bindMenus() {
   click('btnPControls', () => ui.show('controls'));
   click('btnFull', () => { try { if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); else document.documentElement.requestFullscreen?.().catch(() => {}); } catch (e) { /* ok */ } });
   click('btnQuit', () => { saveGame('silent'); store.sset(BOOT_KEY, { action: 'menu' }); location.reload(); });
-  click('btnRetry', () => { const s = store.get(SAVE_KEY); startGame(s ? { save: s } : { diff: G.diff }); });
+  click('btnRetry', () => { if (coop && Room.on && !coop.alone && P.dead) { coop.comeBack(); return; } const s = store.get(SAVE_KEY); startGame(s ? { save: s } : { diff: G.diff }); });
   click('btnDeathMenu', () => { location.reload(); });
   click('btnVicMenu', () => { location.reload(); });
   $('lockHint').addEventListener('click', () => { Input.requestLock(); });
@@ -548,8 +561,9 @@ function playFrame(dt) {
     const touch = document.body.classList.contains('touch'), home = touch ? document.getElementById('tTop') : document.getElementById('topLeft');
     if (home && bv.parentNode !== home) { if (touch) home.prepend(bv); else home.append(bv); } const t = P.fp ? '👁 3ª pessoa' : '👁 1ª pessoa'; if (bv.textContent !== t) bv.textContent = t; } if (bp) { const t = P.fp ? '👁 Câmera: 1ª pessoa (trocar)' : '👁 Câmera: 3ª pessoa (trocar)'; if (bp.textContent !== t) bp.textContent = t; } }
   const panel = ui.isOpen() ? ui.open : null;
-  const freeze = panel && FREEZE.has(panel);
-  const control = G.state === 'play' && !panel && !P.dead;
+  const online = coop && Room.on && !coop.alone, paused = !!(panel && FREEZE.has(panel)) || CoopUI.open; if (P) P.away = online && paused; // com amigos na sala o mundo não para: em pausa os aliens não te atacam
+  const freeze = !online && paused;
+  const control = G.state === 'play' && !panel && !P.dead && !CoopUI.open;
   const inp = control && (Input.locked || Input.touchMode || Input.lockFailed);
   // atalhos
   if (G.state === 'play' && !P.dead) {
@@ -592,7 +606,7 @@ function playFrame(dt) {
       combat.update(sdt, inp);
       vehicles.update(sdt, P, inp);
     }
-    aliens.update(sdt, P);
+    coop && coop.update(sdt); aliens.update(sdt, P);
     npcs.update(sdt, P); floors.update(P, setLevel);
     eggs.update(sdt, P); props.update(sdt, P); combat.breach && combat.breach.update(sdt); puzzles && puzzles.update(sdt, P);
     animals.update(sdt, P); grass.update(sdt); playg.update(sdt, P); rustle(sdt);
@@ -607,7 +621,8 @@ function playFrame(dt) {
     loot.update(sdt, P, inp, ui);
     missions.update(sdt);
     G.noises.length = 0;
-  } else { P.updateCamera?.(0); }
+  } else { P.updateCamera?.(0); coop && coop.update(0.001); }
+  CoopUI.tick();
   world.update(sdt, { night: st.night, px: P.p.x, pz: P.p.z });
   ship.update(sdt, { camPos: camera.position, night: st.night, inside: P.level === 'ship' });
   fx.update(sdt, camera, scene.fog, G.night);
@@ -636,7 +651,7 @@ function playFrame(dt) {
   if (ending.boom > 0) { ending.boom += dt; G.fxShake = 0.3; }
   // morte
   if (window.__camOverride) window.__camOverride(camera, P);
-  if (P.dead && !deathShown && P.deadT > 1.6) { deathShown = true; G.state = 'dead'; hud.show(false); $('touch').classList.add('hidden'); ui.showDeath(P.killer); }
+  if (P.dead && !deathShown && P.deadT > 1.6) { deathShown = true; G.state = 'dead'; hud.show(false); $('touch').classList.add('hidden'); ui.showDeath(P.killer); const near = online && [...coop.mates.values()].some((m) => m.s && !m.dead && m.level === null); $('btnRetry').textContent = online ? (near ? 'Voltar perto do amigo' : 'Voltar no acampamento') : 'Voltar ao último save'; if (online) $('deathText').textContent = 'Espere: um amigo pode chegar perto de você e te levantar. Ou volte agora.'; }
   post.render(dt);
 }
 // níveis de leveza: res = resolução, ao = sombra de contato, det = distância dos detalhes, sh = sombras a cada N quadros, gr = grama

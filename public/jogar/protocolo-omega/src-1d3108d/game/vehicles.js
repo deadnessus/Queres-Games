@@ -73,7 +73,7 @@ export class Vehicles {
   removeBox(v) { if (v.box) { this.world.col.remove(v.box); v.box = null; } }
   nearest(P, R) {
     let best = null, bd = R;
-    for (const v of this.list) { const d = Math.hypot(v.p.x - P.p.x, v.p.z - P.p.z) - (v.type === 'lancha' ? 1.8 : 1.2); if (d < bd && Math.abs(P.p.y - v.p.y) < (v.type === 'lancha' ? 3.2 : 2)) { bd = d; best = v; } }
+    for (const v of this.list) { if (v.mate) continue; const d = Math.hypot(v.p.x - P.p.x, v.p.z - P.p.z) - (v.type === 'lancha' ? 1.8 : 1.2); if (d < bd && Math.abs(P.p.y - v.p.y) < (v.type === 'lancha' ? 3.2 : 2)) { bd = d; best = v; } }
     if (!best && !P.level) for (const p of this.broken) { const d = Math.hypot(p.x - P.p.x, p.z - P.p.z) - 1.4; if (d < Math.min(bd, 1.6)) { bd = d; best = { broken: true, name: p.type === 'bus' ? 'Ônibus' : p.type === 'truck' ? 'Caminhão' : p.type === 'moto' ? 'Moto' : 'Carro', p: new THREE.Vector3(p.x, 0, p.z) }; } }
     return best;
   }
@@ -87,7 +87,7 @@ export class Vehicles {
   }
   exitTarget(P) { return { kind: 'exitVehicle', label: 'Sair do veículo', s: 0 }; }
   enter(v, P) {
-    if (v.broken) return;
+    if (v.broken || v.mate) return;
     this.cur = v; v.driver = P; this.removeBox(v); v.loose = false; v.vel = null; v.fallen = false; v.tilt = 0; v.spin = 0; v.slide = null;
     P.mode = 'drive'; P.vehicle = this; P.model.root.visible = true; Audio.play('open', { pos: v.p });
     if (P.mode === 'swim') { P.depth = 0; P.under = false; }

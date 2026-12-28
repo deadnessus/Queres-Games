@@ -159,7 +159,7 @@ export class Space {
     c.fade(() => {
       if (!this.built) this.buildInterior();
       this.group.visible = false; c.setLevel('naveaberta'); c.player.place(0, OPEN_Y, 9, Math.PI, 'naveaberta');
-      if (!this.cleared && !this.waves.length) {
+      if (!this.cleared && !this.waves.length && !c.coop?.at('naveaberta')) {
         const W = (sp, x, z) => this.waves.push(c.aliens.wave(sp, x, z, { level: 'naveaberta', y: OPEN_Y }));
         W(['sentinela', 'retalhador'], 8, -8); W(['peconhento', 'sentinela'], -8, -6); W(['espectro', 'retalhador'], 0, -32); W(['sentinela', 'criogenico', 'ferrao'], -4, -54);
       }
@@ -220,6 +220,8 @@ export class Space {
     if (P.level !== 'naveaberta' || !this.computer) return out;
     const Y = OPEN_Y; const m = this.c.missions;
     const left = this.waves.reduce((n, w) => n + w.members.filter((x) => x.alive).length, 0);
+    // um amigo da sala entrou antes: os aliens são os dele; a nave está limpa quando não sobra nenhum
+    if (!this.cleared && !this.waves.length && this.c.coop?.at('naveaberta')) { const viu = this.c.aliens.list.some((x) => x.alive && x.level === 'naveaberta'); if (viu) this.viuAliens = true; const t = performance.now(); if (viu || !this.semT) this.semT = t; if (t - this.semT > (this.viuAliens ? 1500 : 8000)) { this.cleared = true; Bus.toast('Nave limpa! Agora o computador.'); } }
     if (!this.cleared && this.waves.length && left === 0) { this.cleared = true; Bus.toast('Nave limpa! Agora o computador.'); }
     if (!this.downloaded) out.push({ id: 'pc', x: this.computer.x, y: Y, z: this.computer.z + 1.4, r: 2.6, label: left ? `Computador alienígena (derrote os aliens: faltam ${left})` : 'Baixar os dados do computador', hold: left ? 0 : 4, disabled: !!left, action: () => this.download() });
     else if (!this.revealed) out.push({ id: 'pc2', x: this.computer.x, y: Y, z: this.computer.z + 1.4, r: 2.6, label: 'Usar o computador', action: () => this.openComputer() });

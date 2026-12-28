@@ -244,6 +244,7 @@ export class UI {
     if (m && !m.level) { x.save(); x.translate(X(m.x), X(m.z)); x.rotate(Math.PI / 4); x.fillStyle = '#ffd23f'; x.shadowColor = '#ffd23f'; x.shadowBlur = 12; x.fillRect(-8, -8, 16, 16); x.restore(); }
     if (G.userMark) { x.fillStyle = '#6fd3ff'; x.beginPath(); x.arc(X(G.userMark.x), X(G.userMark.z), 7, 0, 7); x.fill(); }
     for (const n of this.c.npcs.list) if (n.loc === 'party' || (n.loc === 'camp')) continue; // aliados ficam com o jogador
+    if (this.c.coop) for (const m of this.c.coop.mates.values()) if (m.s && !m.other && !m.asleep && m.level === null) { x.fillStyle = m.color; x.beginPath(); x.arc(X(m.p.x), X(m.p.z), 7, 0, 7); x.fill(); label(m.p, m.name, m.color); }
     const P = this.c.player; const pp = P.level ? (P.surface || POI.camp) : P.p;
     x.save(); x.translate(X(pp.x), X(pp.z)); x.rotate(-P.yaw); x.fillStyle = '#45f0c8'; x.beginPath(); x.moveTo(0, -11); x.lineTo(7, 8); x.lineTo(0, 4); x.lineTo(-7, 8); x.closePath(); x.fill(); x.restore();
   }

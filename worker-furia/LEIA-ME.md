@@ -55,6 +55,15 @@ Este Worker também serve `queres.games/online/bola-e-boleto/*`, com o código e
 - Limites: 120 pedidos por minuto por conta em cada liga, 20 códigos errados por minuto e 2 KB por pedido.
 - Teste local: suba este Worker com `--var RODADA_MS:60000` (rodada de um minuto; essa variável não existe no site) e abra o jogo com `?online=http://localhost:8787`.
 
+## Também atende o Protocolo Ômega (jogar com amigos)
+
+Este Worker também serve `queres.games/online/protocolo-omega/*`, com o código em `src/protocolo-omega.js` (Durable Object `SalaOmega`, ligação `SALAS_PO`, migração `v8`; as salas não se misturam com as dos outros jogos). O arquivo vem de `servidor/protocolo-omega.js` do repositório `deadnessus/jojo8` (copie de lá ao atualizar). Rotas: `GET /online/protocolo-omega/saude`, `POST /online/protocolo-omega/nova` (código, precisa de login) e o WebSocket `GET /online/protocolo-omega/sala/<CODIGO>?modo=criar|entrar` (precisa de login).
+
+- Até 4 por sala, entrando a qualquer hora. A mesma conta em outra aba fecha a aba velha.
+- O servidor só repassa listas de **números** (soldado, aliens e acontecimentos), com limite de tamanho e de envios por segundo; qualquer texto derruba a mensagem. O nome é o apelido da conta; sem chat.
+- Guarda só o último estado de cada soldado enquanto a sala existe, para quem chega depois. A sala some 10 min depois que o último sai.
+- Teste local como o do Origines, abrindo o jogo com `?online=ws://localhost:8787/online/protocolo-omega`.
+
 ## O que ele faz
 
 - Só entra quem está **logado** na conta do site (cookie `qg_sessao`). O servidor lê, no mesmo banco D1 do site, as tabelas `sessoes` e `contas` (só leitura) para saber o apelido.

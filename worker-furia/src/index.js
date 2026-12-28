@@ -29,6 +29,9 @@ import { fetchInvasao, SalaInvasao } from './invasao-estelar.js';
 export { SalaInvasao };
 import { fetchEscondeCor, SalaEscondeCor } from './esconde-cor.js';
 export { SalaEscondeCor };
+// Protocolo Ômega: jogar com amigos, até 4 (o arquivo vem do repositório do jogo, servidor/protocolo-omega.js)
+import { fetchOmega, SalaOmega } from './protocolo-omega.js';
+export { SalaOmega };
 // Bola & Boleto: a liga online, com até 24 h por rodada (o arquivo vem pronto do repositório do jogo)
 import { fetchBola, LigaBola } from './bola-e-boleto.js';
 export { LigaBola };
@@ -105,6 +108,8 @@ export default {
     if (url.pathname.startsWith('/online/invasao-estelar/')) return fetchInvasao(req, env);
     // Esconde Cor (a sala por código do parque): outro jogo, mesmo Worker (ver esconde-cor.js, copiado do esconde-esconde).
     if (url.pathname.startsWith('/online/esconde-cor/')) return fetchEscondeCor(req, env);
+    // As salas do Protocolo Ômega (jogar com amigos) rodam neste mesmo Worker (src/protocolo-omega.js)
+    if (url.pathname.startsWith('/online/protocolo-omega/')) return fetchOmega(req, env);
     // A liga online do Bola & Boleto roda neste mesmo Worker (src/bola-e-boleto.js)
     if (url.pathname.startsWith('/online/bola-e-boleto/')) return fetchBola(req, env);
     if (!url.pathname.startsWith(BASE + '/')) return new Response('Not found', { status: 404 });
