@@ -48,6 +48,7 @@ import { UI } from './game/ui.js';
 import { Coop } from './game/coop.js';
 import { CoopUI } from './game/coopui.js';
 import { PadMenu, padLabels, padNotices } from './game/padmenu.js';
+import { padName } from './core/ps4.js';
 import { Room } from './net/room.js';
 let coop = null;
 
@@ -454,7 +455,7 @@ function showMenu() {
   camera.position.set(-130, 60, 300); camera.lookAt(0, 120, 0); sky.time = 17.6;
   if (G.recovered) { const f = document.querySelector('#menu .foot'); if (f) f.textContent = 'O jogo tinha fechado sozinho, então abriu mais leve. Para mudar: Configurações → Qualidade gráfica.'; }
 }
-const PS4_HELP = [['Analógico esq.', 'andar'], ['Analógico dir.', 'olhar e mirar'], ['L3', 'correr'], ['R3', 'agachar / deslizar correndo'], ['✕', 'pular, escalar, abrir paraquedas'], ['○', 'rolar / mergulhar / soltar da parede'], ['□', 'abrir, pegar, falar / recarregar'], ['△', 'trocar de arma / zoom da luneta'], ['R2', 'atirar / acelerar'], ['L2', 'mirar / frear e dar ré'], ['R1', 'bater (no ar: smash)'], ['L1', 'bloquear (com ✕: mortal para trás)'], ['←', 'bolinha (segure: sinais para amigos)'], ['→', 'granada (segure: trocar o tipo)'], ['↓', 'curar (segure: item da segunda mão)'], ['↑', 'lanterna (segure: 1ª / 3ª pessoa)'], ['<span id="hlpShare">Share / Create</span>', 'inventário (L1 / R1: mapa e missões)'], ['Touchpad', 'mapa'], ['Options', 'pausa']];
+const PS4_HELP = [['Analógico esq.', 'andar'], ['Analógico dir.', 'olhar e mirar'], ['L3', 'correr'], ['R3', 'agachar / deslizar correndo'], ['✕', 'pular, escalar, abrir paraquedas'], ['○', 'rolar / mergulhar / soltar da parede'], ['□', 'abrir, pegar, falar / recarregar'], ['△', 'trocar de arma / zoom da luneta'], ['R2', 'atirar / acelerar'], ['L2', 'mirar / frear e dar ré'], ['R1', 'bater (no ar: smash)'], ['L1', 'bloquear (com ✕: mortal para trás)'], ['←', 'bolinha (segure: sinais para amigos)'], ['→', 'granada (segure: trocar o tipo)'], ['↓', 'curar (segure: item da segunda mão)'], ['↑', 'lanterna (segure: 1ª / 3ª pessoa)'], ['Share', 'inventário (L1 / R1: mapa e missões)'], ['Touchpad', 'mapa'], ['Options', 'pausa']];
 function bindMenus() {
   // botões e ajudas novas (feitos aqui para valer também na página do site)
   // celular: só os botões principais ficam na tela; o resto abre no ⋯ e o menu abre no ☰
@@ -464,9 +465,9 @@ function bindMenus() {
     const tap = (b, fn) => { let last = 0; const go = (e) => { e.preventDefault(); e.stopPropagation(); if (performance.now() - last < 350) return; last = performance.now(); fn(); }; b.addEventListener('touchstart', go, { passive: false }); b.addEventListener('click', go); };
     tap(more, () => { const on = T.classList.toggle('more'); more.classList.toggle('on', on); document.body.classList.toggle('moreOpen', on); more.textContent = on ? '✕' : '⋯'; });
     tap(menu, () => { const on = top.classList.toggle('open'); menu.textContent = on ? '✕' : '☰'; }); }
-  { const f = document.querySelector('#settings .form'), a = $('setTouchSens')?.closest('label'), v = $('setInvert')?.closest('label'); if (f && a && v) { // opções do controle de PS4 e PS5
-    const l = document.createElement('label'); l.innerHTML = 'Sensibilidade do controle (PS4 / PS5) <input id="setPadSens" type="range" min="0.3" max="2.5" step="0.1" value="1">'; a.after(l); const c = document.createElement('label'); c.className = 'chk'; c.innerHTML = '<input id="setPadVib" type="checkbox" checked> Controle treme (PS4 / PS5)'; v.after(c); }
-    const g = document.querySelector('#controls .ctrlGrid'); if (g) { const h = document.createElement('h3'), k = document.createElement('h3'), n = document.createElement('div'); h.textContent = '🎮 Controle de PS4 e PS5'; k.textContent = 'Teclado e mouse'; n.className = 'ctrlGrid ps4'; n.innerHTML = PS4_HELP.map(([b, t]) => `<div><b>${b}</b> ${t}</div>`).join(''); g.before(h, n, k); } }
+  { const f = document.querySelector('#settings .form'), a = $('setTouchSens')?.closest('label'), v = $('setInvert')?.closest('label'); if (f && a && v) { // opções do controle
+    const l = document.createElement('label'); l.innerHTML = 'Sensibilidade do controle <input id="setPadSens" type="range" min="0.3" max="2.5" step="0.1" value="1">'; a.after(l); const c = document.createElement('label'); c.className = 'chk'; c.innerHTML = '<input id="setPadVib" type="checkbox" checked> Controle treme'; v.after(c); }
+    const g = document.querySelector('#controls .ctrlGrid'); if (g) { const h = document.createElement('h3'), k = document.createElement('h3'), n = document.createElement('div'); h.textContent = '🎮 Controle de PS4, PS5 e Xbox'; k.textContent = 'Teclado e mouse'; n.className = 'ctrlGrid ps4'; n.innerHTML = PS4_HELP.map(([b, t]) => `<div><b data-b="${b}">${b}</b> <span data-d="${t}">${t}</span></div>`).join(''); g.before(h, n, k); } }
   { const m = $('tMelee'); if (m) m.textContent = 'Bater';
     const grid = document.querySelector('#controls .ctrlGrid:not(.ps4)'); if (grid) { for (const d of grid.children) if (d.firstChild?.textContent === 'F') d.innerHTML = '<b>F</b> bater (mãos ou ferramenta) / eliminação silenciosa'; const n = document.createElement('div'); n.innerHTML = '<b>F no ar</b> smash: cai com tudo e acerta todos em volta'; grid.appendChild(n); }
     const vl = $('setMusic')?.closest('label'); if (vl) { const b = document.createElement('button'); b.type = 'button'; b.id = 'btnSoundTest'; b.textContent = '🔊 Testar som'; vl.after(b);
@@ -504,7 +505,7 @@ function bindMenus() {
   const bindSet = (id, key, conv = Number) => $(id).addEventListener('input', (e) => { S[key] = e.target.type === 'checkbox' ? e.target.checked : conv(e.target.value); if (key === 'touch') S.touch = e.target.checked ? 'on' : 'auto'; applySettings(); saveSettings(); });
   bindSet('setSens', 'sens'); bindSet('setTouchSens', 'touchSens'); bindSet('setFov', 'fov'); bindSet('setVol', 'vol'); bindSet('setMusic', 'music'); bindSet('setInvert', 'invert'); bindSet('setDyn', 'dyn'); bindSet('setTouch', 'touch'); bindSet('setPadSens', 'padSens'); bindSet('setPadVib', 'padVib');
   if (!hud) { let to = 0; Bus.toast = (txt) => { const t = $('toast'); if (!t) return; t.textContent = Input.text(txt); t.classList.add('on'); clearTimeout(to); to = setTimeout(() => t.classList.remove('on'), 4200); }; } // avisos também no menu, antes de o jogo começar
-  PadMenu.init(); Input.onPad = (on) => { padLabels(on); PadMenu.clear(); if (on) { Audio.unlock(); $('lockHint').classList.add('hidden'); if (!PadMenu.told) { PadMenu.told = true; setTimeout(() => Bus.toast(Audio.state === 'running' ? `🎮 Controle de PS${Input.padModel} ligado!` : `🎮 Controle de PS${Input.padModel} ligado! Toque na tela ou aperte uma tecla uma vez para ligar o som.`), 400); } } };
+  PadMenu.init(); padLabels(false); Input.onPad = (on) => { padLabels(on); PadMenu.clear(); if (on) { Audio.unlock(); $('lockHint').classList.add('hidden'); if (!PadMenu.told) { PadMenu.told = true; setTimeout(() => Bus.toast(Audio.state === 'running' ? `🎮 Controle de ${padName(Input.padModel)} ligado!` : `🎮 Controle de ${padName(Input.padModel)} ligado! Toque na tela ou aperte uma tecla uma vez para ligar o som.`), 400); } } };
   $('setQuality').addEventListener('change', (e) => { S.quality = +e.target.value; S.lite = 0; saveSettings(); $('saveMsg').textContent = ''; Bus.toast('A qualidade nova vale quando o jogo for recarregado.'); });
   Input.onLockChange = (locked) => {
     $('lockHint').classList.toggle('hidden', locked || G.state !== 'play' || ui?.isOpen() || Input.touchMode || Input.padOn);
@@ -579,7 +580,7 @@ function playFrame(dt) {
   const freeze = !online && paused;
   const control = G.state === 'play' && !panel && !P.dead && !CoopUI.open;
   const inp = control && (Input.locked || Input.touchMode || Input.lockFailed || Input.padOn);
-  { // controle de PS4: o que cada botão faz agora depende do que o soldado está fazendo
+  { // controle: o que cada botão faz agora depende do que o soldado está fazendo
     const m = P.mode; Input.ctx = m === 'drive' || m === 'fly' ? 'drive' : m === 'swim' ? 'swim' : m === 'hang' || m === 'climb' ? 'hang' : 'walk'; const t = loot && loot.target; Input.hasTarget = !!(t && (!t.disabled || t.kind === 'vehicle')) || !!P.carry || m !== 'walk';
     Input.padSlow = P.aim > 0.5 && P.aimEnemy ? 0.55 : 1; if (Input.padOn) padFeel(); }
   // atalhos

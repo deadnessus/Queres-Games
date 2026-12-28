@@ -143,7 +143,7 @@ export class HUD {
     const t = this.c.loot.target;
     if (t && !P.dead) {
       this.el.prompt.classList.remove('hidden'); this.el.promptText.textContent = t.label; this.el.prompt.classList.toggle('dis', !!t.disabled);
-      { const k = Input.padOn ? '□' : G.touch ? '👆' : 'E'; if (this.el.promptKey.textContent !== k) this.el.promptKey.textContent = k; }
+      { const k = Input.padOn ? Input.sym('□') : G.touch ? '👆' : 'E'; if (this.el.promptKey.textContent !== k) this.el.promptKey.textContent = k; }
       const f = t.hold > 0 ? this.c.loot.hold / t.hold : 0;
       this.el.promptRing.classList.toggle('on', t.hold > 0 && !t.disabled); this.ring.style.strokeDashoffset = 94.25 * (1 - f);
       this.el.tInteract?.classList.remove('hidden'); if (this.el.tInteract) this.el.tInteract.textContent = t.label.length > 16 ? 'Usar' : t.label;
