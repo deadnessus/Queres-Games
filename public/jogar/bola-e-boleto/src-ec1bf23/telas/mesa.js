@@ -58,7 +58,9 @@ function faltaNaComissao(v) {
 // As obras em andamento: cada uma leva à aba dela.
 const canteiro = (e) => e.obras.map((o) => { const x = obra(o.id); return `<button type="button" class="canteiro ${o.parada ? 'parada' : ''}" data-acao="${x.onde === 'estadio' ? 'ver-estadio' : 'ver-ct'}"><b>Em obra: ${minuscula(x.niveis[o.para].nome)}</b>${andamento(o)}</button>`; }).join('');
 const semGoleiro = (e) => (e.elenco.some((j) => setorDe(j) === 'GOL' && disponivel(j)) || e.pronto ? '' : '<button type="button" class="alerta vermelho" id="btn-buscar-goleiro"><b>Nenhum goleiro disponível. Sem um reforço agora, um jogador de linha vai para o gol.</b><span>Procurar no Mercado</span></button>');
-const acaso = (x) => (x ? `<section class="imprevisto"><p class="passo">Imprevisto da semana</p><h3>${esc(x.titulo)}</h3><p>${esc(x.texto)}</p><p class="tags">${etiquetas({ ef: x.ef })}</p></section>` : '');
+// De qual jogo se está falando. Há semana com um jogo em casa e outro fora: sem isto, a viagem de domingo parece ser do jogo de quarta.
+const sobreOJogo = (j) => (j ? `<span class="qualjogo">${j.dia === 'quarta' ? 'Quarta' : 'Domingo'}, ${j.casa ? 'em casa' : 'fora'}, contra ${comNome('o', j.rival)}</span>` : '');
+const acaso = (x) => (x ? `<section class="imprevisto"><p class="passo">Imprevisto da semana</p>${sobreOJogo(x.jogo)}<h3>${esc(x.titulo)}</h3><p>${esc(x.texto)}</p><p class="tags">${etiquetas({ ef: x.ef })}</p></section>` : '');
 
 export function mesa(v) {
   const e = v.eu, livre = AGENDA - e.agenda.usadas, junto = v.modo !== 'solo', novos = e.avisos.filter((a) => a.s === v.agora);
@@ -70,7 +72,7 @@ ${semGoleiro(e)}${faltaNaComissao(v)}${acaso(e.imprevisto)}
 ${comeco(v)}${canteiro(e)}${recadoDoOlheiro(v)}
 ${novos.length ? `<h2>Recados</h2><ul class="avisos">${novos.map(aviso).join('')}</ul>` : ''}
 ${e.assuntos.length ? `<h2>Na sua mesa</h2>${e.assuntos.map((x, i) => boleto(e, x, i, livre)).join('')}` : ''}
-<h2>Iniciativas</h2><div class="iniciativas">${[...e.iniciativas].sort((a, b) => b.pode - a.pode).map((i) => `<button type="button" class="opcao" data-acao="iniciativa-${i.id}" data-id="${i.id}" ${i.feita || !i.pode || !livre || e.pronto ? 'disabled' : ''}><b>${i.nome}${i.feita ? ' ✓' : ''}</b><span>${i.texto}</span><span class="tags">${etiquetas(i)}</span></button>`).join('')}</div>
+<h2>Iniciativas</h2><div class="iniciativas">${e.iniciativas.map((i) => `<button type="button" class="opcao" data-acao="iniciativa-${i.id}" data-id="${i.id}" ${i.feita || !livre || e.pronto ? 'disabled' : ''}><b>${i.nome}${i.feita ? ' ✓' : ''}</b>${sobreOJogo(i.jogo)}<span>${i.texto}</span><span class="tags">${etiquetas(i)}</span></button>`).join('')}</div>
 <p class="nota">Contratações ficam no Mercado. Ingresso e empréstimos, em Dinheiro. Obras, base, marca e camisa, em Clube. Tudo usa a mesma agenda.</p>
 <div class="acao">${junto ? (e.pronto ? '<button type="button" id="btn-reabrir">Reabrir a minha semana</button>' : '<button type="button" class="grande" id="btn-encerrar">Encerrar a minha semana</button>') : `<button type="button" class="grande" id="btn-jogo">${e.jogos.length ? 'Ir para o jogo' : v.semana === SEMANAS ? 'Encerrar a temporada' : 'Passar a semana'}</button>`}</div>`;
 }
@@ -88,7 +90,7 @@ export function esperando(v) {
 export const aviso = (a) => `<li class="${a.bom === true ? 'bom' : a.bom === false ? 'ruim' : ''}">${esc(a.txt)}</li>`;
 function boleto(e, a, i, livre) {
   const f = a.escolha !== null;
-  return `<article class="boleto ${f ? 'pago' : ''}"><h3>${esc(a.titulo)}</h3>${f ? `<p><b>${esc(a.opcoes[a.escolha]?.t ?? 'Sem resposta')}.</b> ${a.resultado ? esc(a.resultado) : ''}</p><p class="tags">${[a.opcoes[a.escolha]?.ef, a.efeito].filter((x) => x && Object.keys(x).length).map((ef) => etiquetas({ ef })).join('')}</p><span class="carimbo">Resolvido</span>`
+  return `<article class="boleto ${f ? 'pago' : ''}"><h3>${esc(a.titulo)}</h3>${sobreOJogo(a.jogo)}${f ? `<p><b>${esc(a.opcoes[a.escolha]?.t ?? 'Sem resposta')}.</b> ${a.resultado ? esc(a.resultado) : ''}</p><p class="tags">${[a.opcoes[a.escolha]?.ef, a.efeito].filter((x) => x && Object.keys(x).length).map((ef) => etiquetas({ ef })).join('')}</p><span class="carimbo">Resolvido</span>`
     : `<p>${esc(a.texto)}</p>${a.opcoes.map((o, k) => `<button type="button" class="opcao" data-acao="assunto-${a.id}" data-i="${i}" data-o="${k}" ${livre && !e.pronto ? '' : 'disabled'}><b>${esc(o.t)}</b><span class="tags">${etiquetas(o)}</span></button>`).join('')}`}<span class="codigo" aria-hidden="true"></span></article>`;
 }
 

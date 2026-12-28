@@ -16,6 +16,8 @@ export function assentos(t) {
   return { proprios, alugados, total: proprios + alugados, aluguel: alugados * ALUGUEL_DO_LUGAR };
 }
 export const lugares = (t) => assentos(t).total;
+// A bilheteria de quem não é presidente: só faz falta na Copa do Brasil, quando o visitante recebe uma parte.
+export const lugaresDaMaquina = (div, arquibancada) => Math.max(ECON[div].minimo, obra('arquibancada').niveis[arquibancada].lugares);
 const manter = (t, onde) => OBRAS.reduce((s, o) => s + (o.onde === onde ? tem(t, o.id).manter : 0), 0);
 export const custoDoEstadio = (t) => manter(t, 'estadio');
 export const custoDoCT = (t) => manter(t, 'ct');
