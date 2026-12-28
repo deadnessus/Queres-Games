@@ -6,7 +6,9 @@ import * as THREE from 'three';
 import { RNG } from '../core/utils.js';
 import { box, cyl, sphere, cone, plane, prep, merge } from './geom.js';
 import { textTex } from './serra.js';
+import { MOVE } from './layout.js';
 
+// (as posições abaixo são as do desenho original; tudo é puxado MOVE metros para o oeste ao entrar no mundo)
 export const LESTE = { x0: 563, x1: 940, z0: -300, z1: 300 };
 // posições usadas pelos quebra-cabeças
 export const AIR = { term: { x0: 640, x1: 760, z0: -50, z1: -20, h: 11 }, tower: { x: 785, z: -35, cab: 26 }, hangar: { x0: 820, x1: 870, z0: -120, z1: -80 } };
@@ -14,12 +16,13 @@ export const MALL = { x0: 660, x1: 840, z0: 110, z1: 200, h: 13 };
 export const BUNK = { x: 908, z: 40 };
 
 export function buildLeste(W) {
-  const rng = new RNG(7331); const group = new THREE.Group(); W.group.add(group);
+  const rng = new RNG(7331); const group = new THREE.Group(); group.position.x = -MOVE; W.group.add(group);
+  const PROP = (p) => W.prop({ ...p, x: p.x - MOVE });
   const A = {}; const put = (m, g) => { (A[m] ||= []).push(g); };
-  const col = (x, z, hx, hz, y0, y1, kind = 'wall', rot = 0) => W.col.add({ x, z, hx, hz, rot, y0, y1, kind });
+  const col = (x, z, hx, hz, y0, y1, kind = 'wall', rot = 0) => W.col.add({ x: x - MOVE, z, hx, hz, rot, y0, y1, kind });
   const flat = (m, x0, z0, x1, z1, y, c, uvm = 1 / 8) => put(m, plane(x1 - x0, z1 - z0, (x0 + x1) / 2, y, (z0 + z1) / 2, c, uvm));
-  const C = (type, x, z, rot, extra = {}) => { const c = { id: 'les' + W.containers.length, type, x, y: 0, z, rot, tier: 2, ...extra }; W.containers.push(c); return c; };
-  const spawn = (species, x, z, r = 12) => W.plan.spawns.push({ id: 'les_' + Math.round(x) + '_' + Math.round(z), species, x, z, r });
+  const C = (type, x, z, rot, extra = {}) => { const c = { id: 'les' + W.containers.length, type, x: x - MOVE, y: 0, z, rot, tier: 2, ...extra }; W.containers.push(c); return c; };
+  const spawn = (species, x, z, r = 12) => W.plan.spawns.push({ id: 'les_' + Math.round(x) + '_' + Math.round(z), species, x: x - MOVE, z, r });
   // parede reta (no eixo x ou z) com vãos de porta: gaps = [{ at, w, h }]
   const wall = (axis, c, a0, a1, y0, y1, t, m, color, gaps = [], kind = 'wall', uvm = 0.25) => {
     const segs = []; let s = a0;
@@ -62,7 +65,7 @@ export function buildLeste(W) {
   flat('asphalt', 556, -7, 935, 7, 0.01, [0.62, 0.62, 0.6], 1 / 10);
   for (let x = 566; x < 930; x += 9) put('plain', box(4.5, 0.02, 0.22, x, 0.012, 0, 0, [0.92, 0.85, 0.3], 1)); // faixa amarela
   for (const s of [-1, 1]) flat('sidewalk', 556, s > 0 ? 7 : -10, 935, s > 0 ? 10 : -7, 0.02, [0.85, 0.83, 0.8], 1 / 4);
-  for (let x = 575; x < 925; x += 28) for (const s of [-1, 1]) W.prop({ type: 'streetlight', x, z: s * 9, rot: s > 0 ? Math.PI : 0, y: 0 });
+  for (let x = 575; x < 925; x += 28) for (const s of [-1, 1]) PROP({ type: 'streetlight', x, z: s * 9, rot: s > 0 ? Math.PI : 0, y: 0 });
   sign(['ZONA LESTE', '↑ Aeroporto  ·  ↓ Shopping Horizonte', { t: '→ Fim da avenida: área militar', size: 30 }], 575, 3.4, -12, -Math.PI / 2, 5.2, 2.6, { bg: '#1d4f86', post: true });
   sign(['AEROPORTO INTERNACIONAL', { t: 'Porto Aurora  ·  Terminal 1', size: 36 }], 700, 9.2, -13.9, 0, 18, 2.6, { w: 1024, h: 150, bg: '#18324f', glow: 0.25, flat: true });
 
@@ -160,7 +163,6 @@ export function buildLeste(W) {
   for (let k = 0; k < 8; k++) { const x = rng.range(826, 866), z = rng.range(HG.z0 + 3, HG.z1 - 3); if (Math.abs(z - hz) < 6 && x > 842) continue; put('wood', box(1.2, 1.0, 1.2, x, 0, z, rng.range(0, 3), [0.7, 0.55, 0.35], 0.5)); col(x, z, 0.65, 0.65, 0, 1.0, 'prop'); }
 
   // aviões caídos (dá para entrar pela parte quebrada da fuselagem)
-  const planes = [];
   const airliner = (x, z, rot, o = {}) => {
     const L = o.len || 30, r = 2.7; const cs = Math.cos(rot), sn = Math.sin(rot); const at = (lx, lz) => [x + lx * cs + lz * sn, z - lx * sn + lz * cs];
     const tr = (g) => { g.rotateY(rot); g.translate(x, 0, z); return g; };
@@ -178,22 +180,21 @@ export function buildLeste(W) {
     for (let k = 0; k < Math.floor((L - 4) / 1.0); k++) for (const sd of [-1, 1]) { if (rng.chance(o.burnt ? 0.4 : 0.12)) continue; const lx = -L / 2 + 2 + k * 1.0; put('fabric', tr(box(0.55, 0.5, 1.5, lx, 0.4, sd * 1.25, 0, o.burnt ? [0.15, 0.13, 0.12] : [0.2, 0.25, 0.5], 1))); put('fabric', tr(box(0.12, 0.7, 1.5, lx - 0.25, 0.85, sd * 1.25, 0, o.burnt ? [0.15, 0.13, 0.12] : [0.2, 0.25, 0.5], 1))); }
     for (const sd of [-1, 1]) { const [cx, cz] = at(0, sd * (r - 0.2)); col(cx, cz, L / 2, 0.25, 0, r * 2, 'wall', rot); }
     { const [cx, cz] = at(0, 0); col(cx, cz, L / 2, 2.5, 0, 0.4, 'ground', rot); col(cx, cz, L / 2, r, r * 2 - 0.6, r * 2 - 0.2, 'wall', rot); }
-    if (o.burnt) for (let k = 0; k < 3; k++) { const [fx, fz] = at(rng.range(-L / 3, L / 3), rng.range(-1, 1)); if (W.fires.length < 140) W.fires.push({ x: fx, y: r * 2 - 0.2, z: fz, s: rng.range(1.0, 1.8), smoke: true }); }
-    planes.push({ x, z, rot, L, at });
+    if (o.burnt) for (let k = 0; k < 3; k++) { const [fx, fz] = at(rng.range(-L / 3, L / 3), rng.range(-1, 1)); if (W.fires.length < 140) W.fires.push({ x: fx - MOVE, y: r * 2 - 0.2, z: fz, s: rng.range(1.0, 1.8), smoke: true }); }
     return at;
   };
   { const at1 = airliner(760, -212, 0.12, { len: 26, nose: -1, wings: [-1], burnt: false }); C('corpo', ...at1(-6, 0.3), 0, { interior: true }); C('mochila', ...at1(4, -0.4), 1, { interior: true }); for (const c of W.containers.slice(-2)) c.y = 0.4; }
   { const at2 = airliner(728, -205, -0.32, { len: 18, tail: 1, wings: [1], burnt: true }); C('mochila', ...at2(-3, 0.2), 0, { interior: true }); W.containers[W.containers.length - 1].y = 0.4; }
   { const at3 = airliner(705, -100, 2.45, { len: 28, nose: 1, tail: -1, wings: [1], burnt: false }); C('corpo', ...at3(2, 0), 0, { interior: true, tier: 3 }); W.containers[W.containers.length - 1].y = 0.4; }
   for (let k = 0; k < 26; k++) { const x = rng.range(700, 800), z = rng.range(-225, -195); put('metal', box(rng.range(0.4, 2.2), rng.range(0.05, 0.4), rng.range(0.4, 1.8), x, 0.02, z, rng.range(0, 3), rng.chance(0.5) ? [0.85, 0.86, 0.88] : [0.25, 0.24, 0.23], 0.5, { rx: rng.range(-0.3, 0.3) })); }
-  W.decal && W.decal('scorch', 738, -207, 22); W.decal && W.decal('scorch', 750, -214, 16);
+  W.decal && W.decal('scorch', 738 - MOVE, -207, 22); W.decal && W.decal('scorch', 750 - MOVE, -214, 16);
 
   // ---------- SHOPPING HORIZONTE ----------
   const M = MALL;
   flat('asphalt', 600, 22, 905, 98, 0.015, [0.55, 0.55, 0.54], 1 / 10); // estacionamento
   for (const z of [40, 80]) for (let x = 610; x < 895; x += 3) put('plain', box(0.12, 0.02, 5, x, 0.025, z, 0, [0.9, 0.9, 0.88], 1));
-  for (let k = 0; k < 22; k++) { const row = rng.int(0, 1); const x = 612 + rng.int(0, 90) * 3 + 1.5, z = (row ? 80 : 40) + rng.range(-0.3, 0.3); W.prop({ type: rng.chance(0.12) ? 'policeCar' : 'car', x, z, rot: Math.PI / 2 + (rng.chance(0.5) ? Math.PI : 0) + rng.range(-0.15, 0.15), burned: rng.chance(0.22), y: 0 }); }
-  for (let x = 615; x < 900; x += 30) W.prop({ type: 'streetlight', x, z: 60, rot: 0, y: 0 });
+  for (let k = 0; k < 22; k++) { const row = rng.int(0, 1); const x = 612 + rng.int(0, 90) * 3 + 1.5, z = (row ? 80 : 40) + rng.range(-0.3, 0.3); PROP({ type: rng.chance(0.12) ? 'policeCar' : 'car', x, z, rot: Math.PI / 2 + (rng.chance(0.5) ? Math.PI : 0) + rng.range(-0.15, 0.15), burned: rng.chance(0.22), y: 0 }); }
+  for (let x = 615; x < 900; x += 30) PROP({ type: 'streetlight', x, z: 60, rot: 0, y: 0 });
   flat('sidewalk', M.x0 - 6, M.z0 - 12, M.x1 + 6, M.z0, 0.03, [0.86, 0.84, 0.8], 1 / 4);
   // paredes externas, entradas e piso
   flat('tile', M.x0, M.z0, M.x1, M.z1, 0.04, [1.0, 1.0, 1.03], 1 / 4.5);
@@ -268,7 +269,7 @@ export function buildLeste(W) {
     for (let k = 0; k < 8; k++) put('plain', box(0.06, 0.4, 0.9, b.x - 0.32, 4.1, b.z - 3.2 + k * 0.9, 0, k % 2 ? [0.1, 0.1, 0.1] : [0.95, 0.78, 0.1], 1)); // faixa zebrada
     sign(['ABRIGO Ω-0', { t: 'ÁREA MILITAR · ACESSO RESTRITO', size: 30 }], b.x - 0.32, 4.6, b.z, -Math.PI / 2, 4.2, 0.9, { h: 160, bg: '#3b3b2e', flat: true });
     sign(['ÁREA MILITAR', 'PROIBIDA A ENTRADA'], b.x - 9, 2.4, b.z + 9, -Math.PI / 2, 2.6, 1.3, { bg: '#a31515', post: true });
-    for (const k of [0, 1, 4, 5]) W.prop({ type: 'sandbags', x: b.x - 6 + rng.range(-1, 1), z: b.z + (k - 2.5) * 3.2, rot: Math.PI / 2, y: 0 });
+    for (const k of [0, 1, 4, 5]) PROP({ type: 'sandbags', x: b.x - 6 + rng.range(-1, 1), z: b.z + (k - 2.5) * 3.2, rot: Math.PI / 2, y: 0 });
     spawn(['sentinela', 'ceifador'], b.x - 14, b.z + 6, 10);
   }
   const bG = new THREE.BoxGeometry(0.35, 3.6, 3.9); bG.translate(0, 1.8, 0); prep(bG, [0.42, 0.44, 0.42]);
@@ -284,9 +285,12 @@ export function buildLeste(W) {
   spawn(['ceifador', 'retalhador'], 720, -60, 14); spawn(['cuspidor', 'peconhento', 'rastejador'], 760, -200, 14); spawn(['vigia'], 845, -60, 18); spawn(['incendiario', 'retalhador'], 640, 60, 12); spawn(['colosso'], 860, 230, 16);
   for (let k = 0; k < 90; k++) { const x = rng.range(LESTE.x0 + 6, LESTE.x1 - 10), z = rng.range(LESTE.z0 + 8, LESTE.z1 - 8);
     if ((x > 600 && x < 935 && z > -240 && z < -10) || (z > 15 && z < 210 && x > 595 && x < 910) || Math.abs(z) < 12 || Math.hypot(x - BUNK.x - 12, z - BUNK.z) < 20) continue;
-    W.prop({ type: rng.weighted([['tree', 3], ['bush', 3], ['pine', 1], ['palm', 1], ['weeds', 4], ['rock', 1]]), x, z, rot: rng.range(0, 6.28), y: 0 }); }
+    PROP({ type: rng.weighted([['tree', 3], ['bush', 3], ['pine', 1], ['palm', 1], ['weeds', 4], ['rock', 1]]), x, z, rot: rng.range(0, 6.28), y: 0 }); }
 
   // malhas
-  for (const [m, list] of Object.entries(A)) if (list.length && W.M[m]) W.B.add(m, merge(list), 760, 0);
-  W.leste = { group, signs, panel, door: { mesh: doorM, box: doorBox }, shutter: { mesh: shM, box: shBox }, plates, crateSpots, bunkerDoor: { mesh: bunkDoor, box: bunkBox, led: kpLed }, keypad, note, planes, tower: TW };
+  for (const [m, list] of Object.entries(A)) if (list.length && W.M[m]) { const g = merge(list); g.translate(-MOVE, 0, 0); W.B.add(m, g, 760 - MOVE, 0); }
+  // posições já no mundo (as malhas continuam dentro do grupo, na posição do desenho)
+  const mv = (o) => ({ ...o, x: o.x - MOVE });
+  const panelW = { ...mv(panel), lx: panel.x, buttons: panel.buttons.map(mv) };
+  W.leste = { group, signs, panel: panelW, door: { mesh: doorM, box: doorBox }, shutter: { mesh: shM, box: shBox }, plates: plates.map(mv), crateSpots: crateSpots.map(mv), bunkerDoor: { mesh: bunkDoor, box: bunkBox, led: kpLed }, keypad: mv(keypad), note: mv(note), tower: mv(TW), bunker: mv(BUNK) };
 }

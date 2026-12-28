@@ -340,7 +340,7 @@ export class Missions {
         if (S.m3.status === 'active' && !S.m3.done.entregar) {
           const n3 = inv.count('peca_radio');
           if (n3 >= 3) return say('Você conseguiu as três! Dá aqui... pronto, transmissor montado. Agora é com você: ligue o painel na Torre de Rádio e segure os aliens enquanto eu transmito.', [{ t: 'Vou para a torre.', act: () => { inv.remove('peca_radio', 3); M.complete('m3', 'entregar'); return null; } }]);
-          return say('Você tem ' + n3 + ' de 3 peças. A Delegacia fica a nordeste daqui, a Loja de Eletrônicos no Centro, a leste, e o helicóptero caiu perto da cratera.', [bye]);
+          return say('Você tem ' + n3 + ' de 3 peças. A Delegacia fica ao norte daqui, a Loja de Eletrônicos no Centro, do outro lado da cratera, e o helicóptero caiu perto da cratera.', [bye]);
         }
         if (S.s9.status === 'active' && !S.s9.done.rafa && inv.count('cofre') >= 3) return say('Os três cofres! Deixa eu ver... (clique) Ouro, cristais e um mapa antigo. Metade é sua, combinado é combinado.', [{ t: 'Combinado.', act: () => { inv.remove('cofre', 3); M.complete('s9', 'rafa'); M.give('cristal', 5); M.give('joia', 2); M.give('kit', 1); return say('Se precisar de mais coisa do fundo do mar, já sabe onde me achar.', [bye]); } }]);
         return say('Sem novidades no rádio, só chiado. Às vezes acho que escuto vozes... vindas de baixo da terra.', [

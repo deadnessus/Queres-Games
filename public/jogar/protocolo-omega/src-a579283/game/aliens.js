@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { collectParts, partLod } from '../gfx/partlod.js';
 import { TEX } from '../gfx/textures.js';
+import { lean } from '../gfx/mem.js';
 import { box as gbox, cyl as gcyl, sphere as gsphere, cone as gcone, merge, prep, xform } from '../world/geom.js';
 
 // Formas orgânicas: mais segmentos e caixas com cantos arredondados (nada de bloco quadrado)
@@ -53,7 +54,7 @@ import { clamp, lerp, damp, dampAngle, angDiff, RNG } from '../core/utils.js';
 import { G, DIFF, Bus } from './ctx.js';
 import { rollAlienDrop } from './items.js';
 import { raySphere } from './combat.js';
-import { POI, REFUGES, inRefuge } from '../world/layout.js';
+import { POI, REFUGES, inRefuge, MAP } from '../world/layout.js';
 
 export const SPECIES = {
   rastejador: { name: 'Rastejador', who: 'um Rastejador', hp: 55, walk: 2.6, run: 8.0, radius: 0.5, height: 0.9, eye: 0.6, view: 22, fov: 2.6, night: 1.1, dmg: 9, reach: 1.9, cd: 0.85, rate: 1.0, color: [0.42, 0.36, 0.33], glow: [0.2, 1.5, 1.2], hits: [[0, 0.55, 0, 0.45, 'body'], [0, 0.6, -0.55, 0.4, 'body'], [0, 0.55, 0.65, 0.25, 'head']] },
@@ -119,9 +120,13 @@ for (const [k, d] of Object.entries(SPECIES)) {
 // ---------- Modelos ----------
 const GEO = {};
 const geo = (k, fn) => GEO[k] || (GEO[k] = skinify(fn()));
+// malhas só deste alien: a cópia da página some depois de desenhar, e a da placa de vídeo some junto com ele
+const ownGeo = (B, fn) => { const sh = new Set([...Object.values(GEO), SHIELD_GEO, CONE_GEO]); B.root.traverse((o) => { if (o.isMesh && o.geometry && !sh.has(o.geometry)) fn(o.geometry); }); };
 let SHIELD_GEO = null, CONE_GEO = null;
 // textura da pele em tons de cinza: a cor vem de cada espécie (verde-água, azul, roxo...)
 const GRAY = new Map();
+// feitas antes de as imagens saírem da página
+export function prepGray() { TEX.gray ||= []; for (const k of ['flesh', 'chitin']) if (TEX[k] && !GRAY.has(TEX[k])) TEX.gray.push(grayTex(TEX[k])); }
 function grayTex(t) {
   if (!t || !t.image || !t.image.width) return t; if (GRAY.has(t)) return GRAY.get(t);
   const img = t.image, cv = document.createElement('canvas'); cv.width = img.width; cv.height = img.height; const cx = cv.getContext('2d', { willReadFrequently: true }); cx.drawImage(img, 0, 0);
@@ -516,7 +521,7 @@ export class Aliens {
   }
   deactivate(g) { g.active = false; for (const a of this.list) if (a.group === g && a.alive) { a.remove = true; } }
   spawn(species, x, z, g, idx) {
-    const def = SPECIES[species]; const B = buildModel(species);
+    const def = SPECIES[species]; const B = buildModel(species); ownGeo(B, lean);
     const y = g.level ? (g.y ?? this.player.p.y) : this.world.groundBase(x, z);
     const a = {
       species, def, B, group: g, idx, p: new THREE.Vector3(x, y, z), vel: new THREE.Vector3(), yaw: this.rng.range(0, 6.28), alive: true, hp: def.hp * DIFF[G.diff].alienHp, maxHp: def.hp * DIFF[G.diff].alienHp,
@@ -579,7 +584,7 @@ export class Aliens {
     partLod(a.parts, d, this.lodK || 1);
     return a.lodE = d < 45 ? 1 : d < 90 ? 2 : d < far ? 3 : 8;
   }
-  removeAlien(a) { this.scene.remove(a.B.root); a.B.root.traverse((o) => { if (o.material && o.material !== this.sharedMat) o.material.dispose?.(); }); }
+  removeAlien(a) { this.scene.remove(a.B.root); ownGeo(a.B, (g) => g.dispose()); a.B.root.traverse((o) => { if (o.material && o.material !== this.sharedMat) o.material.dispose?.(); }); }
 
   // ---------- interface para o combate ----------
   raycast(o, d, maxD) {
@@ -730,7 +735,7 @@ export class Aliens {
         if (this.nightT <= 0 && this.list.filter((a) => a.alive).length < 10) {
           this.nightT = 70 + this.rng.range(0, 60);
           const a = this.rng.range(0, 6.28), r = this.rng.range(75, 110); const x = P.p.x + Math.cos(a) * r, z = P.p.z + Math.sin(a) * r;
-          if (Math.abs(x) < 540 && z > -540 && z < 480 && this.world.nav.isFree(x, z) && !this.inCamp(x, z)) {
+          if (Math.abs(x) < MAP.HALF - 20 && z > -MAP.HALF + 20 && z < MAP.COAST - 20 && this.world.nav.isFree(x, z) && !this.inCamp(x, z)) {
             const g = this.addGroup({ id: 'n' + Math.random().toString(36).slice(2, 7), species: this.rng.pick([['rastejador', 'rastejador', 'rastejador'], ['espectro'], ['rastejador', 'espectro']]), x, z, r: 30, temp: true, level: null });
             g.roamTo = { x: P.p.x + this.rng.range(-30, 30), z: P.p.z + this.rng.range(-30, 30) };
             this.activate(g);
@@ -842,7 +847,7 @@ export class Aliens {
     const gnd = this.world.col.resolve(a.p, a.def.radius, a.def.height, 0.6, base);
     if (a.leap) { a.leap.t += dt; a.p.y = Math.max(gnd, a.leap.y0 + Math.sin(Math.min(1, a.leap.t / a.leap.dur) * Math.PI) * (a.leap.h || 1.4)); if (a.leap.t >= a.leap.dur) { if (a.leap.land) a.landNow = true; a.leap = null; } }
     else a.p.y = damp(a.p.y, gnd, 14, dt);
-    if (!a.level) { a.p.x = clamp(a.p.x, -552, 552); a.p.z = clamp(a.p.z, -552, 552); }
+    if (!a.level) { a.p.x = clamp(a.p.x, -MAP.HALF + 8, MAP.HALF - 8); a.p.z = clamp(a.p.z, -MAP.HALF + 8, MAP.HALF - 8); }
   }
   pickTarget(a) {
     const P = this.player; let t = P, best = a.p.distanceTo(P.p);

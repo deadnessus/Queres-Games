@@ -2,8 +2,9 @@
 import * as THREE from 'three';
 import { TEX } from '../gfx/textures.js';
 import { RNG, clamp, smooth, fbm } from '../core/utils.js';
+import { share } from '../gfx/mem.js';
 import { seabedY } from './layout.js';
-import { MAP, blockCenter, blockOf, districtKey, DISTRICTS, POI, CRATER_R, terrainH, terrainG, inMount, MOUNT, HOLES, holeAt } from './layout.js';
+import { MAP, blockCenter, blockOf, districtKey, DISTRICTS, POI, CRATER_R, terrainH, terrainG, inMount, MOUNT, HOLES, holeAt, SERRA, MOVE } from './layout.js';
 // retângulo menos os buracos do chão (descida do metrô): devolve os pedaços que sobram
 function cutRect(x0, z0, x1, z1) {
   const h = HOLES.find((q) => q.x0 < x1 && q.x1 > x0 && q.z0 < z1 && q.z1 > z0); if (!h) return [[x0, z0, x1, z1]];
@@ -264,7 +265,7 @@ export function makeMaterials(q) {
   M.crystalA = std({ color: 0x2de0c0, emissive: 0x18c8a8, emissiveIntensity: 1.7, roughness: 0.15, metalness: 0.1, flatShading: true, vertexColors: true });
   M.crystalB = std({ color: 0x9a5cff, emissive: 0x7a3cff, emissiveIntensity: 1.7, roughness: 0.15, metalness: 0.1, flatShading: true, vertexColors: true });
   M.hull = std({ map: TEX.hull, emissiveMap: TEX.hullE, emissive: 0x58ffe0, emissiveIntensity: 1.0, ...N(TEX.hullN, 1), roughness: 0.35, metalness: 0.6, vertexColors: true });
-  const wn = TEX.dirtN.clone(); wn.needsUpdate = true; wn.wrapS = wn.wrapT = THREE.RepeatWrapping;
+  const wn = share(TEX.dirtN, 1, 1);
   const wv = waveNormalTex();
   M.water = q === 0 ? new THREE.MeshLambertMaterial({ color: 0x1b3a44, transparent: true, opacity: 0.9, side: THREE.DoubleSide }) : waterMat({ deep: 0x062430, shallow: 0x1d6670, amp: 0.22, op: 0.9, foamZ: MAP.COAST, nrm: wv, ns: 0.55 });
   M.waterU = M.water.userData.u;
@@ -417,8 +418,8 @@ export class World {
   constructor(scene, quality, effects, plan) {
     this.scene = scene; this.q = quality; this.fx = effects; this.plan = plan;
     this.group = new THREE.Group(); this.group.name = 'mundo'; scene.add(this.group);
-    this.col = new Collision(1000, 16); this.nav = new NavGrid(560, 1);
-    this.B = new Buckets(160, 560); this.detail = new Detail(); this.group.add(this.detail.group);
+    this.col = new Collision(1000, 16); this.nav = new NavGrid(MAP.HALF, 1);
+    this.B = new Buckets(160, MAP.HALF); this.detail = new Detail(); this.group.add(this.detail.group);
     this.fires = plan.fires.slice(); this.columns = plan.columns.slice();
     this.containers = plan.containers; this.buildings = plan.buildings;
     this.enterable = []; this.interiors = []; this.doors = {}; this.dyn = {};
@@ -437,7 +438,7 @@ export class World {
   }
 
   steps() {
-    const S = [() => { this.M = makeMaterials(this.q); }, () => this.buildGround(), () => this.buildRoads(), () => this.buildLots(), () => this.buildMountain()];
+    const S = [() => { this.M = makeMaterials(this.q); this.onMaterials && this.onMaterials(); }, () => this.buildGround(), () => this.buildRoads(), () => this.buildLots(), () => this.buildMountain()];
     const bl = this.buildings;
     for (let k = 0; k < bl.length; k += 30) S.push(() => { for (let i = k; i < Math.min(bl.length, k + 30); i++) this.building(bl[i]); });
     const pr = this.plan.props;
@@ -455,19 +456,19 @@ export class World {
     });
     S.push(() => { this.scatterDecals(); this.buildBarrier(); this.buildSkyline(); });
     S.push(() => this.finalize());
-    return S;
+    return S.map((f, k) => (k > 0 && k < S.length - 1 ? () => { f(); this.B.compact(); } : f)); // junta as peças a cada etapa: a memória não acumula
   }
 
   // Altura do chão "assado" (lotes ficam 15 cm acima das ruas).
   groundBase(x, z) {
     if (HOLES.length && holeAt(x, z)) return -12;
     if (z > MAP.COAST) return -1.2;
-    if (x < -563) return terrainG(x, z);
-    if (x > 563) return 0; // Zona Leste (aeroporto, shopping e abrigo): chão plano
+    if (x < -MAP.EDGE) return terrainG(x, z);
+    if (x > MAP.EDGE) return 0; // Zona Leste (aeroporto, shopping e abrigo): chão plano
     const { i, j } = blockOf(x, z); const dk = districtKey(i, j);
     if (dk === 'X') return 0;
     if (dk === 'T') return terrainG(x, z);
-    if (dk === 'W') return z >= 487 ? LOT_Y : 0;
+    if (dk === 'W') return z >= MAP.COAST - 13 ? LOT_Y : 0;
     const c = blockCenter(i, j);
     return Math.abs(x - c.x) <= 33 && Math.abs(z - c.z) <= 33 ? LOT_Y : 0;
   }
@@ -507,14 +508,14 @@ export class World {
     // Mar
     const wg = new THREE.PlaneGeometry(3000, 1400, this.q === 0 ? 1 : 300, this.q === 0 ? 1 : 140); wg.rotateX(-Math.PI / 2); wg.translate(0, -1.2, MAP.COAST + 700);
     // fundo do mar: areia que vai ficando mais funda, com pedras e algas
-    for (let tx = -800; tx < 800; tx += 160) for (let tz = MAP.COAST; tz < MAP.COAST + 480; tz += 160) {
+    for (let tx = -640; tx < 640; tx += 160) for (let tz = MAP.COAST; tz < MAP.COAST + 320; tz += 160) {
       const sg = new THREE.PlaneGeometry(160, 160, 24, 24); sg.rotateX(-Math.PI / 2); sg.translate(tx + 80, 0, tz + 80); prep(sg, [1, 1, 1]);
       const sp = sg.attributes.position, sc = sg.attributes.color, su = sg.attributes.uv;
       for (let k = 0; k < sp.count; k++) { const x = sp.getX(k), z = Math.max(MAP.COAST - 0.5, sp.getZ(k)); sp.setY(k, seabedY(x, z)); sp.setZ(k, z); su.setXY(k, x / 6, z / 6); const v = 0.72 + 0.25 * fbm(x / 22, z / 22, 3, 0, 7); sc.setXYZ(k, v * 0.95, v * 0.88, v * 0.68); }
       sg.computeVertexNormals(); this.B.add('dirt', sg, tx + 80, tz + 80);
     }
     { const rk = new GB(), wd = []; const r5 = new RNG(515);
-      for (let k = 0; k < 260; k++) { const x = r5.range(-780, 780), z = r5.range(MAP.COAST + 4, MAP.COAST + 300), y = seabedY(x, z), s = r5.range(0.4, 1.6); rk.box(x - s, y - 0.3, z - s * 0.8, x + s, y + s * 0.7, z + s * 0.8, 0.5, [0.32, 0.33, 0.31]);
+      for (let k = 0; k < 170; k++) { const x = r5.range(-560, 560), z = r5.range(MAP.COAST + 4, MAP.COAST + 270), y = seabedY(x, z), s = r5.range(0.4, 1.6); rk.box(x - s, y - 0.3, z - s * 0.8, x + s, y + s * 0.7, z + s * 0.8, 0.5, [0.32, 0.33, 0.31]);
         for (let j = 0; j < 3; j++) { const ax = x + r5.range(-2.5, 2.5), az = z + r5.range(-2.5, 2.5), h = r5.range(0.8, 2.4); wd.push(box(0.12, h, 0.03, ax, seabedY(ax, az), az, r5.range(0, 3), [0.18, 0.4, 0.2], 0.5, { rz: r5.range(-0.25, 0.25) })); } }
       this.B.add('concrete', rk.geo()); this.B.add('plain', merge(wd)); }
     const wu = wg.attributes.uv, wp = wg.attributes.position; for (let k = 0; k < wu.count; k++) wu.setXY(k, wp.getX(k) / 18, wp.getZ(k) / 18);
@@ -531,15 +532,15 @@ export class World {
     this.B.add('concrete', sw.geo());
     // Calçadão
     const pg = new GB(); const pc = [0.82, 0.8, 0.76];
-    for (let x = -560; x < 560; x += 80) pg.hquad(x, 487, x + 80, MAP.COAST, LOT_Y, 1 / 8, pc);
-    const cg2 = new GB(); cg2.quad(560, 487, -560, 487, 0, LOT_Y, 0, 280, 0, 0.04, [0.6, 0.6, 0.58]);
-    this.B.add('sidewalk', pg.geo(), 0, 493); this.B.add('concrete', cg2.geo(), 0, 487);
-    this.col.add({ x: 0, z: 493.5, hx: 560, hz: 6.5, y0: -2, y1: LOT_Y, kind: 'ground' });
+    for (let x = -MAP.HALF; x < MAP.HALF; x += 80) pg.hquad(x, MAP.COAST - 13, x + 80, MAP.COAST, LOT_Y, 1 / 8, pc);
+    const cg2 = new GB(); cg2.quad(MAP.HALF, MAP.COAST - 13, -MAP.HALF, MAP.COAST - 13, 0, LOT_Y, 0, 200, 0, 0.04, [0.6, 0.6, 0.58]);
+    this.B.add('sidewalk', pg.geo(), 0, MAP.COAST - 7); this.B.add('concrete', cg2.geo(), 0, MAP.COAST - 13);
+    this.col.add({ x: 0, z: MAP.COAST - 6.5, hx: MAP.HALF, hz: 6.5, y0: -2, y1: LOT_Y, kind: 'ground' });
     // Guarda-corpo com aberturas nos píeres
     const piers = this.plan.props.filter((p) => p.type === 'pier' || p.type === 'fishPier').map((p) => [p.x, p.type === 'pier' ? 4.1 : 3.1]).sort((a, b) => a[0] - b[0]);
-    const spans = []; let s0 = -560;
+    const spans = []; let s0 = -MAP.HALF;
     for (const [px, hw] of piers) { spans.push([s0, px - hw]); s0 = px + hw; }
-    spans.push([s0, 560]);
+    spans.push([s0, MAP.HALF]);
     for (const [a, b] of spans) {
       const rail = new GB(); const z = MAP.COAST - 0.3;
       for (let x = a; x <= b; x += 2.4) rail.box(x - 0.05, LOT_Y, z - 0.05, x + 0.05, LOT_Y + 1.05, z + 0.05, 0.5, [0.32, 0.33, 0.33]);
@@ -553,7 +554,7 @@ export class World {
   // ---------- Serra do Vigia: relevo, pedras, pinheiros, mirante e a boca da caverna ----------
   buildMountain() {
     this.col.terrain = terrainG;
-    const x0 = -568, x1 = -392, z0 = -568, z1 = -392, N = 150;
+    const x0 = -408, x1 = -232, z0 = -408, z1 = -232, N = 150;
     const g = new THREE.PlaneGeometry(x1 - x0, z1 - z0, N, N); g.rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
     const pos = g.attributes.position, uv = g.attributes.uv;
     for (let k = 0; k < pos.count; k++) { const x = pos.getX(k), z = pos.getZ(k); pos.setY(k, terrainH(x, z) - 0.02); uv.setXY(k, x / 9, z / 9); }
@@ -576,7 +577,7 @@ export class World {
     // pinheiros e pedras pelas encostas
     for (let k = 0; k < 420; k++) {
       const a = rng.range(0, 6.28), r = Math.sqrt(rng.next()) * 84; const x = MOUNT.x + Math.cos(a) * r, z = MOUNT.z + Math.sin(a) * r;
-      if (x > -398 || z > -398 || x < -558 || z < -558 || inRavine(x, z) || Math.hypot(x - peak.x, z - peak.z) < 7) continue;
+      if (x > -238 || z > -238 || x < -398 || z < -398 || inRavine(x, z) || Math.hypot(x - peak.x, z - peak.z) < 7) continue;
       const h = terrainH(x, z); const e = 0.8; const sl = Math.hypot(terrainH(x + e, z) - terrainH(x - e, z), terrainH(x, z + e) - terrainH(x, z - e)) / (2 * e);
       const t = rng.next();
       if (sl > 0.9 || (t < 0.18 && h > 4)) buildProp({ type: 'rock', x, z, y: h, s: rng.range(0.6, 2.6) }, X);
@@ -584,9 +585,9 @@ export class World {
       else if (t < 0.92) buildProp({ type: 'bush', x, z, y: h, s: rng.range(0.6, 1.1) }, X);
     }
     // paredes de pedra da ravina e arco na boca da caverna
-    for (let z = cave.z - 2; z < -404; z += rng.range(2.6, 4)) for (const sd of [-1, 1]) {
+    for (let z = cave.z - 2; z < -244; z += rng.range(2.6, 4)) for (const sd of [-1, 1]) {
       const x = cave.x + sd * rng.range(8.5, 10.5), s = rng.range(2.2, 3.8); const h = terrainH(x, z);
-      buildProp({ type: 'rock', x, z, y: Math.min(h, 3 + (z < -440 ? 8 : 2)) * 0.6, s }, X);
+      buildProp({ type: 'rock', x, z, y: Math.min(h, 3 + (z < -280 ? 8 : 2)) * 0.6, s }, X);
     }
     // entrada da caverna: galeria de rocha saindo do paredão (z0 = fundo, z1 = boca)
     const RK = [0.46, 0.44, 0.41]; const parts = []; const tz0 = cave.z - 0.4, tz1 = cave.z + 7.6;
@@ -619,17 +620,17 @@ export class World {
   // ---------- Ruas ----------
   buildRoads() {
     const RW = MAP.ROAD / 2;
-    for (let k = 1; k <= 13; k++) {
+    for (let k = 1; k < MAP.N; k++) {
       const c = -MAP.HALF + k * MAP.B;
-      for (let m = 0; m < 14; m++) {
+      for (let m = 0; m < MAP.N; m++) {
         const a0 = -MAP.HALF + m * MAP.B + RW, a1 = a0 + MAP.B - MAP.ROAD, mid = (a0 + a1) / 2;
         if (!inCrater(mid, c) && !inMount(mid, c)) this.roadSeg(a0, c - RW, a1, c + RW, true, c);
         if (a0 <= MAP.COAST - 30 && !inCrater(c, mid) && !inMount(c, mid)) this.roadSeg(c - RW, a0, c + RW, a1, false, c);
       }
-      for (let m = 1; m <= 13; m++) {
+      for (let m = 1; m < MAP.N; m++) {
         const z = -MAP.HALF + m * MAP.B;
         if (inCrater(c, z) || z > MAP.COAST || inMount(c, z)) continue;
-        this.intersection(c, z, m === 13);
+        this.intersection(c, z, m === MAP.N - 1);
       }
     }
   }
@@ -1279,7 +1280,7 @@ export class World {
       fragmentShader: `uniform float uTime; uniform vec3 uPlayer; varying vec3 vW;
         float hexd(vec2 p){ p = abs(p); return max(dot(p, normalize(vec2(1.0,1.73))), p.x); }
         void main(){
-          vec2 q = vec2(abs(vW.x) > 559.0 ? vW.z : vW.x, vW.y) * 0.16;
+          vec2 q = vec2(abs(vW.x) > ${(MAP.HALF - 1).toFixed(1)} ? vW.z : vW.x, vW.y) * 0.16;
           vec2 r = vec2(1.0, 1.73), h = r * 0.5;
           vec2 a = mod(q, r) - h, b = mod(q - h, r) - h;
           vec2 g = dot(a,a) < dot(b,b) ? a : b;
@@ -1293,16 +1294,16 @@ export class World {
         }`,
     });
     const g = new THREE.Group();
-    // o lado do mar vai mais longe (z = 760) para dar para nadar e explorar o oceano
-    const SEA = 760;
-    // a oeste a barreira dá a volta na Serra Azul (x até -940, z de -300 a 300)
-    const W = -940, ZS = 300, EAST = 940;
+    // o lado do mar vai mais longe para dar para nadar e explorar o oceano
+    const SEA = MAP.COAST + 260, H = MAP.HALF;
+    // a oeste a barreira dá a volta na Serra Azul (z de -300 a 300)
+    const W = SERRA.x0, ZS = 300, EAST = 940 - MOVE;
     const segs = [ // [centro x, centro z, comprimento, vertical (ao longo de z)?, lado para fora]
-      [0, -560, 1120, false, -1], [0, SEA, 1120, false, 1],
-      // a leste a barreira dá a volta na Zona Leste (aeroporto e shopping), até x = 940
-      [560, (-560 - ZS) / 2, 560 - ZS, true, 1], [560, (SEA + ZS) / 2, SEA - ZS, true, 1], [EAST, 0, ZS * 2, true, 1], [(EAST + 560) / 2, -ZS, EAST - 560, false, -1], [(EAST + 560) / 2, ZS, EAST - 560, false, 1],
-      [-560, (-560 - ZS) / 2, 560 - ZS, true, -1], [-560, (SEA + ZS) / 2, SEA - ZS, true, -1],
-      [W, 0, ZS * 2, true, -1], [(W - 560) / 2, -ZS, -560 - W, false, -1], [(W - 560) / 2, ZS, -560 - W, false, 1]];
+      [0, -H, H * 2, false, -1], [0, SEA, H * 2, false, 1],
+      // a leste a barreira dá a volta na Zona Leste (aeroporto e shopping)
+      [H, (-H - ZS) / 2, H - ZS, true, 1], [H, (SEA + ZS) / 2, SEA - ZS, true, 1], [EAST, 0, ZS * 2, true, 1], [(EAST + H) / 2, -ZS, EAST - H, false, -1], [(EAST + H) / 2, ZS, EAST - H, false, 1],
+      [-H, (-H - ZS) / 2, H - ZS, true, -1], [-H, (SEA + ZS) / 2, SEA - ZS, true, -1],
+      [W, 0, ZS * 2, true, -1], [(W - H) / 2, -ZS, -H - W, false, -1], [(W - H) / 2, ZS, -H - W, false, 1]];
     for (const [cx, cz, len, vert, out] of segs) {
       const m = new THREE.Mesh(new THREE.PlaneGeometry(len, 180), mat); m.position.set(cx, 89, cz); m.rotation.y = vert ? Math.PI / 2 : 0; m.renderOrder = 5; m.frustumCulled = false; g.add(m);
       this.col.add({ x: vert ? cx + out : cx, z: vert ? cz : cz + out, hx: vert ? 1 : len / 2 + 2, hz: vert ? len / 2 + 2 : 1, y0: -25, y1: 400, kind: 'barrier', noRay: true });
@@ -1313,10 +1314,10 @@ export class World {
   // ---------- Silhueta distante (fora da barreira) ----------
   buildSkyline() {
     const rng = new RNG(99);
-    for (let k = 0; k < 110; k++) {
-      const a = rng.range(0, Math.PI * 2), r = rng.range(640, 1100);
+    for (let k = 0; k < 80; k++) {
+      const a = rng.range(0, Math.PI * 2), r = rng.range(480, 900);
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
-      if (z > 470 || (Math.abs(x) < 615 && Math.abs(z) < 615) || (Math.abs(x) > 540 && Math.abs(x) < 1000 && Math.abs(z) < 360)) continue;
+      if (z > MAP.COAST - 30 || (Math.abs(x) < MAP.HALF + 55 && Math.abs(z) < MAP.HALF + 55) || (Math.abs(x) > MAP.HALF - 20 && Math.abs(x) < 840 && Math.abs(z) < 360)) continue;
       const floors = rng.int(3, 24), style = rng.pick([0, 1, 1, 2, 3]);
       const tint = style === 0 ? [0.85, 0.9, 1] : style === 2 ? [1, 0.92, 0.86] : [rng.range(0.78, 0.95), rng.range(0.76, 0.9), rng.range(0.7, 0.85)];
       this.buildBuilding({ id: 'sky' + k, x, z, w: rng.range(18, 42), d: rng.range(18, 42), floors, h: 4 + (floors - 1) * 3.2, style, tint, damage: rng.weighted([[0, 15], [1, 40], [2, 40], [3, 5]]), enterable: false, door: 0, kind: 'tower', seed: rng.int(0, 1e6) }, { distant: true });
@@ -1366,7 +1367,7 @@ export class World {
     const g = x.createRadialGradient(X(0), X(0), 4, X(0), X(0), CRATER_R * k); g.addColorStop(0, '#3a1814'); g.addColorStop(0.7, '#2c1d19'); g.addColorStop(1, '#262220');
     x.fillStyle = g; x.beginPath(); x.arc(X(0), X(0), CRATER_R * k, 0, 7); x.fill();
     x.fillStyle = '#121416'; for (const r of this.roadRects) x.fillRect(X(r[0]), X(r[1]), (r[2] - r[0]) * k, (r[3] - r[1]) * k);
-    x.fillStyle = '#3b3f40'; x.fillRect(0, X(487), S, 13 * k);
+    x.fillStyle = '#3b3f40'; x.fillRect(0, X(MAP.COAST - 13), S, 13 * k);
     x.fillStyle = '#10232d'; x.fillRect(0, X(MAP.COAST), S, S - X(MAP.COAST));
     for (const b of this.buildings) {
       if (b.removed) continue;

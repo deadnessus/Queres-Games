@@ -5,7 +5,7 @@ import { Audio } from '../core/audio.js';
 import { damp, dampAngle, angDiff, clamp, RNG } from '../core/utils.js';
 import { G, Bus } from './ctx.js';
 import { buildHuman, animateHuman, buildGun } from './humans.js';
-import { POI } from '../world/layout.js';
+import { POI, MAP } from '../world/layout.js';
 
 export const NPC_DEF = {
   marta: { name: 'Marta', role: 'líder do acampamento', look: { female: true, shirt: [0.55, 0.25, 0.2], pants: [0.2, 0.22, 0.3], hair: [0.12, 0.08, 0.06], longHair: true, skin: [0.55, 0.38, 0.28] } },
@@ -269,7 +269,7 @@ export class NPCs {
     n.p.x += n.vel.x * dt; n.p.z += n.vel.z * dt;
     const g = this.world.col.resolve(n.p, 0.33, 1.8, 0.5, n.level ? n.p.y - 30 : 0);
     n.p.y = damp(n.p.y, g, 12, dt);
-    if (P.mode === 'swim' && !n.level) { n.p.z = Math.min(n.p.z, 499); }
+    if (P.mode === 'swim' && !n.level) { n.p.z = Math.min(n.p.z, MAP.COAST - 1); }
     n.speed = Math.hypot(n.vel.x, n.vel.z);
   }
   save() { return this.list.map((n) => ({ id: n.id, loc: n.loc, present: n.present })); }

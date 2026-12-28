@@ -1,4 +1,5 @@
 // Modelos procedurais de pessoas (jogador, refugiados, aliados) com animação por articulações + IK dos braços, e armas.
+import { share } from '../gfx/mem.js';
 import * as THREE from 'three';
 import { TEX } from '../gfx/textures.js';
 import { box, cyl, sphere, merge, prep, xform } from '../world/geom.js';
@@ -853,7 +854,7 @@ export function buildGun(model, rarity = 0) {
   if (p.length) g.add(M(p, mt.gun));
   if (po.length) g.add(M(po, mt.poly));
   if (wd.length) { // madeira envernizada com veios
-    if (!mt.gunWood) { const t = TEX.wood ? TEX.wood.clone() : null; if (t) { t.repeat.set(6, 6); t.needsUpdate = true; } mt.gunWood = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.45, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.25, envMapIntensity: 1, ...(t ? { map: t } : {}) }); }
+    if (!mt.gunWood) { const t = TEX.wood ? share(TEX.wood, 6, 6) : null; mt.gunWood = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.45, metalness: 0, clearcoat: 0.6, clearcoatRoughness: 0.25, envMapIntensity: 1, ...(t ? { map: t } : {}) }); }
     g.add(M(wd, mt.gunWood)); }
   if (ln.length) g.add(M(ln, mt.lens, false));
   if (al.length) g.add(M(al, mt.alien));

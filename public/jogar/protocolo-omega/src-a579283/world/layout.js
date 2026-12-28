@@ -1,26 +1,25 @@
 // Planta da cidade destruída de Porto Aurora: distritos, pontos de interesse e distribuição de tudo.
 import { RNG, clamp } from '../core/utils.js';
 
-export const MAP = { N: 14, B: 80, ROAD: 14, HALF: 560, SW: 3, COAST: 500 };
+// cidade de 10 x 10 quarteirões. EDGE = onde a cidade acaba e começam a Serra Azul (oeste) e a Zona Leste
+export const MAP = { N: 10, B: 80, ROAD: 14, HALF: 400, SW: 3, COAST: 340, EDGE: 403 };
+// as montanhas e a Zona Leste foram desenhadas para um mapa maior: MOVE é o quanto elas foram puxadas para perto da cidade
+export const MOVE = 160;
 export const roadX = (k) => -MAP.HALF + k * MAP.B;
 export const blockCenter = (i, j) => ({ x: -MAP.HALF + MAP.B * i + MAP.B / 2, z: -MAP.HALF + MAP.B * j + MAP.B / 2 });
 export const blockOf = (x, z) => ({ i: Math.floor((x + MAP.HALF) / MAP.B), j: Math.floor((z + MAP.HALF) / MAP.B) });
 
 const DMAP = [
-  'TTRRRPPPPRIIII',
-  'TTRRRPPPPRIIII',
-  'RRRRCCCCCCIIII',
-  'RRRCCCCCCCIIII',
-  'RRCCCCCCCCCIII',
-  'RRCCCXXXXCCIII',
-  'RRCCCXXXXCCIII',
-  'MMMCCXXXXCCCII',
-  'MMMCCXXXXCCCDD',
-  'MMMCCCCCCCCDDD',
-  'MMMARCCCCCDDDD',
-  'MMMRRRCCCDDDDD',
-  'MMMRRRRCDDDDDD',
-  'WWWWWWWWWWWWWW',
+  'TTRRPPPIII',
+  'TTRRPPPIII',
+  'RRRCCCCCII',
+  'RRCXXXXCII',
+  'RRCXXXXCCI',
+  'RRCXXXXCCI',
+  'MMCXXXXCDD',
+  'MMRRCCCDDD',
+  'MMMACCRDDD',
+  'WWWWWWWWWW',
 ];
 export const DISTRICTS = {
   R: { name: 'Vila Esperança', danger: 1, ground: 'grass' },
@@ -35,19 +34,20 @@ export const DISTRICTS = {
   T: { name: 'Serra do Vigia', danger: 1, ground: 'grass' },
 };
 // Montanha (Serra do Vigia) no canto noroeste, com uma ravina que leva até a boca da caverna
-export const MOUNT = { x: -480, z: -480, cave: { x: -480, z: -451.5 } };
-export const inMount = (x, z) => x < -405 && z < -405;
+export const MOUNT = { x: -320, z: -320, cave: { x: -320, z: -291.5 } };
+export const inMount = (x, z) => x < -245 && z < -245;
 const _ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const _n = (x, z) => Math.sin(x * 0.11 + Math.sin(z * 0.07) * 2) * Math.cos(z * 0.09 - Math.sin(x * 0.05) * 1.5) + 0.5 * Math.sin(x * 0.23 + z * 0.19) * Math.cos(z * 0.21 - x * 0.13);
 // Serra Azul: montanhas a oeste da cidade, com a Vila do Alto num platô lá em cima e uma estrada subindo
-export const SERRA = { x0: -940, x1: -563, z0: -300, z1: 300, top: { x: -770, z: 0, r: 72, h: 30 } };
+export const SERRA = { x0: -780, x1: -403, z0: -300, z1: 300, top: { x: -610, z: 0, r: 72, h: 30 } };
 export function serraH(x, z) {
+  x -= MOVE; // (contas do relevo original)
   if (x > -563 || x < -960 || Math.abs(z) > 320) return 0;
   const edge = _ss(-563, -620, x) * (1 - _ss(262, 300, Math.abs(z))) * (1 - _ss(-905, -940, x));
   const n = _n(x * 0.6, z * 0.6), n2 = _n(x * 0.23 + 40, z * 0.23 - 17);
   let h = (20 + 16 * n2 + 6 * n) * edge;
   h += (34 * Math.exp(-(((x + 830) / 55) ** 2 + ((z - 175) / 60) ** 2)) + 38 * Math.exp(-(((x + 690) / 50) ** 2 + ((z + 185) / 55) ** 2)) + 26 * Math.exp(-(((x + 870) / 45) ** 2 + ((z + 120) / 50) ** 2))) * edge;
-  const T = SERRA.top; const d = Math.hypot(x - T.x, z - T.z);
+  const T = { x: -770, z: 0, r: 72, h: 30 }; const d = Math.hypot(x - T.x, z - T.z);
   const k = 1 - _ss(T.r, T.r + 34, d); h = h * (1 - k) + T.h * k;
   // estrada: sobe em linha reta da borda da cidade (x = -563) até a entrada da vila
   const xe = T.x + T.r - 4;
@@ -55,13 +55,13 @@ export function serraH(x, z) {
   return Math.max(0, h);
 }
 export function terrainH(x, z) {
-  if (x < -563) return serraH(x, z);
-  if (x > -395 || z > -395) return 0;
-  const dx = x - MOUNT.x, dz = z - MOUNT.z, r = Math.hypot(dx, dz);
+  if (x < -MAP.EDGE) return serraH(x, z);
+  if (x > -235 || z > -235) return 0;
+  x -= MOVE; z -= MOVE; const dx = x + 480, dz = z + 480, r = Math.hypot(dx, dz);
   if (r > 86) return 0;
   const f = Math.exp(-(r / 40) * (r / 40)) * (1 - _ss(68, 86, r));
   let h = 46 * f + 5.5 * _n(x, z) * Math.min(1, f * 3) + 3 * Math.exp(-(((r - 52) / 9) ** 2)) * (0.6 + 0.4 * _n(x * 1.7, z * 1.7));
-  const ax = Math.max(0, Math.abs(x - MOUNT.cave.x) - 4); // fundo plano de 8 m
+  const ax = Math.max(0, Math.abs(x + 480) - 4); // fundo plano de 8 m
   const rv = Math.exp(-((ax / 6) ** 2)) * _ss(-452.6, -452.0, z); // ravina até a caverna (termina num paredão)
   h *= 1 - rv;
   return Math.max(0, h);
@@ -71,7 +71,7 @@ export function terrainH(x, z) {
 export const HOLES = [];
 export const holeAt = (x, z) => HOLES.find((h) => x > h.x0 && x < h.x1 && z > h.z0 && z < h.z1);
 // fundo do mar: raso junto ao cais e cada vez mais fundo para longe
-export function seabedY(x, z) { const d = Math.max(0, z - 500); return -3.4 - Math.min(7, d * 0.065) + Math.sin(x * 0.045 + z * 0.021) * 0.35 + Math.sin(x * 0.013 - z * 0.05) * 0.5; }
+export function seabedY(x, z) { const d = Math.max(0, z - MAP.COAST); return -3.4 - Math.min(7, d * 0.065) + Math.sin(x * 0.045 + z * 0.021) * 0.35 + Math.sin(x * 0.013 - z * 0.05) * 0.5; }
 export function terrainG(x, z) {
   if (HOLES.length && holeAt(x, z)) return -12;
   if (Math.abs(x - MOUNT.cave.x) < 3.1 && z < MOUNT.cave.z + 8 && z > MOUNT.cave.z - 1) return 0;
@@ -86,33 +86,33 @@ export function districtAt(x, z) { const b = blockOf(x, z); return districtKey(b
 // Refúgios de sobreviventes (o primeiro é o acampamento da Estação Aurora)
 const _bc = (i, j) => blockCenter(i, j);
 export const REFUGES = [
-  { id: 'aurora', i: 3, j: 10, name: 'Acampamento (Estação Aurora)' },
-  { id: 'igreja', i: 4, j: 1, name: 'Refúgio da Capela' },
-  { id: 'fabrica', i: 10, j: 1, name: 'Refúgio da Fábrica' },
-  { id: 'porto', i: 12, j: 10, name: 'Refúgio do Porto' },
+  { id: 'aurora', i: 3, j: 8, name: 'Acampamento (Estação Aurora)' },
+  { id: 'igreja', i: 3, j: 0, name: 'Refúgio da Capela' },
+  { id: 'fabrica', i: 8, j: 1, name: 'Refúgio da Fábrica' },
+  { id: 'porto', i: 8, j: 8, name: 'Refúgio do Porto' },
 ].map((r) => ({ ...r, x: _bc(r.i, r.j).x, z: _bc(r.i, r.j).z }));
 export const inRefuge = (x, z, R = 40) => REFUGES.some((r) => Math.hypot(x - r.x, z - r.z) < R);
 // Bosques pequenos espalhados pela cidade
-const GROVES = [[1, 5], [4, 12], [10, 4], [12, 7], [6, 10], [2, 2], [9, 12]];
+const GROVES = [[1, 4], [8, 4], [2, 2], [6, 8]];
 
 // Pontos de interesse
 export const POI = {
-  start: { x: -440, z: 285, name: 'QG da Base Delta' },
-  camp: { x: -280, z: 280, r: 34, name: 'Acampamento (Estação Aurora)' },
-  baseExit: { x: -322, z: 280, r: 10 },
-  radio: { x: -440, z: -360, name: 'Torre de Rádio' },
-  school: { x: -360, z: -520, name: 'Escola Municipal' },
-  police: { x: -280, z: -200, name: 'Delegacia' },
-  electronics: { x: 200, z: -280, name: 'Loja de Eletrônicos' },
+  start: { x: -280, z: 285, name: 'QG da Base Delta' },
+  camp: { x: -120, z: 280, r: 34, name: 'Acampamento (Estação Aurora)' },
+  baseExit: { x: -162, z: 280, r: 10 },
+  radio: { x: -360, z: -200, name: 'Torre de Rádio' },
+  school: { x: -200, z: -360, name: 'Escola Municipal' },
+  police: { x: -200, z: -120, name: 'Delegacia' },
+  electronics: { x: 200, z: -200, name: 'Loja de Eletrônicos' },
   hospital: { x: 280, z: 40, name: 'Hospital Santa Luz' },
-  pharmacy: { x: 40, z: 360, name: 'Farmácia Popular' },
-  bunker: { x: 440, z: -360, name: 'Bunker 7' },
-  park: { x: 0, z: -480, name: 'Ninho no Parque' },
+  pharmacy: { x: 40, z: 280, name: 'Farmácia Popular' },
+  bunker: { x: 360, z: -280, name: 'Bunker 7' },
+  park: { x: 0, z: -320, name: 'Ninho no Parque' },
   heli: { x: -200, z: 40, name: 'Helicóptero caído' },
   beam: { x: 0, z: 0, name: 'Pilar Gravitacional' },
   gens: [{ x: 0, z: -96 }, { x: -83, z: 48 }, { x: 83, z: 48 }],
-  cargo: [{ x: 360, z: 285 }, { x: 520, z: 200 }, { x: 440, z: 440 }],
-  survivors: [{ x: -520, z: -120 }, { x: 360, z: -120 }, { x: 440, z: 280 }, { x: 200, z: 200 }],
+  cargo: [{ x: 200, z: 205 }, { x: 360, z: 120 }, { x: 360, z: 285 }],
+  survivors: [{ x: -360, z: -40 }, { x: 280, z: -120 }, { x: 360, z: 200 }, { x: 200, z: 120 }],
 };
 export const CRATER_R = 158;
 
@@ -292,39 +292,40 @@ export function generatePlan(seed = 1337) {
     prop('fenceRing', lot.cx, lot.cz, 0, { s: lot.s + 2, gaps: 2, barbed: true });
     if (rng.chance(0.4)) prop('tower', lot.x0 + 3, lot.z0 + 3, 0);
   }
+  const S0 = MAP.COAST; // beira do mar
   function waterfront(i, lot) {
-    for (let k = 0; k < 4; k++) prop('bench', lot.x0 + rng.range(4, lot.s - 4), 492, 0);
-    if (i === 2 || i === 6 || i === 11) { // ponto de pesca: píer comprido com cabana na ponta
-      const x = lot.cx; prop('fishPier', x, 530, 0);
-      for (const [dx, z, fx, fz] of [[-8.2, 559, -1, 0], [8.2, 559, 1, 0], [-6, 565.2, 0, 1], [6, 565.2, 0, 1]]) P.fishSpots.push({ x: x + dx, z, fx, fz });
-      C('caixa', x + 1.9, 563.6, 0.2, { y: 0.2 }); // dentro da cabana
-      prop('boat', x + 9, 540, 0.05, { sunk: false, small: true });
+    for (let k = 0; k < 4; k++) prop('bench', lot.x0 + rng.range(4, lot.s - 4), S0 - 8, 0);
+    if (i === 1 || i === 4 || i === 8) { // ponto de pesca: píer comprido com cabana na ponta
+      const x = lot.cx; prop('fishPier', x, S0 + 30, 0);
+      for (const [dx, z, fx, fz] of [[-8.2, S0 + 59, -1, 0], [8.2, S0 + 59, 1, 0], [-6, S0 + 65.2, 0, 1], [6, S0 + 65.2, 0, 1]]) P.fishSpots.push({ x: x + dx, z, fx, fz });
+      C('caixa', x + 1.9, S0 + 63.6, 0.2, { y: 0.2 }); // dentro da cabana
+      prop('boat', x + 9, S0 + 40, 0.05, { sunk: false, small: true });
       // baú afundado perto do píer (mergulhe para pegar)
-      const bx = x + (rng.chance(0.5) ? -1 : 1) * rng.range(10, 18), bz = rng.range(540, 575); C('caixa_militar', bx, bz, rng.range(0, 6), { y: seabedY(bx, bz), tier: 2, sunk: true });
-    } else if (i >= 9 && i % 2 === 0) prop('pier', lot.cx, 525, 0);
-    if (i >= 9 && rng.chance(0.5)) prop('crane', lot.cx + rng.range(-15, 15), 495, 0);
-    if (rng.chance(0.5)) prop('boat', lot.cx + rng.range(-25, 25), 535 + rng.range(-5, 10), rng.range(0, 6), { sunk: rng.chance(0.6) });
+      const bx = x + (rng.chance(0.5) ? -1 : 1) * rng.range(10, 18), bz = rng.range(S0 + 40, S0 + 75); C('caixa_militar', bx, bz, rng.range(0, 6), { y: seabedY(bx, bz), tier: 2, sunk: true });
+    } else if (i === 6) prop('pier', lot.cx, S0 + 25, 0);
+    if (i >= 6 && rng.chance(0.5)) prop('crane', lot.cx + rng.range(-15, 15), S0 - 5, 0);
+    if (rng.chance(0.5)) prop('boat', lot.cx + rng.range(-25, 25), S0 + 35 + rng.range(-5, 10), rng.range(0, 6), { sunk: rng.chance(0.6) });
     if (!P.oceanDone) { P.oceanDone = true; ocean(); }
   }
   // mar aberto: barcos boiando (dá para subir e revistar) e naufrágios no fundo com baús
   function ocean() {
     const r = new RNG(9090); P.wrecks = [];
     const onDeck = (x, z, rot, dz) => [x + Math.sin(rot) * dz, z + Math.cos(rot) * dz];
-    for (let k = 0; k < 18; k++) {
-      const x = r.range(-520, 520), z = r.range(585, 735), rot = r.range(0, 6.28);
+    for (let k = 0; k < 12; k++) {
+      const x = r.range(-370, 370), z = r.range(S0 + 85, S0 + 235), rot = r.range(0, 6.28);
       prop('boat', x, z, rot, { sunk: false, deck: true });
       if (r.chance(0.7)) { const [cx, cz] = onDeck(x, z, rot, 2.6); C(r.pick(['caixa', 'mochila', 'corpo', 'caixa']), cx, cz, rot, { y: 0.8, tier: 2 }); }
     }
     // o barco do irmão do Seu Tonico
-    { const x = -205, z = 690, rot = 0.6; prop('boat', x, z, rot, { sunk: false, deck: true, named: true }); const [cx, cz] = onDeck(x, z, rot, -2.5); C('caixa', cx, cz, rot, { y: 0.8, id: 'diario' }); P.special.estrela = { x, z }; }
+    { const x = -145, z = S0 + 190, rot = 0.6; prop('boat', x, z, rot, { sunk: false, deck: true, named: true }); const [cx, cz] = onDeck(x, z, rot, -2.5); C('caixa', cx, cz, rot, { y: 0.8, id: 'diario' }); P.special.estrela = { x, z }; }
     // naufrágios com baús (três deles têm os cofres da missão)
-    const sites = [[-420, 655], [70, 700], [430, 640]];
+    const sites = [[-300, S0 + 155], [50, S0 + 200], [310, S0 + 140]];
     sites.forEach(([x, z], k) => { prop('boat', x, z, r.range(0, 6.28), { sunk: true }); const bx = x + 5, bz = z + 2; C('caixa_militar', bx, bz, r.range(0, 6.28), { y: seabedY(bx, bz), id: 'tesouro' + (k + 1), tier: 3, sunk: true }); P.wrecks.push({ x, z }); });
-    for (let k = 0; k < 7; k++) { const x = r.range(-520, 520), z = r.range(590, 740); prop('boat', x, z, r.range(0, 6.28), { sunk: true }); if (r.chance(0.7)) { const bx = x + r.range(-4, 4), bz = z + r.range(3, 6); C('caixa_militar', bx, bz, r.range(0, 6.28), { y: seabedY(bx, bz), tier: 2, sunk: true }); } }
+    for (let k = 0; k < 5; k++) { const x = r.range(-370, 370), z = r.range(S0 + 90, S0 + 240); prop('boat', x, z, r.range(0, 6.28), { sunk: true }); if (r.chance(0.7)) { const bx = x + r.range(-4, 4), bz = z + r.range(3, 6); C('caixa_militar', bx, bz, r.range(0, 6.28), { y: seabedY(bx, bz), tier: 2, sunk: true }); } }
   }
 
   // ---------- Blocos ----------
-  const SPECIAL = new Set(['1,10', '0,10', '1,11', '2,10', '3,10', '1,2', '2,0', '3,4', '9,3', '10,7', '7,11', '12,2', '4,7', '12,4', '7,1', '5,3', '1,8']);
+  const SPECIAL = new Set(['1,8', '0,8', '1,7', '2,8', '3,8', '0,2', '2,0', '2,3', '7,2', '8,5', '5,8', '9,1', '2,5', '9,4', '5,1', '4,2', '0,6']);
   for (let j = 0; j < MAP.N; j++) for (let i = 0; i < MAP.N; i++) {
     const dk = districtKey(i, j);
     const lot = lotOf(i, j);
@@ -341,31 +342,31 @@ export function generatePlan(seed = 1337) {
   }
 
   // ---------- Pontos de interesse ----------
-  { // QG (início) (1,10)
-    const lot = lotOf(1, 10);
+  { // QG (início)
+    const lot = lotOf(1, 8);
     B(lot.cx, lot.cz + 2, 34, 26, 3, { kind: 'hq', style: 1, tint: TINTS.military[1], door: 1, district: 'M', enterable: true, damage: 2, breach: true, extra: { start: true } });
     prop('flagpole', lot.cx + 22, lot.cz - 16, 0);
     prop('sandbags', lot.cx + 24, lot.cz + 6, Math.PI / 2, { len: 10 });
     prop('tankWreck', lot.cx - 14, lot.cz - 24, 0.4);
     prop('fenceRing', lot.cx, lot.cz, 0, { s: lot.s + 2, gaps: 3, barbed: true });
   }
-  { // Arsenal (0,10)
-    const lot = lotOf(0, 10);
+  { // Arsenal
+    const lot = lotOf(0, 8);
     B(lot.cx + 4, lot.cz, 24, 20, 1, { kind: 'armory', style: 1, tint: TINTS.military[0], door: 1, district: 'M', enterable: true, damage: 1, breach: false });
     B(lot.cx - 2, lot.cz + 24, 30, 12, 1, { kind: 'military', style: 1, tint: TINTS.military[1], door: 0, district: 'M', enterable: false, damage: 2 });
     prop('apc', lot.cx - 18, lot.cz - 18, 1.2);
     prop('fenceRing', lot.cx, lot.cz, 0, { s: lot.s + 2, gaps: 2, barbed: true });
   }
-  { // Alojamento (1,11)
-    const lot = lotOf(1, 11);
+  { // Alojamento
+    const lot = lotOf(1, 7);
     B(lot.cx, lot.cz - 6, 40, 16, 2, { kind: 'barracks', style: 1, tint: TINTS.military[0], door: 0, district: 'M', enterable: true, damage: 1, breach: true });
     prop('heliPad', lot.cx, lot.cz + 18, 0);
     prop('heli', lot.cx + 6, lot.cz + 18, 2.2, { burned: true });
     prop('fenceRing', lot.cx, lot.cz, 0, { s: lot.s + 2, gaps: 2, barbed: true });
     C('corpo', lot.cx - 12, lot.cz + 14, 1, { soldier: true, tier: 2 });
   }
-  { // Bloco de transição com aliens tutoriais (2,10)
-    const lot = lotOf(2, 10);
+  { // Bloco de transição com aliens tutoriais
+    const lot = lotOf(2, 8);
     prop('tankWreck', lot.cx - 6, lot.cz - 10, 2.6);
     prop('sandbags', lot.cx + 10, lot.cz + 14, 0.3, { len: 9 });
     prop('truck', lot.cx + 14, lot.cz - 16, 1.7, { burned: true, military: true });
@@ -374,8 +375,8 @@ export function generatePlan(seed = 1337) {
     prop('fenceRing', lot.cx, lot.cz, 0, { s: lot.s + 2, gaps: 3, barbed: true });
     spawn(['rastejador', 'rastejador'], lot.cx, lot.cz - 2, 12, { tutorial: true });
   }
-  { // Acampamento (3,10)
-    const lot = lotOf(3, 10);
+  { // Acampamento
+    const lot = lotOf(3, 8);
     P.special.camp = { x: lot.cx, z: lot.cz };
     prop('station', lot.cx - 18, lot.cz - 20, 0);
     HOLES.length = 0; HOLES.push({ x0: lot.cx - 18 - 2.8, x1: lot.cx - 18 + 2.8, z0: lot.cz - 20 - 4.55, z1: lot.cz - 20 + 4.5 }); P.holes = HOLES.slice();
@@ -398,8 +399,8 @@ export function generatePlan(seed = 1337) {
     P.npcs.push({ id: 'joana', x: lot.cx - 12, z: lot.cz + 7, rot: 2.2 });
     P.npcs.push({ id: 'bruno', x: lot.cx + 4, z: lot.cz + 6, rot: 3.6 });
   }
-  { // Torre de rádio (1,2)
-    const lot = lotOf(1, 2);
+  { // Torre de rádio
+    const lot = lotOf(0, 2);
     prop('radioTower', lot.cx, lot.cz, 0, { h: 62 });
     B(lot.cx - 18, lot.cz + 18, 14, 12, 1, { kind: 'military', style: 1, door: 1, district: 'R', enterable: true, damage: 1, breach: false });
     prop('fenceRing', lot.cx, lot.cz, 0, { s: 46, gaps: 1, barbed: true });
@@ -415,23 +416,23 @@ export function generatePlan(seed = 1337) {
     P.npcs.push({ id: 'lia', x: lot.cx + 14, z: lot.cz - 10, rot: 0, hidden: true });
     spawn(['rastejador', 'rastejador', 'rastejador'], lot.cx - 10, lot.cz + 24, 12, { guard: true });
   }
-  { // Delegacia (3,4)
-    const lot = lotOf(3, 4);
+  { // Delegacia
+    const lot = lotOf(2, 3);
     B(lot.cx, lot.cz, 34, 26, 3, { kind: 'police', style: 3, tint: [0.88, 0.9, 0.95], door: 2, district: 'C', enterable: true, damage: 1, breach: true });
     prop('policeCar', lot.cx - 12, lot.cz + 20, 0.3, { burned: true });
     prop('policeCar', lot.cx + 10, lot.cz + 22, -0.6, { burned: false });
     prop('barrier', lot.cx, lot.cz + 26, 0, { len: 12 });
     spawn(['rastejador', 'rastejador', 'rastejador', 'sentinela'], lot.cx, lot.cz + 22, 14, { guard: true });
   }
-  { // Loja de eletrônicos (9,3)
-    const lot = lotOf(9, 3);
+  { // Loja de eletrônicos
+    const lot = lotOf(7, 2);
     B(lot.cx - 10, lot.cz, 30, 40, 4, { kind: 'electronics', style: 3, tint: [0.92, 0.92, 0.9], door: 3, district: 'C', enterable: true, damage: 2, breach: true });
     B(lot.cx + 20, lot.cz - 14, 16, 24, 7, { kind: 'shop', district: 'C', enterable: false });
     spawn(['sentinela', 'sentinela'], lot.cx - 20, lot.cz, 14, { guard: true });
     spawn(['vigia'], lot.cx, lot.cz + 10, 30, { guard: true });
   }
-  { // Hospital (10,7)
-    const lot = lotOf(10, 7);
+  { // Hospital
+    const lot = lotOf(8, 5);
     B(lot.cx, lot.cz - 14, 50, 26, 6, { kind: 'hospital', style: 1, tint: [0.95, 0.95, 0.93], door: 2, district: 'C', enterable: true, damage: 2, breach: true });
     prop('ambulance', lot.cx - 16, lot.cz + 14, 0.8, { burned: false });
     prop('ambulance', lot.cx + 8, lot.cz + 20, -0.4, { burned: true });
@@ -440,14 +441,14 @@ export function generatePlan(seed = 1337) {
     spawn(['colosso'], lot.cx + 12, lot.cz + 14, 10, { guard: true });
     spawn(['rastejador', 'rastejador', 'rastejador'], lot.cx - 10, lot.cz + 20, 12, { guard: true });
   }
-  { // Farmácia (7,11)
-    const lot = lotOf(7, 11);
+  { // Farmácia
+    const lot = lotOf(5, 8);
     B(lot.cx - 12, lot.cz - 10, 22, 18, 2, { kind: 'pharmacy', style: 3, tint: [0.9, 0.95, 0.9], door: 2, district: 'C', enterable: true, damage: 1, breach: false });
     B(lot.cx + 14, lot.cz + 10, 24, 30, 8, { kind: 'tower', district: 'C', enterable: false });
     spawn(['rastejador', 'rastejador', 'rastejador', 'cuspidor'], lot.cx - 6, lot.cz + 16, 14, { guard: true });
   }
-  { // Bunker 7 (12,2)
-    const lot = lotOf(12, 2);
+  { // Bunker 7
+    const lot = lotOf(9, 1);
     prop('bunker', lot.cx, lot.cz, 0);
     P.special.bunker = { x: lot.cx, z: lot.cz };
     B(lot.cx - 20, lot.cz + 20, 16, 14, 2, { kind: 'military', style: 1, tint: TINTS.military[0], door: 1, district: 'I', enterable: true, damage: 2 });
@@ -457,7 +458,7 @@ export function generatePlan(seed = 1337) {
     spawn(['vigia'], lot.cx, lot.cz, 24, { guard: true });
   }
   { // Naves alienígenas caídas: dá para entrar pelo rasgo do casco
-    const sites = [[12, 4, 0.4], [7, 1, 2.2], [5, 3, -1.1]];
+    const sites = [[9, 4, 0.4], [5, 1, 2.2], [4, 2, -1.1]];
     P.ships = [];
     for (const [i, j, rot] of sites) {
       const lot = lotOf(i, j); const R = 10;
@@ -475,8 +476,8 @@ export function generatePlan(seed = 1337) {
       P.fires.push({ x: lot.cx + rng.range(-12, 12), y: 0.5, z: lot.cz + 15, s: 1.4, smoke: true });
     }
   }
-  { // Base Aérea: a nave Fênix caída (1,8)
-    const lot = lotOf(1, 8);
+  { // Base Aérea: a nave Fênix caída
+    const lot = lotOf(0, 6);
     prop('heliPad', lot.cx - 14, lot.cz + 14, 0);
     prop('fenix', lot.cx, lot.cz, 0.5, { broken: true });
     P.special.fenix = { x: lot.cx, z: lot.cz };
@@ -491,8 +492,8 @@ export function generatePlan(seed = 1337) {
     const x = MOUNT.x + 6.5, z = MOUNT.z + 4.5; C('caixa_militar', x, z, 0.3, { id: 'fenix3', name: 'Caixa da Força Aérea (célula de combustível)', tier: 3, y: terrainH(x, z) });
     spawn(['ceifador', 'vigia'], MOUNT.x + 14, MOUNT.z + 22, 8, { guard: true });
   }
-  { // Helicóptero caído (4,7)
-    const lot = lotOf(4, 7);
+  { // Helicóptero caído
+    const lot = lotOf(2, 5);
     prop('heli', lot.cx, lot.cz, 0.7, { burned: true, crashed: true });
     P.special.heli = { x: lot.cx + 3.5, z: lot.cz + 2.5 };
     P.fires.push({ x: lot.cx - 2, y: 0.5, z: lot.cz - 1, s: 1.2, smoke: true });
@@ -534,7 +535,7 @@ export function generatePlan(seed = 1337) {
   for (let k = 0; k < 5; k++) { const a = rng.range(0, 6.28), r = rng.range(70, 140); P.columns.push({ x: Math.cos(a) * r, y: 2, z: Math.sin(a) * r, s: rng.range(1, 1.6) }); }
   prop('craterRim', 0, 0, 0, { r: CRATER_R });
   // Naves alienígenas abatidas
-  for (const [x, z, r] of [[150, -330, 0.6], [-330, 120, 2.2], [330, 380, -0.8]]) {
+  for (const [x, z, r] of [[150, -330, 0.6], [-250, -40, 2.2], [330, 200, -0.8]]) {
     prop('wreckShip', x, z, r, {});
     P.fires.push({ x: x + 6, y: 1, z: z + 3, s: 1.8, smoke: true });
     P.columns.push({ x, y: 4, z, s: 1.5 });
@@ -543,10 +544,9 @@ export function generatePlan(seed = 1337) {
   }
 
   // ---------- Ruas: carros, barricadas, postes, crateras ----------
-  for (let k = 1; k <= 13; k++) {
-    for (let m = 0; m < 14; m++) {
+  for (let k = 1; k < MAP.N; k++) {
+    for (let m = 0; m < MAP.N; m++) {
       for (const horiz of [true, false]) {
-        if (!horiz && k === 13 && false) continue;
         const along0 = -MAP.HALF + m * MAP.B + 7, along1 = along0 + 66;
         const c = roadX(k);
         if (!horiz && along0 > MAP.COAST - 30) continue; // ruas verticais terminam na orla
@@ -606,7 +606,7 @@ export function generatePlan(seed = 1337) {
     }
   }
   // Barricadas em alguns cruzamentos
-  for (let k = 1; k <= 13; k++) for (let m = 1; m <= 13; m++) {
+  for (let k = 1; k < MAP.N; k++) for (let m = 1; m < MAP.N; m++) {
     const x = roadX(k), z = roadX(m);
     if (inCrater(x, z) || z > MAP.COAST || inMount(x, z)) continue;
     if (Math.hypot(x - POI.camp.x, z - POI.camp.z) < 70) continue;
@@ -614,12 +614,12 @@ export function generatePlan(seed = 1337) {
     if (rng.chance(0.15)) prop('trafficlight', x + 6.5, z + 6.5, rng.range(0, 6), { bent: rng.chance(0.5) });
   }
   // Destroços espalhados (sem colisão) e entulho nos lotes
-  for (let n = 0; n < 900; n++) {
+  for (let n = 0; n < 450; n++) {
     const x = rng.range(-MAP.HALF + 5, MAP.HALF - 5), z = rng.range(-MAP.HALF + 5, MAP.COAST - 5); if (inMount(x, z)) continue;
     prop('debris', x, z, rng.range(0, 6), { s: rng.range(0.3, 1.2) });
   }
   // Solo: itens raros caídos e montes de entulho para revirar
-  for (let n = 0; n < 50; n++) {
+  for (let n = 0; n < 28; n++) {
     const b = P.blocks[rng.int(0, P.blocks.length - 1)];
     if (b.dk === 'X' || b.dk === 'W' || b.dk === 'A' || b.dk === 'T') continue;
     groundLoot(b.lot.cx + rng.range(-28, 28), b.lot.cz + rng.range(-28, 28), DISTRICTS[b.dk].danger);
@@ -634,12 +634,12 @@ export function generatePlan(seed = 1337) {
     D: [[['criogenico', 'criogenico'], 22], [['peconhento'], 18], [['ferrao', 'ferrao'], 16], [['estrangulador'], 12], [['cuspidor', 'cuspidor'], 40], [['sentinela', 'sentinela'], 40], [['vigia'], 20], [['ceifador'], 22]],
     M: [[['incendiario'], 16], [['criogenico'], 14], [['retalhador', 'retalhador'], 16], [['bombardeiro', 'bombardeiro'], 12], [['rastejador', 'rastejador', 'rastejador'], 70], [['sentinela', 'sentinela'], 30], [['ceifador'], 15]],
   };
-  const CH = { R: 0.32, C: 0.5, I: 0.62, P: 0.5, D: 0.5, M: 0.22 };
+  const CH = { R: 0.42, C: 0.62, I: 0.72, P: 0.6, D: 0.62, M: 0.3 };
   for (const b of P.blocks) {
     const g = GROUPS[b.dk]; if (!g) continue;
     if (SPECIAL.has(b.i + ',' + b.j)) continue;
     const c = blockCenter(b.i, b.j);
-    if (Math.hypot(c.x - POI.start.x, c.z - POI.start.z) < 150 || Math.hypot(c.x - POI.camp.x, c.z - POI.camp.z) < 130) continue;
+    if (Math.hypot(c.x - POI.start.x, c.z - POI.start.z) < 130 || Math.hypot(c.x - POI.camp.x, c.z - POI.camp.z) < 115) continue;
     if (rng.chance(CH[b.dk])) {
       // patrulha na rua ao lado do bloco ou no próprio lote
       const onRoad = rng.chance(0.5);
@@ -720,13 +720,13 @@ export function generatePlan(seed = 1337) {
     const r3 = new RNG(seed + 313);
     const spots = []; for (const v of Object.values(P.special)) for (const q of (Array.isArray(v) ? v : [v])) if (q && typeof q.x === 'number') spots.push(q);
     const cands = r3.shuffle(P.blocks.filter((bk) => (bk.dk === 'R' || bk.dk === 'P') && !SPECIAL.has(bk.i + ',' + bk.j) && !inRefuge(bk.lot.cx, bk.lot.cz, 75) && !inCrater(bk.lot.cx, bk.lot.cz)
-      && Math.hypot(bk.lot.cx - POI.start.x, bk.lot.cz - POI.start.z) > 90
+      && Math.hypot(bk.lot.cx - POI.start.x, bk.lot.cz - POI.start.z) > 90 && !(bk.i === 2 && bk.j === 7) // (2,7): quarteirão da casa do jogador
       && !spots.some((q) => Math.abs(q.x - bk.lot.cx) < bk.lot.s / 2 + 8 && Math.abs(q.z - bk.lot.cz) < bk.lot.s / 2 + 8)
       && !P.npcs.some((n) => Math.abs(n.x - bk.lot.cx) < bk.lot.s / 2 + 6 && Math.abs(n.z - bk.lot.cz) < bk.lot.s / 2 + 6)).slice());
     const names = ['CLUBE ATLÂNTICO', 'CLUBE PRIMAVERA', 'CLUBE DO SOL', 'CLUBE DAS PALMEIRAS', 'CLUBE ESPERANÇA'];
     for (const bk of cands) {
-      if (P.clubs.length >= 5) break;
-      const lot = bk.lot; if (P.clubs.some((c) => Math.hypot(c.cx - lot.cx, c.cz - lot.cz) < 170)) continue;
+      if (P.clubs.length >= 3) break;
+      const lot = bk.lot; if (P.clubs.some((c) => Math.hypot(c.cx - lot.cx, c.cz - lot.cz) < 150)) continue;
       const ci = P.clubs.length; const h = lot.s / 2 + 1;
       P.clubs.push({ x0: lot.cx - h, x1: lot.cx + h, z0: lot.cz - h, z1: lot.cz + h, cx: lot.cx, cz: lot.cz, name: names[ci] });
       const k = { club: true };
@@ -767,7 +767,7 @@ export function generatePlan(seed = 1337) {
     const pcands = r3.shuffle(P.blocks.filter((bk) => (bk.dk === 'R' || bk.dk === 'P' || bk.dk === 'C') && !SPECIAL.has(bk.i + ',' + bk.j) && !inCrater(bk.lot.cx, bk.lot.cz) && !inRefuge(bk.lot.cx, bk.lot.cz, 40)
       && !P.clubs.some((c) => Math.hypot(c.cx - bk.lot.cx, c.cz - bk.lot.cz) < 40)).slice());
     for (const bk of pcands) {
-      if (P.playgrounds.length >= 18) break;
+      if (P.playgrounds.length >= 9) break;
       const lot = bk.lot; if (P.playgrounds.some((q) => Math.hypot(q.x - lot.cx, q.z - lot.cz) < 95)) continue;
       // procura um canto livre do quarteirão (sem prédio por cima)
       const opts = [[lot.cx, lot.cz], [lot.cx - lot.s / 4, lot.cz - lot.s / 4], [lot.cx + lot.s / 4, lot.cz + lot.s / 4], [lot.cx - lot.s / 4, lot.cz + lot.s / 4], [lot.cx + lot.s / 4, lot.cz - lot.s / 4]];
@@ -783,17 +783,17 @@ export function generatePlan(seed = 1337) {
     const free = (x, z, pad = 1) => !HOLES.some((h) => x > h.x0 - 2 && x < h.x1 + 2 && z > h.z0 - 2 && z < h.z1 + 2) && !inCrater(x, z) && !inMount(x, z) && z < MAP.COAST - 4 && Math.abs(x) < MAP.HALF - 4 && Math.abs(z) < MAP.HALF - 4
       && !P.buildings.some((b) => Math.abs(b.x - x) < b.w / 2 + pad && Math.abs(b.z - z) < b.d / 2 + pad) && !P.clubs.some((c) => x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1);
     const rnd = () => [r3.range(-MAP.HALF + 10, MAP.HALF - 10), r3.range(-MAP.HALF + 10, MAP.COAST - 8)];
-    for (let n = 0; n < 900; n++) { const [x, z] = rnd(); if (free(x, z)) prop('litter', x, z, r3.range(0, 6)); }
-    for (let n = 0; n < 1300; n++) { const [x, z] = rnd(); if (free(x, z, 0.6)) prop('weeds', x, z, r3.range(0, 6), { s: r3.range(0.7, 1.5) }); }
-    for (let n = 0; n < 110; n++) { const [x, z] = rnd(); if (free(x, z, 1.5) && !inRefuge(x, z, 30)) prop('bones', x, z, r3.range(0, 6), { scatter: r3.chance(0.45), rag: r3.chance(0.6) }); }
+    for (let n = 0; n < 450; n++) { const [x, z] = rnd(); if (free(x, z)) prop('litter', x, z, r3.range(0, 6)); }
+    for (let n = 0; n < 650; n++) { const [x, z] = rnd(); if (free(x, z, 0.6)) prop('weeds', x, z, r3.range(0, 6), { s: r3.range(0.7, 1.5) }); }
+    for (let n = 0; n < 60; n++) { const [x, z] = rnd(); if (free(x, z, 1.5) && !inRefuge(x, z, 30)) prop('bones', x, z, r3.range(0, 6), { scatter: r3.chance(0.45), rag: r3.chance(0.6) }); }
   }
   // ovos e gosma alienígena pela cidade (mais perto da cratera e das naves caídas)
   P.eggs = []; P.goo = []; P.aplants = [];
   const okSpot = (x, z) => !inCrater(x, z) && !inMount(x, z) && z < MAP.COAST - 6 && Math.abs(x) < MAP.HALF - 6 && Math.abs(z) < MAP.HALF - 6 && !inRefuge(x, z, 48) && Math.hypot(x - POI.start.x, z - POI.start.z) > 70;
-  for (let n = 0; n < 115; n++) {
+  for (let n = 0; n < 72; n++) {
     let x, z;
-    if (n < 40) { const a = r2.range(0, 6.28), r = r2.range(CRATER_R + 6, CRATER_R + 90); x = Math.cos(a) * r; z = Math.sin(a) * r; }
-    else if (n < 60) { const sh = P.ships[n % P.ships.length]; const a = r2.range(0, 6.28), r = r2.range(14, 34); x = sh.x + Math.cos(a) * r; z = sh.z + Math.sin(a) * r; }
+    if (n < 24) { const a = r2.range(0, 6.28), r = r2.range(CRATER_R + 6, CRATER_R + 90); x = Math.cos(a) * r; z = Math.sin(a) * r; }
+    else if (n < 39) { const sh = P.ships[n % P.ships.length]; const a = r2.range(0, 6.28), r = r2.range(14, 34); x = sh.x + Math.cos(a) * r; z = sh.z + Math.sin(a) * r; }
     else { x = r2.range(-MAP.HALF + 20, MAP.HALF - 20); z = r2.range(-MAP.HALF + 20, MAP.COAST - 20); }
     if (!okSpot(x, z)) continue;
     const v = r2.int(0, 3); // formato e cor do ovo; a gosma do ninho combina com ele
@@ -801,17 +801,17 @@ export function generatePlan(seed = 1337) {
     P.goo.push({ x, z, s: r2.range(2.2, 3.8), rot: r2.range(0, 6.28), c: v });
     for (let k = r2.int(2, 5); k > 0; k--) { const a = r2.range(0, 6.28), r = r2.range(2.5, 7); P.aplants.push({ x: x + Math.cos(a) * r, z: z + Math.sin(a) * r, k: r2.int(0, 2), s: r2.range(0.8, 1.7), rot: r2.range(0, 6.28), c: r2.int(0, 4) }); }
   }
-  for (let n = 0; n < 340; n++) {
+  for (let n = 0; n < 200; n++) {
     let x, z;
-    if (n < 60) { const a = r2.range(0, 6.28), r = r2.range(CRATER_R + 4, CRATER_R + 120); x = Math.cos(a) * r; z = Math.sin(a) * r; }
+    if (n < 40) { const a = r2.range(0, 6.28), r = r2.range(CRATER_R + 4, CRATER_R + 120); x = Math.cos(a) * r; z = Math.sin(a) * r; }
     else { x = r2.range(-MAP.HALF + 10, MAP.HALF - 10); z = r2.range(-MAP.HALF + 10, MAP.COAST - 10); }
     if (!okSpot(x, z)) continue;
     P.goo.push({ x, z, s: r2.range(0.8, 2.6), rot: r2.range(0, 6.28), trail: r2.chance(0.3), c: r2.weighted([[0, 4], [1, 3], [2, 2], [3, 2]]) });
   }
   // plantas alienígenas espalhadas (bulbos que brilham, cogumelos e cristais), em grupinhos
-  for (let n = 0; n < 260; n++) {
+  for (let n = 0; n < 160; n++) {
     let x, z;
-    if (n < 90) { const a = r2.range(0, 6.28), r = r2.range(CRATER_R + 3, CRATER_R + 110); x = Math.cos(a) * r; z = Math.sin(a) * r; }
+    if (n < 55) { const a = r2.range(0, 6.28), r = r2.range(CRATER_R + 3, CRATER_R + 110); x = Math.cos(a) * r; z = Math.sin(a) * r; }
     else { x = r2.range(-MAP.HALF + 10, MAP.HALF - 10); z = r2.range(-MAP.HALF + 10, MAP.COAST - 10); }
     if (!okSpot(x, z)) continue;
     const k = r2.int(0, 2), c = r2.int(0, 4);

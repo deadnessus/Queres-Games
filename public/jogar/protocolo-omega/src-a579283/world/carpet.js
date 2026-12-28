@@ -6,13 +6,13 @@ import { MAP, DISTRICTS, blockOf, blockCenter, districtKey, HOLES, holeAt, CRATE
 import { addWind } from '../gfx/wind.js';
 import { noAO } from '../gfx/post.js';
 
-const N = 1120; // 1 ponto por metro
+const N = MAP.HALF * 2; // 1 ponto por metro
 function buildMask(world, plan) {
   const d = new Uint8Array(N * N * 4), nav = world.nav, H = N / 2;
   const keyI = [], keyJ = []; for (let i = 0; i < N; i++) { const b = blockOf(i - H + 0.5, 0).i; keyI.push(b); keyJ.push(b); }
   const PG = plan.playgrounds || [], W = plan.waters || [], CL = plan.clubs || [];
   for (let j = 0; j < N; j++) { const z = j - H + 0.5; for (let i = 0; i < N; i++) {
-    const x = i - H + 0.5, k = (j * N + i) * 4; if (z > MAP.COAST - 2 || Math.hypot(x, z) < CRATER_R - 4 || inMount(x, z)) continue; const bi = keyI[i], bj = keyJ[j]; const outB = bi < 0 || bj < 0 || bi > 13 || bj > 13;
+    const x = i - H + 0.5, k = (j * N + i) * 4; if (z > MAP.COAST - 2 || Math.hypot(x, z) < CRATER_R - 4 || inMount(x, z)) continue; const bi = keyI[i], bj = keyJ[j]; const outB = bi < 0 || bj < 0 || bi >= MAP.N || bj >= MAP.N;
     if (nav && !nav.isFree(x, z)) continue; if (outB) { const n = fbm(x / 13 + 7, z / 13 + 3, 3, 0, 9); d[k] = Math.max(0, Math.min(255, (0.45 + n * 0.7) * 255)); d[k + 1] = Math.max(0, Math.min(255, world.groundBase(x, z) * 400)); d[k + 2] = 255 * n; d[k + 3] = 255; continue; }
     const dk = districtKey(bi, bj), D = DISTRICTS[dk], c = blockCenter(bi, bj), ax = Math.abs(x - c.x), az = Math.abs(z - c.z), m = Math.max(ax, az); let v; const y = world.groundBase(x, z);
     const n = fbm(x / 13 + 7, z / 13 + 3, 3, 0, 9);

@@ -10,7 +10,9 @@ let fieldA, fieldB, fieldC; // campos de ruído periódicos 512x512
 let maxAniso = 8;
 
 function cv(w, h = w) { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; }
+let liteT = 0, halfN = false; // relevo e aspereza com metade do tamanho (a cor continua nítida e a memória cai muito)
 function tex(c, { srgb = true, repeat = true } = {}) {
+  if ((!srgb && halfN && c.width >= 1024) || (liteT && c.width >= 512)) { const k = cv(c.width >> 1, c.height >> 1), x = k.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(c, 0, 0, k.width, k.height); c.width = c.height = 1; c = k; }
   const t = new THREE.CanvasTexture(c);
   if (srgb) t.colorSpace = THREE.SRGBColorSpace;
   if (repeat) t.wrapS = t.wrapT = THREE.RepeatWrapping;
@@ -412,8 +414,8 @@ function rooftile() {
   grime(c, 0.45, 2, fieldB);
   TEX.rooftile = tex(c); TEX.rooftileN = normalFromHeight(heightFromCanvas(hc), n, 2.5);
 }
-export function generateTextures(renderer, onStep, quality = 2) {
-  facN = quality >= 1 ? 1024 : 512;
+export function generateTextures(renderer, onStep, quality = 2, lite = 0) {
+  facN = lite ? 256 : quality >= 1 ? 1024 : 512; halfN = quality <= 1; liteT = lite;
   maxAniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const steps = [
     () => { fieldA = makeField(1, 8, 5); }, () => { fieldB = makeField(2, 4, 4); }, () => { fieldC = makeField(3, 16, 3); },
