@@ -1,6 +1,6 @@
 // O mundo do jogo: um só, para um presidente contra os clubes da máquina ou para a liga online.
 // A tela e o servidor usam quatro portas: novoMundo, visao (o que um presidente pode ver), agir (uma decisão) e virarSemana.
-import { VERSAO, ANO0, SEMANAS, RODADAS, DIVS, LIGAS, ECON, NIVEL, COPA_FASES, COPA_PREMIO, COPA_TITULO, CAIXA_INICIAL, TORCIDA_INICIAL, TORCIDA_ESPERADA, IDA, MARCA, FALTAS_PARA_NAO_ESPERAR, ENTRADA_POSICAO, COMISSAO_DA_MAQUINA, DESPEDIDA, ARQUIBANCADA_COMUM, agora, rodadaDa, faseDaCopa } from './regras.js';
+import { VERSAO, ANO0, SEMANAS, RODADAS, DIVS, LIGAS, ECON, NIVEL, COPA_FASES, COPA_PREMIO, COPA_TITULO, RENDA_DO_VISITANTE, CAIXA_INICIAL, TORCIDA_INICIAL, TORCIDA_ESPERADA, IDA, MARCA, FALTAS_PARA_NAO_ESPERAR, ENTRADA_POSICAO, COMISSAO_DA_MAQUINA, DESPEDIDA, ARQUIBANCADA_COMUM, agora, rodadaDa, faseDaCopa } from './regras.js';
 import { sorteio, entre, chance, escolher, normal, limitar, fixo } from './aleatorio.js';
 import { escalar, setores, injustica, setorFraco, moralAlvo } from './tecnico.js';
 import { partidaCompleta, penaltis, resumir, sortearClima, CLIMAS } from './partida.js';
@@ -10,7 +10,7 @@ import { info, nome, com, flexao, inicial, divDe, criarClube, equipe, ladoDaMaqu
 import { rodadas, anotar, classificar, ligaDe, nomeDaLiga, montarMata } from './liga.js';
 import { novaCopa, avancarCopa, jogoNaCopa } from './copa.js';
 import { lancar, folha, custoDaComissao, publicoEsperado, econ, embalo, mexerTorcida, indicadores, diagnostico, rotina } from './financas.js';
-import { semEstrutura, tem, assentos, lugares, consumo, cotaDeTV, custoDoEstadio, custoDoCT, espacoParaCrescer } from './estrutura.js';
+import { semEstrutura, tem, assentos, lugares, lugaresDaMaquina, consumo, cotaDeTV, custoDoEstadio, custoDoCT, espacoParaCrescer } from './estrutura.js';
 import * as Mesa from './mesa.js';
 import * as Mercado from './mercado.js';
 import * as Gestao from './gestao.js';
@@ -146,13 +146,15 @@ const lado = (m, id, casa) => (m.times[id] ? ladoDoPresidente(m, m.times[id], ca
 function gol(m, d, l, clube) { const g = m.gols[d]; if (g[l.id]) { g[l.id][0]++; g[l.id][2] = clube; } else g[l.id] = [1, l.nome, clube]; }
 // Todo jogo do país passa por aqui, com presidente ou sem: escalação, cartões, lesões, trocas e gols. A diferença é que só o presidente tem contas a pagar.
 function disputar(m, casa, fora, { comp, rotulo, decide = false }, fatos) {
-  const x = lado(m, casa, true), y = lado(m, fora, false), d = divDe(m, casa), clima = (comp === 'copa' ? null : m.times[casa]?.mods.clima) ?? sortearClima(m);
+  const dono = m.times[casa], vendido = comp === 'copa' && !!dono?.mods.mando, x = lado(m, casa, !vendido), y = lado(m, fora, false), d = divDe(m, casa), clima = (vendido ? null : dono?.mods.clima) ?? sortearClima(m);
+  if (dono && !vendido) delete dono.mods.clima; // a previsão vale para o próximo jogo em casa, e só para ele
   const jogo = partidaCompleta(m, x, y, { chances: !!(x.humano || y.humano), clima, trocas: m.temporada >= 2020 ? 5 : 3 }), { gc, gf } = jogo;
   if (comp === 'liga') for (const l of jogo.lances) if (l.tipo === 'gol') gol(m, d, l, l.lado === 'casa' ? casa : fora);
   const pen = decide && gc === gf ? penaltis(m, x, y) : null, v = gc > gf || (pen && pen[0] > pen[1]) ? casa : gc < gf || pen ? fora : null;
+  const renda = x.humano || y.humano ? bilheteria(m, casa, x, y, comp, clima, vendido) : null;
   for (const [eu, ele, meu] of [[x, y, 'casa'], [y, x, 'fora']]) {
     depoisDaPartida(m, eu, jogo, meu, CLIMAS[clima].gasto);
-    if (eu.humano) contasDoJogo(m, m.times[eu.id], eu, ele, jogo, meu, { comp, rotulo, pen, v }); else m.clubes[eu.id].el = eu.elenco.map(curta);
+    if (eu.humano) contasDoJogo(m, m.times[eu.id], eu, ele, jogo, meu, { comp, rotulo, pen, v, renda }); else m.clubes[eu.id].el = eu.elenco.map(curta);
   }
   contarHistoria(jogo, d, fatos); return { gc, gf, pen, v, f: resumir(jogo) };
 }
@@ -174,27 +176,32 @@ const FALAS = {
 const CENAS = {
   V3: ['Vestiário com música até tarde. Deu tudo certo.', 'Do primeiro lance ao último, um time só em campo.'], V: ['Vestiário leve e três pontos na conta.', 'Vitória no detalhe, das que valem no fim do ano.', 'O time fez em campo o que treinou na semana.'],
   E: ['Vestiário em silêncio. Dava para mais.', 'Faltou capricho no último passe.', 'O adversário se fechou bem, e o placar não saiu do lugar.'],
-  D3: ['Nada funcionou. A semana vai ser longa.', 'O ônibus voltou calado.'], D: ['O jogo se perdeu nos detalhes.', 'O time correu, mas a bola não entrou.', 'Olhando para o banco, faltavam opções.'],
+  D3: ['Nada funcionou. A semana vai ser longa.', 'Ninguém ligou o som no vestiário.'], D: ['O jogo se perdeu nos detalhes.', 'O time correu, mas a bola não entrou.', 'Olhando para o banco, faltavam opções.'],
   P: ['Vaga na mão. Bonito fica para a próxima.', 'Classificação garantida e perna pesada.'], N: ['Caiu de pé. Mas caiu.', 'Mata-mata não perdoa.'],
 };
-function contasDoJogo(m, t, eu, ele, jogo, meu, { comp, rotulo, pen, v }) {
+// Quanta gente foi e como os ingressos se dividem. No Brasileiro, tudo é do mandante. Na Copa do Brasil, uma parte é do visitante. Com o mando vendido, quem comprou o jogo fica com a parte da casa.
+function bilheteria(m, casa, x, y, comp, clima, vendido) {
+  const t = m.times[casa], d = divDe(m, casa), atracao = 0.9 + limitar((y.setores.geral - NIVEL[d]) * 0.045, -0.1, 1.5) + (comp === 'mata' ? 0.6 : 0) + (t && comp !== 'liga' ? tem(t, 'luz').noite : 0), tempo = CLIMAS[clima].publico, acaso = 0.93 + sorteio(m) * 0.14;
+  const querem = Math.round((t ? publicoEsperado(t, atracao, (t.mods.publico ?? 1) * tempo) : TORCIDA_ESPERADA[d] * IDA * atracao * tempo) * acaso), publico = Math.min(t ? lugares(t) : lugaresDaMaquina(d, arquibancadaDe(m, casa)), querem);
+  const total = publico * (t?.preco ?? ECON[d].ingresso), visitante = comp === 'copa' ? Math.round(total * RENDA_DO_VISITANTE) : 0; return { publico, fora: querem - publico, total, visitante, vendido };
+}
+function contasDoJogo(m, t, eu, ele, jogo, meu, { comp, rotulo, pen, v, renda }) {
   const casa = meu === 'casa', gf = casa ? jogo.gc : jogo.gf, gs = casa ? jogo.gf : jogo.gc, res = gf > gs ? 'V' : gf < gs ? 'D' : 'E', dif = Math.abs(gf - gs), decide = comp === 'copa', passou = decide ? v === t.id : null, c = econ(t);
   // público e dinheiro
-  let publico = 0, fora = 0;
-  if (casa) {
-    const atracao = 0.9 + limitar((ele.setores.geral - NIVEL[t.div]) * 0.045, -0.1, 1.5) + (comp === 'mata' ? 0.6 : 0) + (comp === 'liga' ? 0 : tem(t, 'luz').noite), campo = tem(t, 'gramado');
-    const querem = Math.round(publicoEsperado(t, atracao, (t.mods.publico ?? 1) * CLIMAS[jogo.clima].publico) * (0.93 + sorteio(m) * 0.14)); publico = Math.min(lugares(t), querem); fora = querem - publico;
-    lancar(t, 'Bilheteria', publico * t.preco, 'entra'); lancar(t, 'Bares e lanchonete', publico * consumo(t), 'entra'); t.gramado = limitar(t.gramado - campo.desgaste + CLIMAS[jogo.clima].gramado * campo.chuva, 5, 100);
-  } else lancar(t, 'Viagem', -c.viagem, 'sai');
+  let publico = 0, fora = 0, vendido = false;
+  if (casa && !renda.vendido) {
+    const campo = tem(t, 'gramado'); ({ publico, fora } = renda);
+    lancar(t, 'Bilheteria', renda.total, 'entra'); lancar(t, 'Parte do visitante na bilheteria', -renda.visitante, 'sai'); lancar(t, 'Bares e lanchonete', publico * consumo(t), 'entra'); t.gramado = limitar(t.gramado - campo.desgaste + CLIMAS[jogo.clima].gramado * campo.chuva, 5, 100);
+  } else { vendido = casa; lancar(t, 'Viagem', -c.viagem, 'sai'); if (!casa) lancar(t, 'Bilheteria: parte de visitante', renda.visitante, 'entra'); }
   if (decide) { lancar(t, 'Cota da Copa do Brasil', COPA_PREMIO[m.copa.fase], 'entra'); if (passou && m.copa.fase === 6) lancar(t, 'Título da Copa do Brasil', COPA_TITULO, 'entra'); }
   if (res === 'V' && t.patrocinio?.vitoria) lancar(t, 'Bônus por vitória', t.patrocinio.vitoria, 'entra');
   // torcida e moral
   mexerTorcida(t, (res === 'V' ? 0.018 + 0.003 * dif : res === 'E' ? 0.002 : -0.01 - 0.002 * dif) - Math.max(0, t.preco / c.ingresso - 1.5) * 0.012);
   t.moral = limitar(t.moral + (res === 'V' ? 4 : res === 'E' ? 0 : -4) + (passou ? 3 : 0), 5, 100); Marca.marcaDoJogo(t, res, passou);
   const inj = injustica(eu.esc), fala = escolher(m, (t.tecnico.real ? CENAS : FALAS)[passou ? 'P' : passou === false ? 'N' : res === 'E' ? 'E' : res + (dif >= 3 ? 3 : '')]);
-  t.rel.jogos.push({ ...jogo, meu, res, fiz: gf, levei: gs, publico, ficaramFora: fora, // gc e gf continuam sendo os gols de quem jogou em casa e fora
+  t.rel.jogos.push({ ...jogo, meu, res, fiz: gf, levei: gs, publico, ficaramFora: fora, vendido, // gc e gf continuam sendo os gols de quem jogou em casa e fora
     comp, nome: rotulo, rival: ele.id, pen, passou, formacao: eu.esc.formacao, ids: eu.time.map((j) => j.id), fala, real: !!t.tecnico.real, dica: inj ? { banco: inj.banco.nome, titular: inj.titular.nome } : null });
-  t.historico.push({ s: m.semana, comp, r: res, gf, gs, pen, passou, rival: ele.id, casa, publico });
+  t.historico.push({ s: m.semana, comp, r: res, gf, gs, pen, passou, rival: ele.id, casa: casa && !vendido, publico });
 }
 function jogarCopa(m, fatos) {
   const f = m.copa.fase, rotulo = `Copa do Brasil: ${COPA_FASES[f].toLowerCase()}`;
@@ -352,7 +359,7 @@ export function visao(m, pid) {
   // a oferta é fechada: cada um vê só a sua, e quem vende sabe apenas quantas chegaram
   const verLote = (l) => { const j = Mercado.jogadorDoLote(m, l), meu = l.de === t.id, minha = l.ofertas[t.id] ?? null; return j && { id: l.id, j: publicoDoElenco(m, j, { salario: Mercado.pedidaSalarial(j) }), de: l.de, min: l.min, faltam: l.ate - agora(m), meu, minha, humano: !meu && !!m.times[l.de], chegaram: meu ? Object.keys(l.ofertas).length : null, nao: meu || minha ? null : Mercado.porQueNaoOferta(m, t, l), palpite: meu || minha ? null : Olheiro.palpiteNoLeilao(m, t, l, j) }; };
   v.eu = { id: t.id, div: t.div, pos: Mesa.posicao(m, t.id), caixa: t.caixa, livre: Mercado.livreEmCaixa(m, t), reservado: Mercado.reservado(m, t), torcida: t.torcida, moral: t.moral, gramado: t.gramado, preco: t.preco, conselho: t.conselho, forma: t.forma, pronto: t.pronto,
-    agenda: { usadas: t.agenda.usadas, preco: Mesa.temAgenda(t, 'preco'), contratos: Mesa.temAgenda(t, 'contratos') }, assuntos: t.assuntos.map((a) => Mesa.assunto(m, t, a)), iniciativas: Mesa.iniciativas(m, t), imprevisto: Mesa.verImprevisto(t), jogos: Mesa.jogosDaSemana(m, t.id).map((j) => ({ ...j, faltam: desfalques(m, j.rival), tecnico: comando(m, j.rival)?.nome ?? null, arquibancada: arquibancadaDe(m, j.casa ? t.id : j.rival) })),
+    agenda: { usadas: t.agenda.usadas, preco: Mesa.temAgenda(t, 'preco'), contratos: Mesa.temAgenda(t, 'contratos') }, assuntos: t.assuntos.map((a) => Mesa.assunto(m, t, a)), iniciativas: Mesa.iniciativas(m, t), imprevisto: Mesa.verImprevisto(t, m), jogos: Mesa.jogosDaSemana(m, t.id).map((j) => ({ ...j, faltam: desfalques(m, j.rival), tecnico: comando(m, j.rival)?.nome ?? null, arquibancada: arquibancadaDe(m, j.casa ? t.id : j.rival) })),
     comissao: Object.fromEntries(Object.entries(t.comissao).map(([k, x]) => [k, x && { ...x, multa: Comissao.multaDoMembro(x) }])), olheiro: Olheiro.ver(m, t, (j, mais) => publicoDoElenco(m, j, mais)), profissionais: Comissao.listaDaComissao(m, t), treino: t.treino, seguro: t.seguro,
     tecnico: { ...t.tecnico, multa: Gestao.multaDoTecnico(t) }, formacao: esc.formacao, titulares, fora: desfalques(m, t.id), pede: setorFraco(esc), tecnicos: Gestao.listaDeTecnicos(m, t),
     patrocinio: t.patrocinio, ofertas: t.patrocinio ? null : t.ofertas, meta: t.meta === null ? null : Gestao.METAS[t.div][t.meta], metas: t.meta === null ? Gestao.METAS[t.div] : null,

@@ -22,13 +22,16 @@ import { noticia } from './mercado.js';
 // ---------- o que vem pela frente ----------
 export function jogosDaSemana(m, id) {
   const v = [], d = divDe(m, id), lg = m.ligas[ligaDe(m, id)], f = faseDaCopa(m.semana), c = f >= 0 ? jogoNaCopa(m, id) : null;
-  if (c) v.push({ comp: 'copa', nome: `Copa do Brasil: ${COPA_FASES[f].toLowerCase()}`, dia: 'quarta', casa: c.casa === id, rival: c.casa === id ? c.fora : c.casa });
+  if (c) v.push({ comp: 'copa', nome: `Copa do Brasil: ${COPA_FASES[f].toLowerCase()}`, dia: 'quarta', casa: c.casa === id && !m.times[id]?.mods?.mando, rival: c.casa === id ? c.fora : c.casa }); // com o mando vendido, o jogo é fora
   const r = rodadaDa(m.semana);
   if (r) { const j = rodadas(lg)[r - 1].find((x) => x.includes(id)); v.push({ comp: 'liga', nome: `Série ${d}: rodada ${r} de ${RODADAS}`, dia: 'domingo', casa: j[0] === id, rival: j[0] === id ? j[1] : j[0] }); }
   const k = m.semana === SEMANAS ? noMata(m, id) : null;
   if (k) { const melhor = k.melhor === id, rival = melhor ? k.pior : k.melhor; v.push({ comp: 'mata', nome: 'Mata-mata do acesso: ida', dia: 'quarta', casa: !melhor, rival }, { comp: 'mata', nome: 'Mata-mata do acesso: volta', dia: 'domingo', casa: melhor, rival }); }
   return v;
 }
+// O jogo de que um assunto, um imprevisto ou uma iniciativa está falando: o primeiro da semana em casa ou fora.
+const jogoDe = (jogos, onde) => (onde ? jogos.find((x) => x.casa === (onde === 'casa')) ?? null : null);
+const cabe = (x, c) => (!x.onde || c[x.onde]) && (!x.cond || x.cond(c));
 export const posicao = (m, id) => classificar(m.ligas[ligaDe(m, id)].tab).indexOf(id) + 1; // na Série D, dentro do grupo
 
 // ---------- textos ----------
@@ -41,7 +44,7 @@ const reais = (v) => 'R$ ' + v.toLocaleString('pt-BR');
 export function assunto(m, t, a) {
   const d = porId[a.id], j = d.alvo === 'comissao' ? { nome: membro(a.quem)?.nome, salario: a.paga ?? 0 } : t.elenco.find((x) => x.id === a.alvo);
   const p = { ...palavras(m, t), j: a.nome ?? j?.nome ?? (d.alvo === 'comissao' ? 'o profissional' : 'o jogador'), s: j ? reais(j.salario) : '', obra: a.obra ?? '', Orival: a.rival ? com('O', a.rival) : '' };
-  return { id: a.id, titulo: trocar(d.titulo, p), texto: trocar(d.texto, p), opcoes: d.opcoes.map((o) => ({ t: trocar(o.t, p), ef: valores(t, a, o.ef), incerto: !!o.sorte, volta: !!o.depois })), escolha: a.escolha, resultado: a.resultado, efeito: a.efeito ?? null };
+  return { id: a.id, jogo: jogoDe(jogosDaSemana(m, t.id), d.onde), titulo: trocar(d.titulo, p), texto: trocar(d.texto, p), opcoes: d.opcoes.map((o) => ({ t: trocar(o.t, p), ef: valores(t, a, o.ef), incerto: !!o.sorte, volta: !!o.depois })), escolha: a.escolha, resultado: a.resultado, efeito: a.efeito ?? null };
 }
 // O efeito em números de verdade: o tamanho da divisão, a parte do orçamento da obra e o que o mercado paga pelo garoto da base. A tela mostra e o motor aplica a mesma coisa.
 function valores(t, a, ef) {
@@ -54,7 +57,8 @@ function valores(t, a, ef) {
 // ---------- a semana na mesa ----------
 export function contexto(m, t) {
   const jogos = jogosDaSemana(m, t.id), copa = jogos.find((x) => x.comp === 'copa');
-  return { casa: jogos.some((x) => x.casa), fora: jogos.some((x) => !x.casa), semana: m.semana, gramado: t.gramado, caixa: t.caixa / econ(t).k, forma: t.forma, conselho: t.conselho, pos: posicao(m, t.id),
+  const ultimo = t.historico.at(-1);
+  return { casa: jogos.some((x) => x.casa), fora: jogos.some((x) => !x.casa), joga: jogos.length > 0, livre: !jogos.some((x) => x.casa), quarta: jogos.some((x) => x.dia === 'quarta'), voltou: !!ultimo && !ultimo.casa && ultimo.s === m.semana - 1, semana: m.semana, gramado: t.gramado, caixa: t.caixa / econ(t).k, forma: t.forma, conselho: t.conselho, pos: posicao(m, t.id),
     tecnicoFixo: t.tecnico.id !== 'interino', gigante: !!copa?.casa && t.div !== 'A' && divDe(m, copa.rival) === 'A', rival: copa?.rival,
     nivel: t.estrutura, obra: t.obras.some(emAndamento), garotos: t.base.garotos.length, comunicacao: t.comunicacao, camisa: !!t.camisa, estoque: t.camisa?.estoque ?? 0, tecido: t.camisa?.tecido };
 }
@@ -72,35 +76,38 @@ function alvoPara(m, t, tipo) {
 // O acaso da semana: já chega com o efeito aplicado. Usa a sorte do próprio clube.
 function sortearImprevisto(m, t, c) {
   t.imprevisto = null; if (m.semana === 1 || !chance(t, IMPREVISTO)) return;
-  const hoje = agora(m), podem = IMPREVISTOS.filter((x) => (!x.cond || x.cond(c)) && !(hoje - (t.vistos['i:' + x.id]?.s ?? -99) < 10)), x = pesado(t, podem, (y) => y.peso), alvo = x.alvo ? alvoPara(m, t, x.alvo) : null; if (x.alvo && !alvo) return;
+  const hoje = agora(m), podem = IMPREVISTOS.filter((x) => cabe(x, c) && !(hoje - (t.vistos['i:' + x.id]?.s ?? -99) < 10)), x = pesado(t, podem, (y) => y.peso), alvo = x.alvo ? alvoPara(m, t, x.alvo) : null; if (x.alvo && !alvo) return;
   t.vistos['i:' + x.id] = { n: 1, s: hoje }; t.imprevisto = { id: x.id, alvo: alvo?.id ?? null }; const y = verImprevisto(t); aplicar(t, y.ef, y.titulo, y.alvo);
 }
-export function verImprevisto(t) {
+export function verImprevisto(t, m = null) {
   const x = t.imprevisto && imprevisto(t.imprevisto.id); if (!x) return null;
-  const p = { ...palavras(null, t), j: t.elenco.find((j) => j.id === t.imprevisto.alvo)?.nome ?? t.base.garotos.find((l) => l[0] === t.imprevisto.alvo)?.[1] ?? 'Um jogador' }; return { titulo: trocar(x.titulo, p), texto: trocar(x.texto, p), ef: comK(x.ef, econ(t).k), alvo: t.imprevisto.alvo };
+  const p = { ...palavras(null, t), j: t.elenco.find((j) => j.id === t.imprevisto.alvo)?.nome ?? t.base.garotos.find((l) => l[0] === t.imprevisto.alvo)?.[1] ?? 'Um jogador' }; return { titulo: trocar(x.titulo, p), texto: trocar(x.texto, p), ef: comK(x.ef, econ(t).k), alvo: t.imprevisto.alvo, jogo: m && jogoDe(jogosDaSemana(m, t.id), x.onde) };
 }
+const temCondicao = (a) => !!(a.cond || a.onde);
 export function prepararMesa(m, t) {
   const hoje = agora(m), c = contexto(m, t);
-  t.mods = {}; t.agenda = { usadas: 0, feitas: [] }; t.assuntos = []; t.extrato = []; t.pronto = false; sortearImprevisto(m, t, c);
-  const serve = (a) => (!a.de || m.temporada >= a.de) && (!a.ate || m.temporada <= a.ate) && (!a.cond || a.cond(c)) && (!a.se || a.se(c)); // de e ate: assuntos que só existem em certa época
+  const emCasa = t.historico.some((h) => h.s === m.semana - 1 && h.casa), { publico } = t.mods ?? {};
+  t.mods = publico && !emCasa && m.semana > 1 ? { publico } : {}; // o que chama gente ao estádio espera até haver jogo em casa
+  t.agenda = { usadas: 0, feitas: [] }; t.assuntos = []; t.extrato = []; t.pronto = false; sortearImprevisto(m, t, c);
+  const serve = (a) => (!a.de || m.temporada >= a.de) && (!a.ate || m.temporada <= a.ate) && cabe(a, c) && (!a.se || a.se(c)); // de e ate: assuntos que só existem em certa época
   const guarda = (a, alvo) => (a.id === 'gigante' ? { rival: c.rival } : a.alvo === 'comissao' ? { quem: t.comissao[alvo.id].id, paga: t.comissao[alvo.id].salario } : a.alvo === 'garoto' ? { nome: alvo.nome, vale: alvo.vale } : a.alvo === 'obra' ? { obra: alvo.obra, custo: alvo.custo } : null); // o que o texto vai citar, do jeito que está hoje
   const chega = (a, alvo = null) => { t.assuntos.push({ id: a.id, alvo: alvo?.id ?? null, escolha: null, resultado: null, ...guarda(a, alvo) }); t.vistos[a.id] = { n: (t.vistos[a.id]?.n ?? 0) + 1, s: hoje }; };
-  // primeiro, o que foi deixado para depois e venceu nesta semana (no máximo 2 por vez)
-  const vencidos = t.agendados.filter((x) => x.s <= hoje && (!porId[x.id].cond || x.s < hoje - 2 || serve(porId[x.id]))).slice(0, 2);
+  // primeiro, o que foi deixado para depois e venceu nesta semana (no máximo 2 por vez). O que depende de jogo em casa espera por um
+  const vencidos = t.agendados.filter((x) => x.s <= hoje && serve(porId[x.id])).slice(0, 2);
   t.agendados = t.agendados.filter((x) => !vencidos.includes(x)); for (const x of vencidos) if (!t.assuntos.some((y) => y.id === x.id)) chega(porId[x.id]);
   const quantos = m.semana === 1 ? 2 : m.semana === SEMANAS ? 2 : inteiro(t, 3, 4); // na semana 1 já há técnico, patrocínio e meta para escolher
   const podem = embaralhar(t, ASSUNTOS.filter((a) => {
     if (a.so || t.assuntos.some((x) => x.id === a.id) || t.agendados.some((x) => x.id === a.id)) return false;
     const v = t.vistos[a.id]; if (v && (v.n >= (a.max ?? 99) || hoje - v.s < (a.cada ?? 4))) return false;
     return serve(a);
-  })).sort((a, b) => (b.id === 'gigante') - (a.id === 'gigante') || !!b.cond - !!a.cond);
+  })).sort((a, b) => (b.id === 'gigante') - (a.id === 'gigante') || temCondicao(b) - temCondicao(a));
   let comCondicao = 0;
   for (const a of podem) {
     if (t.assuntos.length >= quantos) break;
-    if (a.cond && comCondicao >= 2) continue;
+    if (temCondicao(a) && comCondicao >= 2) continue;
     const alvo = a.alvo ? alvoPara(m, t, a.alvo) : null; if (a.alvo && !alvo) continue;
     if (alvo && t.assuntos.some((x) => x.alvo === alvo.id)) continue;
-    if (a.cond) comCondicao++;
+    if (temCondicao(a)) comCondicao++;
     chega(a, alvo);
   }
   t.assuntos = embaralhar(t, t.assuntos);
@@ -127,6 +134,7 @@ export function aplicar(t, ef, titulo, alvoId) {
   if (ef.garoto) t.base.garotos = t.base.garotos.flatMap((l) => { if (l[0] !== alvoId) return [l]; if (ef.garoto.sai || ef.garoto.vende) return []; const x = [...l]; x[6] = Math.min(92, Math.max(x[3], x[6] + (ef.garoto.pot ?? 0))); return [x]; });
   if (ef.tecnico?.salario) t.tecnico.salario = Math.round(t.tecnico.salario * (1 + ef.tecnico.salario) / 50) * 50;
   if (ef.tecnico?.sai) t.tecnico = { ...INTERINO, desde: -9 };
+  if (ef.mando) t.mods.mando = true;
   if (ef.clima) t.mods.clima = ef.clima;
   if (ef.seguro) t.seguro = Math.max(t.seguro ?? 0, ef.seguro);
   if (ef.membro && t.comissao[alvoId]) { if (ef.membro.sai) t.comissao[alvoId] = null; else t.comissao[alvoId].salario = Math.round(t.comissao[alvoId].salario * (1 + ef.membro.salario) / 50) * 50; }
@@ -167,21 +175,22 @@ export function fecharMesa(m, t) { // o que ficou sem resposta também tem preç
 }
 
 // ---------- iniciativas: o que o presidente resolve por conta própria, uma vez por semana cada ----------
+// onde: 'casa' ou 'fora': só existe em semana com jogo em casa (ou fora). Nas outras semanas nem aparece.
 export const INICIATIVAS = [
-  { id: 'divulgar', nome: 'Divulgar o jogo', texto: 'Mídia local, carro de som e redes.', ef: { caixa: -5000, publico: 1.22 }, cond: (c) => c.casa, falta: 'Só em semana de jogo em casa' },
-  { id: 'aviao', nome: 'Viajar de avião', texto: 'O time chega descansado.', ef: { caixa: -14000, energia: 7, moral: 1 }, cond: (c) => c.fora, falta: 'Só em semana de jogo fora' },
-  { id: 'gramado', nome: 'Cuidar do gramado', texto: 'Manutenção além da rotina.', ef: { caixa: -6000, gramado: 16 } },
+  { id: 'divulgar', nome: 'Divulgar o jogo', texto: 'Mídia local, carro de som e redes.', ef: { caixa: -5000, publico: 1.22 }, onde: 'casa' },
+  { id: 'aviao', nome: 'Viajar de avião', texto: 'O time chega descansado.', ef: { caixa: -14000, energia: 7, moral: 1 }, onde: 'fora' },
+  { id: 'gramado', nome: 'Cuidar do gramado', texto: 'Manutenção além da rotina.', ef: { caixa: -6000, gramado: 16 }, onde: 'casa' },
   { id: 'conversa', nome: 'Reunir o elenco', texto: 'Conversa de presidente, porta fechada.', ef: { moral: 3 } },
   { id: 'bairro', nome: 'Ação no bairro', texto: 'Presença do clube fora do estádio.', ef: { caixa: -4500, torcida: 0.018 } },
   { id: 'conselheiros', nome: 'Almoço com o conselho', texto: 'Prestação de contas entre a salada e a sobremesa.', ef: { caixa: -1500, conselho: 2 } },
 ];
 export function iniciativas(m, t) {
-  const c = contexto(m, t), k = econ(t).k;
-  return INICIATIVAS.map((i) => ({ id: i.id, nome: i.nome, texto: i.cond && !i.cond(c) ? i.falta : i.texto, ef: comK(i.ef, k), feita: t.agenda.feitas.includes(i.id), pode: !i.cond || i.cond(c) }));
+  const jogos = jogosDaSemana(m, t.id), { k } = econ(t);
+  return INICIATIVAS.filter((i) => !i.onde || jogoDe(jogos, i.onde)).map((i) => ({ id: i.id, nome: i.nome, texto: i.texto, jogo: jogoDe(jogos, i.onde), ef: comK(i.ef, k), feita: t.agenda.feitas.includes(i.id) }));
 }
 export function tomarIniciativa(m, t, id) {
   const i = iniciativas(m, t).find((x) => x.id === id);
-  if (!i || i.feita || !i.pode || !usarAgenda(t, id)) return false;
+  if (!i || i.feita || !usarAgenda(t, id)) return false;
   aplicar(t, i.ef, i.nome); return true;
 }
 export function mudarPreco(t, preco) {

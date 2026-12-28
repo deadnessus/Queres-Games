@@ -23,5 +23,6 @@ const PASSOS = {
     for (const t of Object.values(m.times)) { t.comissao.olheiro = null; t.olheiro = novoRelatorio(); avisar(m, t.id, true, 'Abriu uma vaga no clube: olheiro. Ele indica quem trazer, quem vender e por quanto. Veja no Mercado.'); }
     m.versao = 8;
   },
+  8(m) { m.versao = 9; }, // casa e fora: mudou só o que cada presidente recebe
 };
 export function migrar(m) { while (m && Object.hasOwn(PASSOS, m.versao)) PASSOS[m.versao](m); return m; }

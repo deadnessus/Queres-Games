@@ -76,7 +76,8 @@ export function etiquetas(o) {
   if (e.semanal) põe(e.semanal.valor > 0, `${reais(e.semanal.valor, true)}/semana por ${e.semanal.semanas} semanas`);
   if (e.torcida) põe(e.torcida > 0, `torcida ${sinal(e.torcida * 100, 1)}%`);
   for (const [k, n] of [['moral', 'moral'], ['conselho', 'conselho'], ['gramado', 'gramado'], ['energia', 'energia']]) if (e[k]) põe(e[k] > 0, `${n} ${sinal(e[k])}`);
-  if (e.publico) põe(e.publico > 1, `público ${sinal((e.publico - 1) * 100)}%`);
+  if (e.publico) põe(e.publico > 1, `público em casa ${sinal((e.publico - 1) * 100)}%`);
+  if (e.mando) v.push('<span class="tag ruim">jogo fora de casa, sem bilheteria</span>');
   if (e.forca) põe(e.forca > 0, `força no jogo ${sinal(e.forca, 1)}`);
   if (e.tecnico?.salario) põe(false, `salário do técnico +${Math.round(e.tecnico.salario * 100)}%`);
   if (e.tecnico?.sai) põe(false, 'o técnico sai');

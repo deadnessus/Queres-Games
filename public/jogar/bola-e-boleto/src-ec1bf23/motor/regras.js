@@ -1,6 +1,6 @@
 // Os números que mandam no jogo, num lugar só. Dinheiro em reais do jogo (não são valores do futebol real).
 // VERSAO: aumente quando mudar o que o mundo guarda ou o que cada presidente recebe. As carreiras antigas passam por migrar.js, e quem está com uma liga aberta é avisado para recarregar.
-export const VERSAO = 8, ANO0 = 2012, SEMANAS = 20, AGENDA = 6;
+export const VERSAO = 9, ANO0 = 2012, SEMANAS = 20, AGENDA = 6;
 export const DIVS = ['A', 'B', 'C', 'D'], ACIMA = { D: 'C', C: 'B', B: 'A', A: null }, ABAIXO = { A: 'B', B: 'C', C: 'D', D: null };
 // Como no Brasileiro de 2012: 20 clubes na A, na B e na C e 40 na D, que tem dois grupos. Todo mundo joga 19 rodadas, em turno único; a semana 20 é do mata-mata do acesso.
 export const LIGAS = ['A', 'B', 'C', 'D1', 'D2'], VAGAS = 20, RODADAS = VAGAS - 1;
@@ -12,6 +12,8 @@ export const NIVEL = { A: 74, B: 64, C: 55, D: 48 }, TETO = { A: 99, B: 74, C: 6
 export const COPA_SEMANAS = [2, 4, 7, 9, 12, 15, 18];
 export const COPA_FASES = ['1ª fase', '2ª fase', '3ª fase', 'Oitavas de final', 'Quartas de final', 'Semifinal', 'Final'];
 export const COPA_PREMIO = [40000, 90000, 180000, 380000, 800000, 1300000, 2000000], COPA_TITULO = 4000000;
+// Quem fica com os ingressos, como nos regulamentos da CBF: no Brasileiro, tudo é do mandante. Na Copa, em jogo único, 60% do mandante e 40% do visitante (docs/DADOS.md). Os bares são sempre do dono da casa.
+export const RENDA_DO_VISITANTE = 0.4;
 export const rodadaDa = (semana) => (semana <= RODADAS ? semana : 0); // 0 na semana do mata-mata
 export const faseDaCopa = (semana) => COPA_SEMANAS.indexOf(semana); // -1 quando não há Copa
 
