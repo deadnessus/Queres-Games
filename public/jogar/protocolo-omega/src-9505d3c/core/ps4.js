@@ -1,12 +1,15 @@
-// Controle de PS4 (DualShock 4): reconhece o controle, lê botões e analógicos em uma ordem só e troca as teclas das dicas pelos símbolos dele.
+// Controles de PS4 (DualShock 4) e de PS5 (DualSense): os botões ficam nos mesmos lugares. Reconhece o controle, lê botões e analógicos em uma ordem só e troca as teclas das dicas pelos símbolos dele.
 export const B = { X: 0, O: 1, Q: 2, T: 3, L1: 4, R1: 5, L2: 6, R2: 7, SHARE: 8, OPT: 9, L3: 10, R3: 11, UP: 12, DOWN: 13, LEFT: 14, RIGHT: 15, PS: 16, PAD: 17 };
 
-// só o controle de PS4 vale: pelo número de fábrica (Sony 054c + modelo) ou pelo nome que o navegador dá para ele
-const OUTRO = /xbox|xinput|dualsense|0?ce6\b|0?df2\b|nintendo|switch|joy-?con|pro controller|stadia|8bitdo/i;
-export function isPS4(id = '') {
-  const c = (n) => new RegExp('(^|[^0-9a-f])0?' + n + '([^0-9a-f]|$)', 'i').test(id);
-  if (c('54c') && (c('5c4') || c('9cc') || c('ba0'))) return true;
-  return !OUTRO.test(id) && !(c('54c') && /product/i.test(id)) && (/dualshock ?4|ps4|playstation ?4/i.test(id) || /^\s*(sony[^(]*)?wireless controller/i.test(id));
+// valem os controles de PS4 e de PS5: pelo número de fábrica (Sony 054c + modelo) ou pelo nome que o navegador dá para eles
+const OUTRO = /xbox|xinput|nintendo|switch|joy-?con|pro controller|stadia|8bitdo/i;
+export function padModel(id = '') { // 4 = PS4 (DualShock 4), 5 = PS5 (DualSense e DualSense Edge), 0 = outro controle
+  const c = (n) => new RegExp('(^|[^0-9a-f])0?' + n + '([^0-9a-f]|$)', 'i').test(id), sony = c('54c');
+  if (sony && (c('ce6') || c('df2'))) return 5;
+  if (sony && (c('5c4') || c('9cc') || c('ba0'))) return 4;
+  if (OUTRO.test(id) || (sony && /product/i.test(id))) return 0;
+  if (/dualsense|ps5|playstation ?5/i.test(id)) return 5;
+  return /dualshock ?4|ps4|playstation ?4/i.test(id) || /^\s*(sony[^(]*)?wireless controller/i.test(id) ? 4 : 0;
 }
 
 const DEAD = 0.13;
@@ -29,8 +32,9 @@ export function readPS4(gp) {
 }
 
 // ---------- símbolos nas dicas ----------
-const K = { E: '□', W: 'analógico ↑', S: 'analógico ↓', 'ESPAÇO': '✕', F: 'R1', G: '←', H: '→', Q: 'segure →', T: 'segure ↓', X: '↓', Z: '○', B: 'L1', V: 'segure ↑', R: '□', L: '↑', TAB: 'Share', J: 'Share', M: 'touchpad', SHIFT: 'L3', Y: 'segure ←', 'BOTÃO ESQUERDO': 'R2', 'BOTÃO DIREITO': 'L2', CLIQUE: 'R2', ESC: 'Options', 1: '', 2: '' };
-export function padText(txt, ctx) {
-  return String(txt).replace(/ ?\[([^\]]{1,16})\]/g, (all, k) => { k = k.toUpperCase(); const g = k === 'C' ? (ctx === 'hang' || ctx === 'swim' ? '○' : 'R3') : K[k]; return g === undefined ? all : g === '' ? '' : (all[0] === ' ' ? ' ' : '') + '[' + g + ']'; })
+const K = { E: '□', W: 'analógico ↑', S: 'analógico ↓', 'ESPAÇO': '✕', F: 'R1', G: '←', H: '→', Q: 'segure →', T: 'segure ↓', X: '↓', Z: '○', B: 'L1', V: 'segure ↑', R: '□', L: '↑', M: 'touchpad', SHIFT: 'L3', Y: 'segure ←', 'BOTÃO ESQUERDO': 'R2', 'BOTÃO DIREITO': 'L2', CLIQUE: 'R2', ESC: 'Options', 1: '', 2: '' };
+export const shareName = (model) => (model === 5 ? 'Create' : 'Share'); // o mesmo botão tem outro nome no PS5
+export function padText(txt, ctx, model) {
+  return String(txt).replace(/ ?\[([^\]]{1,16})\]/g, (all, k) => { k = k.toUpperCase(); const g = k === 'TAB' || k === 'J' ? shareName(model) : k === 'C' ? (ctx === 'hang' || ctx === 'swim' ? '○' : 'R3') : K[k]; return g === undefined ? all : g === '' ? '' : (all[0] === ' ' ? ' ' : '') + '[' + g + ']'; })
     .replace('W A S D', 'o analógico esquerdo').replace('mouse vira', 'analógico direito vira').replace(/Clique/g, 'Aperte ✕');
 }

@@ -1,7 +1,7 @@
-// Menus pelo controle de PS4: setas ou analógico escolhem, ✕ aperta, ○ volta. Vale para todos os menus do jogo, sem mudar nenhum deles.
+// Menus pelo controle de PS4 ou PS5: setas ou analógico escolhem, ✕ aperta, ○ volta. Vale para todos os menus do jogo, sem mudar nenhum deles.
 import { G, Bus } from './ctx.js';
 import { Input } from '../core/input.js';
-import { B } from '../core/ps4.js';
+import { B, shareName } from '../core/ps4.js';
 import { CoopUI } from './coopui.js';
 import { Audio } from '../core/audio.js';
 import { MAP } from '../world/layout.js';
@@ -126,14 +126,15 @@ export const PadMenu = {
   },
 };
 
-// símbolos do PS4 nas partes fixas da tela (voltam ao normal quando você usa teclado ou toque)
-const SWAP = [['#qBall', '←'], ['#qGren', '→'], ['#qMed', '↓'], ['#qBag', 'Share']], TXT = ['#lootAll', '.scTip', '.eslot > small', '#mapScreen header .muted'];
+// símbolos do controle nas partes fixas da tela (voltam ao normal quando você usa teclado ou toque)
+const SWAP = [['#qBall', '←'], ['#qGren', '→'], ['#qMed', '↓'], ['#qBag', 'TAB']], TXT = ['#lootAll', '.scTip', '.eslot > small', '#mapScreen header .muted'];
 export function padLabels(on) {
-  for (const [q, t] of SWAP) { const k = document.querySelector(q)?.parentElement?.querySelector('.k'); if (!k) continue; k.dataset.key ??= k.textContent; k.textContent = on ? t : k.dataset.key; }
+  for (const [q, t] of SWAP) { const k = document.querySelector(q)?.parentElement?.querySelector('.k'); if (!k) continue; k.dataset.key ??= k.textContent; k.textContent = on ? (t === 'TAB' ? shareName(Input.padModel) : t) : k.dataset.key; }
+  const sh = document.getElementById('hlpShare'); if (sh) sh.textContent = !on ? 'Share / Create' : shareName(Input.padModel);
   for (const q of TXT) for (const e of document.querySelectorAll(q)) { e.dataset.txt ??= e.textContent; e.textContent = !on ? e.dataset.txt : q === '.scTip' ? '△: muda o zoom · segure L2 para mirar' : Input.text(e.dataset.txt); }
 }
-// aviso de controle ligado, desligado ou que não é de PS4
+// aviso de controle desligado ou que não é de PlayStation
 export function padNotices(ui) {
-  if (Input.padGone) { Input.padGone = false; Bus.toast('Controle de PS4 desconectado.'); if (G.state === 'play' && ui && !ui.isOpen() && !ui.c.player.dead) ui.openPause(); }
-  if (Input.otherPad && !Input.hasGamepad && !PadMenu.warned) { PadMenu.warned = true; Bus.toast('Este jogo funciona com o controle de PS4. O controle ligado é de outro tipo.'); }
+  if (Input.padGone) { Input.padGone = false; Bus.toast('Controle desconectado.'); if (G.state === 'play' && ui && !ui.isOpen() && !ui.c.player.dead) ui.openPause(); }
+  if (Input.otherPad && !Input.hasGamepad && !PadMenu.warned) { PadMenu.warned = true; Bus.toast('Este jogo funciona com os controles de PS4 e PS5. O controle ligado é de outro tipo.'); }
 }
