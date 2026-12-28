@@ -6,7 +6,7 @@ import { faltam } from '../online.js';
 import { previaDoClube } from '../motor/mundo.js';
 
 const capa = `<section class="capinha">${estadio({ gramado: 80, noite: true, nivel: 5, iluminacao: 2 })}<div class="heroi">${marca()}</div></section>`;
-const regras = `<ul class="regras"><li>Cada pessoa preside um clube da Série D, no próprio celular.</li><li>A rodada dura até 24 horas. Se todos encerrarem antes, ela vira na hora.</li><li>Quem não decidir a tempo fica com o que já fez. O técnico joga assim mesmo.</li><li>O mercado é um só. Nos leilões, cada um manda uma oferta fechada, e a maior leva.</li><li>Quem falta três rodadas seguidas deixa de ser esperado, até voltar.</li></ul>`;
+const regras = `<ul class="regras"><li>Cada pessoa preside um clube da Série D, no próprio celular.</li><li>A rodada dura até 24 horas. Se todos encerrarem antes, ela vira na hora.</li><li>Quem não decidir a tempo fica com o que já fez. O técnico joga assim mesmo.</li><li>O mercado é um só. Nos leilões, cada um manda uma oferta fechada, e a maior leva.</li><li>Quem falta três rodadas seguidas deixa de ser esperado, até voltar.</li><li>Quem fica sem clube não segura a rodada.</li></ul>`;
 const AJUDA = '<button type="button" class="texto claro" id="btn-ajuda">Ajuda e glossário</button>';
 export function telaOnline(e) {
   if (e.estado === 'abrindo') return '<main class="escolha"><p class="carregando">Procurando o servidor...</p></main>';
