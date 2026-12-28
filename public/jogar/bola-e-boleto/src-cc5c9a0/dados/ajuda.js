@@ -183,7 +183,7 @@ export const GLOSSARIO = [
     ['Vira em', 'Quanto falta para a rodada acontecer. São até 24 horas, ou antes, se todos encerrarem a semana.'],
     ['Presidente', 'Outra pessoa da liga. Proposta por um jogador dela espera a resposta dela. Os clubes do computador respondem sempre na virada da semana.'],
     ['Preço entre presidentes', `Vai de ${vezes(ENTRE_PRESIDENTES[0])} a ${vezes(ENTRE_PRESIDENTES[1])} o valor do jogador, para ninguém dar nem tomar craque de amigo.`],
-    ['Sumiu', `Faltou ${FALTAS_PARA_NAO_ESPERAR} rodadas seguidas. A liga deixa de esperar por essa pessoa até ela voltar. O técnico joga assim mesmo.`],
+    ['Sumiu', `Faltou ${FALTAS_PARA_NAO_ESPERAR} rodadas seguidas. A liga deixa de esperar por essa pessoa até ela voltar. O técnico joga assim mesmo. Quem renunciou ou perdeu o cargo também não é esperado, desde a mesma rodada.`],
     ['Liga pausada', 'Ninguém decidiu nada por algumas rodadas, então o campeonato parou. Quem já está na liga pode retomar.'],
   ] },
 ];

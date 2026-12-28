@@ -1,5 +1,5 @@
 // Bola & Boleto online: o servidor da liga, para o Worker do Fúria (worker-furia/src/bola-e-boleto.js no queres-games).
-// Feito pelo `npm run servidor` do repositório deadnessus/football-simulator. Versão 9a1bffde.
+// Feito pelo `npm run servidor` do repositório deadnessus/football-simulator. Versão 32b8eab5.
 // Não edite aqui: mude servidor/liga.js ou src/motor/ lá e copie de novo (servidor/LEIA-ME.md).
 // src/motor/regras.js
 var VERSAO = 9;
@@ -4257,12 +4257,7 @@ var ACOES = {
 function agir(m, pid, a) {
   const p = presidente(m, pid);
   if (!p || typeof a?.t !== "string") return "Decisão desconhecida.";
-  if (a.t === "pular") {
-    if (p.clube) return "Você já tem um clube.";
-    p.pulou = agora(m);
-    if (m.modo === "online") p.faltas = FALTAS_PARA_NAO_ESPERAR;
-    return null;
-  }
+  if (a.t === "pular") return p.clube ? "Você já tem um clube." : null;
   if (a.t === "assumir") return p.clube ? "Você já tem um clube." : entrarNoMundo(m, pid, p.nome, a.clube);
   const t = m.times[p.clube];
   if (!t) return "Você está sem clube.";
@@ -4287,10 +4282,9 @@ function agir(m, pid, a) {
   return erro;
 }
 var sumiu = (p) => p.faltas >= FALTAS_PARA_NAO_ESPERAR;
-var decidiu = (m, p) => p.clube ? m.times[p.clube].pronto : p.pulou === agora(m) || m.semana === SEMANAS;
 var todosProntos = (m) => {
-  const v = m.presidentes.filter((p) => !sumiu(p));
-  return v.length > 0 && v.every((p) => decidiu(m, p));
+  const v = m.presidentes.filter((p) => p.clube && !sumiu(p));
+  return v.length > 0 && v.every((p) => m.times[p.clube].pronto);
 };
 var empurrao = (t) => limitar((Math.min(lugares(t), publicoEsperado(t)) / (TORCIDA_ESPERADA[t.div] * IDA) - 1) * 0.35, -0.3, 0.9);
 function ladoDoPresidente(m, t, casa) {
@@ -4544,7 +4538,7 @@ function despedidas(m) {
 }
 function virarSemana(m) {
   const times = Object.values(m.times), ano = m.temporada, semana = m.semana, fatos = [];
-  for (const p of m.presidentes) if (!decidiu(m, p)) p.faltas++;
+  for (const p of m.presidentes) if (p.clube && !m.times[p.clube].pronto) p.faltas++;
   for (const t of times) {
     if (!t.patrocinio) t.patrocinio = t.ofertas[0];
     if (t.meta === null) escolherMeta(t, 0);
@@ -4650,7 +4644,8 @@ function visao(m, pid) {
     eu: null,
     vagos: t ? null : clubesVagos(m, pid),
     presidentes: m.presidentes.filter((x) => x.clube).map((x) => ({ id: x.id, nome: x.nome, clube: x.clube, div: divDe(m, x.clube), pos: posicao(m, x.clube), pronto: m.times[x.clube].pronto, sumido: sumiu(x), jogos: m.times[x.clube].historico.filter((h) => h.s === m.semana - 1) })),
-    semClube: m.presidentes.filter((x) => !x.clube && !sumiu(x) && !decidiu(m, x)).map((x) => x.nome ?? nome(x.saida?.clube)),
+    semClube: [],
+    // ninguém espera quem está sem clube; as páginas de antes ainda leem este campo
     ligas: m.ligas,
     copa: m.copa,
     mata: m.mata,
@@ -4981,6 +4976,10 @@ var LigaBola = class {
       eu.apelido = conta.apelido;
       const p = this.m && presidente(this.m, eu.pid);
       if (p) p.nome = conta.apelido;
+    }
+    if (l.estado === "jogo" && todosProntos(this.m)) {
+      this.virar(false);
+      await this.gravar();
     }
     return post ? this.mudar(l, eu, conta, caminho, corpo) : this.ler(l, eu, conta, caminho, busca);
   }

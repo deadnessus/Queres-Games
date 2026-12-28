@@ -151,7 +151,7 @@ const ACOES = {
   'btn-cancelar': () => { negocio = null; fecharJanela(); }, 'btn-fechar': () => { negocio = null; fecharJanela(); },
   'btn-ajuda': () => abrirJanela(janelaAjuda(ondeEstou()), 'alta'),
   // sem clube: assumir outro ou, online, só olhar a rodada
-  'btn-so-olhar': async () => ((await pedir({ t: 'pular' })) === null ? undefined : entradaOnline()),
+  'btn-so-olhar': () => entradaOnline(),
   assumir: async (d) => { const erro = await pedir({ t: 'assumir', clube: d.clube }); if (erro === null) return; if (erro) return recado(erro); zerar(); jogo(); recado(`Você assumiu ${com('o', d.clube)}.`, true); },
   // semana
   ...Object.fromEntries(['mesa', 'mercado', 'elenco', 'tabela', 'dinheiro', 'clube'].map((a) => ['aba-' + a, () => { aba = a; jogo(); }])),
@@ -205,7 +205,7 @@ const ACOES = {
   'lancar-camisa': () => { const { modelo, tecido, preco, qtd } = negocio; return agir({ t: 'camisa', modelo, tecido, preco, qtd }, { ok: 'Camisa na loja.' }); },
   'ver-remessa': () => { negocio = { que: 'remessa', qtd: arredondar(Math.max(PEDIDO_MINIMO, f.v.eu.remessa.procura)) }; janelaDaCamisa(); }, 'remessa-quantas': (d) => maisPecas(+d.d), 'confirmar-remessa': () => agir({ t: 'remessa', qtd: negocio.qtd }, { ok: 'Encomenda feita.' }),
   // sair
-  'btn-renunciar': () => (f.modo === 'solo' ? perguntar('Abandonar a carreira?', 'Ela será apagada deste aparelho.', 'Abandonar', 'confirmar-abandono') : perguntar('Renunciar ao cargo?', 'O clube volta para o computador, e você pode assumir outro da Série D.', 'Renunciar', 'confirmar-renuncia')),
+  'btn-renunciar': () => (f.modo === 'solo' ? perguntar('Abandonar a carreira?', 'Ela será apagada deste aparelho.', 'Abandonar', 'confirmar-abandono') : perguntar('Renunciar ao cargo?', 'O clube volta para o computador, e a liga segue sem esperar por você. Dá para assumir outro clube da Série D.', 'Renunciar', 'confirmar-renuncia')),
   'confirmar-abandono': () => { fecharJanela(); apagar(); inicio(); }, 'confirmar-renuncia': () => agir({ t: 'renunciar' }),
   // liga online
   'btn-online': entradaOnline, 'btn-voltar-online': entradaOnline, 'btn-recarregar': () => location.reload(), 'btn-conta': async () => { await Online.conta(); return entradaOnline(); },

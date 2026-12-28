@@ -118,7 +118,7 @@ const ACOES = {
 // Devolve null se deu certo ou uma frase com o motivo. Nunca lança erro por causa do que veio de fora.
 export function agir(m, pid, a) {
   const p = presidente(m, pid); if (!p || typeof a?.t !== 'string') return 'Decisão desconhecida.';
-  if (a.t === 'pular') { if (p.clube) return 'Você já tem um clube.'; p.pulou = agora(m); if (m.modo === 'online') p.faltas = FALTAS_PARA_NAO_ESPERAR; return null; } // sem clube e sem vontade de assumir outro agora: online, a liga deixa de esperar
+  if (a.t === 'pular') return p.clube ? 'Você já tem um clube.' : null; // as páginas de antes ainda mandam isto; quem está sem clube já não é esperado
   if (a.t === 'assumir') return p.clube ? 'Você já tem um clube.' : entrarNoMundo(m, pid, p.nome, a.clube);
   const t = m.times[p.clube]; if (!t) return 'Você está sem clube.';
   if (a.t === 'visto') { t.visto = agora(m); return null; }
@@ -128,10 +128,9 @@ export function agir(m, pid, a) {
   const f = Object.hasOwn(ACOES, a.t) ? ACOES[a.t] : null; if (!f) return 'Decisão desconhecida.';
   const erro = f(m, t, a) ?? null; if (!erro) p.faltas = 0; return erro;
 }
-// A liga espera quem não sumiu, inclusive quem perdeu o cargo e ainda não disse se quer outro clube. Com todos prontos, a semana vira na hora.
+// A liga só espera quem tem clube e não sumiu. Quem está sem clube é como se não estivesse no jogo, até assumir outro. Com todos prontos, a semana vira na hora.
 export const sumiu = (p) => p.faltas >= FALTAS_PARA_NAO_ESPERAR;
-export const decidiu = (m, p) => (p.clube ? m.times[p.clube].pronto : p.pulou === agora(m) || m.semana === SEMANAS); // na última semana ninguém contrata presidente
-export const todosProntos = (m) => { const v = m.presidentes.filter((p) => !sumiu(p)); return v.length > 0 && v.every((p) => decidiu(m, p)); };
+export const todosProntos = (m) => { const v = m.presidentes.filter((p) => p.clube && !sumiu(p)); return v.length > 0 && v.every((p) => m.times[p.clube].pronto); };
 
 // ---------- dia de jogo ----------
 // Estádio cheio empurra o time: conta quanta gente deve ir, comparada com um jogo comum da divisão.
@@ -294,7 +293,7 @@ function despedidas(m) {
 }
 export function virarSemana(m) {
   const times = Object.values(m.times), ano = m.temporada, semana = m.semana, fatos = [];
-  for (const p of m.presidentes) if (!decidiu(m, p)) p.faltas++;
+  for (const p of m.presidentes) if (p.clube && !m.times[p.clube].pronto) p.faltas++;
   for (const t of times) {
     if (!t.patrocinio) t.patrocinio = t.ofertas[0]; if (t.meta === null) Gestao.escolherMeta(t, 0); // quem não escolheu fica com a opção segura
     Mesa.fecharMesa(m, t); t.rel = { id: agora(m), ano, semana, div: t.div, jogos: [], extrato: [], fimDeTemporada: null };
@@ -352,7 +351,7 @@ export function visao(m, pid) {
   const p = presidente(m, pid), t = m.times[p?.clube] ?? null, semanas = Math.max(0, SEMANAS - m.semana);
   const v = { versao: m.versao, modo: m.modo, temporada: m.temporada, semana: m.semana, agora: agora(m), presidente: { id: p.id, nome: p.nome, escada: p.escada, carreira: p.carreira, saida: p.saida }, eu: null, vagos: t ? null : clubesVagos(m, pid),
     presidentes: m.presidentes.filter((x) => x.clube).map((x) => ({ id: x.id, nome: x.nome, clube: x.clube, div: divDe(m, x.clube), pos: Mesa.posicao(m, x.clube), pronto: m.times[x.clube].pronto, sumido: sumiu(x), jogos: m.times[x.clube].historico.filter((h) => h.s === m.semana - 1) })),
-    semClube: m.presidentes.filter((x) => !x.clube && !sumiu(x) && !decidiu(m, x)).map((x) => x.nome ?? nome(x.saida?.clube)),
+    semClube: [], // ninguém espera quem está sem clube; as páginas de antes ainda leem este campo
     ligas: m.ligas, copa: m.copa, mata: m.mata, noticias: m.noticias, historia: m.historia, artilheiros: Object.fromEntries(DIVS.map((d) => [d, artilharia(m, d)])) };
   if (!t) return v;
   const esc = escalar(t.tecnico, t.elenco), titulares = esc.time.map((x) => x.j.id), lotes = new Map(m.mercado.lotes.map((l) => [l.jog, l.id]));

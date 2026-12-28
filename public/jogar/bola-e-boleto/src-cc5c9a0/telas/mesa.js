@@ -78,13 +78,12 @@ ${e.assuntos.length ? `<h2>Na sua mesa</h2>${e.assuntos.map((x, i) => boleto(e, 
 }
 // Na liga: os escudos de quem já encerrou a semana. É o que mostra se a rodada está perto de virar.
 function presentes(v) {
-  const outros = v.presidentes.filter((p) => p.clube !== v.eu.id), vale = outros.filter((p) => !p.sumido), foram = vale.filter((p) => p.pronto).length, total = vale.length + v.semClube.length; if (!outros.length) return '';
+  const outros = v.presidentes.filter((p) => p.clube !== v.eu.id), vale = outros.filter((p) => !p.sumido), foram = vale.filter((p) => p.pronto).length, total = vale.length; if (!outros.length) return '';
   const txt = v.eu.pronto ? '' : !total ? 'Os outros presidentes sumiram. A rodada vira assim que você encerrar.' : foram === total ? 'Só falta você. A rodada vira assim que você encerrar.' : foram ? `${foram} de ${total + 1} presidentes já ${foram === 1 ? 'encerrou' : 'encerraram'} a semana.` : 'Ninguém encerrou a semana ainda.';
   return `<section class="presentes" aria-label="Presidentes da liga"><div>${v.presidentes.map((p) => `<span class="${p.pronto ? 'ok' : p.sumido ? 'fora' : ''}">${escudo(clube(p.clube), 32)}<small>${p.clube === v.eu.id ? 'você' : esc(p.nome ?? info(p.clube).nome)}</small></span>`).join('')}</div>${txt ? `<p>${txt}</p>` : ''}</section>`;
 }
 export function esperando(v) {
   const faltam = v.presidentes.filter((p) => !p.pronto && !p.sumido).map((p) => nomeDe(p.clube) + (p.nome ? ` (${esc(p.nome)})` : ''));
-  faltam.push(...v.semClube.map((n) => `${esc(n)} (sem clube)`));
   return faltam.length ? `A rodada vira quando todos encerrarem. ${faltam.length > 1 ? 'Faltam' : 'Falta'}: ${faltam.join(', ')}.` : 'Todos encerraram. A rodada vira a qualquer momento.';
 }
 export const aviso = (a) => `<li class="${a.bom === true ? 'bom' : a.bom === false ? 'ruim' : ''}">${esc(a.txt)}</li>`;
