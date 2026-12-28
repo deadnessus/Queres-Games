@@ -9,7 +9,7 @@ import { mediaDosTitulares } from './clubes.js';
 import { tem } from './estrutura.js';
 import { lancar, verba } from './financas.js';
 import { usarAgenda, temAgenda } from './mesa.js';
-import { avisar } from './mercado.js';
+import { avisar, faro } from './mercado.js';
 
 const DE_GRACA = { D: 0, C: 0.5, B: 1, A: 1.5 }; // clube de divisão maior atrai garoto melhor, mesmo sem investir
 export const SOBE_COM = 18, SAI_COM = 19; // com 18 anos sobe quem está pronto; com 19, sobe ou vai embora
@@ -17,7 +17,7 @@ const entreNiveis = (v, campo) => { const a = Math.floor(v), b = Math.min(a + 1,
 const mediaDaVerba = (t) => (t.base.semanas ? t.base.soma / t.base.semanas : t.base.verba);
 
 function garotoNovo(m, t, idade = 16) {
-  const v = Math.max(mediaDaVerba(t), DE_GRACA[t.div]), campos = tem(t, 'campos'); let futuro = entre(m, entreNiveis(v, (x) => x.futuro[0]), entreNiveis(v, (x) => x.futuro[1])) + campos.futuro;
+  const v = Math.max(mediaDaVerba(t), DE_GRACA[t.div]), campos = tem(t, 'campos'); let futuro = entre(m, entreNiveis(v, (x) => x.futuro[0]), entreNiveis(v, (x) => x.futuro[1])) + campos.futuro + faro(t, 'garimpo');
   if (chance(m, 0.1 + v * 0.03)) futuro += entre(m, 6, 14); // de vez em quando aparece uma joia
   const setor = escolher(m, ['GOL', 'DEF', 'DEF', 'DEF', 'MEI', 'MEI', 'MEI', 'ATA', 'ATA', 'ATA']), antes = idade - 16; // quem já estava lá cresceu um pouco
   return curta(inventado(m, setor, entreNiveis(v, (x) => x.forca) + normal(m, 0, 1.5) + antes * 3, idade, futuro - antes * 3, 3));

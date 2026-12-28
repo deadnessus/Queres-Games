@@ -4,6 +4,8 @@ import { SETOR } from './tecnico.js';
 import { MARCA, ARQUIBANCADA_COMUM } from './regras.js';
 import { semEstrutura } from './estrutura.js';
 import { novaBase } from './base.js';
+import { novoRelatorio } from './olheiro.js';
+import { avisar } from './mercado.js';
 // Mundo salvo numa versão anterior continua de onde parou: aqui ele ganha o que ainda não existia. Usado pelo aparelho (save.js) e pelo servidor (servidor/liga.js).
 // Cada passo leva de uma versão para a seguinte. As versões 1 a 3 (testes que começavam em 2027) não têm passo: o jogo passou a
 // começar em 2012, com outros clubes e outros jogadores.
@@ -16,6 +18,10 @@ const PASSOS = {
   6(m) { // obras, base, marca e camisa: cada clube começa com o estádio que a divisão dele tinha até aqui
     for (const t of Object.values(m.times)) { Object.assign(t, { estrutura: { ...semEstrutura(), arquibancada: ARQUIBANCADA_COMUM[t.div] }, obras: [], marca: MARCA[t.div], comunicacao: 0, campanhas: {}, camisa: null }); novaBase(m, t); }
     m.versao = 7;
+  },
+  7(m) { // a vaga de olheiro, aberta, e um recado para quem já estava jogando
+    for (const t of Object.values(m.times)) { t.comissao.olheiro = null; t.olheiro = novoRelatorio(); avisar(m, t.id, true, 'Abriu uma vaga no clube: olheiro. Ele indica quem trazer, quem vender e por quanto. Veja no Mercado.'); }
+    m.versao = 8;
   },
 };
 export function migrar(m) { while (m && Object.hasOwn(PASSOS, m.versao)) PASSOS[m.versao](m); return m; }

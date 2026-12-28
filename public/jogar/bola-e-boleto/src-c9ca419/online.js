@@ -1,14 +1,19 @@
 // Conversa com o servidor da liga online. Só existe no queres.games, e só para quem entrou na conta do site.
 // Nada de texto livre: vão o código da liga, o clube escolhido e as decisões (números e palavras do próprio jogo).
+import { VERSAO } from './motor/regras.js';
 const local = ['localhost', '127.0.0.1'].includes(location.hostname), teste = new URLSearchParams(location.search).get('online') ?? '';
 const SERVIDOR = (local && /^http:\/\/(localhost|127\.0\.0\.1):\d+$/.test(teste) ? teste : '') + '/online/bola-e-boleto';
 const existe = local || /(^|\.)queres\.games$/.test(location.hostname);
 
+// O jogo e o servidor usam as mesmas regras. Se o site foi atualizado com o jogo aberto, um dos dois ficou para trás: a tela avisa, em vez de misturar as duas versões.
+let mudou = () => {}, visita = 0; export const aoMudar = (f) => { mudou = f; }; // visita: a resposta que chega depois que a pessoa saiu da liga não mexe na tela
+const atrasado = (versao) => (versao > VERSAO ? 'jogo-antigo' : versao < VERSAO ? 'servidor-antigo' : null);
 async function pedir(rota, corpo) { // devolve sempre um objeto; se algo deu errado, ele traz "erro" em português
-  const corta = new AbortController(), t = setTimeout(() => corta.abort(), 15000);
+  const corta = new AbortController(), t = setTimeout(() => corta.abort(), 15000), esta = visita;
   try {
     const r = await fetch(SERVIDOR + rota, { credentials: 'include', cache: 'no-store', signal: corta.signal, ...(corpo ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) } : {}) });
-    const d = await r.json().catch(() => null); if (d && (r.ok || d.erro)) return d;
+    const d = await r.json().catch(() => null), quem = atrasado(d?.versao); if (quem) { if (esta === visita) mudou(quem); return { erro: '' }; }
+    if (d && (r.ok || d.erro)) return d;
     return { erro: 'O servidor não respondeu direito. Tente de novo.' };
   } catch { return { erro: 'Sem conexão com o servidor. Confira a internet e tente de novo.' }; } finally { clearTimeout(t); }
 }
@@ -27,7 +32,7 @@ let lista = [];
 export const codigoDa = (i) => lista[i]?.codigo; // os botões levam só o número da linha, nunca o código
 
 export async function situacao() {
-  if (!existe || (await pedir('/saude')).ok !== true) return { estado: 'sem-servidor' };
+  const s = existe ? await pedir('/saude') : {}; if (s.ok !== true) return { estado: 'sem-servidor' }; if (s.versao !== VERSAO) return { estado: 'servidor-antigo' }; // até a versão 7, o servidor não dizia a dele
   await carregarConta(); const eu = window.QGConta ? await QGConta.me() : null;
   if (!eu) return { estado: 'sem-servidor' }; if (!eu.logado) return { estado: 'sem-conta' };
   const v = await Promise.all(codigos().map(async (c) => ({ c, r: await pedir(`/liga/${c}/resumo`) })));
@@ -50,8 +55,8 @@ export const abrir = async (c) => receber(await pedir(rota(c)));
 export const entrar = async (c, clube) => receber(await pedir(rota(c, '/entrar'), { clube }));
 export const comecar = async (c) => receber(await pedir(rota(c, '/comecar'), {}));
 export const retomar = async (c) => receber(await pedir(rota(c, '/retomar'), {}));
-export async function sair(c) { const r = await pedir(rota(c, '/sair'), {}); if (!r.erro) { esquecer(c); parar(); } return r; }
-export function parar() { clearTimeout(timer); atual = null; }
+export async function sair(c) { const r = await pedir(rota(c, '/sair'), {}); if (r.saiu) { esquecer(c); parar(); } return r; }
+export function parar() { clearTimeout(timer); atual = null; visita++; }
 
 export const faltam = (ate) => { // tempo até a rodada virar, para ler depois de "vira em"
   const s = Math.max(0, Math.round((ate - Date.now() - relogio) / 1000)), h = Math.floor(s / 3600), min = Math.floor((s % 3600) / 60);

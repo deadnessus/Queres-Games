@@ -19,7 +19,7 @@ import { janelaAjuda, conteudoDaAjuda } from './telas/ajuda.js';
 
 const app = document.getElementById('app'), $ = (id) => document.getElementById(id);
 let f = null;                                   // a fonte: deste aparelho ou online
-let aba = 'mesa', parte = 'leiloes', lado = 'geral', liga = 'D1', ordem = 'posicao', filtro = { ...FILTRO }, achados = null; // parte: do Mercado; lado: do Clube
+let aba = 'mesa', parte = null, lado = 'geral', liga = 'D1', ordem = 'posicao', filtro = { ...FILTRO }, achados = null; // parte: do Mercado (null: a do olheiro, se houver um); lado: do Clube
 let passo = null, parar = null, negocio = null; // passo do relatório da semana; resumo em andamento; janela de valor aberta
 let escolha = null, sala = null;                // escolha do clube em andamento; a liga online aberta
 
@@ -35,7 +35,7 @@ function jogo(sobe = true) {
   if (!v.eu) return mostrar(telaSemClube(v), sobe);
   if (v.eu.rel) return relatorio();
   passo = null;
-  const tela = { mesa, mercado: (x) => mercado(x, { parte, filtro, achados }), elenco: (x) => elenco(x, ordem), tabela: (x) => tabela(x, liga), dinheiro, clube: (x) => clubeTela(x, lado) }[aba](v);
+  const tela = { mesa, mercado: (x) => mercado(x, { parte: parte ?? (x.eu.olheiro ? 'olheiro' : 'leiloes'), filtro, achados }), elenco: (x) => elenco(x, ordem), tabela: (x) => tabela(x, liga), dinheiro, clube: (x) => clubeTela(x, lado) }[aba](v);
   mostrar(`${topo(v, f.prazo?.() ?? null)}<main class="aba tela-${aba}">${tela}${f.salvou === false ? '<p class="dica">Este navegador não deixou guardar o jogo. Se fechar a página, a carreira se perde.</p>' : ''}</main>${menu(v, aba)}`, sobe);
   if (aba === 'mercado' && parte === 'procurar' && !achados) buscar();
 }
@@ -51,7 +51,7 @@ function assistir([u, ...resto], fim) { if (!u) return fim(); const outros = pla
 
 // ---------- decidir ----------
 const minhaLiga = () => (f.v.eu && ligaDe(f.v, f.v.eu.id)) || 'D1';
-const zerar = () => { aba = 'mesa'; parte = 'leiloes'; lado = 'geral'; liga = minhaLiga(); achados = passo = null; };
+const zerar = () => { aba = 'mesa'; parte = null; lado = 'geral'; liga = minhaLiga(); achados = passo = null; };
 async function pedir(a) { // manda a decisão; se a liga online mudou de semana ou parou no meio, a tela acompanha e a resposta é null
   const dona = f, antes = f.v.agora, erro = await f.agir(a); if (dona !== f) return null;
   if (f.modo !== 'online' || (f.r.estado === 'jogo' && f.v.agora === antes)) return erro ?? '';
@@ -82,12 +82,12 @@ async function viu() { const erro = await pedir({ t: 'visto' }); if (erro === nu
 function janelaDeValor() {
   const v = f.v, n = negocio;
   if (n.que === 'oferta') { const l = v.lotes.find((x) => x.id === n.id); return l ? abrirJanela(janelaOferta(v, l, n.valor)) : fecharJanela(); }
-  if (n.que === 'pedido') { const p = v.propostas.find((x) => x.id === n.id); return p ? abrirJanela(janelaPedir(p, n.valor)) : fecharJanela(); }
+  if (n.que === 'pedido') { const p = v.propostas.find((x) => x.id === n.id); return p ? abrirJanela(janelaPedir(v, p, n.valor)) : fecharJanela(); }
   abrirJanela(janelaNegocio(v, n.dados, n));
 }
 function mudarValor(d) { const n = negocio, p = passoDe(n.valor); n.valor = Math.max(n.min, Math.min(n.max ?? 1e9, Math.round((n.valor + d * p) / 100) * 100)); janelaDeValor(); }
-async function negociar(jog, tipo = 'compra') { const dados = await f.negociacao(jog); if (!dados) return recado('Este jogador não está mais disponível.'); const base = tipo === 'compra' ? dados.valor : dados.aluguel; negocio = { que: 'proposta', dados, tipo, valor: base, min: Math.max(500, Math.round(base * 0.3 / 100) * 100), max: dados.humano && tipo === 'compra' ? dados.valor * 2.5 : base * 4 }; janelaDeValor(); }
-function fazerOferta(id) { const l = f.v.lotes.find((x) => x.id === id); if (!l) return; negocio = { que: 'oferta', id, min: l.min, max: l.humano ? l.j.valor * 2.5 : undefined, valor: Math.max(l.min, l.j.valor) }; janelaDeValor(); }
+async function negociar(jog, tipo = 'compra') { const dados = await f.negociacao(jog); if (!f) return; if (!dados) return recado('Este jogador não está mais disponível.'); const base = tipo === 'compra' ? dados.valor : dados.aluguel; negocio = { que: 'proposta', dados, tipo, valor: dados.palpite?.[tipo] ?? base, min: Math.max(500, Math.round(base * 0.3 / 100) * 100), max: dados.humano && tipo === 'compra' ? dados.valor * 2.5 : base * 4 }; janelaDeValor(); }
+function fazerOferta(id) { const l = f.v.lotes.find((x) => x.id === id); if (!l) return; negocio = { que: 'oferta', id, min: l.min, max: l.humano ? l.j.valor * 2.5 : undefined, valor: Math.max(l.min, Math.min(l.palpite ?? l.j.valor, Math.floor(f.v.eu.livre / 100) * 100)) }; janelaDeValor(); } // abre num valor que cabe no caixa
 const valorPronto = (d) => { negocio.valor = +d.v; janelaDeValor(); };
 
 // ---------- a camisa do ano: modelo, tecido, preço e quantidade mudam na mesma janela ----------
@@ -133,6 +133,7 @@ function receber(r, sobe = true) { // tudo o que chega do servidor passa por aqu
   if (!parar && !f.v.eu?.rel && !$('janela').open) jogo(false); // no meio do resumo, do resultado ou de uma janela, nada se mexe
 }
 Online.aoChegar((r) => { if (sala && !escolha) receber(r, false); });
+Online.aoMudar((estado) => { Online.parar(); f = sala = escolha = negocio = null; fecharJanela(); mostrar(telaOnline({ estado })); }); // o jogo e o servidor em versões diferentes
 async function entradaOnline() { Online.parar(); f = sala = escolha = null; mostrar(telaOnline({ estado: 'abrindo' })); const tela = app.firstElementChild, e = await Online.situacao(); if (app.firstElementChild === tela) mostrar(telaOnline(e)); }
 setInterval(() => { const el = $('prazo'); if (el && f?.prazo) el.textContent = f.prazo(); }, 15000);
 
@@ -166,19 +167,22 @@ const ACOES = {
   'contratar-tecnico': (d) => contratarTecnico(d.id), 'confirmar-tecnico': () => agir({ t: 'tecnico', id: negocio.id }, { ok: 'Contrato assinado.' }), 'assinar-patrocinio': (d) => agir({ t: 'patrocinio', id: d.id }), 'combinar-meta': (d) => agir({ t: 'meta', n: +d.n }),
   // comissão técnica: contratou, a janela já mostra a próxima vaga aberta
   'ver-comissao': (d) => abrirComissao(d.papel ?? vagaAberta(f.v.eu) ?? 'medico'),
-  'contratar-membro': async (d) => { const troca = f.v.eu.comissao[membro(d.id).papel]; if (!(await agir({ t: 'comissao', id: d.id }, { ok: 'Contrato assinado.' }))) return; const vaga = troca ? null : vagaAberta(f.v.eu); if (vaga) abrirComissao(vaga); },
+  'contratar-membro': async (d) => { const troca = f.v.eu.comissao[membro(d.id).papel]; if (!(await agir({ t: 'comissao', id: d.id }, { ok: 'Contrato assinado.' }))) return; const vaga = troca || aba === 'mercado' ? null : vagaAberta(f.v.eu); if (vaga) abrirComissao(vaga); }, // quem veio do Mercado quer ver o relatório do olheiro, e não a próxima vaga
   'dispensar-membro': (d) => { const x = f.v.eu.comissao[d.papel]; if (!x) return; negocio = { que: 'comissao', papel: d.papel }; perguntar(`Dispensar ${membro(x.id).nome}?`, 'A rescisão sai do caixa agora e usa um espaço da agenda. A vaga fica aberta.', 'Dispensar', 'confirmar-dispensa-membro'); },
   'confirmar-dispensa-membro': () => agir({ t: 'dispensarComissao', papel: negocio.papel }),
   'btn-buscar-goleiro': () => { aba = 'mercado'; parte = 'procurar'; filtro = { ...FILTRO, setor: 'GOL', onde: 'livres' }; achados = null; jogo(); },
   // mercado
-  ...Object.fromEntries(['leiloes', 'procurar', 'propostas', 'jornal'].map((p) => ['mercado-' + p, () => { parte = p; jogo(false); }])),
+  ...Object.fromEntries(['olheiro', 'leiloes', 'procurar', 'propostas', 'jornal'].map((p) => ['mercado-' + p, () => { parte = p; jogo(false); }])),
   'fazer-oferta': (d) => fazerOferta(+d.id), 'oferta-minima': valorPronto, 'oferta-mercado': valorPronto, 'oferta-alta': valorPronto, 'confirmar-oferta': () => agir({ t: 'oferta', id: negocio.id, v: negocio.valor }, { ok: 'Oferta enviada.' }),
   'retirar-anuncio': (d) => agir({ t: 'retirar', id: +d.id }), valor: (d) => mudarValor(+d.d),
   ...Object.fromEntries([['todos', null], ['gol', 'GOL'], ['def', 'DEF'], ['mei', 'MEI'], ['ata', 'ATA']].map(([k, s]) => ['filtro-' + k, () => { filtro.setor = s; achados = null; jogo(false); }])),
-  'ver-jogador': (d) => negociar(+d.jog), 'tipo-compra': () => negociar(negocio.dados.j.id, 'compra'), 'tipo-aluguel': () => negociar(negocio.dados.j.id, 'aluguel'),
+  'btn-ver-olheiro': () => { aba = 'mercado'; parte = 'olheiro'; jogo(); },
+  ...Object.fromEntries(['time', 'promessa', 'barato'].map((k) => ['olheiro-' + k, () => agir({ t: 'olheiro', foco: k, setor: f.v.eu.olheiro.setor })])),
+  ...Object.fromEntries([['todos', null], ['gol', 'GOL'], ['def', 'DEF'], ['mei', 'MEI'], ['ata', 'ATA']].map(([k, setor]) => ['olheiro-setor-' + k, () => agir({ t: 'olheiro', foco: f.v.eu.olheiro.foco, setor })])),
+  'ver-jogador': (d) => negociar(+d.jog, d.tipo), 'valor-palpite': valorPronto, 'valor-garantido': valorPronto, 'tipo-compra': () => negociar(negocio.dados.j.id, 'compra'), 'tipo-aluguel': () => negociar(negocio.dados.j.id, 'aluguel'),
   'mandar-proposta': () => agir({ t: 'propor', jog: negocio.dados.j.id, tipo: negocio.tipo, v: negocio.valor }, { ok: 'Proposta enviada.' }), 'assinar-livre': (d) => agir({ t: 'assinar', jog: +d.jog }, { ok: 'Jogador contratado.' }),
   'aceitar-proposta': (d) => agir({ t: 'responder', id: +d.id, r: 'aceitar' }, { ok: 'Negócio fechado.' }), 'recusar-proposta': (d) => agir({ t: 'responder', id: +d.id, r: 'recusar' }), 'desistir-proposta': (d) => agir({ t: 'responder', id: +d.id, r: 'recusar' }), 'pagar-pedido': (d) => agir({ t: 'responder', id: +d.id, r: 'aceitar' }, { ok: 'Negócio fechado.' }),
-  'pedir-mais': (d) => { const p = f.v.propostas.find((x) => x.id === +d.id); if (!p) return; const alto = p.j.valor * 2.5; negocio = { que: 'pedido', id: p.id, min: p.valor + 100, max: alto, valor: Math.min(alto, Math.round(p.valor * 1.15 / 100) * 100) }; janelaDeValor(); }, 'confirmar-pedido': () => agir({ t: 'responder', id: negocio.id, r: 'pedir', v: negocio.valor }, { ok: 'Pedido enviado.' }),
+  'pedir-mais': (d) => { const p = f.v.propostas.find((x) => x.id === +d.id); if (!p) return; const alto = p.j.valor * 2.5; negocio = { que: 'pedido', id: p.id, min: p.valor + 100, max: alto, valor: Math.min(alto, p.palpite?.pede ?? Math.round(p.valor * 1.15 / 100) * 100) }; janelaDeValor(); }, 'confirmar-pedido': () => agir({ t: 'responder', id: negocio.id, r: 'pedir', v: negocio.valor }, { ok: 'Pedido enviado.' }),
   // elenco e tabela
   ...Object.fromEntries(['posicao', 'forca', 'energia', 'salario', 'contrato', 'gols'].map((o) => ['ordem-' + o, () => { ordem = o; jogo(false); }])),
   'abrir-jogador': (d) => { const j = f.v.eu.elenco.find((x) => x.id === +d.jog); if (j) abrirJanela(janelaJogador(f.v, j)); },
@@ -204,7 +208,7 @@ const ACOES = {
   'btn-renunciar': () => (f.modo === 'solo' ? perguntar('Abandonar a carreira?', 'Ela será apagada deste aparelho.', 'Abandonar', 'confirmar-abandono') : perguntar('Renunciar ao cargo?', 'O clube volta para o computador, e você pode assumir outro da Série D.', 'Renunciar', 'confirmar-renuncia')),
   'confirmar-abandono': () => { fecharJanela(); apagar(); inicio(); }, 'confirmar-renuncia': () => agir({ t: 'renunciar' }),
   // liga online
-  'btn-online': entradaOnline, 'btn-voltar-online': entradaOnline, 'btn-conta': async () => { await Online.conta(); return entradaOnline(); },
+  'btn-online': entradaOnline, 'btn-voltar-online': entradaOnline, 'btn-recarregar': () => location.reload(), 'btn-conta': async () => { await Online.conta(); return entradaOnline(); },
   'btn-criar-liga': () => online(Online.criar()), 'abrir-liga': (d) => online(Online.abrir(Online.codigoDa(+d.i))),
   'btn-entrar-codigo': () => { const c = $('codigo-liga').value.trim().toUpperCase(); return /^[A-HJ-NP-Z2-9]{4}$/.test(c) ? online(Online.abrir(c)) : recado('O código tem 4 letras ou números, sem 0, 1, I nem O.'); },
   'btn-copiar-codigo': async () => { try { await navigator.clipboard.writeText(sala.codigo); recado('Código copiado.', true); } catch { recado('Não deu para copiar. Anote as 4 letras.'); } },

@@ -84,6 +84,14 @@ export function evoluir(e, j, { jogos = 14, base = 5, ajuste = 0 } = {}) {
   if (j.pot < j.forca) j.pot = j.forca;
   return j;
 }
+// O que esperar de um ano a mais, em média e sem as surpresas de cima. É a conta que o olheiro faz para dizer quanto alguém vai valer.
+export function mudancaEsperada(j) {
+  const i = Math.floor(j.idade) - (j.pos === 'GOL' ? 3 : 0), falta = Math.max(0, j.pot - j.forca);
+  if (i <= 24) return falta ? (i <= 19 ? 2.3 : i <= 22 ? 1.6 : 0.85) + Math.min(2.4, falta * 0.1) : 0.4;
+  return i <= 28 ? 0.15 + Math.min(2, falta * 0.14) : i <= 30 ? -0.35 : i <= 32 ? -1.15 : i <= 34 ? -1.95 : -2.75;
+}
+// Com o contrato que ele tem hoje, que fica um ano mais curto, e contando que ele pode parar de jogar.
+export function valorNoAnoQueVem(j, ano) { const forca = Math.max(30, Math.round(j.forca + mudancaEsperada(j))); return redondo(valorDe({ ...j, idade: j.idade + 1, forca, pot: Math.max(j.pot, forca), lesao: 0 }, ano + 1) * (1 - chanceDeParar(j))); }
 // Parar de jogar: a chance cresce com a idade, e goleiro dura quatro anos mais. Quem vai parar já está decidido no começo do ano (sempre igual
 // para o mesmo mundo), mas ninguém sabe antes da semana DESPEDIDA. Lesão grave em veterano pode encerrar a carreira mesmo sem aviso.
 const PARA = [0.05, 0.12, 0.25, 0.42, 0.6, 0.78, 0.92];

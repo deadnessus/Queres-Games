@@ -1,10 +1,14 @@
-// A comissão técnica: médico, fisioterapeuta, preparador físico e treinador de goleiros. Todos inventados, como os técnicos: eles têm defeitos.
+// A comissão técnica: médico, fisioterapeuta, preparador físico, treinador de goleiros e olheiro. Todos inventados, como os técnicos: eles têm defeitos.
 // Depois de contratados, trabalham sozinhos toda semana. O presidente só escolhe quem, e paga.
 // O que cada número faz (corpo.js, partida.js, comissao.js):
 //   cura: parte do tempo de lesão que ele corta. sequela: quanto diminui a chance de voltar mais fraco (negativo aumenta).
 //   recaida: quanto diminui o risco de machucar de novo. volta: energia a mais na volta. evita: quanto diminui o risco de lesão (negativo aumenta).
 //   energia: pontos a mais por semana, para todos. folego: pontos que cada um deixa de gastar por jogo. jovem: chance semanal a mais de um garoto subir 1 de força. forca: pontos no time.
 //   gol: força a mais do goleiro no jogo. penal: chance a mais nos pênaltis. luva: chance semanal de um goleiro subir 1 de força.
+// E os do olheiro (olheiro.js, mercado.js, base.js):
+//   raio: onde ele procura, contando a partir da divisão do clube (0: só nela; 1: também na de cima e na de baixo; 2: no país inteiro). Quem está sem clube ou em leilão, todos conhecem.
+//   nomes: quantos reforços indica por semana. erro: quanto pode errar no preço. compra: quanto o outro clube pede a menos. venda: quanto pagam a mais pelos seus, e quanto mais aparecem.
+//   garimpo: pontos de futuro a mais para cada garoto que chega à base.
 // ate: a divisão mais baixa em que aceita trabalhar. sempre: serve a vários clubes ao mesmo tempo, então ninguém fica sem opção. f: no feminino.
 // Não apague um id já publicado: há carreiras salvas que apontam para ele.
 export const PAPEIS = [
@@ -12,6 +16,7 @@ export const PAPEIS = [
   { id: 'fisio', nome: 'Fisioterapeuta', ela: 'Fisioterapeuta', texto: 'Cuida da volta: menos recaída e jogador mais inteiro.', falta: 'Sem fisioterapeuta, quem volta de lesão volta cansado e se machuca de novo.' },
   { id: 'preparador', nome: 'Preparador físico', ela: 'Preparadora física', texto: 'Monta os treinos sozinho e decide a carga de cada semana.', falta: 'Sem preparador, o time chega cansado à metade do campeonato.' },
   { id: 'goleiros', nome: 'Treinador de goleiros', ela: 'Treinadora de goleiros', texto: 'Treina os goleiros sozinho, toda semana. Pesa também nos pênaltis.', falta: 'Sem treinador próprio, o goleiro treina com quem sobrar.' },
+  { id: 'olheiro', nome: 'Olheiro', ela: 'Olheira', texto: 'Procura reforço e entrega um relatório por semana: quem trazer, quem vender e por quanto.', falta: 'Sem olheiro, ninguém indica reforço nem descobre quanto o outro clube aceita.' },
 ];
 
 export const COMISSAO = [
@@ -56,6 +61,17 @@ export const COMISSAO = [
   { id: 'rute', papel: 'goleiros', nome: 'Rute Camargo', f: true, salario: 3200, ate: 'C', ef: { gol: 5, penal: 0.06, luva: 0.03 }, frase: 'Diz que a área pequena tem dono, e o dono treina com ela.' },
   { id: 'anselmo', papel: 'goleiros', nome: 'Anselmo Drummond', salario: 8000, ate: 'B', ef: { gol: 6.5, penal: 0.08, luva: 0.04 }, frase: 'Mede o goleiro de braços abertos antes de dizer bom-dia.' },
   { id: 'lorena', papel: 'goleiros', nome: 'Lorena Salgueiro', f: true, salario: 24000, ate: 'A', ef: { gol: 8, penal: 0.1, luva: 0.05 }, frase: 'De longe ou à queima-roupa, para ela é a mesma defesa.' },
+  // ---------- olheiros ----------
+  { id: 'van', papel: 'olheiro', nome: 'Motorista da van do clube', chama: 'O motorista da van', salario: 400, ate: 'D', sempre: true, ef: { raio: 0, nomes: 3, erro: 0.3 }, frase: 'Para em todo campo da estrada. Volta com nomes e com pastel.' },
+  { id: 'amancio', papel: 'olheiro', nome: 'Amâncio Rodoviária', salario: 750, ate: 'D', ef: { raio: 1, nomes: 3, erro: 0.25 }, frase: 'Conhece três estados de ônibus. O relatório chega antes dele.' },
+  { id: 'peneira', papel: 'olheiro', nome: 'Tito Peneira', salario: 950, ate: 'D', ef: { raio: 0, nomes: 4, erro: 0.25, garimpo: 4 }, frase: 'Vê futuro em todo garoto de 16 anos. De vez em quando o futuro concorda.' },
+  { id: 'dalva', papel: 'olheiro', nome: 'Dalva Pechincha', f: true, salario: 1050, ate: 'D', ef: { raio: 0, nomes: 4, erro: 0.15, compra: 0.1 }, frase: 'Pede desconto até no jogador que vem de graça.' },
+  { id: 'vitrine', papel: 'olheiro', nome: 'Lauro Vitrine', salario: 1250, ate: 'D', ef: { raio: 0, nomes: 3, erro: 0.15, venda: 0.14 }, frase: 'Vendeu um reserva como promessa. O reserva acreditou e melhorou.' },
+  { id: 'ester', papel: 'olheiro', nome: 'Ester Fontenele', f: true, salario: 1500, ate: 'D', ef: { raio: 1, nomes: 5, erro: 0.06 }, frase: 'Sabe o preço de tudo: do jogador, do clube e do almoço.' },
+  { id: 'caderneta', papel: 'olheiro', nome: 'Bené Caderneta', salario: 2200, ate: 'D', ef: { raio: 1, nomes: 6, erro: 0.1, compra: 0.05, venda: 0.05, garimpo: 1 }, frase: 'Quarenta anos de arquibancada em três cadernos. Um deles é só de laterais.' },
+  { id: 'graca', papel: 'olheiro', nome: 'Graça Monteiro', f: true, salario: 3900, ate: 'C', ef: { raio: 1, nomes: 6, erro: 0.07, compra: 0.08, venda: 0.07, garimpo: 2 }, frase: 'Vê dois jogos por noite e dorme no terceiro. O terceiro é sempre zero a zero.' },
+  { id: 'norberto', papel: 'olheiro', nome: 'Norberto Queirolo', salario: 10500, ate: 'B', ef: { raio: 2, nomes: 7, erro: 0.05, compra: 0.1, venda: 0.1, garimpo: 3 }, frase: 'Tem um contato em cada cidade do país. Em algumas, tem dívida.' },
+  { id: 'valquiria', papel: 'olheiro', nome: 'Valquíria Montserrat', f: true, salario: 31000, ate: 'A', ef: { raio: 2, nomes: 8, erro: 0.03, compra: 0.13, venda: 0.13, garimpo: 4 }, frase: 'Descobre o jogador antes do empresário. O empresário não gosta dela.' },
 ];
 const porId = Object.fromEntries(COMISSAO.map((x) => [x.id, x]));
 export const membro = (id) => (Object.hasOwn(porId, id) ? porId[id] : null);
