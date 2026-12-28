@@ -93,7 +93,7 @@ export class Eggs {
     for (let c = 0; c < GOO_PAL.length; c++) { const list = all.filter((g) => (g.c || 0) === c); if (list.length) this.buildGooSet(list, GOO_PAL[c]); }
   }
   buildGooSet(list, PAL) {
-    const pos = [], idx = []; let base = 0;
+    let pos = [], idx = [], base = 0;
     const blob = (cx, cz, r, sx, rot, y) => {
       const N = 20; pos.push(cx, y + Math.min(0.07, r * 0.035), cz); const c0 = base; base++;
       const ph = Math.random() * 6.28, ph2 = Math.random() * 6.28;
@@ -104,7 +104,13 @@ export class Eggs {
       }
       for (let i = 0; i < N; i++) idx.push(c0, c0 + 1 + ((i + 1) % N), c0 + 1 + i);
     };
-    for (const g of list) {
+    // dividida em pedaços de 150 m: só a gosma que está na tela é desenhada
+    const parts = new Map(); for (const g of list) { const k = Math.floor(g.x / 150) + ',' + Math.floor(g.z / 150); let a = parts.get(k); if (!a) parts.set(k, a = []); a.push(g); }
+    if (!this._gooN) this._gooN = gooNormal();
+    const cm = gooColor(PAL);
+    const mat = new THREE.MeshPhysicalMaterial({ map: cm, color: 0xffffff, normalMap: this._gooN, normalScale: new THREE.Vector2(1.1, 1.1), emissive: PAL.emi, emissiveMap: cm, emissiveIntensity: 0.14, roughness: 0.06, metalness: 0.0, clearcoat: 1, clearcoatRoughness: 0.04, transparent: true, opacity: 0.93, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false });
+    this.gooMats.push(mat);
+    for (const part of parts.values()) { pos = []; idx = []; base = 0; for (const g of part) {
       const y = this.world.groundBase(g.x, g.z) + 0.035;
       blob(g.x, g.z, g.s, g.trail ? 2.6 : 1.15, g.rot, y);
       const nd = 2 + Math.floor(Math.random() * 4);
@@ -112,16 +118,13 @@ export class Eggs {
     }
     const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
     const uv = []; for (let i = 0; i < pos.length; i += 3) uv.push(pos[i] * 0.45, pos[i + 2] * 0.45); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
-    if (!this._gooN) this._gooN = gooNormal();
-    const cm = gooColor(PAL);
-    const mat = new THREE.MeshPhysicalMaterial({ map: cm, color: 0xffffff, normalMap: this._gooN, normalScale: new THREE.Vector2(1.1, 1.1), emissive: PAL.emi, emissiveMap: cm, emissiveIntensity: 0.14, roughness: 0.06, metalness: 0.0, clearcoat: 1, clearcoatRoughness: 0.04, transparent: true, opacity: 0.93, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false });
-    const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.renderOrder = 1; this.scene.add(mesh); this.gooMats.push(mat);
+    const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.renderOrder = 1; this.scene.add(mesh); }
     // bolhas na gosma (estouram e voltam devagar)
     const bub = []; for (const g of list) { const nb = Math.floor(g.s * 2.2); for (let k = 0; k < nb; k++) { const a = Math.random() * 6.28, r = Math.random() * g.s * 0.8; bub.push({ x: g.x + Math.cos(a) * r, z: g.z + Math.sin(a) * r, y: this.world.groundBase(g.x, g.z) + 0.04, s: 0.04 + Math.random() * 0.12, ph: Math.random() * 6, sp: 0.15 + Math.random() * 0.35 }); } }
     if (bub.length) {
-      if (!this._bubG) this._bubG = new THREE.SphereGeometry(1, 12, 6, 0, Math.PI * 2, 0, Math.PI / 2);
+      if (!this._bubG) this._bubG = new THREE.SphereGeometry(1, 10, 4, 0, Math.PI * 2, 0, Math.PI / 2);
       const bm = new THREE.MeshPhysicalMaterial({ color: PAL.bub, emissive: PAL.bemi, emissiveIntensity: 0.25, roughness: 0.04, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.75, depthWrite: false });
-      const im = new THREE.InstancedMesh(this._bubG, bm, bub.length); im.renderOrder = 2; this.scene.add(im); this.bubSets.push({ mesh: im, list: bub, init: false, sph: false });
+      const im = new THREE.InstancedMesh(this._bubG, bm, bub.length); im.renderOrder = 2; im.count = 0; im.frustumCulled = false; this.scene.add(im); this.bubSets.push({ mesh: im, list: bub });
     }
   }
   buildEggs(list) {
@@ -240,13 +243,13 @@ export class Eggs {
     this.t += dt;
     if (this.bubSets && P) for (const B of this.bubSets) {
       // só as bolhas perto do jogador mexem (as outras ficam paradas)
-      const m = this._bm || (this._bm = new THREE.Matrix4()); let ch = false;
+      const m = this._bm || (this._bm = new THREE.Matrix4()); let n = 0; const lv = !!P.level;
       for (let i = 0; i < B.list.length; i++) {
-        const b = B.list[i]; if (B.init && Math.abs(b.x - P.p.x) + Math.abs(b.z - P.p.z) > 60) continue;
+        const b = B.list[i]; if (lv || Math.abs(b.x - P.p.x) + Math.abs(b.z - P.p.z) > 60) continue; // longe são pequenas demais para ver
         const c = (this.t * b.sp + b.ph) % 1; const s = b.s * (c < 0.85 ? c / 0.85 : 0.01);
-        m.makeScale(s, s * 0.8, s); m.setPosition(b.x, b.y, b.z); B.mesh.setMatrixAt(i, m); ch = true;
+        m.makeScale(s, s * 0.8, s); m.setPosition(b.x, b.y, b.z); B.mesh.setMatrixAt(n++, m);
       }
-      B.init = true; if (ch) { B.mesh.instanceMatrix.needsUpdate = true; if (!B.sph) { B.mesh.computeBoundingSphere(); B.sph = true; } }
+      B.mesh.count = n; B.mesh.visible = n > 0; if (n) B.mesh.instanceMatrix.needsUpdate = true;
     }
     if (this.gooMats) for (const gm of this.gooMats) gm.emissiveIntensity = 0.11 + 0.05 * Math.sin(this.t * 1.3);
     if (this.eggSets) for (const S of this.eggSets) { const k = 0.5 + 0.5 * Math.sin(this.t * 1.7 + S.ph); S.shellMat.emissiveIntensity = 0.06 + 0.12 * k; S.coreMat.opacity = 0.55 + 0.4 * k; }

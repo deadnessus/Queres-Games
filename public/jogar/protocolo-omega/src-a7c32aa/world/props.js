@@ -1231,12 +1231,13 @@ const BUILDERS = {
 };
 // Para carregar mais rápido: objetos que se repetem muito (mato, lixo, árvores, carros…) são montados
 // poucas vezes (algumas variações) e depois só copiados para cada lugar, já girados e no tamanho certo.
-const TPL_N = { weeds: 10, trashbags: 8, litter: 10, bones: 8, tree: 8, pine: 6, bush: 8, car: 3, policeCar: 2, pole: 6, log: 5, newsbox: 9, playground: 1, hydrant: 3, palm: 5, dumpster: 6 };
-const TPL_SCALE = new Set(['tree', 'pine', 'bush', 'weeds']);
+const TPL_N = { weeds: 10, trashbags: 8, litter: 10, bones: 8, tree: 8, pine: 6, bush: 8, car: 3, policeCar: 2, pole: 6, log: 5, newsbox: 9, playground: 1, hydrant: 3, palm: 5, dumpster: 6,
+  truck: 4, van: 5, bus: 3, moto: 5, cones: 5, trashcan: 4, streetsign: 5, streetlight: 3, debris: 9, rubble: 6, bench: 3 };
+const TPL_SCALE = new Set(['tree', 'pine', 'bush', 'weeds', 'debris', 'rubble']);
 const TPL = new Map();
 function buildFromTemplate(p, X, f) {
   const N = TPL_N[p.type]; const h = Math.abs(Math.floor(p.x * 73.13 + p.z * 37.71)) % N; const sc = TPL_SCALE.has(p.type);
-  const key = [p.type, h, p.burned ? 1 : 0, p.burnt ? 1 : 0, p.dead ? 1 : 0, p.flipped ? 1 : 0, p.color ?? '', p.rag ? 1 : 0, p.scatter ? 1 : 0, sc ? '' : (p.s ?? 1)].join('|');
+  const key = [p.type, h, p.burned ? 1 : 0, p.burnt ? 1 : 0, p.dead ? 1 : 0, p.flipped ? 1 : 0, p.color ?? '', p.rag ? 1 : 0, p.scatter ? 1 : 0, p.military ? 1 : 0, p.fallen ? 1 : 0, p.bent ? 1 : 0, sc ? '' : (p.s ?? 1)].join('|');
   let t = TPL.get(key);
   if (!t) {
     t = { geo: [], col: [] }; const seed = [...key].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
@@ -1245,7 +1246,9 @@ function buildFromTemplate(p, X, f) {
     TPL.set(key, t);
   }
   const s = sc ? (p.s || 1) : 1, y = p.y || 0, r = p.rot || 0, cr = Math.cos(r), sr = Math.sin(r);
-  for (const [mat, g0] of t.geo) { const g = g0.clone(); if (s !== 1) g.scale(s, s, s); xform(g, p.x, y, p.z, 0, r, 0); X.add(mat, g, p.x, p.z); }
+  // na cidade: guarda só onde fica cada cópia; a malha é montada perto do jogador (detail.js)
+  if (X.detail && X.add === X.cityAdd) X.detail(t, p.x, y, p.z, r, s);
+  else for (const [mat, g0] of t.geo) { const g = g0.clone(); if (s !== 1) g.scale(s, s, s); xform(g, p.x, y, p.z, 0, r, 0); X.add(mat, g, p.x, p.z); }
   for (const c of t.col) { const ox = (c.x || 0) * s, oz = (c.z || 0) * s; X.col({ ...c, x: p.x + ox * cr + oz * sr, z: p.z - ox * sr + oz * cr, hx: c.hx * s, hz: c.hz * s, rot: (c.rot || 0) + r, y0: (c.y0 || 0) * s + y, y1: c.y1 * s + y }); }
   if (p.trunk) { const c = p.trunk; c.x = p.x - Math.sin(r) * 2.5; c.z = p.z - Math.cos(r) * 2.5; c.rot = r + Math.PI; c.y = 0; c.carTrunk = true; }
 }

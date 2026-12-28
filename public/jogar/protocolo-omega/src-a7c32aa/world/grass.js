@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { RNG } from '../core/utils.js';
 import { MAP, CRATER_R, holeAt, HOLES } from './layout.js';
 import { addWind } from '../gfx/wind.js';
+import { noAO } from '../gfx/post.js';
 const inCrater = (x, z) => Math.hypot(x, z) < CRATER_R - 6;
 
 function clumpGeo(blades, h, spread) {
@@ -40,7 +41,7 @@ export class Grass {
         diffuseColor.rgb *= mix(0.35, 1.08, vH);`);
     };
     this.mat.customProgramCacheKey = () => 'grassSway';
-    addWind(this.mat, 'grass', { windK: 0.24, pushK: 0.5 }); // vento em rajadas e grama que deita quando alguém passa
+    addWind(this.mat, 'grass', { windK: 0.24, pushK: 0.5 }); if (quality !== 'low') noAO(this.mat); // vento em rajadas e grama que deita quando alguém passa
     const k = quality === 'low' ? 0.45 : quality === 'medium' ? 0.75 : 1;
     const rng = new RNG((plan.seed || 1) + 991);
     const geos = [clumpGeo(34, 0.5, 0.55), clumpGeo(22, 0.34, 0.4), clumpGeo(48, 0.72, 0.75)];

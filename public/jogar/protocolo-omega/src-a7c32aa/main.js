@@ -138,7 +138,8 @@ async function boot() {
   // aquece shaders
   camera.position.set(-280, 30, 330); camera.lookAt(-280, 0, 280);
   sky.update(0.016, new THREE.Vector3(-280, 0, 280), camera.position, {});
-  try { renderer.compile(scene, camera); } catch (e) { /* ok */ } mark('shaders');
+  world.detail.update(camera.position, true);
+  try { compileAll(); } catch (e) { /* ok */ } mark('shaders');
   addEventListener('resize', onResize);
   bindMenus();
   requestAnimationFrame(loop);
@@ -173,12 +174,12 @@ function createGame() {
   combat = new Combat(scene, camera, P, inv, world, fx);
   combat.breach = new Breach(world, scene); sunShadow = new SunShadow(scene, world);
   feel = new HitFeel(scene, fx); combat.feel = feel; P.feel = feel;
-  aliens = new Aliens(scene, world, fx, plan);
+  aliens = new Aliens(scene, world, fx, plan); aliens.camera = camera;
   for (const s of levels.metroSpawns) aliens.addGroup({ id: 'metro_' + s.x + '_' + s.z, species: s.species, x: s.x, z: s.z, r: 5, level: 'metro', y: s.y, guard: true });
   for (const s of levels.abrigoSpawns || []) aliens.addGroup({ id: 'abr_' + Math.round(s.x) + '_' + Math.round(s.z), species: s.species, x: s.x, z: s.z, r: 4, level: 'abrigo', y: s.y, guard: true });
   for (const s of levels.caveSpawns || []) aliens.addGroup({ id: 'serra_' + Math.round(s.x) + '_' + Math.round(s.z), species: s.species, x: s.x, z: s.z, r: 4, level: 'caverna', y: s.y, guard: true });
   loot = new Loot(scene, world, levels, inv, plan); floors.loot = loot;
-  npcs = new NPCs(scene, world, plan, levels);
+  npcs = new NPCs(scene, world, plan, levels); npcs.camera = camera;
   vehicles = new Vehicles(scene, world, plan, world.playerHouse && { x: world.playerHouse.x, z: world.playerHouse.z });
   aliens.player = P; aliens.combat = combat; aliens.companions = npcs; aliens.loot = loot;
   combat.aliens = aliens; combat.ship = ship; combat.companions = npcs; combat.vehicles = vehicles;
@@ -329,16 +330,16 @@ let occList = null, occI = 0; const OCC_KINDS = new Set(['building', 'wall', 'to
 function distCull() {
   if (!cullList) {
     cullList = []; const v = new THREE.Vector3();
-    const addAll = (root, d) => root && root.traverse((o) => { if (!o.isMesh || !o.geometry) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingSphere || !isFinite(g.boundingSphere.radius)) return;
-      o.updateWorldMatrix(true, false); const bs = o.isInstancedMesh && o.boundingSphere ? o.boundingSphere : g.boundingSphere; v.copy(bs.center).applyMatrix4(o.matrixWorld);
+    const addAll = (root, d) => root && root.traverse((o) => { if (!o.isMesh || !o.geometry || o.parent === world.detail.group) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingSphere || !isFinite(g.boundingSphere.radius)) return;
+      o.updateWorldMatrix(true, false); if (o.isInstancedMesh) o.matrixAutoUpdate = false; const bs = o.isInstancedMesh && o.boundingSphere ? o.boundingSphere : g.boundingSphere; v.copy(bs.center).applyMatrix4(o.matrixWorld);
       const r = bs.radius * o.matrixWorld.getMaxScaleOnAxis(); if (r > 900) return; cullList.push({ o, x: v.x, y: v.y, z: v.z, r, d }); });
     const q = G.settings.quality; const far = q <= 0 ? 430 : q === 1 ? 520 : 640;
     // objetos pequenos (carros, entulho, folhas, móveis) somem antes: de longe eles nem aparecem na névoa
     const DET = new Set(['plain', 'metal', 'carpaint', 'carglass', 'fabric', 'wood', 'leaf', 'foliage', 'bark', 'alien', 'glow', 'flower', 'needle', 'paint', 'paint2', 'chrome', 'sand', 'trash', 'tin', 'bottle', 'bag', 'woodend', 'granule']);
     const detMats = new Set(Object.entries(world.M).filter(([k]) => DET.has(k)).map(([, m]) => m));
-    addAll(world.group, far); for (const e of cullList) if (detMats.has(e.o.material)) e.d = Math.round(far * 0.6); addAll(invasion && invasion.group, Math.min(far, 460));
+    addAll(world.group, far); for (const e of cullList) { if (detMats.has(e.o.material)) e.d = Math.round(far * 0.6); if (e.o.userData.serra) e.d = Math.min(far, e.o.userData.serra); } addAll(invasion && invasion.group, Math.min(far, 460));
     for (const o of scene.children) if (o.userData && o.userData.cullD === 'small') addAll(o, q <= 0 ? 110 : q === 1 ? 150 : 200);
-    for (const m of (grass && grass.meshes) || []) addAll(m, q <= 0 ? 55 : q === 1 ? 80 : 105);
+    for (const m of (grass && grass.meshes) || []) { const k = cullList.length; addAll(m, q <= 0 ? 45 : q === 1 ? 62 : 95); for (let i = k; i < cullList.length; i++) cullList[i].s = 1; }
     occList = cullList.filter((e) => e.r < 24); G.occStats = { total: cullList.length, testable: occList.length };
   }
   const c = camera.position; const inside = !!P.level;
@@ -354,14 +355,16 @@ function distCull() {
       e.occ = blocked === 2;
     }
   }
-  for (const e of cullList) { const dx = e.x - c.x, dy = e.y - c.y, dz = e.z - c.z; const show = inside || (Math.sqrt(dx * dx + dy * dy + dz * dz) - e.r < e.d && !e.occ); if (show) e.o.layers.enable(0); else e.o.layers.disable(0); }
+  for (const e of cullList) { const dx = e.x - c.x, dy = e.y - c.y, dz = e.z - c.z; const show = inside || (Math.sqrt(dx * dx + dy * dy + dz * dz) - e.r < e.d * (e.s ? lite.det : 1) && !e.occ); if (e.on === show) continue; e.on = show; if (show) e.o.layers.enable(0); else e.o.layers.disable(0); }
 }
+// prepara os materiais do mesmo jeito que o jogo desenha (na imagem HDR). Antes eram preparados para a tela e refeitos na hora: travava
+function compileAll() { const t = renderer.getRenderTarget(); if (post.target) renderer.setRenderTarget(post.target); try { renderer.compile(scene, camera); } finally { renderer.setRenderTarget(t); } }
 function warmShaders() {
   try {
     const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd);
     const at = camera.position.clone().addScaledVector(fwd, 6);
     const tmp = aliens.prewarm(at);
-    renderer.compile(scene, camera);
+    compileAll();
     for (const r of tmp) { r.visible = false; r.position.set(0, -500, 0); }
     setTimeout(() => { for (const r of tmp) scene.remove(r); }, 4000);
   } catch (e) { /* ok */ }
@@ -479,7 +482,7 @@ function menuFrame(dt) {
   const t = performance.now() / 1000;
   const a = t * 0.03; camera.position.set(Math.sin(a) * 330, 70 + Math.sin(t * 0.1) * 8, Math.cos(a) * 330 + 60); camera.lookAt(0, 150, 0);
   const st = sky.update(dt, camera.position, camera.position, {}); G.night = st.night;
-  world.update(dt, { night: st.night, px: camera.position.x, pz: camera.position.z });
+  world.update(dt, { night: st.night, px: camera.position.x, pz: camera.position.z }); if (world.group.visible) world.detail.update(camera.position);
   ship.update(dt, { camPos: camera.position, night: st.night });
   fx.update(dt, camera, scene.fog, st.night);
   Audio.update(dt, { music: 0, menu: true, indoor: false, night: st.night > 0.5, shipDist: 400, inside: false });
@@ -494,7 +497,8 @@ function rustle(dt) { rustT -= dt; if (rustT > 0 || P.level || P.mode !== 'walk'
 let frameNo = 0;
 function playFrame(dt) {
   // sombras: redesenhadas a cada 2 quadros (metade do trabalho, quase não se nota)
-  frameNo++; if (frameNo % 8 === 1) distCull(); if (renderer.shadowMap.enabled) { renderer.shadowMap.autoUpdate = false; if (frameNo % 2 === 0 || P.mode === 'drive') renderer.shadowMap.needsUpdate = true; }
+  frameNo++; if (frameNo % 8 === 1) distCull(); if (!P.level) { const c = camera.position, far = Math.hypot(c.x - detP.x, c.z - detP.z) > 40; detP.copy(c); world.detail.zoom = clamp(60 / camera.fov, 1, 2.2); world.detail.update(c, far); }
+  if (renderer.shadowMap.enabled) { renderer.shadowMap.autoUpdate = false; if (frameNo % lite.sh === 0 || (P.mode === 'drive' && lite.sh < 3)) renderer.shadowMap.needsUpdate = true; }
   { const bv = document.getElementById('btnView'), bp = document.getElementById('btnPView'); if (bv) {
     // no celular o botão vai para a coluna dos outros botões (Inventário, Mapa...), assim nunca fica embaixo de nenhum
     const touch = document.body.classList.contains('touch'), home = touch ? document.getElementById('tTop') : document.getElementById('topLeft');
@@ -591,14 +595,22 @@ function playFrame(dt) {
   if (P.dead && !deathShown && P.deadT > 1.6) { deathShown = true; G.state = 'dead'; hud.show(false); $('touch').classList.add('hidden'); ui.showDeath(P.killer); }
   post.render(dt);
 }
+// níveis de leveza: res = resolução, ao = sombra de contato, det = distância dos detalhes, sh = sombras a cada N quadros, gr = grama
+const LITE = [{ res: 1, ao: true, det: 1, sh: 2, gr: 1 }, { res: 0.9, ao: true, det: 0.9, sh: 2, gr: 0.85 }, { res: 0.8, ao: true, det: 0.75, sh: 3, gr: 0.65 }, { res: 0.72, ao: false, det: 0.65, sh: 3, gr: 0.5 }, { res: 0.62, ao: false, det: 0.55, sh: 4, gr: 0.35 }, { res: 0.54, ao: false, det: 0.5, sh: 5, gr: 0.25 }];
+let lite = LITE[0], liteLv = 0, liteT = 0, liteUp = 0; const detP = new THREE.Vector3(1e6, 0, 1e6);
+function setLite(lv) { lite = LITE[lv]; if (post.gtao) post.gtao.enabled = lite.ao; world.detail.kNear = lite.det; carpet && carpet.setDensity(lite.gr); aliens && (aliens.lodK = lite.det); }
 function dynRes(raw) {
   if (!renderer || !G.settings.dyn || G.state !== 'play') return;
   frameAvg = lerp(frameAvg, raw * 1000, 0.05);
   const base = Math.min(devicePixelRatio, PR_MAX[G.settings.quality]);
   let ns = dynScale;
-  if (frameAvg > 30 && post.gtao && post.gtao.enabled) { post.gtao.enabled = false; frameAvg = 20; return; } // primeiro desliga a oclusão de ambiente
-  if (frameAvg > 28) ns = Math.max(frameAvg > 45 ? 0.6 : 0.75, dynScale - 0.05); else if (frameAvg < 15) ns = Math.min(1, dynScale + 0.02);
-  if (Math.abs(ns - dynScale) > 0.001) { dynScale = ns; renderer.setPixelRatio(base * dynScale); onResize(); frameAvg = 20; }
+  liteT -= raw; if (liteT > 0) return; // espera um pouco depois de cada mudança para medir de novo
+  // aparelho apertado: deixa mais leve aos poucos (cada nível tira um pouco). Sobrando força: volta devagar
+  let lv = liteLv; if (frameAvg > 25) lv = Math.min(LITE.length - 1, liteLv + (frameAvg > 42 ? 2 : 1)); else if (frameAvg < (liteUp > 2 ? 12 : 15)) lv = Math.max(0, liteLv - 1);
+  if (lv === liteLv) { liteT = 0.5; return; }
+  if (lv < liteLv) liteUp++; else if (lv > liteLv && liteUp) liteT = 6; // voltou e pesou de novo: demora mais para tentar outra vez
+  liteT = Math.max(liteT, lv > liteLv ? 1.4 : 8); liteLv = lv; setLite(lv); ns = lite.res;
+  if (Math.abs(ns - dynScale) > 0.001) { dynScale = ns; renderer.setPixelRatio(base * dynScale); onResize(); } frameAvg = 19;
 }
 
 // ---------- recarga a quente ----------

@@ -78,7 +78,9 @@ export function buildSerra(W) {
       const s = rng.range(0.75, 1.25); dummy.position.set(x, y - 0.1, z); dummy.rotation.set(0, rng.range(0, 6.28), 0); dummy.scale.set(s, s * rng.range(0.9, 1.15), s); dummy.updateMatrix(); im.setMatrixAt(c++, dummy.matrix);
       if (def.r) W.col.add({ x, z, hx: def.r * s, hz: def.r * s, rot: 0, y0: y - 1, y1: y + def.h * s * 0.7, kind: 'prop' });
     }
-    im.count = c; im.instanceMatrix.needsUpdate = true; im.computeBoundingSphere(); group.add(im);
+    // divididas por área: só as árvores que estão na tela são desenhadas
+    const cells = new Map(), mt = new THREE.Matrix4(), cl = new THREE.Color(); for (let i = 0; i < c; i++) { im.getMatrixAt(i, mt); const k = Math.floor(mt.elements[12] / 110) + ',' + Math.floor(mt.elements[14] / 110); let a = cells.get(k); if (!a) cells.set(k, a = []); a.push(i); }
+    for (const a of cells.values()) { const m = new THREE.InstancedMesh(geo, im.material, a.length); m.castShadow = im.castShadow; m.receiveShadow = true; a.forEach((i, j) => { im.getMatrixAt(i, mt); m.setMatrixAt(j, mt); if (im.instanceColor) { im.getColorAt(i, cl); m.setColorAt(j, cl); } }); m.computeBoundingSphere(); m.userData.serra = def.h > 2 ? 420 : 150; group.add(m); }
   }
 
   // ---------- Vila do Alto ----------

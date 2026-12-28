@@ -54,8 +54,6 @@ export class Vehicles {
     const fs = plan.fishSpots || [];
     for (let k = 0; k + 3 < fs.length; k += 4) this.list.push(this.make('lancha', fs[k].x + 8.2 - 12, 546, Math.PI, 2));
     for (const [x, z] of [[-150, 575], [260, 580], [520, 600]]) this.list.push(this.make('lancha', x, z, rng.range(0, 6.28), 3));
-    this.light = new THREE.SpotLight(0xfff0d0, 0, 60, 0.55, 0.5, 1.2); this.light.visible = false; scene.add(this.light); scene.add(this.light.target);
-    this.light.castShadow = true; this.light.shadow.mapSize.set(512, 512); this.light.shadow.bias = -0.0015; this.light.shadow.normalBias = 0.05; this.light.shadow.camera.near = 1;
     this.combat = null; this.aliens = null; this.noiseT = 0;
   }
   free(x, z) { const nav = this.world.nav; for (const [dx, dz] of [[0, 0], [1.5, 0], [-1.5, 0], [0, 2.5], [0, -2.5]]) if (!nav.isFree(x + dx, z + dz)) return false; return true; }
@@ -80,6 +78,13 @@ export class Vehicles {
     return best;
   }
   driven() { return this.cur; }
+  // farol: usa a mesma luz da lanterna do soldado (acender uma luz a mais fazia o jogo travar para refazer os materiais)
+  headlight(P, v, fx, fz) {
+    const f = P.flash; if (!f) return;
+    if (!v) { if (this.hl) { this.hl = false; f.position.set(0.25, -0.15, 0); f.target.position.set(0, -0.2, -10); f.angle = 0.42; f.penumbra = 0.45; f.decay = 1.3; } return; }
+    this.hl = true; const c = f.parent; c.updateWorldMatrix(true, false); f.intensity = 220; f.distance = 60; f.angle = 0.55; f.penumbra = 0.5; f.decay = 1.2; if (f.castShadow) f.shadow.autoUpdate = true;
+    c.worldToLocal(f.position.set(v.p.x + fx * 2.3, v.p.y + 1.0, v.p.z + fz * 2.3)); c.worldToLocal(f.target.position.set(v.p.x + fx * 20, v.p.y - 1, v.p.z + fz * 20));
+  }
   exitTarget(P) { return { kind: 'exitVehicle', label: 'Sair do veículo', s: 0 }; }
   enter(v, P) {
     if (v.broken) return;
@@ -95,7 +100,7 @@ export class Vehicles {
     for (const s of [-1, 1]) { const x = v.p.x - lx * 1.8 * s, z = v.p.z - lz * 1.8 * s; P.p.set(x, v.p.y, z); const g = this.world.col.resolve(P.p, 0.35, 1.8, 0.45, 0); if (Math.hypot(P.p.x - x, P.p.z - z) < 0.3) { P.p.y = g; placed = true; break; } }
     if (!placed) P.p.set(v.p.x, v.p.y + 1.6, v.p.z);
     P.mode = 'walk'; P.vehicle = null; P.onGround = false; P.vel.set(0, 0, 0); P.yaw = v.yaw;
-    v.driver = null; v.v = 0; this.cur = null; this.addBox(v); Audio.engine(false); this.light.visible = false;
+    v.driver = null; v.v = 0; this.cur = null; this.addBox(v); Audio.engine(false); this.headlight(P, null);
   }
   damageV(v, d) {
     v.hp -= d; if (v.hp <= 0 && !v.broken) {
@@ -141,7 +146,7 @@ export class Vehicles {
           fxs.smoke.spawn(ex, v.p.y + 0.35, ez, -fx * 0.6 + (Math.random() - 0.5) * 0.4, 0.5 + Math.random() * 0.3, -fz * 0.6 + (Math.random() - 0.5) * 0.4, 1.4 + Math.random(), 0.15, 1.1 + acc * 0.6, 0.42, 0.42, 0.44, 0.22 * acc + 0.08, -0.1, 0.8, (Math.random() - 0.5) * 1.5); } }
       Audio.engine(true, clamp(Math.abs(v.v) / max, 0, 1));
       this.noiseT -= dt; if (this.noiseT <= 0) { this.noiseT = 0.5; noise(v.p.x, v.p.y, v.p.z, 18 + Math.abs(v.v) * 1.5, 'motor'); }
-      const night = G.night || 0; this.light.visible = night > 0.35; if (this.light.visible) { this.light.intensity = 220; this.light.position.set(v.p.x + fx * 2.3, v.p.y + 1.0, v.p.z + fz * 2.3); this.light.target.position.set(v.p.x + fx * 20, v.p.y - 1, v.p.z + fz * 20); }
+      const night = G.night || 0; this.headlight(P, night > 0.35 ? v : null, fx, fz);
       Audio.setListener(v.p, v.yaw);
     }
   }

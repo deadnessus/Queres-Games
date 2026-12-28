@@ -11,6 +11,8 @@ function cutRect(x0, z0, x1, z1) {
   if (c > z0) out.push([x0, z0, x1, c]); if (d < z1) out.push([x0, d, x1, z1]); if (a > x0) out.push([x0, c, a, d]); if (b < x1) out.push([b, c, x1, d]); return out;
 }
 import { Buckets, box, cyl, sphere, plane, prep, xform, merge } from './geom.js';
+import { Detail } from './detail.js';
+import { noAO } from '../gfx/post.js';
 import { Collision, NavGrid } from './collision.js';
 import { roundBuilding, wantsRound } from './round.js';
 import { buildProp, buildContainer } from './props.js';
@@ -238,7 +240,7 @@ export function makeMaterials(q) {
   M.foliage = std({ map: TEX.leaves, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.82, vertexColors: true }); // cartões de folhas
   M.flower = std({ map: TEX.flowers, alphaTest: 0.42, side: THREE.DoubleSide, roughness: 0.8, vertexColors: true });
   M.needle = std({ map: TEX.needles, alphaTest: 0.38, side: THREE.DoubleSide, roughness: 0.85, vertexColors: true });
-  for (const m of [M.foliage, M.flower, M.needle]) { leafLight(m); addWind(m, 'world', { windK: 0.17, pushK: 0.95, hRef: 6, y0: 1.5 }); } M.leaf.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);'); }; M.leaf.customProgramCacheKey = () => 'mato'; addWind(M.leaf, 'world', { windK: 0.11, pushK: 0.4, hRef: 6, y0: 1.5 });
+  for (const m of [M.foliage, M.flower, M.needle]) { leafLight(m); addWind(m, 'world', { windK: 0.17, pushK: 0.95, hRef: 6, y0: 1.5 }); } M.leaf.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n normal = normalize(vNormal);'); }; M.leaf.customProgramCacheKey = () => 'mato'; addWind(M.leaf, 'world', { windK: 0.11, pushK: 0.4, hRef: 6, y0: 1.5 }); if (q >= 1) for (const m of [M.leaf, M.foliage, M.flower, M.needle]) noAO(m);
   M.plain = std({ roughness: 0.75, vertexColors: true });
   M.brick = std({ map: TEX.brick, ...N(TEX.brickN, 1), roughness: 0.92, vertexColors: true }); // tijolo à vista
   M.plaster = std({ map: TEX.plaster, ...N(TEX.plasterN, 0.8), roughness: 0.9, vertexColors: true }); // reboco pintado
@@ -416,7 +418,7 @@ export class World {
     this.scene = scene; this.q = quality; this.fx = effects; this.plan = plan;
     this.group = new THREE.Group(); this.group.name = 'mundo'; scene.add(this.group);
     this.col = new Collision(1000, 16); this.nav = new NavGrid(560, 1);
-    this.B = new Buckets(160, 560);
+    this.B = new Buckets(160, 560); this.detail = new Detail(); this.group.add(this.detail.group);
     this.fires = plan.fires.slice(); this.columns = plan.columns.slice();
     this.containers = plan.containers; this.buildings = plan.buildings;
     this.enterable = []; this.interiors = []; this.doors = {}; this.dyn = {};
@@ -430,7 +432,8 @@ export class World {
       col: (b) => this.col.add(b),
       decal: (t, x, z, s) => this.decal(t, x, z, s),
       sign: (t, x, y, z, r, w) => this.sign(t, x, y, z, r, w),
-    };
+      detail: (t, x, y, z, r, s) => this.detail.add(t, x, y, z, r, s),
+    }; this.X.cityAdd = this.X.add;
   }
 
   steps() {
@@ -515,7 +518,14 @@ export class World {
         for (let j = 0; j < 3; j++) { const ax = x + r5.range(-2.5, 2.5), az = z + r5.range(-2.5, 2.5), h = r5.range(0.8, 2.4); wd.push(box(0.12, h, 0.03, ax, seabedY(ax, az), az, r5.range(0, 3), [0.18, 0.4, 0.2], 0.5, { rz: r5.range(-0.25, 0.25) })); } }
       this.B.add('concrete', rk.geo()); this.B.add('plain', merge(wd)); }
     const wu = wg.attributes.uv, wp = wg.attributes.position; for (let k = 0; k < wu.count; k++) wu.setXY(k, wp.getX(k) / 18, wp.getZ(k) / 18);
-    this.water = new THREE.Mesh(wg, this.M.water); this.water.matrixAutoUpdate = false; this.water.updateMatrix(); this.group.add(this.water);
+    // o mar é cortado em faixas: só a parte na tela é desenhada
+    this.water = new THREE.Group(); this.water.matrixAutoUpdate = false; this.group.add(this.water); this.M.water.forceSinglePass = true; this.M.shard.forceSinglePass = true; this.M.pool.forceSinglePass = true;
+    if (this.q === 0) { const m = new THREE.Mesh(wg, this.M.water); m.matrixAutoUpdate = false; this.water.add(m); }
+    else { const nx = 300, nz = 140, I = wg.index.array, sx = 50, sz = 35; for (let a = 0; a < nx; a += sx) for (let b = 0; b < nz; b += sz) { const far = b >= 70 || a < 50 || a >= 250, st = far ? 5 : 1, id = []; // longe da costa a malha é mais aberta
+      const V = (i, j) => j * (nx + 1) + i; for (let j = b; j < b + sz; j += st) for (let i = a; i < a + sx; i += st) id.push(V(i, j), V(i, j + st), V(i + st, j), V(i, j + st), V(i + st, j + st), V(i + st, j)); void I;
+      const g = new THREE.BufferGeometry(); for (const k of ['position', 'normal', 'uv']) g.setAttribute(k, wg.attributes[k]); g.setIndex(id); const x0 = wp.getX(V(a, b)), x1 = wp.getX(V(a + sx, b)), z0 = wp.getZ(V(a, b)), z1 = wp.getZ(V(a, b + sz));
+      g.boundingSphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, -1.2, (z0 + z1) / 2), Math.hypot(x1 - x0, z1 - z0) / 2 + 1); g.boundingBox = new THREE.Box3(new THREE.Vector3(x0, -2.5, z0), new THREE.Vector3(x1, 0, z1));
+      const m = new THREE.Mesh(g, this.M.water); m.matrixAutoUpdate = false; this.water.add(m); } }
     // Muro do cais
     const sw = new GB(); sw.quad(-1400, MAP.COAST, 1400, MAP.COAST, -6, LOT_Y, -350, 350, -0.75, 0.04, [0.42, 0.42, 0.4], [0.62, 0.62, 0.6]);
     this.B.add('concrete', sw.geo());
@@ -1318,7 +1328,7 @@ export class World {
     const cfg = { road: flat, asphalt: flat, sidewalk: flat, plaza: flat, granule: flat, dirt: flat, grass: flat, scorched: flat, glow: { cast: false, receive: false }, sign: flat, mesh: flat };
     for (const k of Object.keys(this.M)) if (k.startsWith('d_')) cfg[k] = flat;
     if (this.q === 0) for (const k of Object.keys(this.M)) cfg[k] = { cast: false, receive: (cfg[k] || {}).receive !== false }; // qualidade baixa: só os personagens fazem sombra
-    this.meshes = this.B.build(this.M, this.group, cfg);
+    this.meshes = this.B.build(this.M, this.group, cfg); this.detail.finalize(this.M, this.q);
     for (const m of this.meshes) if (m.material.transparent) m.renderOrder = 1;
     this.nav.build(this.col);
     this.nav.markBox({ x: MOUNT.x, z: MOUNT.z, hx: 78, hz: 78, rot: 0, c: 1, s: 0 }, 0); // aliens não sobem a serra
