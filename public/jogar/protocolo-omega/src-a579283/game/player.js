@@ -18,6 +18,14 @@ const WATER_Y = -1.2;
 export const AIM_ZOOM = { pistola: 0.88, silenciada: 0.86, smg: 0.8, ar7: 0.58, espingarda: 0.93, sniper: 0.22, rifle_plasma: 0.66, lancador: 0.74 };
 export const SCOPE_LEVELS = [0.22, 0.1];
 
+// lanterna: criada já na abertura (a quantidade de luzes fica sempre igual; se mudasse, o jogo refaria todos os materiais)
+export function makeFlash(camera) {
+  if (camera.userData.flash) return camera.userData.flash;
+  const f = camera.userData.flash = new THREE.SpotLight(0xfff1d8, 0, 55, 0.42, 0.45, 1.3); f.position.set(0.25, -0.15, 0); camera.add(f); camera.add(f.target); f.target.position.set(0, -0.2, -10);
+  // a lanterna faz sombra: as coisas na frente dela jogam sombra para longe de você
+  if ((G.settings?.quality ?? 2) >= 2) { f.castShadow = true; f.shadow.mapSize.set(512, 512); f.shadow.bias = -0.0015; f.shadow.normalBias = 0.04; f.shadow.camera.near = 0.5; f.shadow.autoUpdate = false; }
+  return f;
+}
 export class Player {
   constructor(scene, camera, world, inv) {
     this.scene = scene; this.camera = camera; this.world = world; this.inv = inv;
@@ -47,9 +55,7 @@ export class Player {
     // visão em 1ª pessoa: arma presa à câmera
     this.vm = new THREE.Group(); camera.add(this.vm); this.vmGun = null; this.vmArms = null;
     // lanterna
-    this.flash = new THREE.SpotLight(0xfff1d8, 0, 55, 0.42, 0.45, 1.3); this.flash.position.set(0.25, -0.15, 0); camera.add(this.flash); camera.add(this.flash.target); this.flash.target.position.set(0, -0.2, -10);
-    // a lanterna faz sombra: as coisas na frente dela jogam sombra para longe de você
-    if ((G.settings?.quality ?? 2) >= 2) { this.flash.castShadow = true; this.flash.shadow.mapSize.set(512, 512); this.flash.shadow.bias = -0.0015; this.flash.shadow.normalBias = 0.04; this.flash.shadow.camera.near = 0.5; this.flash.shadow.autoUpdate = false; }
+    this.flash = makeFlash(camera);
     this.fpm = new FPMelee(camera, this); this.smash = null;
     this.gearKey = '';
   }
@@ -798,7 +804,7 @@ export class Player {
     if (this.feel) this.feel.cam.apply(cam, this.fp && !dead, sk);
     // arma em 1ª pessoa
     if (this.fp) {
-      const kind = this.gunMesh ? gunKind(WEAPONS[this.inv.equip[this.curSlot].id].model) : null;
+      const held = this.gunMesh && WEAPONS[this.inv.equip[this.curSlot]?.id || this.gunId], kind = held ? gunKind(held.model) : null;
       const bob = (this.onGround ? Math.sin(this.model.phase) : 0) * Math.min(1, (this.speedNow || 0) / 5);
       const hip = kind === 'pistol' ? [0.14, -0.17, -0.36] : [0.17, -0.18, -0.42];
       const ads = kind === 'pistol' ? [0, -0.105, -0.34] : [0, -0.115, -0.32];

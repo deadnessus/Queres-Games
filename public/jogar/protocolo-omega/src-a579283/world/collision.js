@@ -1,4 +1,5 @@
 // Colisão (caixas orientadas no eixo Y em grade espacial), raycast e navegação (grade + A*).
+import { MAP } from './layout.js';
 import { clamp } from '../core/utils.js';
 
 export class Collision {
@@ -129,7 +130,7 @@ export class Collision {
     // relevo (montanha): avança pelo raio e procura onde ele entra no terreno
     if (this.terrain) {
       const ex = o.x + d.x * best, ez = o.z + d.z * best;
-      if ((Math.min(o.x, ex) < -395 && Math.min(o.z, ez) < -395) || Math.min(o.x, ex) < -563) {
+      if ((Math.min(o.x, ex) < -235 && Math.min(o.z, ez) < -235) || Math.min(o.x, ex) < -MAP.EDGE) {
         let prev = 0;
         for (let tt = 0.5; tt <= best; tt += 1.2) {
           const x = o.x + d.x * tt, z = o.z + d.z * tt, y = o.y + d.y * tt;

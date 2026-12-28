@@ -1,5 +1,6 @@
 // Ajudantes de geometria: tudo vira BufferGeometry indexada com position/normal/uv/color em coordenadas de mundo.
 import * as THREE from 'three';
+import { lean, upload } from '../gfx/mem.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _e = new THREE.Euler(), _s = new THREE.Vector3(), _p = new THREE.Vector3();
@@ -83,11 +84,13 @@ export function merge(list) {
 // Junta geometrias já montadas num só buffer que ocupa bem menos memória: normais em 1 byte por eixo e
 // cores em meia precisão. Cada item pode ser a geometria pronta ou { g, x, y, z, c, s, k } (cópia girada e no tamanho k).
 const HALF = new Uint16Array(16385); for (let i = 0; i < HALF.length; i++) HALF[i] = THREE.DataUtils.toHalfFloat(i / 4096);
+const UNH = new Float32Array(65536); for (let i = 0; i < 65536; i++) UNH[i] = THREE.DataUtils.fromHalfFloat(i);
 const half = (v) => (v >= 0 && v < 4 ? HALF[(v * 4096 + 0.5) | 0] : THREE.DataUtils.toHalfFloat(v));
 export function pack(list, { uv = true, tint = null } = {}) {
   let nv = 0, ni = 0; for (const it of list) { const g = it.g || it; nv += g.attributes.position.count; ni += g.index ? g.index.count : g.attributes.position.count; }
   if (!nv) return null;
   const P = new Float32Array(nv * 3), N = new Int8Array(nv * 4), C = new Uint16Array(nv * 4), U = uv ? new Float32Array(nv * 2) : null, I = new (nv > 65535 ? Uint32Array : Uint16Array)(ni); const ONE = half(1);
+  const slim = list.some((it) => (it.g || it).userData.slim); if (slim) return packSlim(list, { uv, tint }, P, N, C, U, I);
   let v = 0, q = 0, x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity;
   for (const it of list) {
     const g = it.g || it, A = g.attributes, p = A.position.array, n = A.normal.array, c = A.color.array, cs = A.color.itemSize, u = A.uv.array, cnt = A.position.count, t = it.g ? it.tint || tint : tint, tr = t ? t[0] : 1, tg = t ? t[1] : 1, tb = t ? t[2] : 1;
@@ -102,14 +105,43 @@ export function pack(list, { uv = true, tint = null } = {}) {
     if (g.index) { const id = g.index.array, m = g.index.count; for (let i = 0; i < m; i++) I[q + i] = id[i] + v; q += m; } else { for (let i = 0; i < cnt; i++) I[q + i] = v + i; q += cnt; }
     v += cnt;
   }
+  return finish(P, N, C, U, I, x0, y0, z0, x1, y1, z1);
+}
+function finish(P, N, C, U, I, x0, y0, z0, x1, y1, z1) {
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(P, 3));
   g.setAttribute('normal', new THREE.InterleavedBufferAttribute(new THREE.InterleavedBuffer(N, 4), 3, 0, true));
-  const hb = new THREE.InterleavedBuffer(C, 4); hb.isFloat16BufferAttribute = true; const ca = new THREE.InterleavedBufferAttribute(hb, 3, 0); ca.getComponent = (i, c) => THREE.DataUtils.fromHalfFloat(C[i * 4 + c]); g.setAttribute('color', ca);
+  const hb = new THREE.InterleavedBuffer(C, 4); hb.isFloat16BufferAttribute = true; const ca = new THREE.InterleavedBufferAttribute(hb, 3, 0); ca.getComponent = (i, c) => UNH[hb.array[i * 4 + c]]; g.setAttribute('color', ca);
   if (U) g.setAttribute('uv', new THREE.BufferAttribute(U, 2));
   g.setIndex(new THREE.BufferAttribute(I, 1));
   g.boundingBox = new THREE.Box3(new THREE.Vector3(x0, y0, z0), new THREE.Vector3(x1, y1, z1)); g.boundingSphere = new THREE.Sphere(new THREE.Vector3((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2), Math.hypot(x1 - x0, y1 - y0, z1 - z0) / 2);
   return g;
 }
+// O mesmo que pack, para peças que já estão compactadas (normal e cor nos formatos pequenos)
+function packSlim(list, { uv, tint }, P, N, C, U, I) {
+  let v = 0, q = 0, x0 = Infinity, y0 = Infinity, z0 = Infinity, x1 = -Infinity, y1 = -Infinity, z1 = -Infinity; const ONE = half(1);
+  for (const it of list) {
+    const G = slim(it.g || it, uv), A = G.attributes, p = A.position.array, n = A.normal.data.array, c = A.color.data.array, cnt = A.position.count, t = it.g ? it.tint || tint : tint;
+    const mv = !!it.g && it.k !== undefined, co = mv ? it.c : 1, si = mv ? it.s : 0, k = mv ? it.k : 1, ox = mv ? it.x : 0, oy = mv ? it.y : 0, oz = mv ? it.z : 0;
+    if (U && A.uv) U.set(A.uv.array, v * 2); if (t) for (let i = 0; i < cnt; i++) { const d = (v + i) * 4, e = i * 4; C[d] = half(UNH[c[e]] * t[0]); C[d + 1] = half(UNH[c[e + 1]] * t[1]); C[d + 2] = half(UNH[c[e + 2]] * t[2]); C[d + 3] = ONE; } else C.set(c, v * 4);
+    if (!mv) { P.set(p, v * 3); N.set(n, v * 4); const b = G.boundingBox; x0 = Math.min(x0, b.min.x); y0 = Math.min(y0, b.min.y); z0 = Math.min(z0, b.min.z); x1 = Math.max(x1, b.max.x); y1 = Math.max(y1, b.max.y); z1 = Math.max(z1, b.max.z); }
+    else for (let i = 0; i < cnt; i++) {
+      const a = i * 3, b = (v + i) * 3, d = (v + i) * 4, e = i * 4; const lx = p[a] * k, lz = p[a + 2] * k, X = lx * co + lz * si + ox, Y = p[a + 1] * k + oy, Z = -lx * si + lz * co + oz;
+      P[b] = X; P[b + 1] = Y; P[b + 2] = Z; if (X < x0) x0 = X; if (X > x1) x1 = X; if (Y < y0) y0 = Y; if (Y > y1) y1 = Y; if (Z < z0) z0 = Z; if (Z > z1) z1 = Z;
+      const nx = n[e], nz = n[e + 2]; N[d] = Math.round(nx * co + nz * si); N[d + 1] = n[e + 1]; N[d + 2] = Math.round(-nx * si + nz * co);
+    }
+    if (G.index) { const id = G.index.array, m = G.index.count; for (let i = 0; i < m; i++) I[q + i] = id[i] + v; q += m; } else { for (let i = 0; i < cnt; i++) I[q + i] = v + i; q += cnt; }
+    v += cnt;
+  }
+  return finish(P, N, C, U, I, x0, y0, z0, x1, y1, z1);
+}
+export function slim(g, uv = true) { if (!g || g.userData.slim) return g; const s = pack([g], { uv }); if (s) s.userData.slim = true; return s; }
+// volta uma peça compactada para números comuns (só durante a conta da versão de longe)
+export function fat(g) {
+  if (!g.userData.slim) return g; const A = g.attributes, n = A.normal.data.array, c = A.color.data.array, cnt = A.position.count, N = new Float32Array(cnt * 3), C = new Float32Array(cnt * 3);
+  for (let i = 0; i < cnt; i++) for (let k = 0; k < 3; k++) { N[i * 3 + k] = n[i * 4 + k] / 127; C[i * 3 + k] = UNH[c[i * 4 + k]]; }
+  const o = new THREE.BufferGeometry(); o.setAttribute('position', A.position); o.setAttribute('normal', new THREE.BufferAttribute(N, 3)); o.setAttribute('color', new THREE.BufferAttribute(C, 3)); o.setAttribute('uv', A.uv || new THREE.BufferAttribute(new Float32Array(cnt * 2), 2)); o.setIndex(g.index); return o;
+}
+
 // Versão de longe: junta os vértices que caem no mesmo quadradinho (e que olham para o mesmo lado, para peças finas não sumirem)
 export function simplify(list, cell) { // list: [[geometria, cor do material na posição (u, v)]]
   const map = new Map(), P = [], N = [], C = [], W = [], I = [], seen = new Set();
@@ -146,16 +178,21 @@ export class Buckets {
     let a = this.map.get(k); if (!a) { a = []; this.map.set(k, a); }
     a.push(g);
   }
+  // junta as pecinhas soltas de cada pedaço (chamado de tempos em tempos enquanto a cidade é montada, para a memória não subir demais)
+  compact() {
+    for (const [k, list] of this.map) { let i = list.length; while (i > 0 && !list[i - 1].userData.slim) i--; const n = list.length - i; if (n < 2) { if (n === 1) list[i] = slim(list[i], !NO_UV.has(k.split('|')[0])); continue; }
+      const g = pack(list.slice(i), { uv: !NO_UV.has(k.split('|')[0]) }); list.length = i; if (g) { g.userData.slim = true; list.push(g); } }
+  }
   build(materials, group, shadowCfg = {}) {
-    const meshes = [];
+    const meshes = [], up = [];
     for (const [k, list] of this.map) {
       const mat = k.split('|')[0];
       // limitar tamanho de cada geometria mesclada
       let batch = [], verts = 0;
       const flush = () => {
         if (!batch.length) return;
-        const g = pack(batch, { uv: !NO_UV.has(mat) }); batch = []; verts = 0;
-        if (!g) return;
+        const g = batch.length === 1 && batch[0].userData.slim ? batch[0] : pack(batch, { uv: !NO_UV.has(mat) }); batch = []; verts = 0;
+        if (!g) return; lean(g); up.push(g);
         const m = new THREE.Mesh(g, materials[mat]);
         const sc = shadowCfg[mat] || { cast: true, receive: true };
         m.castShadow = sc.cast; m.receiveShadow = sc.receive;
@@ -166,9 +203,9 @@ export class Buckets {
         batch.push(g); verts += g.attributes.position.count;
         if (verts > 400000) flush();
       }
-      flush();
+      flush(); this.map.delete(k); if (up.length > 24) { upload(up); up.length = 0; }
     }
-    this.map.clear();
+    upload(up); this.map.clear();
     return meshes;
   }
 }

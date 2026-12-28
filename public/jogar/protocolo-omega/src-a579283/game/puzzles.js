@@ -26,7 +26,7 @@ export class Puzzles {
       // caixas do quebra-cabeça do shopping (se quebrarem, aparecem de novo no lugar)
       for (const s of L.crateSpots) { const o = c.props.spawn('caixa', s.x, 0.04, s.z, 0.3); this.crates.push({ s, o }); c.combat && c.combat.targets.push(o); }
       // a porta do abrigo usa este estado para liberar a descida
-      this.bunkerRef = { x: 908, z: 40, open: () => this.st.door };
+      this.bunkerRef = { x: L.bunker.x, z: L.bunker.z, open: () => this.st.door };
       c.levels.linkAbrigo(this.bunkerRef);
       // a torre do aeroporto: escada interna (sobe e desce)
       const T = L.tower;
@@ -110,7 +110,7 @@ export class Puzzles {
     const near = (x, z, R) => Math.abs(P.p.x - x) < R && Math.abs(P.p.z - z) < R;
     // portas animadas
     const anim = (k, open, speed) => { this.doorAnim[k] = Math.min(1, this.doorAnim[k] + (open ? dt * speed : 0)); return this.doorAnim[k]; };
-    { const t = anim('hangar', S.hangar, 0.12); L.door.mesh.position.y = t * 9.6; if (S.hangar && t < 1 && Math.random() < dt * 8) Audio.play('step', { pos: L.door.mesh.position, vol: 0.3 }); }
+    { const t = anim('hangar', S.hangar, 0.12); L.door.mesh.position.y = t * 9.6; if (S.hangar && t < 1 && Math.random() < dt * 8) Audio.play('step', { pos: { x: L.panel.x, y: 3, z: L.panel.z }, vol: 0.3 }); }
     { const t = anim('mall', S.mall, 0.35); L.shutter.mesh.position.y = t * 4.4; L.shutter.mesh.scale.y = 1 - t * 0.85; }
     { const t = anim('bunker', S.door, 0.45); L.bunkerDoor.mesh.position.z = 40 + t * 3.6; }
     if (A) { const t = anim('vault', S.vault, 0.3); A.vault.mesh.position.z = A.fuseBox.z + 5.75 + t * 3.9; A.vault.mesh.rotation.x = -t * 2.4; }
@@ -124,7 +124,7 @@ export class Puzzles {
       if (i >= this.seq.length) { this.showT = 0; this.lastShow = -1; }
     }
     L.panel.lamps.forEach((m, k) => { this.lampT[k] = Math.max(0, this.lampT[k] - dt); m.material.emissiveIntensity = S.hangar ? 1.2 : this.lampT[k] > 0 ? 3.2 : 0.05; });
-    for (const b of L.panel.buttons) { b.t = Math.max(0, (b.t || 0) - dt); b.mesh.position.x = L.panel.x - 0.04 + (b.t > 0 ? 0.03 : 0); }
+    for (const b of L.panel.buttons) { b.t = Math.max(0, (b.t || 0) - dt); b.mesh.position.x = L.panel.lx - 0.04 + (b.t > 0 ? 0.03 : 0); }
     // placas de pressão do shopping: peso = você ou uma caixa em cima
     if (!S.mall) {
       let all = true;

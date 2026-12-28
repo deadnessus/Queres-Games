@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { G, Bus } from './ctx.js';
 import { clamp, angDiff, esc, TAU } from '../core/utils.js';
-import { districtAt, DISTRICTS } from '../world/layout.js';
+import { districtAt, DISTRICTS, MAP, SERRA } from '../world/layout.js';
 import { ITEMS, RARITY, WEAPONS, magSize } from './items.js';
 
 const $ = (id) => document.getElementById(id);
@@ -156,7 +156,7 @@ export class HUD {
     // relógio e distrito
     const hr = G.hour ?? 12; this.el.clock.textContent = String(Math.floor(hr)).padStart(2, '0') + ':' + String(Math.floor((hr % 1) * 60)).padStart(2, '0');
     this.el.sunIcon.textContent = hr >= 6 && hr < 18.5 ? '☀' : '☾';
-    this.el.district.textContent = P.level === 'basement' ? 'Porão de casa' : P.level === 'metro' ? 'Metrô e cavernas' : P.level === 'caverna' ? 'Caverna da Serra do Vigia' : P.level === 'abrigo' ? 'Abrigo Ω-0 (secreto)' : P.level === 'ship' ? 'Nave-mãe' : (P.indoor ? 'Dentro de construção · ' : '') + (P.p.x < -563 ? (Math.hypot(P.p.x + 770, P.p.z) < 110 ? 'Vila do Alto' : 'Serra Azul') : P.p.x > 563 ? (P.p.z < -12 ? 'Aeroporto de Porto Aurora' : P.p.z > 14 && P.p.x < 910 ? 'Shopping Horizonte' : 'Zona Leste') : DISTRICTS[districtAt(P.p.x, P.p.z)]?.name || 'Porto Aurora');
+    this.el.district.textContent = P.level === 'basement' ? 'Porão de casa' : P.level === 'metro' ? 'Metrô e cavernas' : P.level === 'caverna' ? 'Caverna da Serra do Vigia' : P.level === 'abrigo' ? 'Abrigo Ω-0 (secreto)' : P.level === 'ship' ? 'Nave-mãe' : (P.indoor ? 'Dentro de construção · ' : '') + (P.p.x < -MAP.EDGE ? (Math.hypot(P.p.x - SERRA.top.x, P.p.z) < 110 ? 'Vila do Alto' : 'Serra Azul') : P.p.x > MAP.EDGE ? (P.p.z < -12 ? 'Aeroporto de Porto Aurora' : P.p.z > 14 && P.p.x < 750 ? 'Shopping Horizonte' : 'Zona Leste') : DISTRICTS[districtAt(P.p.x, P.p.z)]?.name || 'Porto Aurora');
     // barulho que você faz (passos, tiros, motor, batidas...): mostra o nível e desenha ondas no minimapa
     { const pv = this.c.player; const vv = pv.vehicle && pv.vehicle.cur; const px = vv ? vv.p.x : pv.p.x, pz = vv ? vv.p.z : pv.p.z;
       this.noiseSeen = this.noiseSeen ?? 0; this.noiseLvl = Math.max(0, (this.noiseLvl || 0) - dt * 14); this.noiseRings = this.noiseRings || [];
@@ -260,7 +260,7 @@ export class HUD {
     x.fillStyle = '#111'; x.fillRect(0, 0, S, S);
     const sc = 1.3; // pixels por metro
     x.translate(R, R); x.rotate(P.yaw);
-    if (!P.level) { const k = world.mapCanvas.width / 1120; x.globalAlpha = 0.95; x.drawImage(world.mapCanvas, (-560 - P.p.x) * sc, (-560 - P.p.z) * sc, 1120 * sc, 1120 * sc); x.globalAlpha = 1; void k; }
+    if (!P.level) { const H = MAP.HALF; x.globalAlpha = 0.95; x.drawImage(world.mapCanvas, (-H - P.p.x) * sc, (-H - P.p.z) * sc, H * 2 * sc, H * 2 * sc); x.globalAlpha = 1; }
     else { x.fillStyle = '#222'; x.fillRect(-R * 2, -R * 2, S * 2, S * 2); }
     const dot = (wx, wz, col, r) => { const dx = (wx - P.p.x) * sc, dz = (wz - P.p.z) * sc; if (dx * dx + dz * dz > (R + 4) * (R + 4)) return; x.fillStyle = col; x.beginPath(); x.arc(dx, dz, r, 0, TAU); x.fill(); };
     for (const n of N.list) if (n.h.root.visible && (n.level || null) === (P.level || null)) dot(n.p.x, n.p.z, n.loc === 'party' ? '#6fd3ff' : '#5fe07a', 3);

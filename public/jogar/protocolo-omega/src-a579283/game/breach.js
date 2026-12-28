@@ -1,5 +1,6 @@
 // Paredes que quebram com explosão: recorta o buraco na malha do prédio, abre a colisão
 // (dá para passar) e deixa tijolos na borda e entulho no chão.
+import { restore } from '../gfx/mem.js';
 import * as THREE from 'three';
 import { RNG, clamp } from '../core/utils.js';
 import { box, merge } from '../world/geom.js';
@@ -98,7 +99,7 @@ export class Breach {
     for (const ms of this.world.meshes.concat(this.extra || [])) {
       if (SKIP.has(names[ms.material.uuid])) continue; const g = ms.geometry, bs = g.boundingSphere;
       if (!bs || bs.center.distanceTo(ctr) > bs.radius + rad) continue;
-      const P = g.attributes.position.array; if (!g.index) continue; const I = g.index.array; const keep = []; let hit = 0; const at = Object.keys(g.attributes);
+      restore(g); const P = g.attributes.position.array; if (!g.index) continue; const I = g.index.array; const keep = []; let hit = 0; const at = Object.keys(g.attributes);
       const max = (p, q, r) => (p > q ? (p > r ? p : r) : q > r ? q : r), min = (p, q, r) => (p < q ? (p < r ? p : r) : q < r ? q : r);
       for (let t = 0; t < I.length; t += 3) {
         const p = I[t] * 3, q = I[t + 1] * 3, r = I[t + 2] * 3; if (p === q) continue;

@@ -1,5 +1,6 @@
 // Protocolo Ômega — inicialização, laço principal, estados, salvar/carregar e transições.
 import * as THREE from 'three';
+import { initMem, freeTextures, leanTree, sendNew } from './gfx/mem.js';
 import { CloseUp } from './game/closeup.js';
 import { G, Bus } from './game/ctx.js';
 import { Input } from './core/input.js';
@@ -14,7 +15,7 @@ const windPush = [];
 import { SkySystem } from './gfx/sky.js';
 import { createPost } from './gfx/post.js';
 import { Effects } from './gfx/effects.js';
-import { generatePlan, POI } from './world/layout.js';
+import { generatePlan, POI, REFUGES } from './world/layout.js';
 import { World } from './world/builder.js';
 import { Playgrounds } from './game/playground.js';
 import { Rain } from './gfx/rain.js';
@@ -27,13 +28,13 @@ import { Levels } from './world/levels.js';
 import { Floors } from './world/floors.js';
 import { Space } from './world/space.js';
 import { Inventory } from './game/inventory.js';
-import { Player } from './game/player.js';
+import { Player, makeFlash } from './game/player.js';
 import { loadSoldier } from './game/skin.js';
 let soldier = null;
 import { Combat } from './game/combat.js';
 import { Breach } from './game/breach.js';
 import { SunShadow } from './gfx/sunshadow.js';
-import { Aliens } from './game/aliens.js';
+import { Aliens, prepGray } from './game/aliens.js';
 import { Loot } from './game/loot.js';
 import { NPCs } from './game/npcs.js';
 import { Eggs } from './game/eggs.js';
@@ -45,7 +46,7 @@ import { HUD } from './game/hud.js';
 import { UI } from './game/ui.js';
 
 const $ = (id) => document.getElementById(id);
-const SAVE_KEY = 'protocolo-omega-save-v1', SET_KEY = 'protocolo-omega-settings-v1', BOOT_KEY = 'protocolo-omega-boot';
+const SAVE_KEY = 'protocolo-omega-save-v1', SET_KEY = 'protocolo-omega-settings-v1', BOOT_KEY = 'protocolo-omega-boot', ALIVE_KEY = 'protocolo-omega-aberto';
 const store = {
   get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
@@ -85,6 +86,24 @@ function loadSettings() {
   }
 }
 function saveSettings() { store.set(SET_KEY, G.settings); }
+// No iPad e no celular o navegador fecha a página que usa memória demais. Se isso aconteceu da última vez
+// (a marca "aberto" ficou acesa), o jogo abre mais leve em vez de fechar de novo.
+let lowMem = false; // a placa de vídeo já avisou que faltou memória
+function crashGuard() {
+  const a = store.get(ALIVE_KEY), S = G.settings, touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+  if (touch && (S.qv ?? 0) < 4) { if (S.quality > 1) S.quality = 1; S.qv = 4; saveSettings(); } // Alta e Ultra são para computador: no tablet, só se a pessoa escolher de novo
+  if (a && a.on) { if (S.quality > 1) S.quality = 1; else if (S.quality > 0) S.quality = 0; else S.lite = Math.min(2, (S.lite || 0) + 1); G.recovered = true; saveSettings(); }
+  const mark = (on) => store.set(ALIVE_KEY, { on: on || lowMem, t: Date.now() }); mark(!document.hidden);
+  addEventListener('pagehide', () => mark(false)); addEventListener('pageshow', () => mark(!document.hidden)); document.addEventListener('visibilitychange', () => mark(!document.hidden));
+}
+// a placa de vídeo largou o jogo (pouca memória ou tablet parado muito tempo): salva e abre de novo no mesmo lugar
+function onContextLost(e) {
+  e.preventDefault(); const playing = started && P && !P.dead; if (playing) try { saveGame('silent'); } catch (err) { /* fica o último jogo salvo */ }
+  $('loading').classList.remove('hidden'); $('loadBar').style.width = '0%'; $('loadText').textContent = 'O navegador precisou de memória. Abrindo o jogo de novo…';
+  const go = () => { if (playing && store.get(SAVE_KEY)) store.sset(BOOT_KEY, { action: 'load' }); if ((G.settings.lite || 0) >= 2 && !document.hidden) { $('loadText').textContent = 'O navegador ficou sem memória. Feche outras abas e abra o jogo de novo.'; return; } location.reload(); };
+  if (!document.hidden) { lowMem = true; setTimeout(go, 700); } // conta como falta de memória: volta mais leve
+  else document.addEventListener('visibilitychange', () => { if (!document.hidden) go(); });
+}
 function applySettings() {
   Audio.setVolumes?.(G.settings.vol, G.settings.music);
   if (camera) camera.fov = G.settings.fov;
@@ -93,30 +112,32 @@ function applySettings() {
 
 // ---------- carregamento ----------
 const PR_MAX = [1.2, 1.5, 1.5, 1.75]; // nitidez máxima em cada qualidade
+const prMax = () => (G.settings.lite ? [1, 1, 0.8][G.settings.lite] : PR_MAX[G.settings.quality]);
 const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
 async function boot() {
-  loadSettings();
-  const q = G.settings.quality;
+  loadSettings(); crashGuard();
+  const q = G.settings.quality, lite = G.settings.lite || 0;
   try {
     renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: q === 0, powerPreference: 'high-performance' });
   } catch (e) { $('loadText').textContent = 'Seu navegador não conseguiu iniciar o WebGL. Tente outro navegador ou ative a aceleração de hardware.'; return; }
-  renderer.setPixelRatio(Math.min(devicePixelRatio, PR_MAX[q]));
+  initMem(renderer); $('game').addEventListener('webglcontextlost', onContextLost);
+  renderer.setPixelRatio(Math.min(devicePixelRatio, prMax()));
   renderer.setSize(innerWidth, innerHeight);
   renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; // sombras de borda macia
   scene = new THREE.Scene();
   camera = new THREE.PerspectiveCamera(G.settings.fov, innerWidth / innerHeight, 0.08, 1400);
-  camera.rotation.order = 'YXZ'; scene.add(camera);
+  camera.rotation.order = 'YXZ'; scene.add(camera); makeFlash(camera);
   Input.init($('game'));
   applySettings();
 
   const bar = $('loadBar'), txt = $('loadText');
   const skinP = loadSoldier();
   const steps = [];
-  const texSteps = generateTextures(renderer, null, q);
-  texSteps.forEach((s) => steps.push(['Gerando texturas…', s]));
+  const texSteps = generateTextures(renderer, null, q, lite);
+  texSteps.forEach((s) => steps.push(['Gerando texturas…', s])); // (cada imagem pronta vai logo para a placa de vídeo e sai da página)
   steps.push(['Céu e iluminação…', () => { sky = new SkySystem(scene, renderer, q); sky.sun.shadow.camera.layers.enable(1); fx = new Effects(scene, q); post = createPost(renderer, scene, camera, q); }]);
-  steps.push(['Planejando a cidade…', () => { plan = generatePlan(G.seed); world = new World(scene, q, fx, plan); world.fx = fx; }]);
+  steps.push(['Planejando a cidade…', () => { plan = generatePlan(G.seed); if (lite) thin(plan, lite); world = new World(scene, q, fx, plan); world.fx = fx; world.onMaterials = () => freeTextures([scene], Object.values(world.M)); }]);
   steps.push(['__world', null]);
   steps.push(['Encostas…', () => { if (q >= 1) { slopeMask(world.M.grass, TEX.concrete); slopeMask(world.M.dirt, TEX.concrete); } }]);
   steps.push(['A nave-mãe…', () => { ship = new Mothership(scene, q, world, fx); }]);
@@ -128,18 +149,20 @@ async function boot() {
       for (let k = 0; k < ws.length; k++) { ws[k](); mark('world' + k); if (k % 3 === 0) { bar.style.width = (40 + 50 * k / ws.length) + '%'; txt.textContent = 'Construindo a cidade destruída… ' + Math.round(100 * k / ws.length) + '%'; await nextFrame(); } }
       continue;
     }
-    fn(); i++; mark(label + i);
+    fn(); i++; if (label === 'Gerando texturas…') { prepGray(); sendNew(TEX); } mark(label + i);
     bar.style.width = (i / steps.length * 40) + '%'; txt.textContent = label;
-    if (i % 2 === 0) await nextFrame();
+    if (i % 2 === 0) await nextFrame(); else await new Promise((r) => setTimeout(r, 0));
   }
   txt.textContent = 'Carregando o personagem…';
   soldier = await Promise.race([skinP, new Promise((r) => setTimeout(() => r(null), 20000))]); mark('soldado');
   bar.style.width = '100%'; txt.textContent = 'Pronto.';
   // aquece shaders
-  camera.position.set(-280, 30, 330); camera.lookAt(-280, 0, 280);
-  sky.update(0.016, new THREE.Vector3(-280, 0, 280), camera.position, {});
+  camera.position.set(-120, 30, 330); camera.lookAt(-120, 0, 280);
+  sky.update(0.016, new THREE.Vector3(-120, 0, 280), camera.position, {});
   world.detail.update(camera.position, true);
-  try { compileAll(); } catch (e) { /* ok */ } mark('shaders');
+  // tudo o que não muda mais fica só na placa de vídeo (metade da memória)
+  for (const g of [world.group, ship.group, ...Object.values(levels.groups || {})]) if (g) leanTree(g);
+  try { compileAll(); } catch (e) { /* ok */ } mark('shaders'); freeTextures([scene], Object.values(world.M)); mark('memória');
   addEventListener('resize', onResize);
   bindMenus();
   requestAnimationFrame(loop);
@@ -153,7 +176,7 @@ async function boot() {
 }
 function linkLevels() {
   // casa do jogador: casa que pode ser visitada mais perto da Base Delta
-  const ref = { x: -440, z: 200 };
+  const ref = { x: -200, z: 200 };
   const houses = world.buildings.filter((b) => b.enterable && !b.removed && b.kind === 'house' && b.damage <= 1 && b.doors && b.doors.length);
   houses.sort((a, b) => Math.hypot(a.x - ref.x, a.z - ref.z) - Math.hypot(b.x - ref.x, b.z - ref.z));
   const house = houses[0] || world.buildings.find((b) => b.enterable && b.doors?.length);
@@ -167,6 +190,9 @@ function onResize() {
 }
 
 // ---------- jogo ----------
+// modo leve: tira parte do enfeite miúdo do chão (nada que dê para pegar, abrir ou que faça parte de missão)
+const TINY = new Set(['debris', 'weeds', 'trashbags', 'litter', 'bush', 'newsbox', 'cones', 'hydrant']);
+function thin(plan, lite) { let k = 0; plan.props = plan.props.filter((p) => !TINY.has(p.type) || (k++ % (lite + 1)) === 0); }
 function createGame() {
   inv = new Inventory();
   P = new Player(scene, camera, world, inv); P.fx = fx;
@@ -208,6 +234,8 @@ function createGame() {
   Bus.event = (type, d) => { missions.onEvent(type, d); if (type === 'kill') G.stats.kills++; };
   missions.buildCocoons();
   G.save = (kind) => saveGame(kind);
+  for (const o of [invasion, overpasses, playg]) for (const k of ['group', 'g', 'root']) if (o && o[k] && o[k].isObject3D) leanTree(o[k]);
+  freeTextures([scene]);
   warmShaders();
   window.__g = { playg, rain, carpet, puzzles, props, Input, G, P, inv, combat, aliens, loot, npcs, eggs, floors, space, animals, grass, invasion, overpasses, plan, vehicles, missions, ui, hud, world, levels, ship, sky, camera, usePortal, setLevel, saveGame, fx, scene, THREE, post, renderer };
 }
@@ -261,6 +289,8 @@ function setLevel(level) {
   for (const g of ship.gens || []) if (g.mesh) g.mesh.visible = !sp;
   camera.far = sp ? 14000 : 1400; camera.updateProjectionMatrix();
   if (sky.mesh) sky.mesh.visible = !level || level === 'ship';
+  // quantidade de luzes sempre igual: as do lugar entram e as de reserva (fogo, explosão) saem na mesma conta
+  if (fx && fx.lights) { let n = -1; const pool = fx.lights.length - fx.shadowLights; scene.traverseVisible((o) => { if (o.isPointLight && !fx.lights.includes(o)) n++; }); for (let i = 0; i < pool; i++) fx.lights[i].visible = i < pool - Math.max(0, n); }
 }
 function fade(cb, white = false) {
   const f = $('fade'); f.classList.toggle('white', white); f.style.opacity = 1;
@@ -316,7 +346,7 @@ function showVictory(kind) {
 // ---------- salvar / carregar ----------
 function snapshot() {
   return {
-    v: 1, diff: G.diff, time: G.time, hour: sky.time, stats: G.stats, userMark: G.userMark,
+    v: 2, diff: G.diff, time: G.time, hour: sky.time, stats: G.stats, userMark: G.userMark,
     player: (() => { const sp = floors?.safeSpot(); return { x: sp ? sp.x : P.p.x, y: sp ? sp.y : P.p.y, z: sp ? sp.z : P.p.z, yaw: P.yaw, level: sp ? null : P.level, hp: P.hp, fp: P.fp }; })(),
     inv: inv.save(), missions: missions.save(), loot: loot.save(), aliens: aliens.save(), npcs: npcs.save(), vehicles: vehicles.save(), eggs: eggs.save(), props: props.save(), breach: combat.breach ? combat.breach.save() : null, puzzles: puzzles ? puzzles.save() : null,
     ship: ship.getState(), bunkerOpen: !!world.doors.bunker?.open, slot: combat.slot,
@@ -366,7 +396,7 @@ function warmShaders() {
     const tmp = aliens.prewarm(at);
     compileAll();
     for (const r of tmp) { r.visible = false; r.position.set(0, -500, 0); }
-    setTimeout(() => { for (const r of tmp) scene.remove(r); }, 4000);
+    setTimeout(() => { for (const r of tmp) { scene.remove(r); r.traverse((o) => { if (o.geometry && !o.geometry.userData.keep) o.geometry.dispose(); }); } tmp.length = 0; }, 4000);
   } catch (e) { /* ok */ }
 }
 function saveGame(kind) {
@@ -378,7 +408,20 @@ function saveGame(kind) {
   else if (ok && kind !== 'silent') Bus.notify('Jogo salvo', 'ok');
   return ok;
 }
+// o mapa ficou menor (v 2): em jogos salvos no mapa antigo, os itens, a armadura, o baú, as missões e os amigos continuam;
+// só o que dependia do lugar (caixas abertas, carros, ninhos, paredes quebradas) recomeça, e você acorda no acampamento
+const OLD_REF = [[-280, 280], [-200, -440], [280, -440], [440, 280]]; // onde ficavam os refúgios
+function migrateSave(s) {
+  if ((s.v || 1) >= 2) return s; const o = JSON.parse(JSON.stringify(s)); o.v = 2; o.userMark = null; o.vehicles = o.eggs = o.breach = null;
+  const camp = plan.special.camp, moved = (id) => /^(c|les)\d+$/.test(id);
+  if (o.loot) { const op = {}; for (const k in o.loot.opened || {}) if (!moved(k)) op[k] = o.loot.opened[k]; o.loot = { opened: op, dropped: (o.loot.dropped || []).slice(-24).map((d, i) => (d.level ? d : { ...d, x: camp.x + Math.cos(i * 2.4) * (3 + i * 0.22), z: camp.z + 5 + Math.sin(i * 2.4) * (3 + i * 0.22) })) }; }
+  o.aliens = (o.aliens || []).filter((id) => !/^(s\d+|les_)/.test(id));
+  if (o.props) o.props = { broken: [], built: (o.props.built || []).map((b) => { let k = 0, d = Infinity; OLD_REF.forEach(([x, z], i) => { const e = Math.hypot(b.x - x, b.z - z); if (e < d) { d = e; k = i; } }); return d < 60 ? { ...b, x: b.x - OLD_REF[k][0] + REFUGES[k].x, z: b.z - OLD_REF[k][1] + REFUGES[k].z } : null; }).filter(Boolean) };
+  if (o.player && (!o.player.level || o.player.level === 'subsolo')) o.player = { ...o.player, x: camp.x + 2, y: 0.2, z: camp.z + 7, yaw: 0, level: null };
+  return o;
+}
 function applySave(s) {
+  s = migrateSave(s);
   G.time = s.time || 0; G.stats = { ...G.stats, ...(s.stats || {}) }; G.userMark = s.userMark || null; sky.time = s.hour ?? 8;
   inv.load(s.inv);
   loot.load(s.loot, plan); aliens.load(s.aliens); npcs.load(s.npcs); vehicles.load(s.vehicles); eggs.load(s.eggs); props.load(s.props); combat.breach && combat.breach.load(s.breach); puzzles && puzzles.load(s.puzzles);
@@ -394,7 +437,8 @@ function applySave(s) {
 function showMenu() {
   G.state = 'menu'; $('loading').classList.add('hidden'); $('menu').classList.remove('hidden');
   $('btnContinue').classList.toggle('hidden', !store.get(SAVE_KEY));
-  camera.position.set(-180, 60, 420); camera.lookAt(0, 120, 0); sky.time = 17.6;
+  camera.position.set(-130, 60, 300); camera.lookAt(0, 120, 0); sky.time = 17.6;
+  if (G.recovered) { const f = document.querySelector('#menu .foot'); if (f) f.textContent = 'O jogo tinha fechado sozinho, então abriu mais leve. Para mudar: Configurações → Qualidade gráfica.'; }
 }
 function bindMenus() {
   // botões e ajudas novas (feitos aqui para valer também na página do site)
@@ -440,7 +484,7 @@ function bindMenus() {
   const S = G.settings;
   const bindSet = (id, key, conv = Number) => $(id).addEventListener('input', (e) => { S[key] = e.target.type === 'checkbox' ? e.target.checked : conv(e.target.value); if (key === 'touch') S.touch = e.target.checked ? 'on' : 'auto'; applySettings(); saveSettings(); });
   bindSet('setSens', 'sens'); bindSet('setTouchSens', 'touchSens'); bindSet('setFov', 'fov'); bindSet('setVol', 'vol'); bindSet('setMusic', 'music'); bindSet('setInvert', 'invert'); bindSet('setDyn', 'dyn'); bindSet('setTouch', 'touch');
-  $('setQuality').addEventListener('change', (e) => { S.quality = +e.target.value; saveSettings(); $('saveMsg').textContent = ''; Bus.toast('A qualidade nova vale quando o jogo for recarregado.'); });
+  $('setQuality').addEventListener('change', (e) => { S.quality = +e.target.value; S.lite = 0; saveSettings(); $('saveMsg').textContent = ''; Bus.toast('A qualidade nova vale quando o jogo for recarregado.'); });
   Input.onLockChange = (locked) => {
     $('lockHint').classList.toggle('hidden', locked || G.state !== 'play' || ui?.isOpen() || Input.touchMode);
     if (!locked && G.state === 'play' && ui && !ui.isOpen() && !Input.touchMode && !P.dead) ui.openPause();
@@ -602,7 +646,7 @@ function setLite(lv) { lite = LITE[lv]; if (post.gtao) post.gtao.enabled = lite.
 function dynRes(raw) {
   if (!renderer || !G.settings.dyn || G.state !== 'play') return;
   frameAvg = lerp(frameAvg, raw * 1000, 0.05);
-  const base = Math.min(devicePixelRatio, PR_MAX[G.settings.quality]);
+  const base = Math.min(devicePixelRatio, prMax());
   let ns = dynScale;
   liteT -= raw; if (liteT > 0) return; // espera um pouco depois de cada mudança para medir de novo
   // aparelho apertado: deixa mais leve aos poucos (cada nível tira um pouco). Sobrando força: volta devagar

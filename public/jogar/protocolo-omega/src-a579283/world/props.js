@@ -1,6 +1,6 @@
 // Objetos do cenário: veículos destruídos, barricadas, postes, árvores, estruturas alienígenas e recipientes de saque.
 import * as THREE from 'three';
-import { box, cyl, sphere, cone, plane, mesh, xform, prep, merge } from './geom.js';
+import { box, cyl, sphere, cone, plane, mesh, xform, prep, merge, fat } from './geom.js';
 import { RNG } from '../core/utils.js';
 import { tree, pine, bush, log, campfire, litter, trashbags, weeds } from './nature.js';
 import { playground } from './playset.js';
@@ -1242,13 +1242,13 @@ function buildFromTemplate(p, X, f) {
   if (!t) {
     t = { geo: [], col: [] }; const seed = [...key].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
     const q = { ...p, x: 0, z: 0, rot: 0, y: 0, trunk: null, s: sc ? 1 : p.s };
-    f(q, { ...X, rng: new RNG(seed), add: (mat, g) => t.geo.push([mat, g]), col: (c) => t.col.push(c), decal: () => {}, sign: () => {} });
+    f(q, { ...X, rng: new RNG(seed), add: (mat, g) => { if (g) t.geo.push([mat, g]); }, col: (c) => t.col.push(c), decal: () => {}, sign: () => {} });
     TPL.set(key, t);
   }
   const s = sc ? (p.s || 1) : 1, y = p.y || 0, r = p.rot || 0, cr = Math.cos(r), sr = Math.sin(r);
   // na cidade: guarda só onde fica cada cópia; a malha é montada perto do jogador (detail.js)
   if (X.detail && X.add === X.cityAdd) X.detail(t, p.x, y, p.z, r, s);
-  else for (const [mat, g0] of t.geo) { const g = g0.clone(); if (s !== 1) g.scale(s, s, s); xform(g, p.x, y, p.z, 0, r, 0); X.add(mat, g, p.x, p.z); }
+  else for (const [mat, g0] of t.geo) { const g = fat(g0).clone(); if (s !== 1) g.scale(s, s, s); xform(g, p.x, y, p.z, 0, r, 0); X.add(mat, g, p.x, p.z); }
   for (const c of t.col) { const ox = (c.x || 0) * s, oz = (c.z || 0) * s; X.col({ ...c, x: p.x + ox * cr + oz * sr, z: p.z - ox * sr + oz * cr, hx: c.hx * s, hz: c.hz * s, rot: (c.rot || 0) + r, y0: (c.y0 || 0) * s + y, y1: c.y1 * s + y }); }
   if (p.trunk) { const c = p.trunk; c.x = p.x - Math.sin(r) * 2.5; c.z = p.z - Math.cos(r) * 2.5; c.rot = r + Math.PI; c.y = 0; c.carTrunk = true; }
 }

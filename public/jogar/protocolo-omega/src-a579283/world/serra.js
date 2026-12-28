@@ -3,7 +3,7 @@
 // pequena em cima do platô, com praça, igreja, caixa-d'água, casas e placas para você saber onde está.
 import * as THREE from 'three';
 import { RNG, clamp } from '../core/utils.js';
-import { SERRA, serraH } from './layout.js';
+import { SERRA, serraH, MAP } from './layout.js';
 import { box, cyl, sphere, cone, merge } from './geom.js';
 import { addWind } from '../gfx/wind.js';
 
@@ -138,8 +138,8 @@ export function buildSerra(W) {
     for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, y + 0.5, 6), W.M.metal); p.position.set(x, (y - h / 2) / 2 - 0.1, z); p.rotation.y = rot; p.translateX(s * (w / 2 - 0.2)); p.position.y = H(p.position.x, p.position.z) + (y - h / 2 - H(p.position.x, p.position.z)) / 2; p.scale.y = Math.max(0.2, (y - h / 2 - H(p.position.x, p.position.z)) / (y + 0.5)); group.add(p); }
   };
   // na saída da cidade (borda oeste)
-  sign(['VILA DO ALTO', '← 1 km  ·  Serra Azul'], -552, 3.2, 9, Math.PI / 2, 4.2, 2.1);
-  sign(['SERRA AZUL', 'Estrada da Vila do Alto'], -600, H(-600, 9) + 3, 9, Math.PI / 2, 3.6, 1.8, { bg: '#7a4a1e' });
+  sign(['VILA DO ALTO', '← 1 km  ·  Serra Azul'], -MAP.EDGE + 11, 3.2, 9, Math.PI / 2, 4.2, 2.1);
+  sign(['SERRA AZUL', 'Estrada da Vila do Alto'], -440, H(-440, 9) + 3, 9, Math.PI / 2, 3.6, 1.8, { bg: '#7a4a1e' });
   // pórtico na entrada da vila
   { const x = T.x + T.r - 6; const hb = base; for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.6, 6, 0.6), W.M.plain); p.position.set(x, hb + 3, s * 6.5); group.add(p); W.col.add({ x, z: s * 6.5, hx: 0.3, hz: 0.3, rot: 0, y0: hb - 1, y1: hb + 6, kind: 'prop' }); }
     sign(['BEM-VINDO À VILA DO ALTO', { t: 'Altitude 30 m · fundada em 1921', size: 34 }], x - 0.1, hb + 6.4, 0, Math.PI / 2, 13.5, 2.4, { w: 1024, h: 200, bg: '#244a6b' }); }

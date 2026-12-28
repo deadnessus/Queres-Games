@@ -16,7 +16,7 @@ export class Overpasses {
     const gy = (x, z) => (world.groundBase ? world.groundBase(x, z) : 0);
     const C = (o) => col.add({ rot: 0, kind: 'prop', ...o });
     const CONC = [0.62, 0.61, 0.58], DARK = [0.35, 0.34, 0.32], RAIL = [0.55, 0.56, 0.55];
-    const routes = [ { ax: 'x', c: roadX(9), a0: -MAP.HALF + 10, a1: MAP.HALF - 10 }, { ax: 'z', c: roadX(10), a0: -MAP.HALF + 10, a1: MAP.COAST - 20 }, { ax: 'x', c: roadX(3), a0: -MAP.HALF + 10, a1: MAP.HALF - 10 } ];
+    const routes = [ { ax: 'x', c: roadX(7), a0: -MAP.HALF + 10, a1: MAP.HALF - 10 }, { ax: 'z', c: roadX(8), a0: -MAP.HALF + 10, a1: MAP.COAST - 20 }, { ax: 'x', c: roadX(2), a0: -MAP.HALF + 10, a1: MAP.HALF - 10 } ];
     this.ramps = []; let nSpan = 0;
     // converte (ao longo, de lado, altura) para mundo
     for (const R of routes) {
