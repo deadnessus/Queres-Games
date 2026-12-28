@@ -1,5 +1,6 @@
 // Aliens: 6 espécies com modelos procedurais, estilos de luta diferentes e IA de furtividade (? cinza, ? amarelo, ! vermelho).
 import * as THREE from 'three';
+import { collectParts, partLod } from '../gfx/partlod.js';
 import { TEX } from '../gfx/textures.js';
 import { box as gbox, cyl as gcyl, sphere as gsphere, cone as gcone, merge, prep, xform } from '../world/geom.js';
 
@@ -570,6 +571,14 @@ export class Aliens {
       S.spawn(a.p.x + (Math.random() - 0.5) * a.def.radius, y, a.p.z + (Math.random() - 0.5) * a.def.radius, 0, -0.5, 0, 0.8, 0.055, 0.03, 0.3, 0.95, 0.55, 1, 12, 0);
       if ((a.speedNow || 0) > 0.8 && Math.random() < 0.35) this.fx.decal('ichor', new THREE.Vector3(a.p.x, this.groundY(a) + 0.01, a.p.z), null, 0.35 + Math.random() * 0.35); } }
   }
+  // longe: some o que é pequeno demais para aparecer (dentes, garras, espinhos) e o corpo se mexe em menos quadros
+  lod(a) {
+    const c = this.camera; if (!c || a.level) return 1; if ((this.frame + a.idx) % 6 && a.lodE) return a.lodE;
+    if (!a.parts) a.parts = collectParts(a.B.root);
+    const zoom = Math.max(1, 60 / c.fov), d = c.position.distanceTo(a.p) / zoom, far = (a.def.height > 3 || a.def.fly ? 260 : 170) * Math.max(0.7, this.lodK || 1); a.B.root.visible = d < far;
+    partLod(a.parts, d, this.lodK || 1);
+    return a.lodE = d < 45 ? 1 : d < 90 ? 2 : d < far ? 3 : 8;
+  }
   removeAlien(a) { this.scene.remove(a.B.root); a.B.root.traverse((o) => { if (o.material && o.material !== this.sharedMat) o.material.dispose?.(); }); }
 
   // ---------- interface para o combate ----------
@@ -702,7 +711,7 @@ export class Aliens {
   // ---------- atualização ----------
   update(dt, P) {
     ALIEN_T.value += dt; this.player = P; this.paths = 0; this.revealT = Math.max(0, this.revealT - dt);
-    this.hear(G.noises);
+    this.hear(G.noises); this.frame = (this.frame || 0) + 1;
     // ativação por distância
     this.checkT -= dt;
     if (this.checkT <= 0) {
@@ -734,7 +743,8 @@ export class Aliens {
       if (a.remove) { this.removeAlien(a); this.list.splice(i, 1); continue; }
       if (!a.alive) { a.deadT += dt; this.animDeath(a, dt); if (a.deadT > 12) { this.removeAlien(a); this.list.splice(i, 1); } continue; }
       this.think(a, dt);
-      this.animate(a, dt); if (a.alive) this.lifeFX(a, dt);
+      const every = this.lod(a); a.anT = (a.anT || 0) + dt;
+      if ((this.frame + i) % every === 0) { this.animate(a, a.anT); a.anT = 0; } if (a.alive) this.lifeFX(a, dt);
     }
   }
   think(a, dt) {

@@ -7,7 +7,7 @@ export class SunShadow {
     this.scene = scene; this.world = world; this.map = new Map(); this.k = 0; this.t = 0; this.want = 0;
     this.u = { uL: { value: new THREE.Vector3(0, 1, 0) }, uY: { value: 0 } };
     // mistura "mínimo": nunca escurece duas vezes no mesmo ponto, então a silhueta fica lisa
-    this.mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MinEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, side: THREE.DoubleSide, fog: false, toneMapped: false });
+    this.mat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.CustomBlending, blendEquation: THREE.MinEquation, blendSrc: THREE.OneFactor, blendDst: THREE.OneFactor, side: THREE.DoubleSide, forceSinglePass: true, fog: false, toneMapped: false });
     this.mat.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, this.u);
       sh.vertexShader = 'uniform vec3 uL; uniform float uY;\n' + sh.vertexShader.replace('#include <project_vertex>', `vec4 mvPosition = modelMatrix * vec4(transformed, 1.0);
         mvPosition.xyz -= uL * max(0.0, (mvPosition.y - uY) / uL.y); mvPosition = viewMatrix * mvPosition; mvPosition.xyz *= 0.997; gl_Position = projectionMatrix * mvPosition;`); };

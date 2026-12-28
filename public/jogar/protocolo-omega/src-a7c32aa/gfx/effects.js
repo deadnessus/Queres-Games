@@ -347,18 +347,19 @@ export class Effects {
       }
     }
     // fogueiras mais perto ficam com as luzes que fazem sombra (as últimas da lista)
-    let shadowFires = 0;
+    let shadowFires = 0; this.shT = (this.shT || 0) + 1;
     if (this.shadowLights) {
       const near = [];
       for (const f of this.fires) { if (!f.on) continue; const dx = f.x - cp.x, dz = f.z - cp.z, d2 = dx * dx + dz * dz; if (d2 < 40 * 40) near.push([d2, f]); }
       near.sort((a, b) => a[0] - b[0]);
       for (let i = 0; i < this.shadowLights; i++) {
         const l = this.lights[this.lights.length - 1 - i]; const f = near[i]?.[1];
-        if (!f) { l.intensity = 0; l.shadow.autoUpdate = false; continue; }
+        if (!f) { l.intensity = 0; l.shadow.autoUpdate = false; l.userData.f = null; continue; }
         f._sh = true; shadowFires++;
         l.position.set(f.x, f.y + f.s * 1.1, f.z); l.color.setRGB(1, 0.5, 0.18); l.distance = 16 * f.s + 8;
         l.intensity = (16 + 6 * Math.sin(this.time * 13 + f.x) + 4 * Math.sin(this.time * 7.3 + f.z)) * f.s * (0.6 + night * 0.9);
-        l.shadow.autoUpdate = true;
+        // a sombra do fogo é desenhada em 6 direções: basta refazer de vez em quando (ou quando a fogueira muda)
+        const every = near[i][0] < 144 ? 7 : 16; l.shadow.autoUpdate = false; if (l.userData.f !== f || (this.shT + i * 3) % every === 0) l.shadow.needsUpdate = true; l.userData.f = f;
       }
     }
     const nPool = this.lights.length - this.shadowLights;

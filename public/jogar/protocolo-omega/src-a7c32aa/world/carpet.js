@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { RNG, fbm } from '../core/utils.js';
 import { MAP, DISTRICTS, blockOf, blockCenter, districtKey, HOLES, holeAt, CRATER_R, inMount } from './layout.js';
 import { addWind } from '../gfx/wind.js';
+import { noAO } from '../gfx/post.js';
 
 const N = 1120; // 1 ponto por metro
 function buildMask(world, plan) {
@@ -41,6 +42,7 @@ export class Carpet {
     const mk = (geo, count, R, thr, sMin, sMax, tint) => {
       const im = new THREE.Mesh(geo); geo.instanceCount = count; const side = Math.ceil(Math.sqrt(count)), rnd = new Float32Array(count * 4);
       for (let i = 0; i < count; i++) { const cx = ((i % side) + rng.next()) / side, cz = (Math.floor(i / side) + rng.next()) / side; rnd[i * 4] = cx; rnd[i * 4 + 1] = cz; rnd[i * 4 + 2] = rng.next(); rnd[i * 4 + 3] = rng.next(); }
+      for (let i = count - 1; i > 0; i--) { const j = rng.int(0, i); for (let k = 0; k < 4; k++) { const t = rnd[i * 4 + k]; rnd[i * 4 + k] = rnd[j * 4 + k]; rnd[j * 4 + k] = t; } } // embaralha: dá para desenhar só uma parte sem abrir buracos
       geo.setAttribute('aR', new THREE.InstancedBufferAttribute(rnd, 4));
       const u = { uMask: { value: this.mask }, uC: { value: new THREE.Vector2() }, uR: { value: R } }; const mat = new THREE.MeshStandardMaterial({ roughness: 0.8, side: THREE.DoubleSide });
       mat.onBeforeCompile = (sh) => { Object.assign(sh.uniforms, u);
@@ -55,13 +57,15 @@ export class Carpet {
             outgoingLight += vT * vH * directionalLights[0].color * (0.03 + 0.22 * pow(clamp(dot(normalize(vViewPosition), -directionalLights[0].direction), 0.0, 1.0), 2.0)); // luz passando pela folha
           #endif
           #include <opaque_fragment>`); };
-      mat.customProgramCacheKey = () => 'tapete' + thr + sMin + tint[0]; addWind(mat, 'carpet', { windK: 0.2, pushK: 0.85 });
-      im.material = mat; im.frustumCulled = false; im.receiveShadow = true; im.castShadow = false; im.userData.noAO = true; scene.add(im); this.meshes.push({ im, u });
+      mat.customProgramCacheKey = () => 'tapete' + thr + sMin + tint[0]; addWind(mat, 'carpet', { windK: 0.2, pushK: 0.85 }); if (q >= 1) noAO(mat);
+      im.material = mat; im.frustumCulled = false; im.receiveShadow = true; im.castShadow = false; im.userData.noAO = true; scene.add(im); this.meshes.push({ im, u, n: count });
     };
-    const K = [0.45, 1, 2, 2.6][q], R = [15, 21, 30, 36][q];
+    // o círculo de grama fica na frente da câmera (atrás dela ninguém vê): mesma grama na tela com 1/3 a menos de trabalho
+    const F = 0.8, R0 = [15, 21, 30, 36][q], R = R0 * F, K = [0.45, 1, 2, 2.6][q] * F * F; this.ahead = R0 * 0.4; this.dir = new THREE.Vector3();
     mk(patch('fio', 11, 0.42, 0.012, 0.32, 11), Math.round(7200 * K), R, 0.95, 0.7, 1.35, ['0.115', '0.225', '0.04']);
     mk(patch('folha', 9, 0.4, 0.035, 0, 12), Math.round(420 * K), R, 2.2, 0.6, 1.25, ['0.085', '0.2', '0.05']);
     mk(patch('flor', 8, 0.3, 0.01, 0.16, 13), Math.round(520 * K), R, 1.9, 0.7, 1.2, ['0.12', '0.24', '0.045']);
   }
-  update(cam, hidden) { for (const { im, u } of this.meshes) { im.visible = !hidden; u.uC.value.set(cam.position.x, cam.position.z); } }
+  setDensity(k) { for (const m of this.meshes) m.im.geometry.instanceCount = Math.round(m.n * k); }
+  update(cam, hidden) { const d = cam.getWorldDirection(this.dir), L = Math.hypot(d.x, d.z) || 1, a = this.ahead * Math.min(1, L * 1.4), x = cam.position.x + d.x / L * a, z = cam.position.z + d.z / L * a; for (const { im, u } of this.meshes) { im.visible = !hidden; u.uC.value.set(x, z); } }
 }

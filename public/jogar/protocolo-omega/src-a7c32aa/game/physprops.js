@@ -154,7 +154,7 @@ export class PhysProps {
     const mi = Input.move(); const mv = (Math.abs(mi.x) + Math.abs(mi.y) > 0.2) ? { x: Math.cos(P.yaw) * mi.x - Math.sin(P.yaw) * mi.y, z: -Math.sin(P.yaw) * mi.x - Math.cos(P.yaw) * mi.y } : null; const pushSp = Input.down('sprint') ? 3.2 : 2.2;
     for (const o of this.list) {
       if (!o.alive) continue;
-      const dx = o.p.x - px, dz = o.p.z - pz; const d2 = dx * dx + dz * dz;
+      const dx = o.p.x - px, dz = o.p.z - pz; const d2 = dx * dx + dz * dz; o.mesh.visible = d2 < 85 * 85; // longe não aparece: não gasta desenho
       if (o === this.carry) { o.mesh.position.set(o.p.x, o.p.y + o.K.hy, o.p.z); o.mesh.rotation.set(0, o.yaw, 0); o.pos.copy(o.mesh.position); continue; }
       if (d2 > 60 * 60) continue;
       if (!P.level && P.mode === 'walk' && d2 < (o.K.hx + 0.75) ** 2 && Math.abs(o.p.y - P.p.y) < 0.8) {

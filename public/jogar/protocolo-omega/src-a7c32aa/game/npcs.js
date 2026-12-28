@@ -1,5 +1,6 @@
 // Refugiados e aliados: modelos, animações, posições e o grupo (até 4 aliados que lutam com você).
 import * as THREE from 'three';
+import { collectParts, partLod } from '../gfx/partlod.js';
 import { Audio } from '../core/audio.js';
 import { damp, dampAngle, angDiff, clamp, RNG } from '../core/utils.js';
 import { G, Bus } from './ctx.js';
@@ -206,6 +207,7 @@ export class NPCs {
       n.tgt.alive = n.h.root.visible && !n.def.child && n.mode !== 'ko' && n.level === P.level;
       if (n.tgt.alive) n.tgt.pos.set(n.p.x, n.p.y + (n.sitting ? 0.8 : 1.15), n.p.z);
       if (!n.h.root.visible) continue;
+      if (this.camera && (n.lodT = (n.lodT || 0) - 1) <= 0) { n.lodT = 7; if (!n.parts || n.partsN !== n.h.root.children.length) { n.parts = collectParts(n.h.root); n.partsN = n.h.root.children.length; } partLod(n.parts, this.camera.position.distanceTo(n.p) / Math.max(1, 60 / this.camera.fov)); }
       // virar para o jogador quando perto
       const d = n.p.distanceTo(P.p);
       if (n.mode === 'idle' && !n.stray) {
