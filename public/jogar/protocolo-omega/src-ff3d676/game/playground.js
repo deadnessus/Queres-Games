@@ -37,7 +37,7 @@ export class Playgrounds {
   start(P, e, o) {
     if (P.mode !== 'walk' || P.dead) return; const isSlide = o.slide !== undefined; P.crouch = false; P.crouchToggle = false; P.slide = null; P.roll = null; P.vel.set(0, 0, 0); P.ride = { ...o, e, t: 0, slide: isSlide, sid: o.slide, s: 0.15, v: 1.2 }; P.mode = 'ride';
     if (o.swing) { o.swing.a = Math.max(0.12, o.swing.a); P.yaw = e.rot + Math.PI; P.pitch = -0.1; } if (o.see) P.yaw = e.rot + (o.see > 0 ? Math.PI / 2 : -Math.PI / 2); if (o.horse) P.yaw = e.rot + o.horse.h.r - Math.PI / 2; if (isSlide) { const q = at(PATHS[o.slide], 0.3), w = this.dir(e, q.dx, q.dz); P.yaw = Math.atan2(-w.x, -w.z); Audio.play('whoosh', { pos: P.p, vol: 0.5 }); }
-    if (!this.told) { this.told = true; if (!isSlide) Bus.hint(Input.touchMode ? 'Empurre o controle para a frente para ir mais rápido. Toque em Usar para descer.' : 'Segure [W] para ir mais rápido e [S] para ir mais devagar. Aperte [E] para descer.', 7); }
+    if (!this.told) { this.told = true; if (!isSlide) Bus.hint(Input.touchUI ? 'Empurre o controle para a frente para ir mais rápido. Toque em Usar para descer.' : 'Segure [W] para ir mais rápido e [S] para ir mais devagar. Aperte [E] para descer.', 7); }
   }
   dir(e, x, z) { return { x: x * e.C + z * e.S, z: -x * e.S + z * e.C }; }
   stop(P, throwV = null) {

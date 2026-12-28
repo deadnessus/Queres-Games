@@ -105,7 +105,7 @@ export class Space {
     this.pos.copy(START); this.yaw = Math.atan2(START.x, START.z); this.pitch = -0.05; this.speed = 30; this.flying = true;
     P.place(this.pos.x, this.pos.y, this.pos.z, this.yaw, 'espaco'); P.mode = 'fly'; c.setLevel('espaco'); this.group.visible = true;
     if (!this._told) { this._told = true; Bus.radio('Rafa', 'Você está em órbita! A nave-mãe é a gigante na frente. Atraque no hangar dela, no anel verde.', 6); }
-    Bus.hint(Input.touchMode ? 'Pilotando a Fênix: mova o controle para acelerar e o dedo para virar.' : 'Pilotando a Fênix: [W] acelera, [S] freia, mouse vira, [Shift] turbo, [E] para atracar.', 6);
+    Bus.hint(Input.touchUI ? 'Pilotando a Fênix: mova o controle para acelerar e o dedo para virar.' : 'Pilotando a Fênix: [W] acelera, [S] freia, mouse vira, [Shift] turbo, [E] para atracar.', 6);
   }
   flyBack() { // volta para a Fênix depois da nave aberta
     const c = this.c; const o = this.openShip.dock; const e = ESCORTS.find((x) => x.open);

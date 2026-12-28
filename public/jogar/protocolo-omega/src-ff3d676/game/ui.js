@@ -109,7 +109,7 @@ export class UI {
       if (d.type === 'repair') btns.push(['repair', 'Reparar armadura']);
       btns.push(['drop', 'Largar']);
     }
-    D.innerHTML = `<h3 style="color:${RARITY[e.r || 0].color}">${esc(itemName(e))}</h3>${e.r !== undefined ? `<p class="rar" style="color:${RARITY[e.r].color}">${RARITY[e.r].name}</p>` : ''}<p>${esc(d.desc || '')}</p>${st}<p class="muted">Valor: ${itemValue(e)} sucata</p><div class="btns">${btns.map((b) => `<button data-a="${b[0]}">${b[1]}</button>`).join('')}</div>` + this.upgradeBox();
+    D.innerHTML = `<h3 style="color:${RARITY[e.r || 0].color}">${esc(itemName(e))}</h3>${e.r !== undefined ? `<p class="rar" style="color:${RARITY[e.r].color}">${RARITY[e.r].name}</p>` : ''}<p>${esc(Input.text(d.desc || ''))}</p>${st}<p class="muted">Valor: ${itemValue(e)} sucata</p><div class="btns">${btns.map((b) => `<button data-a="${b[0]}">${Input.text(b[1])}</button>`).join('')}</div>` + this.upgradeBox();
   }
   upgradeBox() {
     const up = this.c.inv.canUpgrade(); if (!up) return '<div class="upg muted">Vista uma armadura para poder melhorá-la.</div>';
@@ -267,7 +267,7 @@ export class UI {
   showDeath(killer) {
     const tips = ['Agache [C] e fique no escuro para não ser visto.', 'Jogue uma bolinha [G] para atrair os aliens para longe.', 'Role para o lado [Z] para desviar dos tiros.', 'Segure [B] para bloquear golpes com a sua arma.', 'Melhore sua armadura com o Seu Tonico ou no inventário.', 'Inventário cheio? Guarde itens no baú do porão ou do acampamento: os dois são o mesmo baú.', 'Atire nos pontos fracos: cabeça, costas do Colosso e a bolsa do Cuspidor.', 'O Ceifador salta de longe: role para o lado quando ele pular e atire no saco verde embaixo dele.', 'Coma e use bandagens [X] para recuperar vida.'];
     $('deathKiller').innerHTML = killer ? `Você foi morto por <b>${esc(killer)}</b>` : '';
-    $('deathText').textContent = 'Dica: ' + tips[Math.floor(Math.random() * tips.length)];
+    $('deathText').textContent = 'Dica: ' + Input.text(tips[Math.floor(Math.random() * tips.length)]);
     for (const p of PANELS) $(p).classList.add('hidden'); this.open = null;
     $('death').classList.remove('hidden'); Input.exitLock();
   }

@@ -47,6 +47,7 @@ import { HUD } from './game/hud.js';
 import { UI } from './game/ui.js';
 import { Coop } from './game/coop.js';
 import { CoopUI } from './game/coopui.js';
+import { PadMenu, padLabels, padNotices } from './game/padmenu.js';
 import { Room } from './net/room.js';
 let coop = null;
 
@@ -112,6 +113,7 @@ function onContextLost(e) {
 function applySettings() {
   Audio.setVolumes?.(G.settings.vol, G.settings.music);
   if (camera) camera.fov = G.settings.fov;
+  Input.padSens = G.settings.padSens ?? 1; Input.padVib = G.settings.padVib !== false;
   Input.setTouchMode(G.settings.touch === 'on' || (G.settings.touch === 'auto' && Input.touchMode), G.settings.touch === 'on');
 }
 
@@ -283,7 +285,7 @@ function afterIntro(loaded) {
   if (!Input.touchMode) Input.requestLock();
   if (!loaded) {
     setTimeout(() => Bus.banner('Sobrevivente', 'Porão da sua casa'), 600);
-    setTimeout(() => Bus.hint(Input.touchMode ? 'Chegue perto do armário do porão e toque em Usar para pegar sua pistola. Sem arma, o botão Atirar dá socos.' : 'Abra o armário do porão [E] para pegar sua pistola. Você pode lutar com as mãos [botão esquerdo] e trocar a câmera com [V].', 9), 2600);
+    setTimeout(() => Bus.hint(Input.touchUI ? 'Chegue perto do armário do porão e toque em Usar para pegar sua pistola. Sem arma, o botão Atirar dá socos.' : 'Abra o armário do porão [E] para pegar sua pistola. Você pode lutar com as mãos [botão esquerdo] e trocar a câmera com [V].', 9), 2600);
   } else Bus.notify('Jogo carregado', 'ok');
 }
 function setLevel(level) {
@@ -452,6 +454,7 @@ function showMenu() {
   camera.position.set(-130, 60, 300); camera.lookAt(0, 120, 0); sky.time = 17.6;
   if (G.recovered) { const f = document.querySelector('#menu .foot'); if (f) f.textContent = 'O jogo tinha fechado sozinho, então abriu mais leve. Para mudar: Configurações → Qualidade gráfica.'; }
 }
+const PS4_HELP = [['Analógico esq.', 'andar'], ['Analógico dir.', 'olhar e mirar'], ['L3', 'correr'], ['R3', 'agachar / deslizar correndo'], ['✕', 'pular, escalar, abrir paraquedas'], ['○', 'rolar / mergulhar / soltar da parede'], ['□', 'abrir, pegar, falar / recarregar'], ['△', 'trocar de arma / zoom da luneta'], ['R2', 'atirar / acelerar'], ['L2', 'mirar / frear e dar ré'], ['R1', 'bater (no ar: smash)'], ['L1', 'bloquear (com ✕: mortal para trás)'], ['←', 'bolinha (segure: sinais para amigos)'], ['→', 'granada (segure: trocar o tipo)'], ['↓', 'curar (segure: item da segunda mão)'], ['↑', 'lanterna (segure: 1ª / 3ª pessoa)'], ['Share', 'inventário (L1 / R1: mapa e missões)'], ['Touchpad', 'mapa'], ['Options', 'pausa']];
 function bindMenus() {
   // botões e ajudas novas (feitos aqui para valer também na página do site)
   // celular: só os botões principais ficam na tela; o resto abre no ⋯ e o menu abre no ☰
@@ -461,8 +464,11 @@ function bindMenus() {
     const tap = (b, fn) => { let last = 0; const go = (e) => { e.preventDefault(); e.stopPropagation(); if (performance.now() - last < 350) return; last = performance.now(); fn(); }; b.addEventListener('touchstart', go, { passive: false }); b.addEventListener('click', go); };
     tap(more, () => { const on = T.classList.toggle('more'); more.classList.toggle('on', on); document.body.classList.toggle('moreOpen', on); more.textContent = on ? '✕' : '⋯'; });
     tap(menu, () => { const on = top.classList.toggle('open'); menu.textContent = on ? '✕' : '☰'; }); }
+  { const f = document.querySelector('#settings .form'), a = $('setTouchSens')?.closest('label'), v = $('setInvert')?.closest('label'); if (f && a && v) { // opções do controle de PS4
+    const l = document.createElement('label'); l.innerHTML = 'Sensibilidade do controle de PS4 <input id="setPadSens" type="range" min="0.3" max="2.5" step="0.1" value="1">'; a.after(l); const c = document.createElement('label'); c.className = 'chk'; c.innerHTML = '<input id="setPadVib" type="checkbox" checked> Controle de PS4 treme'; v.after(c); }
+    const g = document.querySelector('#controls .ctrlGrid'); if (g) { const h = document.createElement('h3'), k = document.createElement('h3'), n = document.createElement('div'); h.textContent = '🎮 Controle de PS4'; k.textContent = 'Teclado e mouse'; n.className = 'ctrlGrid ps4'; n.innerHTML = PS4_HELP.map(([b, t]) => `<div><b>${b}</b> ${t}</div>`).join(''); g.before(h, n, k); } }
   { const m = $('tMelee'); if (m) m.textContent = 'Bater';
-    const grid = document.querySelector('#controls .ctrlGrid'); if (grid) { for (const d of grid.children) if (d.firstChild?.textContent === 'F') d.innerHTML = '<b>F</b> bater (mãos ou ferramenta) / eliminação silenciosa'; const n = document.createElement('div'); n.innerHTML = '<b>F no ar</b> smash: cai com tudo e acerta todos em volta'; grid.appendChild(n); }
+    const grid = document.querySelector('#controls .ctrlGrid:not(.ps4)'); if (grid) { for (const d of grid.children) if (d.firstChild?.textContent === 'F') d.innerHTML = '<b>F</b> bater (mãos ou ferramenta) / eliminação silenciosa'; const n = document.createElement('div'); n.innerHTML = '<b>F no ar</b> smash: cai com tudo e acerta todos em volta'; grid.appendChild(n); }
     const vl = $('setMusic')?.closest('label'); if (vl) { const b = document.createElement('button'); b.type = 'button'; b.id = 'btnSoundTest'; b.textContent = '🔊 Testar som'; vl.after(b);
       b.addEventListener('click', () => { Audio.unlock(); applySettings(); Audio.play('punch'); setTimeout(() => Audio.play('clang'), 350); setTimeout(() => Audio.play('smash', { vol: 1 }), 800); setTimeout(() => { b.textContent = G.settings.vol < 0.05 ? '🔇 O volume geral está no zero' : Audio.state === 'running' ? '🔊 Som ligado! Se não ouviu, aumente o volume do aparelho' : '🔇 O navegador bloqueou o som. Toque de novo'; }, 900); }); } }
   // o som liga (ou volta) com qualquer toque, clique ou tecla
@@ -496,10 +502,11 @@ function bindMenus() {
   // configurações
   const S = G.settings;
   const bindSet = (id, key, conv = Number) => $(id).addEventListener('input', (e) => { S[key] = e.target.type === 'checkbox' ? e.target.checked : conv(e.target.value); if (key === 'touch') S.touch = e.target.checked ? 'on' : 'auto'; applySettings(); saveSettings(); });
-  bindSet('setSens', 'sens'); bindSet('setTouchSens', 'touchSens'); bindSet('setFov', 'fov'); bindSet('setVol', 'vol'); bindSet('setMusic', 'music'); bindSet('setInvert', 'invert'); bindSet('setDyn', 'dyn'); bindSet('setTouch', 'touch');
+  bindSet('setSens', 'sens'); bindSet('setTouchSens', 'touchSens'); bindSet('setFov', 'fov'); bindSet('setVol', 'vol'); bindSet('setMusic', 'music'); bindSet('setInvert', 'invert'); bindSet('setDyn', 'dyn'); bindSet('setTouch', 'touch'); bindSet('setPadSens', 'padSens'); bindSet('setPadVib', 'padVib');
+  PadMenu.init(); Input.onPad = (on) => { padLabels(on); PadMenu.clear(); if (on) { Audio.unlock(); $('lockHint').classList.add('hidden'); if (!PadMenu.told) { PadMenu.told = true; setTimeout(() => Bus.toast(Audio.state === 'running' ? '🎮 Controle de PS4 ligado!' : '🎮 Controle de PS4 ligado! Toque na tela ou aperte uma tecla uma vez para ligar o som.'), 400); } } };
   $('setQuality').addEventListener('change', (e) => { S.quality = +e.target.value; S.lite = 0; saveSettings(); $('saveMsg').textContent = ''; Bus.toast('A qualidade nova vale quando o jogo for recarregado.'); });
   Input.onLockChange = (locked) => {
-    $('lockHint').classList.toggle('hidden', locked || G.state !== 'play' || ui?.isOpen() || Input.touchMode);
+    $('lockHint').classList.toggle('hidden', locked || G.state !== 'play' || ui?.isOpen() || Input.touchMode || Input.padOn);
     if (!locked && G.state === 'play' && ui && !ui.isOpen() && !Input.touchMode && !P.dead) ui.openPause();
   };
   // trocou de aba ou de app: pausa o jogo e o som
@@ -509,7 +516,7 @@ function fillSettings() {
   const S = G.settings;
   $('setSaveMsg').textContent = ''; $('btnSetSave').classList.toggle('hidden', !(started && G.state !== 'menu'));
   $('setQuality').value = S.quality; $('setSens').value = S.sens; $('setTouchSens').value = S.touchSens; $('setFov').value = S.fov; $('setVol').value = S.vol; $('setMusic').value = S.music;
-  $('setInvert').checked = S.invert; $('setDyn').checked = S.dyn; $('setTouch').checked = S.touch === 'on';
+  $('setPadSens').value = S.padSens ?? 1; $('setPadVib').checked = S.padVib !== false; $('setInvert').checked = S.invert; $('setDyn').checked = S.dyn; $('setTouch').checked = S.touch === 'on';
 }
 function openSub(id) { $(id).classList.remove('hidden'); if (id === 'settings') fillSettings(); }
 function closeSub(id) { if (G.state === 'play' && ui?.open === id) { ui.close(); return; } $(id).classList.add('hidden'); if (G.state === 'menu') $('menu').classList.remove('hidden'); }
@@ -525,7 +532,7 @@ function loop(now) {
   requestAnimationFrame(loop);
   const raw = (now - last) / 1000; last = now;
   const dt = Math.min(0.05, Math.max(0.0005, raw));
-  Input.poll?.();
+  try { const pm = PadMenu.root(ui); Input.poll(!!pm); PadMenu.update(raw > 0.2 ? 0.05 : Math.max(0.001, raw), pm); padNotices(ui); } catch (e) { window.__err.push(String(e && e.stack || e)); console.error(e); }
   try {
     if (G.state === 'play' || G.state === 'cutscene' || G.state === 'dead') playFrame(dt);
     else if (G.state === 'menu' || G.state === 'intro') menuFrame(dt);
@@ -551,6 +558,12 @@ const windTrail = { x: 0, z: 0 };
 let rustT = 0;
 // passar por arbustos faz barulho de folha e solta umas folhinhas
 function rustle(dt) { rustT -= dt; if (rustT > 0 || P.level || P.mode !== 'walk' || (P.speedNow || 0) < 0.8) return; let hit = null; for (const p of bushes) if (Math.abs(p.x - P.p.x) < 1.3 && Math.abs(p.z - P.p.z) < 1.3 && Math.abs((p.y || 0) - P.p.y) < 1.5) { hit = p; break; } if (!hit) return; rustT = 0.38; Audio.play('rustle', { pos: P.p, vol: 0.5 }); fx.leafPuff && fx.leafPuff(P.p); }
+// o controle treme quando você atira, bate forte ou leva dano
+const feelP = { hp: 0, stop: 0, t: 0 };
+function padFeel() {
+  const now = performance.now(), lost = feelP.hp - P.hp, hit = G.hitStop > 0 && !feelP.stop; feelP.hp = P.hp; feelP.stop = G.hitStop > 0;
+  if (P.dead) return; if (lost > 0.8) { Input.rumble(Math.min(1, 0.35 + lost / 40), 0.4, 220); feelP.t = now + 200; } else if (hit) { Input.rumble(0.8, 0.5, 140); feelP.t = now + 120; } else if (combat.firing && now > feelP.t) { Input.rumble(0.25, 0.55, 70); feelP.t = now + 60; }
+}
 let frameNo = 0;
 function playFrame(dt) {
   // sombras: redesenhadas a cada 2 quadros (metade do trabalho, quase não se nota)
@@ -564,19 +577,23 @@ function playFrame(dt) {
   const online = coop && Room.on && !coop.alone, paused = !!(panel && FREEZE.has(panel)) || CoopUI.open; if (P) P.away = online && paused; // com amigos na sala o mundo não para: em pausa os aliens não te atacam
   const freeze = !online && paused;
   const control = G.state === 'play' && !panel && !P.dead && !CoopUI.open;
-  const inp = control && (Input.locked || Input.touchMode || Input.lockFailed);
+  const inp = control && (Input.locked || Input.touchMode || Input.lockFailed || Input.padOn);
+  { // controle de PS4: o que cada botão faz agora depende do que o soldado está fazendo
+    const m = P.mode; Input.ctx = m === 'drive' || m === 'fly' ? 'drive' : m === 'swim' ? 'swim' : m === 'hang' || m === 'climb' ? 'hang' : 'walk'; const t = loot && loot.target; Input.hasTarget = !!(t && (!t.disabled || t.kind === 'vehicle')) || !!P.carry || m !== 'walk';
+    Input.padSlow = P.aim > 0.5 && P.aimEnemy ? 0.55 : 1; if (Input.padOn) padFeel(); }
   // atalhos
   if (G.state === 'play' && !P.dead) {
     if (panel) ui.keys();
     else if (control) {
       if (Input.pressed('pause')) ui.openPause();
+      else if (Input.pressed('signals')) { if (CoopUI.sigOn) CoopUI.sigM.classList.remove('hidden'); else Bus.toast('Os sinais aparecem quando um amigo está na sala.'); }
       else if (Input.pressed('inventory')) ui.openInventory();
       else if (Input.pressed('map')) ui.openMap();
       else if (Input.pressed('journal')) ui.openJournal();
       else if (Input.pressed('camera') && P.mode !== 'drive') { P.setFP(!P.fp); Bus.toast(P.fp ? 'Câmera em 1ª pessoa' : 'Câmera em 3ª pessoa'); }
     }
   }
-  $('lockHint').classList.toggle('hidden', !(G.state === 'play' && !panel && !Input.locked && !Input.touchMode && !Input.lockFailed && !P.dead));
+  $('lockHint').classList.toggle('hidden', !(G.state === 'play' && !panel && !Input.locked && !Input.touchMode && !Input.lockFailed && !Input.padOn && !P.dead));
   // hit stop: no impacto de um golpe forte o jogo quase para por alguns centésimos de segundo
   const stopK = G.hitStop > 0 ? 0.05 : 1; if (G.hitStop > 0) G.hitStop = Math.max(0, G.hitStop - dt);
   const sdt = freeze ? 0 : dt * stopK;

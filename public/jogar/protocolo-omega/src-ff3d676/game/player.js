@@ -319,8 +319,8 @@ export class Player {
     this.mode = 'hang'; this.hang = { top: best, fx: f.x, fz: f.z, t: 0, y0: this.p.y, wall, hy: this.p.y + 0.15, up: false, blocked };
     this.vel.set(0, 0, 0); this.onGround = false; this.yaw = this.bodyYaw = Math.atan2(-f.x, -f.z);
     Audio.play('step', { pos: this.p, vol: 0.7 });
-    if (wall && !this._wallHint) { this._wallHint = true; Bus.hint(Input.touchMode ? 'Agarrado na parede! Toque em Pular para escalar até o topo, segure para trás para descer, ou Agachar para soltar.' : 'Agarrado na parede! [Espaço] ou [W] para escalar até o topo, segure [S] para descer, [C] para soltar.', 4); }
-    else if (!wall && !this._hangHint) { this._hangHint = true; Bus.hint(Input.touchMode ? 'Pendurado! Toque em Pular para passar por cima do muro, ou em Agachar para soltar.' : 'Pendurado! [Espaço] ou [W] para passar por cima do muro, [C] ou [S] para soltar.', 4); }
+    if (wall && !this._wallHint) { this._wallHint = true; Bus.hint(Input.touchUI ? 'Agarrado na parede! Toque em Pular para escalar até o topo, segure para trás para descer, ou Agachar para soltar.' : 'Agarrado na parede! [Espaço] ou [W] para escalar até o topo, segure [S] para descer, [C] para soltar.', 4); }
+    else if (!wall && !this._hangHint) { this._hangHint = true; Bus.hint(Input.touchUI ? 'Pendurado! Toque em Pular para passar por cima do muro, ou em Agachar para soltar.' : 'Pendurado! [Espaço] ou [W] para passar por cima do muro, [C] ou [S] para soltar.', 4); }
     return true;
   }
   // descer de um telhado/muro alto: acha a beirada à frente e pendura do lado de fora, de frente para a parede
@@ -336,7 +336,7 @@ export class Player {
     this.hang = { top, fx: -f.x, fz: -f.z, t: 0, y0: this.p.y, wall: true, hy: top - 1.68 - 0.01, up: false, blocked: false, down: true };
     this.vel.set(0, 0, 0); this.onGround = false; this.yaw = this.bodyYaw = Math.atan2(f.x, f.z); this.crouchToggle = false; this.grabCD = 0.5;
     Audio.play('step', { pos: this.p, vol: 0.7 });
-    if (!this._downHint) { this._downHint = true; Bus.hint(Input.touchMode ? 'Pendurado na beirada! Segure para trás para descer pela parede, Pular para voltar para cima, Agachar para soltar.' : 'Pendurado na beirada! Segure [S] para descer pela parede até o chão, [Espaço] para voltar para cima, [C] para soltar.', 5); }
+    if (!this._downHint) { this._downHint = true; Bus.hint(Input.touchUI ? 'Pendurado na beirada! Segure para trás para descer pela parede, Pular para voltar para cima, Agachar para soltar.' : 'Pendurado na beirada! Segure [S] para descer pela parede até o chão, [Espaço] para voltar para cima, [C] para soltar.', 5); }
     return true;
   }
   // sem espaço em cima (teto, sacada): não sobe, solta da parede e cai
@@ -440,7 +440,7 @@ export class Player {
     if (this.mode === 'ride' && this.ride && this.play) { this.play.step(dt, this, inp); return; }
     const mvIn = inp && !this.gearChange ? Input.move() : { x: 0, y: 0 };
     const col = this.world.col;
-    const wantCrouch = inp && (Input.down('crouch') || (Input.touchMode && document.getElementById('tCrouch')?.classList.contains('on')));
+    const wantCrouch = inp && (Input.down('crouch') || (Input.touchUI && document.getElementById('tCrouch')?.classList.contains('on')));
     // na beirada de um lugar alto: agachar de frente para a beirada = pendura e desce pela parede
     if (inp && Input.pressed('crouch') && !this.sprint && this.onGround && this.mode === 'walk' && !this.roll && !this.slide && !this.held() && this.tryDescend()) { this.updateModel(dt, { block: false, hang: 0 }); this.updateCamera(dt); return; }
     // correndo + agachar = deslizar
@@ -448,8 +448,8 @@ export class Player {
       const L = Math.hypot(this.vel.x, this.vel.z) || 1; const f0 = this.forward();
       this.slide = { t: 0, dur: 0.9, dx: L > 1 ? this.vel.x / L : f0.x, dz: L > 1 ? this.vel.z / L : f0.z };
       Audio.play('whoosh', { pos: this.p, vol: 0.5 }); noise(this.p.x, this.p.y, this.p.z, 7, 'passos');
-    } else if (inp && Input.pressed('crouch') && !Input.touchMode) this.crouchToggle = !this.crouchToggle;
-    this.crouch = this.mode === 'walk' && (!!this.slide || (Input.touchMode ? wantCrouch : (this.crouchToggle || false)));
+    } else if (inp && Input.pressed('crouch') && !Input.touchUI) this.crouchToggle = !this.crouchToggle;
+    this.crouch = this.mode === 'walk' && (!!this.slide || (Input.touchUI ? wantCrouch : (this.crouchToggle || false)));
     if (this.mode === 'swim') this.crouch = false, this.crouchToggle = false;
     this.h = this.crouch ? 1.2 : 1.8;
     const offSpeed = (ITEMS[this.inv.equip.body?.id]?.speed || 0) + (ITEMS[this.inv.equip.legs?.id]?.speed || 0) + (ITEMS[this.inv.equip.offhand?.id]?.speed || 0);
@@ -528,7 +528,7 @@ export class Player {
     else if (this.slide) {
       const sl = this.slide; sl.t += dt; const k = sl.t / sl.dur; const sp = Math.max(1.5, 8.8 * Math.pow(1 - Math.min(1, k), 0.75));
       this.vel.x = sl.dx * sp; this.vel.z = sl.dz * sp; this.anim.slide = Math.min(1, k);
-      if (sl.t >= sl.dur || this.mode !== 'walk' || col.lastHitWall) { this.slide = null; this.anim.slide = 0; this.crouchToggle = false; }
+      if (sl.t >= sl.dur || this.mode !== 'walk' || (sl.t > 0.12 && this.hitWall)) { this.slide = null; this.anim.slide = 0; this.crouchToggle = false; }
     } else if (this.roll) {
       const r = this.roll; r.t += dt; const k = r.t / r.dur; const sp = r.flip ? 5.6 * (1 - k * 0.45) : 7.5 * (1 - k * 0.6);
       this.vel.x = r.dx * sp; this.vel.z = r.dz * sp; this.anim.roll = Math.min(1, k); this.anim.rollSide = r.side;
@@ -563,7 +563,7 @@ export class Player {
     // gravidade
     if (this.mode === 'swim') {
       // mergulho: [C] desce, [ESPAÇO] sobe; olhando para baixo e nadando para frente também desce
-      const sy = this.swimY ?? WATER_Y; const dIn = inp && (Input.down('crouch') || (Input.touchMode && document.getElementById('tCrouch')?.classList.contains('on')));
+      const sy = this.swimY ?? WATER_Y; const dIn = inp && (Input.down('crouch') || (Input.touchUI && document.getElementById('tCrouch')?.classList.contains('on')));
       const maxD = Math.max(0, (sy - 1.32) - (this.baseGround() + 0.25));
       let vd = 0; if (dIn) vd += 2.2; if (inp && Input.down('jump') && (this.depth || 0) > 0.02) vd -= 2.8;
       if (mvIn.y > 0.3 && ((this.depth || 0) > 0.3 || this.pitch < -0.45)) vd += -Math.sin(this.pitch) * 2.2 * mvIn.y;
@@ -582,6 +582,7 @@ export class Player {
     const ground = col.resolve(this.p, this.r, this.h, this.mode === 'swim' ? 0.2 : Math.max(0.45, -this.vel.y * dt + 0.15), base); // em queda rápida não atravessa o topo
     this.groundY = ground;
     if (!this.level && this.p.x < -395 && this.p.z < -395) { const tg = terrainG(this.p.x, this.p.z); if (this.p.y < tg && tg - this.p.y < 3) { this.p.y = tg; if (this.vel.y < 0) this.vel.y = 0; } } // não afunda na montanha
+    this.hitWall = col.lastHitWall; // só as batidas do próprio soldado (col é usado por todo mundo)
     if (col.lastHitWall && this.mode === 'para') { /* desliza */ }
     // chão
     if (this.mode !== 'swim') {

@@ -1,6 +1,7 @@
 // HUD: vida sempre visível, arma, mira por arma, números de dano, indicadores ?/!, bússola, minimapa, avisos.
 import * as THREE from 'three';
 import { G, Bus } from './ctx.js';
+import { Input } from '../core/input.js';
 import { clamp, angDiff, esc, TAU } from '../core/utils.js';
 import { districtAt, DISTRICTS, MAP, SERRA } from '../world/layout.js';
 import { ITEMS, RARITY, WEAPONS, magSize } from './items.js';
@@ -33,8 +34,8 @@ export class HUD {
     Bus.notify = (txt, cls, r) => this.notify(txt, cls, r);
     Bus.radio = (who, txt, dur) => { this.radioQ.push({ who, txt, dur: dur || 4 }); };
     Bus.banner = (title, sub) => { this.el.bannerTitle.textContent = title; this.el.bannerSub.textContent = sub || ''; this.el.banner.classList.remove('hidden'); this.el.banner.classList.remove('bin'); void this.el.banner.offsetWidth; this.el.banner.classList.add('bin'); this.bannerT = 4; };
-    Bus.hint = (txt, dur) => { this.el.hint.innerHTML = esc(txt).replace(/\[([^\]]+)\]/g, '<i class="k">$1</i>'); this.el.hint.classList.remove('hidden'); this.hintT = dur || 4; };
-    Bus.toast = (txt) => { const t = $('toast'); if (!t) return; t.textContent = txt; t.classList.add('on'); clearTimeout(this.toastTO); this.toastTO = setTimeout(() => t.classList.remove('on'), 2600); };
+    Bus.hint = (txt, dur) => { this.el.hint.innerHTML = esc(Input.text(txt)).replace(/\[([^\]]+)\]/g, '<i class="k">$1</i>'); this.el.hint.classList.remove('hidden'); this.hintT = dur || 4; };
+    Bus.toast = (txt) => { const t = $('toast'); if (!t) return; t.textContent = Input.text(txt); t.classList.add('on'); clearTimeout(this.toastTO); this.toastTO = setTimeout(() => t.classList.remove('on'), 2600); };
     Bus.hitmarker = (kill) => { const h = this.el.hitmarker; h.classList.remove('on'); h.classList.toggle('kill', !!kill); void h.offsetWidth; h.classList.add('on'); };
     Bus.dmgNum = (pos, n, crit, kind) => this.dmgNum(pos, n, crit, kind);
     Bus.hurtFrom = (pos) => this.hurtFrom(pos);
@@ -50,7 +51,7 @@ export class HUD {
   }
   show(on) { this.el.hud.classList.toggle('hidden', !on); }
   notify(txt, cls = '', r) {
-    const d = document.createElement('div'); d.className = 'notif ' + (cls || ''); d.textContent = txt;
+    const d = document.createElement('div'); d.className = 'notif ' + (cls || ''); d.textContent = Input.text(txt);
     if (r !== undefined && RARITY[r]) d.style.borderLeftColor = RARITY[r].color;
     this.el.notifs.prepend(d);
     while (this.el.notifs.children.length > 5) this.el.notifs.lastChild.remove();
@@ -113,7 +114,7 @@ export class HUD {
       this.el.wName.textContent = def.name + (w.r ? ' · ' + RARITY[w.r].name : ''); this.el.wName.style.color = RARITY[w.r || 0].color;
       this.el.wMag.textContent = C.reloading > 0 ? '···' : (w.mag ?? 0); this.el.wRes.textContent = '/ ' + inv.ammo[def.ammo]; this.wRange = def.range;
       const low = (w.mag ?? 0) <= Math.ceil(magSize(w) * 0.25) && C.reloading <= 0;
-      this.el.lowAmmo.classList.toggle('hidden', !low || P.mode === 'drive' || P.mode === 'ride'); if (low) this.el.lowAmmo.textContent = inv.ammo[def.ammo] > 0 ? 'Recarregue [R]' : 'Sem munição';
+      this.el.lowAmmo.classList.toggle('hidden', !low || P.mode === 'drive' || P.mode === 'ride'); if (low) this.el.lowAmmo.textContent = inv.ammo[def.ammo] > 0 ? Input.text('Recarregue [R]') : 'Sem munição';
     } else {
       this.el.wName.textContent = P.toolId ? ITEMS[P.toolId].name : 'Mãos'; this.el.wName.style.color = '';
       this.el.wMag.textContent = '–'; this.el.wRes.textContent = ''; this.el.lowAmmo.classList.add('hidden');
@@ -142,7 +143,7 @@ export class HUD {
     const t = this.c.loot.target;
     if (t && !P.dead) {
       this.el.prompt.classList.remove('hidden'); this.el.promptText.textContent = t.label; this.el.prompt.classList.toggle('dis', !!t.disabled);
-      this.el.promptKey.textContent = G.touch ? '👆' : 'E';
+      { const k = Input.padOn ? '□' : G.touch ? '👆' : 'E'; if (this.el.promptKey.textContent !== k) this.el.promptKey.textContent = k; }
       const f = t.hold > 0 ? this.c.loot.hold / t.hold : 0;
       this.el.promptRing.classList.toggle('on', t.hold > 0 && !t.disabled); this.ring.style.strokeDashoffset = 94.25 * (1 - f);
       this.el.tInteract?.classList.remove('hidden'); if (this.el.tInteract) this.el.tInteract.textContent = t.label.length > 16 ? 'Usar' : t.label;
