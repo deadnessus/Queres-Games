@@ -1,0 +1,178 @@
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(fonts/barlow-condensed-latin-600-normal.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(fonts/barlow-condensed-latin-700-normal.woff2) format("woff2")}
+@font-face{font-family:Nunito;font-weight:400;font-display:swap;src:url(fonts/nunito-latin-400.woff2) format("woff2")}
+@font-face{font-family:Nunito;font-weight:700;font-display:swap;src:url(fonts/nunito-latin-700.woff2) format("woff2")}
+@font-face{font-family:Nunito;font-weight:800;font-display:swap;src:url(fonts/nunito-latin-800.woff2) format("woff2")}
+:root{color-scheme:dark;--laranja:#d9943a;--claro:#f2c27d;--marinho:#14264a;--papel:#fff;--fundo:#17223b;--barra:#0b1428;--claro-texto:#e9edf6;--apagado:#b7c1d6;--tinta:#16203a;--suave:#56607a;--linha:#d9dde6;--bom:#15713c;--ruim:#bd1e33;--carimbo:#d7263d;--titulo:"Barlow Condensed","Arial Narrow",sans-serif}
+*{box-sizing:border-box;min-width:0}
+html{height:100%;-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100%;background:var(--fundo);color:var(--claro-texto);font:16px/1.45 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,p,ul,ol{margin:0;padding:0}ul,ol{list-style:none}
+h1,h2,h3,strong{font-family:var(--titulo);font-weight:700;line-height:1.05;text-wrap:balance}
+h2{font-size:24px;margin:26px 0 10px;color:#fff}
+button{font:inherit;font-weight:800;color:var(--marinho);background:#fff;border:2px solid var(--marinho);border-radius:10px;min-height:48px;padding:10px 16px;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid #2b6fe0;outline-offset:2px}
+button:disabled{opacity:.5;cursor:default}
+button.grande{background:var(--laranja);border-color:var(--laranja);color:#101a30;font-size:18px}
+button.perigo{border-color:var(--ruim);color:var(--ruim)}
+button.texto{border-color:transparent;background:none}
+@media(hover:hover){button:not(:disabled):hover{filter:brightness(1.07)}}
+.carregando{padding:40vh 20px;text-align:center;font-weight:800}
+.neg{color:var(--ruim)}.pos{color:var(--bom)}
+.escudo,.marca{flex:none;display:block}
+
+/* topo e menu */
+.topo{position:sticky;top:0;z-index:5;display:flex;justify-content:space-between;gap:12px;padding:8px max(16px,calc(50vw - 344px));background:var(--barra);color:#fff}
+.topo small{display:block;font-size:13px;color:#c3cde4}.topo strong{font-size:21px;white-space:nowrap}.topo .neg{color:#ff9aa6}.topo div:last-of-type{text-align:right}.topo button{flex:none;width:40px;min-height:40px;margin:2px -6px 0 -2px;padding:0;border:2px solid #56678c;border-radius:50%;background:none;color:#fff;font:700 22px/1 var(--titulo);position:relative}.topo button::after{content:"";position:absolute;inset:-8px}.topo{align-items:start}
+.menu{position:fixed;inset:auto 0 0;z-index:6;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));padding:0 max(0px,calc(50vw - 360px)) env(safe-area-inset-bottom);background:var(--barra)}
+.menu button{position:relative;display:grid;justify-items:center;align-content:center;gap:1px;border:0;border-radius:0;background:none;color:#c3cde4;font-size:13px;line-height:1.2;padding:4px 0 6px;min-height:58px;border-top:4px solid transparent}
+.bolinha{position:absolute;top:2px;left:calc(50% + 7px);min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--carimbo);color:#fff;font:700 12px/18px Nunito,sans-serif}
+.menu [aria-current]{color:#fff;border-top-color:var(--laranja)}
+.aba{max-width:720px;margin:auto;padding:0 16px 96px}.tela-mesa{padding-bottom:150px}
+.titulo{font-size:36px;color:#fff;margin:20px 0 6px}
+.nota{font-size:15px;color:var(--apagado)}.nota+.nota{margin-top:10px}.nota+:is(.avisos,.medidores,.numeros){margin-top:10px}:is(.lista,.lotes,.clubes,.extrato,.placares,.tabela,.numeros,.iniciativas)+.nota{margin-top:10px}
+.boleto,.opcao,.lista,table.tabela,.placares,.arti,.extrato,.preco,.medidores,.dica,.numeros,.narracao,.caixas,.ficha,.indicadores,dialog{color:var(--tinta)}
+.dica{background:#fff;border-radius:10px;padding:12px 14px;margin-top:12px;font-size:15px}
+
+/* mesa */
+.cartaz{position:relative;margin:0 -16px;overflow:hidden;display:grid;align-content:end;background:#4f9d4a}
+.cartaz .estadio{position:absolute;inset:0 0 auto;width:100%;height:150px}
+.duelo{position:relative;margin-top:138px;padding:12px 16px 12px;background:var(--marinho);color:#fff;text-align:center}
+.duelo p{font-size:15px;color:#dbe3f5;display:flex;justify-content:center;align-items:center;gap:8px;flex-wrap:wrap}
+.duelo h1{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;font-size:26px;margin:8px 0}
+.duelo h1 span{display:grid;justify-items:center;gap:6px}.duelo i{font-style:normal;color:var(--claro)}
+.agenda{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0 -16px;padding:12px 16px;background:var(--laranja);color:#101a30;font-weight:800}
+.vagas{display:flex;gap:5px;flex:none}.vagas i{width:16px;height:20px;border:2px solid var(--marinho);border-radius:4px;background:#fff}.vagas .cheia{background:var(--marinho)}
+.boleto{position:relative;background:var(--papel);border-radius:4px 4px 0 0;padding:16px 16px 34px;margin-bottom:16px;box-shadow:0 4px 0 #0005}
+.boleto h3{font-size:23px;color:var(--marinho)}.boleto p{margin:6px 0 12px}
+.codigo{position:absolute;left:16px;right:16px;bottom:8px;height:16px;background:repeating-linear-gradient(90deg,#16203a 0 2px,#fff 2px 5px,#16203a 5px 6px,#fff 6px 8px,#16203a 8px 12px,#fff 12px 14px)}
+.boleto.pago{background:#fdf1dd}.boleto.pago p{margin-right:96px}.boleto.pago .codigo{opacity:.25}
+.carimbo{position:absolute;right:14px;top:18px;transform:rotate(-9deg);border:3px solid var(--carimbo);color:var(--carimbo);border-radius:6px;padding:2px 8px;font:700 19px var(--titulo)}
+.opcao{display:grid;gap:4px;width:100%;text-align:left;margin-top:8px;font-weight:400;border-color:#b9c1d3;background:#f7f8fb}
+.opcao b{font-weight:800}.opcao>span:not(.tags){font-size:15px;color:var(--suave)}
+.tags{display:flex;flex-wrap:wrap;gap:5px}.tag{font-size:13.5px;font-weight:700;padding:1px 8px;border-radius:20px;background:#e6e9f0;color:#38425a}.tag.bom{background:#d8f0e0;color:#0d5a2d}.tag.ruim{background:#fbdde1;color:#96142a}.tag.risco{background:#ffe9b8;color:#6b4700}
+.iniciativas{display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:8px}.iniciativas .opcao{margin:0;background:#fff;align-content:start}
+.imprevisto{margin-top:14px;padding:12px 14px;border:2px dashed #56678c;border-radius:10px;background:#22304f}.imprevisto h3{font-size:22px;color:#fff;margin:2px 0 4px}.imprevisto .passo{font-size:14px}.imprevisto .tags{margin-top:8px}
+.duelo .sem{display:block;margin-top:6px;color:var(--claro)}
+.tela-mesa .nota{margin-top:12px}
+.acao{display:grid;gap:10px;margin-top:20px}.acao.dupla{grid-template-columns:1fr 1fr}.acao.tripla{grid-template-columns:repeat(3,1fr)}.acao.dupla button,.acao.tripla button{padding:8px 6px;line-height:1.2}.acao small{display:block;font-weight:700}
+.tela-mesa .acao{position:fixed;inset:auto 0 calc(58px + env(safe-area-inset-bottom));z-index:4;margin:0;padding:10px max(16px,calc(50vw - 344px));background:var(--fundo);border-top:1px solid #33415f}
+
+/* listas */
+.lista li{display:grid;grid-template-columns:44px minmax(0,1fr) 104px;gap:10px;align-items:center;background:#fff;padding:9px 12px 9px 8px;border-bottom:1px solid var(--linha);border-left:6px solid #fff}
+.lista li.titular{border-left-color:var(--laranja)}.lista small{display:block;font-size:13.5px;color:var(--suave)}.lista b{display:block;line-height:1.2}
+.tela-elenco .lista li{align-items:start}.lista .forca{align-self:center}.forca{font:700 27px var(--titulo);text-align:center;color:var(--marinho)}.dados{text-align:right}.ruim{color:var(--ruim)}
+.barra{display:block;height:9px;border-radius:9px;background:#dfe3ec;overflow:hidden}.barra i{display:block;height:100%;background:var(--marinho);border-radius:9px}.barra.baixa i{background:var(--carimbo)}
+.abas4,.abas5,.chips{display:grid;gap:6px;margin:12px 0}.abas4{grid-template-columns:repeat(4,auto)}.abas5{grid-template-columns:repeat(5,1fr)}.chips{grid-template-columns:repeat(5,auto)}.chips.dois{grid-template-columns:1fr 1fr}.chips.tres{grid-template-columns:repeat(3,1fr)}.chips.ofertas{grid-template-columns:repeat(auto-fit,minmax(92px,1fr))}.chips.ofertas small{display:block;font-size:13px;font-weight:600}
+.abas4 button,.abas5 button,.chips button{min-height:44px;padding:6px 4px;font-size:15px;line-height:1.15}.abas4 [aria-current],.abas5 [aria-current],.chips [aria-current]{background:var(--laranja);border-color:var(--laranja);color:#101a30}
+.tela-elenco .numeros{margin:0 0 12px}
+.indicadores{display:grid;gap:2px;background:var(--linha)}.indicadores li{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:baseline;background:#fff;padding:11px 14px;border-left:6px solid #15713c}.indicadores .medio{border-color:#e0a100}.indicadores .ruim{border-color:#bd1e33;color:var(--tinta)}.indicadores span{font-weight:800}.indicadores strong{font-size:25px;white-space:nowrap}.indicadores small{grid-column:1/-1;font-size:14px;color:var(--suave)}
+.tabela{width:100%;border-collapse:collapse;background:#fff;margin-top:12px;font-size:15.5px;font-variant-numeric:tabular-nums}
+.tabela th{font-size:13px;color:var(--suave);padding:8px 3px}.tabela td{padding:7px 3px;text-align:center;border-top:1px solid var(--linha)}.tabela .esq{text-align:left}
+.nomeclube{display:flex;align-items:center;gap:7px;font-weight:700;line-height:1.15}.lugar{display:inline-block;min-width:26px;padding:1px 4px;border-radius:5px;font-weight:800;color:var(--tinta)}
+td .lugar.sobe{background:#15713c;color:#fff}td .lugar.mata{background:#cfe9d8;color:#0d5a2d}td .lugar.cai{background:#fbdde1;color:#96142a}
+.eu,.tabela .eu td{background:#fdeac8}.largo{display:none}
+.forma{display:inline-flex;gap:3px}.forma b{width:19px;height:19px;border-radius:4px;font-size:12.5px;line-height:19px;text-align:center;color:#fff}.forma .rV{background:#15713c}.forma .rE{background:#626c84}.forma .rD{background:#bd1e33}
+.placares{background:#fff}.placares+.placares{margin-top:10px}.placares li{display:grid;grid-template-columns:1fr auto 1fr;gap:10px;padding:9px 12px;border-bottom:1px solid var(--linha)}.placares li>span:first-child{text-align:right}.placares li:has(>b:only-child){display:block}
+.pais li{gap:2px 10px}.pais small{font-size:13.5px;line-height:1.35;color:var(--suave)}.pais small:first-of-type{text-align:right}.pais small span{display:block}.pais .l-v{color:var(--ruim);font-weight:700}.pais .l-l{font-style:italic}
+.placares .rV{color:var(--bom)}.placares .rD{color:var(--ruim)}
+.arti{background:#fff}.arti li{display:flex;gap:14px;align-items:center;padding:8px 14px;border-bottom:1px solid var(--linha)}.arti b{font:700 25px var(--titulo);width:30px;text-align:center}.arti small{display:block;color:var(--suave);font-size:14px}
+.extrato{background:#fff;padding:4px 14px}.extrato li{display:flex;justify-content:space-between;gap:14px;padding:8px 0;border-bottom:1px solid var(--linha)}.extrato li:last-child{border:0}.extrato b{white-space:nowrap;flex:none}.extrato span{overflow-wrap:anywhere}.extrato span small{display:block;font-size:13.5px;color:var(--suave)}.extrato .total{border-top:2px solid var(--marinho);font-weight:800}
+.recado{padding:18px;border-radius:12px;color:#fff;background:#15713c;margin-top:12px}.recado strong{font-size:42px}.recado.amarelo{background:#ffd35c;color:#3b2a00}.recado.vermelho{background:#bd1e33}
+.caixas{display:flex;align-items:flex-end;gap:3px;height:120px;background:#fff;padding:12px}.caixas span{flex:1;height:100%;display:flex;align-items:flex-end}.caixas i{display:block;width:100%;background:var(--marinho);border-radius:2px 2px 0 0}.caixas .neg{background:var(--carimbo)}
+.preco{display:flex;align-items:center;justify-content:center;gap:22px;background:#fff;padding:12px;margin-bottom:8px}.preco strong{font-size:38px;min-width:110px;text-align:center}.preco button{width:56px;font-size:26px;line-height:1;padding:0}
+.medidores{background:#fff;padding:6px 14px}.medidores li{display:grid;grid-template-columns:140px 1fr minmax(58px,auto);gap:12px;align-items:center;padding:9px 0}.medidores b{text-align:right}
+.capaclube{margin:0 -16px;overflow:hidden}.capaclube .estadio{display:block;width:100%;height:auto;aspect-ratio:600/260}.capaclube div{display:flex;align-items:center;gap:14px;padding:10px 16px;background:var(--marinho);color:#fff}.capaclube h1{font-size:28px}.capaclube .escudo{width:52px;height:58px}
+.tela-clube .perigo{margin-top:24px;width:100%}
+
+/* papéis com ação: leilões, propostas, empréstimos */
+.lotes{display:grid;gap:10px;margin-top:12px}.lotes>li{background:#fff;color:var(--tinta);border-radius:10px;padding:12px;border-left:6px solid #fff}.lotes>.minha{border-left-color:var(--bom)}
+.linha3{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center}.linha3 .dados strong{display:block;font-size:22px;white-space:nowrap}.linha3 small,.lista small{font-size:13.5px;color:var(--suave)}.quem b{display:block;line-height:1.2;overflow-wrap:anywhere}.quem small,.dados small{display:block;line-height:1.3}
+.lotes .tags{margin:8px 0 0}.lotes .acao{margin-top:12px}.lotes li>button{width:100%;margin-top:10px}.lotes button{min-height:44px}.lotes .grande{font-size:16px}
+.situacao{margin-top:8px;font-size:15px}.situacao.bom{color:var(--bom);font-weight:800}.motivo{color:var(--ruim);font-size:14.5px;font-weight:700}
+.lista.toque li,.lista.achados li{display:block;padding:0}.lista.toque button,.lista.achados button{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:6px 10px;align-items:center;width:100%;border:0;border-radius:0;text-align:left;font-weight:400;padding:10px 12px 10px 8px;min-height:56px;opacity:1}.lista.achados .dados strong{display:block;font-size:20px;white-space:nowrap}.lista.achados .tags{grid-column:2/-1}.lista.toque .dados{width:104px}
+.rodape{grid-column:2/-1;display:flex;flex-wrap:wrap;gap:2px 12px}.rodape small.ruim{color:var(--ruim);font-weight:700}.rodape small.bom{color:var(--bom);font-weight:700}
+.filtros{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:10px 0}.filtros label{font-size:14px;font-weight:700;color:var(--apagado)}select,input:not([type=checkbox]){display:block;width:100%;min-height:46px;padding:8px 10px;font:700 16px Nunito,sans-serif;color:var(--tinta);background:#fff;border:2px solid #fff;border-radius:10px}select:focus-visible,input:focus-visible{outline:3px solid #6fa3ff;outline-offset:2px}
+.caber{display:flex;align-items:center;gap:10px;min-height:44px;font-weight:700}.caber input{width:22px;height:22px;accent-color:var(--laranja)}
+.avisos{display:grid;gap:6px}.avisos li{background:#22304f;border-left:5px solid #56678c;border-radius:0 8px 8px 0;padding:9px 12px;font-size:15.5px}.avisos .bom{border-color:#38b56c}.avisos .ruim{border-color:#ef5b6e;color:inherit}.avisos .nosso{border-color:var(--laranja)}
+.alerta{display:grid;gap:2px;width:100%;margin-top:14px;text-align:left;border-color:#ffd35c;background:#ffd35c;color:#3b2a00}.alerta.vermelho{background:#bd1e33;border-color:#bd1e33;color:#fff}.alerta span{font-size:14.5px;text-decoration:underline}
+.comecos{display:grid;gap:8px;margin-top:10px}.comeco{display:grid;gap:2px;text-align:left;font-weight:400;border-color:#fff;border-left:6px solid var(--laranja);border-radius:10px}.comeco b{font-weight:800}.comeco span{font-size:15px;color:var(--suave)}.comeco.feito{opacity:1;background:#fdf1dd;border-color:#fdf1dd;border-left-color:var(--bom)}
+.duelo .folga{display:block}.duelo .segundo{display:block;margin-top:8px;padding-top:8px;border-top:1px solid #33415f}
+.tabela .nomeclube{border:0;background:none;padding:4px 0;min-height:36px;width:100%;text-align:left;font-size:inherit;color:inherit}.gente,.tabela .gente td{background:#dbe7ff}
+.escada{background:#fff;color:var(--suave);padding:6px 14px}.escada li{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--linha)}.escada li:last-child{border:0}.escada .feito{color:var(--bom);font-weight:800}
+.presidentes li{align-items:center;margin:0 -14px;padding:8px 14px}.presidentes span{display:grid;grid-template-columns:auto 1fr;column-gap:8px;align-items:center}.presidentes small{grid-column:2;font-size:13.5px;color:var(--suave)}
+.largo-todo{width:100%;margin-top:12px}
+body.enviando::after{content:"";position:fixed;z-index:12;left:0;right:0;top:0;height:3px;background:linear-gradient(90deg,transparent,#f2a53a,transparent);background-size:40% 100%;background-repeat:no-repeat;animation:enviando 1s linear infinite}
+@keyframes enviando{from{background-position:-60% 0}to{background-position:160% 0}}
+.recado-curto{position:fixed;left:50%;bottom:calc(150px + env(safe-area-inset-bottom));z-index:9;width:max-content;max-width:min(88vw,420px);transform:translate(-50%,12px);padding:12px 18px;border-radius:12px;background:#fff;color:#96142a;font-weight:800;text-align:center;box-shadow:0 6px 24px #0008;opacity:0;visibility:hidden;transition:opacity .18s,transform .18s,visibility .18s}.recado-curto.bom{color:#0d5a2d}.recado-curto.aparece{opacity:1;visibility:visible;transform:translate(-50%,0)}
+
+
+/* o clube fora do campo: obras, base, marca e camisa */
+.obra{margin-top:8px;padding:12px 14px;gap:6px}.obra small{font-size:13.5px;font-weight:700;color:var(--suave)}.obra>b{font-size:22px}
+.degraus{display:flex;gap:4px;max-width:260px}.degraus i{flex:1;height:7px;border-radius:7px;background:#dfe3ec}.degraus .ok{background:var(--laranja)}.degraus .vem{background:repeating-linear-gradient(115deg,#f2c27d 0 5px,#fbe6c6 5px 10px)}
+.proximo{font-size:15px;color:var(--suave)}.construindo{display:grid;gap:5px;padding:9px 11px;border-radius:8px;background:#fdf1dd}.construindo b{font:800 15.5px/1.25 Nunito,sans-serif}.construindo .barra i,.canteiro .barra i{background:var(--laranja)}.construindo small{font-size:14px;color:var(--suave)}.construindo small.ruim{color:var(--ruim)}
+.canteiro{display:grid;gap:5px;width:100%;margin-top:14px;text-align:left;font-weight:400;border-color:#fff;border-left:6px solid var(--laranja);padding:10px 14px}.canteiro b{font-weight:800}.canteiro small{font-size:14px;color:var(--suave)}.canteiro .ruim{color:var(--ruim);font-weight:700}
+.caminho small{display:block;font-size:13.5px;color:var(--suave);font-weight:400}.caminho b{flex:none}
+.garotos li{grid-template-columns:44px minmax(0,1fr) auto;border-left:0;padding-left:8px}.garotos .tags{margin-top:4px}.garotos button{min-height:44px;padding:6px 14px}.garotos li>button{justify-self:end}.garotos button:disabled{border-color:transparent;background:none;font-weight:700;padding:6px 4px}
+.tags.soltas{margin:10px 0}.tela-clube .ficha.vaga{margin-top:10px}
+.produto{display:grid;grid-template-columns:auto 1fr;gap:14px;align-items:center;margin:10px 0 0;padding:12px 14px;border-radius:10px 10px 0 0;background:#fff;color:var(--tinta)}.produto b{font:700 22px/1.1 var(--titulo)}.produto p{margin-top:4px}.produto+.numeros{margin:0;border-top:1px solid var(--linha);border-radius:0 0 10px 10px}
+.modelos{display:grid;grid-template-columns:repeat(5,1fr);gap:4px;margin:10px -8px 0}.modelos button{display:grid;justify-items:center;gap:2px;padding:6px 0 5px;border-color:#dfe3ec;min-height:72px}.modelos small{font-size:12.5px;font-weight:700;line-height:1.1;white-space:nowrap}.modelos [aria-current]{background:#fdf1dd;border-color:var(--laranja)}
+.frase{margin-top:6px;font-size:15px;color:var(--suave)}.chips small{display:block;font-size:13px;font-weight:600}
+
+/* partida */
+.partida,.resultado,.final,.escolha{max-width:720px;margin:auto;padding:0 16px 32px}
+.partida{min-height:100vh;min-height:100dvh;display:flex;flex-direction:column;padding-top:16px}
+.fase{text-align:center;font-weight:800}
+.placar{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;text-align:center;margin:12px 0}.placar span{display:grid;justify-items:center;gap:6px;line-height:1.15}.placar strong{font-size:54px;white-space:nowrap}.placar i{font-style:normal}
+.relogio{text-align:center;font:700 24px var(--titulo);margin-bottom:8px}.campo{width:100%;display:block}
+#bola{transform:translate(160px,60px);transition:transform .7s ease-out}
+.narracao{display:grid;place-items:center;min-height:104px;margin:12px 0;padding:14px;border-radius:10px;background:#fff;text-align:center;font-size:19px;font-weight:700;border:4px solid #fff}.narracao.nosso{border-color:var(--laranja)}.narracao.gol{background:var(--laranja);font-size:22px}.narracao.deles.gol{background:#4a5264;border-color:#4a5264;color:#fff}
+.plantao{margin-top:10px;padding:8px 12px;border-radius:10px;background:#22304f;font-size:14.5px;line-height:1.35}.plantao>b{color:var(--claro)}.plantao ol{height:60px;overflow:hidden}.plantao li{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.plantao li:not(:first-child){color:var(--apagado)}
+.lances{flex:1}.lances li{display:flex;gap:10px;padding:7px 0;border-bottom:1px solid #33415f;font-size:15px}.lances b{flex:none;width:44px}.lances .gol{font-weight:800}
+.partida .acao,.resultado .acao{position:sticky;bottom:0;z-index:2;padding:10px 0;background:var(--fundo)}
+.faixa{margin:0 -16px;padding:18px 16px;color:#fff;background:#4a5264;text-align:center}.faixa.rV{background:#15713c}.faixa.rD{background:#7c1c2b}.faixa h1{font-size:38px;margin-top:4px}
+.autores{display:grid;grid-template-columns:1fr 1fr;gap:20px;font-size:15px}
+.numeros{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(min-content,1fr);background:#fff;margin:0 -16px;padding:14px 8px;text-align:center}.numeros strong{display:block;font-size:27px;white-space:nowrap}.numeros span{font-size:14px;color:var(--suave)}
+blockquote{margin:0;font-size:19px;font-weight:700}
+
+/* escolher clube, a rodada virou, liga online */
+.clubes{display:grid;gap:6px;margin-top:10px}.linha-clube{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:10px;align-items:center;width:100%;text-align:left;font-weight:400;border-color:#fff;padding:8px 12px 8px 8px}.linha-clube b{display:block;line-height:1.2}.linha-clube small{display:block;font-size:14px;line-height:1.35;color:var(--suave)}.direita{text-align:right}
+.escolha .chips{grid-template-columns:repeat(3,auto)}.claro{color:#fff}
+.cortina{min-height:100vh;min-height:100dvh;max-width:480px;margin:auto;padding:24px 20px;display:grid;align-content:center;justify-items:center;gap:14px;text-align:center}.cortina h1{font-size:44px;color:#fff}.cortina button{width:min(100%,340px)}.cortina .cao{width:150px}
+.presentes{margin:14px 0 4px}.presentes div{display:flex;gap:6px;overflow-x:auto;padding:2px 0 6px;scrollbar-width:none}.presentes span{position:relative;flex:0 0 68px;display:grid;justify-items:center;gap:3px;text-align:center;opacity:.75}.presentes small{font-size:12px;line-height:1.2;color:#c3cde4}.presentes .ok{opacity:1}.presentes .ok::before{content:"✓";position:absolute;z-index:1;right:12px;top:-2px;width:18px;height:18px;border-radius:50%;background:#1d7a3e;color:#fff;font-size:12px;font-weight:800;line-height:18px}.presentes .fora{opacity:.35}.presentes p{margin:4px 0 0}
+.rodada{display:grid;gap:10px;margin-top:14px}.resumo-clube{background:#fff;color:var(--tinta);border-radius:10px;padding:10px 12px}.resumo-clube>div{display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center}.resumo-clube small{color:var(--suave);font-size:14px;text-align:right}.resumo-clube .placares li:last-child{border:0}.vago{width:34px;height:37px;border:2px dashed #9aa4ba;border-radius:8px}
+.mudancas{display:grid;gap:8px;background:#fff;color:var(--tinta);padding:12px 14px}
+.capinha{position:relative;margin:-22px -16px 34px;height:190px}.capinha .estadio{width:100%;height:100%}.capinha .heroi{width:110px;bottom:-26px}.regras{display:grid;gap:8px;margin:14px 0;background:#22304f;border-radius:10px;padding:14px 16px}.regras li{padding-left:16px;position:relative}.regras li::before{content:"";position:absolute;left:0;top:.55em;width:7px;height:7px;border-radius:50%;background:var(--laranja)}
+.codigao{font:700 84px/1 var(--titulo);letter-spacing:.14em;text-indent:.14em;text-align:center;color:var(--claro);margin:16px 0 4px}.codigo-campo{display:grid;grid-template-columns:1fr auto;gap:10px;margin:10px 0 20px}.codigo-campo input{text-transform:uppercase;letter-spacing:.3em;text-align:center;font-size:24px}
+
+/* abertura, escolhas e fim */
+.abertura{min-height:100vh;min-height:100dvh;display:grid;grid-template-rows:minmax(280px,1fr) auto}.cena{position:relative}
+.cena .estadio{position:absolute;inset:0;width:100%;height:100%}
+.heroi{position:absolute;left:50%;bottom:-38px;transform:translateX(-50%);width:min(44vw,190px)}.heroi svg{width:100%;height:auto;display:block}
+.chamada{display:grid;gap:12px;align-content:start;justify-items:center;text-align:center;padding:52px 20px 28px;background:var(--fundo)}.chamada h1{font-size:clamp(50px,15vw,84px);color:#fff;line-height:.92}.chamada p{max-width:34em}.chamada button{width:min(100%,360px)}.modos{display:grid;gap:10px;width:min(100%,360px)}.modos button{display:grid;gap:1px;width:100%;border-color:#fff}.modos span{font-size:14px;font-weight:400;color:var(--suave)}
+.escolha{padding-top:22px}.escolha h1{font-size:38px;color:#fff;margin:4px 0 8px}.passo{font-weight:800;color:var(--claro)}.miudo{font-size:14px;color:var(--apagado)}
+.ficha{display:grid;gap:7px;width:100%;text-align:left;font-weight:400;margin-top:14px;padding:16px;border-radius:12px}.ficha>b{font:700 25px var(--titulo)}
+.ficha.atual{background:#fdf1dd;color:var(--tinta);border:2px solid var(--laranja)}.vaga{margin-top:8px;padding:12px 14px;gap:4px}.vaga small{font-size:13.5px;font-weight:700;color:var(--suave)}.vaga b{font-size:21px}.chips.quatro{grid-template-columns:repeat(4,auto)}.chips.quatro button{width:auto;margin:0;font-size:14px}
+.notas{display:grid;grid-template-columns:1fr 1fr 1.35fr 1fr;gap:10px}.notas small{font-size:13.5px;color:var(--suave)}
+/* grupos que abrem e fecham (técnicos da Série A, ajuda) */
+.grupo{margin-top:10px}.grupo>summary{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 14px;border-radius:10px;background:#e6e9f0;color:var(--marinho);font-weight:800;line-height:1.25;cursor:pointer;list-style:none;touch-action:manipulation}.grupo>summary::-webkit-details-marker{display:none}.grupo>summary::after{content:"+";margin-left:auto;font:700 28px/1 var(--titulo)}.grupo[open]>summary::after{content:"−"}.grupo>summary:focus-visible{outline:3px solid #2b6fe0;outline-offset:2px}.grupo>summary small{font-weight:700;color:var(--suave)}
+.busca{display:block;font-size:14px;font-weight:700;color:var(--suave)}.busca input{margin-top:4px;border-color:#b9c1d3}dl,dd,dt{margin:0}dl>div{padding:10px 2px;border-bottom:1px solid var(--linha)}dl>div:last-child{border:0}dt{font-weight:800;color:var(--marinho)}.passos{counter-reset:passo;padding:4px 2px}.passos li{counter-increment:passo;position:relative;padding:8px 0 8px 34px}.passos li::before{content:counter(passo);position:absolute;left:0;top:9px;width:24px;height:24px;border-radius:50%;background:var(--laranja);color:#101a30;font:700 17px/24px var(--titulo);text-align:center}
+#lista-ajuda{min-height:52vh;min-height:52dvh}dialog .nota{color:var(--suave);margin-top:12px}.cabeca p{text-wrap:balance}
+.vestiario{font-size:18px}.final section{position:relative;margin:0 -16px 18px;height:260px}.final .estadio{width:100%;height:100%}.final .heroi{bottom:-6px;width:120px}.final h1{font-size:42px;color:#fff;text-align:center}.final>p{text-align:center;margin:8px auto 18px;max-width:34em}.final .extrato{margin-top:16px}.final .nota{margin-top:18px}
+dialog{border:0;border-radius:16px;padding:22px;width:min(92vw,420px);color:var(--tinta);background:#fff;text-align:center}dialog::backdrop{background:#0c1a36c9}dialog h2{margin:10px 0 6px;font-size:30px;color:var(--marinho)}dialog>button{width:100%;margin-top:10px}dialog h3{margin:18px 0 4px;font-size:22px;color:var(--marinho)}dialog.alta{text-align:left}.fechar{position:sticky;top:-10px;z-index:2;float:right;width:44px;min-height:44px;margin:-10px -10px 0 8px;padding:0;border:0;border-radius:50%;background:#e6e9f0;font-size:26px;line-height:1}dialog>.fechar{width:44px;margin-top:-10px}dialog.alta .texto{text-align:center}.cabeca{display:grid;justify-items:center;gap:4px;text-align:center}.tags.centro{justify-content:center;margin:10px 0}.esq{text-align:left}dialog .numeros{margin:12px -22px;padding:10px 12px;border-block:1px solid var(--linha)}dialog .numeros strong{font-size:23px}dialog .dica{background:#eef1f7}dialog .preco{padding:12px 0;gap:14px}dialog .preco strong{min-width:150px}dialog .lista{margin:10px -22px}dialog .chips{margin:12px 0}dialog .lista button:disabled{opacity:1}.diajogo{display:flex;justify-content:center;align-items:center;gap:18px;font:700 30px var(--titulo)}
+@media(max-width:430px){.chips.quatro{grid-template-columns:1fr 1fr}}
+@media(max-width:379px){.abas5 button{padding:6px 0;font-size:13.5px;white-space:nowrap}}
+@media(max-height:460px){dialog{width:min(94vw,660px);padding:12px 22px}dialog h2{margin:4px 0;font-size:26px}dialog .preco,dialog .chips{padding:4px 0;margin:4px 0}dialog .dica{margin:6px 0;padding:8px 12px}dialog>button{margin-top:6px}dialog .cabeca:has(svg){display:grid;grid-template-columns:auto 1fr;column-gap:14px}dialog .cabeca svg{width:44px;height:auto;grid-row:1/3}dialog .cabeca h2,dialog .cabeca p{margin:0}dialog .cabeca+.numeros{margin:8px 0}} /* celular deitado: janela mais larga, para o botão principal aparecer sem rolar */
+@media(min-width:560px){.largo{display:table-cell}.duelo h1{font-size:32px}.lista li{grid-template-columns:54px minmax(0,1fr) 190px}}
+@media(prefers-reduced-motion:no-preference){.festa .heroi .escudo{animation:pula .7s ease-in-out infinite alternate}@keyframes pula{to{transform:translateY(-14px)}}.narracao.gol{animation:gol .35s ease-out}@keyframes gol{from{transform:scale(.92)}}}
+@media(prefers-reduced-motion:reduce){#bola{transition:none}}
+/* celular deitado: sobra pouca altura, então só o menu fica preso na tela */
+@media(max-height:480px) and (orientation:landscape){
+.abertura{grid-template:1fr/1fr 1fr}.abertura .heroi{bottom:20px;width:170px}.chamada{align-content:center;padding:16px 24px}.chamada h1{font-size:50px}
+.topo{position:static}.menu button{min-height:46px}
+/* deitado: o desenho inteiro de um lado, as palavras do outro */
+.capaclube{display:grid;grid-template-columns:auto 1fr;background:var(--marinho)}.capaclube .estadio{width:auto;height:148px}
+.cartaz{grid-template-columns:44% 1fr;align-content:stretch;background:var(--marinho)}.cartaz .estadio{position:static;height:100%;min-height:156px}.duelo{margin-top:0;align-self:center}.duelo h1{font-size:25px}.tela-mesa .acao{position:static;padding:10px 0;border:0}.aba.tela-mesa{padding-bottom:70px}
+.partida{display:grid;grid-template:"fase campo" "placar campo" "relogio campo" "narracao plantao" "lances lances" "acao acao" 1fr/1fr 1fr;gap:4px 16px;align-content:start;padding-top:10px}.partida .fase{grid-area:fase}.partida .placar{grid-area:placar;margin:0}.partida .placar strong{font-size:44px}.relogio{grid-area:relogio;margin:0}.campo{grid-area:campo;align-self:center}.narracao{grid-area:narracao;margin:4px 0;min-height:88px;font-size:17px}.plantao{grid-area:plantao;margin:4px 0;align-self:start}.lances{grid-area:lances}.partida .acao{grid-area:acao;margin:0;align-self:end}}
+@media(min-width:721px){.cartaz,.agenda,.capaclube,.numeros,.faixa,.final section{margin-left:0;margin-right:0}}
+@media(min-width:721px) and (min-height:600px){.cartaz .estadio{height:auto;aspect-ratio:600/260}.duelo{margin-top:calc(43.3% - 12px)}}

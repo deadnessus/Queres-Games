@@ -44,6 +44,17 @@ Este Worker também serve `queres.games/online/esconde-cor/*`, com o código em 
 - Sem o `/online/esconde-cor/saude` respondendo, a janela Amigos do jogo diz que o jogo com amigos ainda não chegou, e o parque continua.
 - Teste local: no repositório do jogo, `npm run servidor-local` (o jogo e esse servidor no mesmo endereço, com contas de teste) e `npm run robos`. Os robôs também rodam contra este Worker inteiro no `wrangler dev`: `npm run robos -- --endereco http://127.0.0.1:8787`, com o banco das contas de teste do jogo.
 
+## Também atende o Bola & Boleto (a liga online)
+
+Este Worker também serve `queres.games/online/bola-e-boleto/*`, com o código em `src/bola-e-boleto.js` (Durable Object `LigaBola`, ligação `LIGAS_BB`, migração `v7`; as ligas não se misturam com as salas dos outros jogos). O arquivo vem pronto do repositório `deadnessus/football-simulator`: é o `servidor/bola-e-boleto.js`, feito lá pelo `npm run servidor`. Para atualizar, rode na raiz do site `node scripts/atualizar-bola-e-boleto.mjs <pasta do jogo>`, que copia o jogo e o servidor juntos; não edite aqui.
+- **Não é sala ao vivo.** É uma liga de 2 a 12 pessoas, por código de 4 letras, em que cada rodada dura até 24 horas. Tudo é pedido e resposta (sem WebSocket): o jogo pergunta por novidades a cada 20 segundos com a tela aberta, e nada com a aba escondida.
+- A rodada vira quando todos encerram a semana ou quando o prazo acaba (alarme do Durable Object). Quem decide o jogo é o servidor, com as mesmas regras da carreira solo.
+- Rotas: `GET /online/bola-e-boleto/saude`, `POST /online/bola-e-boleto/nova` (precisa de login) e `/online/bola-e-boleto/liga/<CODIGO>/...` (precisa de login). A lista inteira está no `servidor/LEIA-ME.md` do jogo.
+- Não há chat nem texto livre: chegam só o código, o clube e decisões conferidas uma a uma. O nome é o apelido da conta, e cada pessoa recebe só o que o clube dela pode ver.
+- **Guarda** o número da conta, o apelido e a liga. Nada de nome, e-mail ou IP. Apaga quando o último participante sai, com 7 dias sem começar ou com 90 dias parada. Depois de 5 rodadas sem ninguém decidir nada, a liga pausa.
+- Limites: 120 pedidos por minuto por conta em cada liga, 20 códigos errados por minuto e 2 KB por pedido.
+- Teste local: suba este Worker com `--var RODADA_MS:60000` (rodada de um minuto; essa variável não existe no site) e abra o jogo com `?online=http://localhost:8787`.
+
 ## O que ele faz
 
 - Só entra quem está **logado** na conta do site (cookie `qg_sessao`). O servidor lê, no mesmo banco D1 do site, as tabelas `sessoes` e `contas` (só leitura) para saber o apelido.

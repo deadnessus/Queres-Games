@@ -29,6 +29,9 @@ import { fetchInvasao, SalaInvasao } from './invasao-estelar.js';
 export { SalaInvasao };
 import { fetchEscondeCor, SalaEscondeCor } from './esconde-cor.js';
 export { SalaEscondeCor };
+// Bola & Boleto: a liga online, com até 24 h por rodada (o arquivo vem pronto do repositório do jogo)
+import { fetchBola, LigaBola } from './bola-e-boleto.js';
+export { LigaBola };
 
 const ALFABETO = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // sem 0/O/1/I
 const CODIGO_RE = /^[A-HJ-NP-Z2-9]{4}$/;
@@ -102,6 +105,8 @@ export default {
     if (url.pathname.startsWith('/online/invasao-estelar/')) return fetchInvasao(req, env);
     // Esconde Cor (a sala por código do parque): outro jogo, mesmo Worker (ver esconde-cor.js, copiado do esconde-esconde).
     if (url.pathname.startsWith('/online/esconde-cor/')) return fetchEscondeCor(req, env);
+    // A liga online do Bola & Boleto roda neste mesmo Worker (src/bola-e-boleto.js)
+    if (url.pathname.startsWith('/online/bola-e-boleto/')) return fetchBola(req, env);
     if (!url.pathname.startsWith(BASE + '/')) return new Response('Not found', { status: 404 });
     const rota = url.pathname.slice(BASE.length);
 
