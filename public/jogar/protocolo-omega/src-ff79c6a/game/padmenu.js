@@ -1,7 +1,7 @@
-// Menus pelo controle de PS4 ou PS5: setas ou analógico escolhem, ✕ aperta, ○ volta. Vale para todos os menus do jogo, sem mudar nenhum deles.
+// Menus pelo controle: setas ou analógico escolhem, ✕ aperta, ○ volta. Vale para todos os menus do jogo, sem mudar nenhum deles.
 import { G, Bus } from './ctx.js';
 import { Input } from '../core/input.js';
-import { B, shareName } from '../core/ps4.js';
+import { B, sym } from '../core/ps4.js';
 import { CoopUI } from './coopui.js';
 import { Audio } from '../core/audio.js';
 import { MAP } from '../world/layout.js';
@@ -99,7 +99,7 @@ export const PadMenu = {
     if (!root || !Input.padOn || !Input.pad) { if (this.id) this.clear(); return; }
     const p = Input.pad, e = Input.padEdge, id = root.id, ui = this.ui, node = id === 'dialogue' ? ui.node : null;
     if (this.id !== id || (node && node !== this.node)) { const fresh = this.id !== id; this.id = id; this.node = node; if (fresh) this.from = null; this.k = null; this.cur?.classList.remove('padF'); this.cur = null; const join = this.wantK && id === 'coop' ? root.querySelector('.coopJoin button') : null; this.wantK = null; const f = id === 'mapScreen' ? null : join || this.first(root); if (f) this.set(f, true);
-      this.bar.textContent = LEGEND[id] || '✕ escolher · ○ voltar'; this.bar.classList.remove('hidden'); this.map = null; this.rep = 0.38; this.mark.classList.toggle('hidden', id !== 'mapScreen'); this.dir = this.way(p); if (fresh) { if (id === 'mapScreen') this.mapMove(dt, p, []); return; } } // o toque que abriu (ou acordou o controle) não aperta nada
+      this.bar.textContent = Input.sym(LEGEND[id] || '✕ escolher · ○ voltar'); this.bar.classList.remove('hidden'); this.map = null; this.rep = 0.38; this.mark.classList.toggle('hidden', id !== 'mapScreen'); this.dir = this.way(p); if (fresh) { if (id === 'mapScreen') this.mapMove(dt, p, []); return; } } // o toque que abriu (ou acordou o controle) não aperta nada
     if (id === 'mapScreen') { this.mapMove(dt, p, e); } else this.keep(root);
     if (id === 'dialogue' && ui.saying) { if (e[B.X] || e[B.Q]) ui.finishSay(); if (e[B.O] || e[B.OPT]) ui.close(); return; }
     // andar pelos botões: um toque anda um, segurar repete
@@ -127,14 +127,16 @@ export const PadMenu = {
 };
 
 // símbolos do controle nas partes fixas da tela (voltam ao normal quando você usa teclado ou toque)
-const SWAP = [['#qBall', '←'], ['#qGren', '→'], ['#qMed', '↓'], ['#qBag', 'TAB']], TXT = ['#lootAll', '.scTip', '.eslot > small', '#mapScreen header .muted'];
+const SWAP = [['#qBall', '←'], ['#qGren', '→'], ['#qMed', '↓'], ['#qBag', 'Share']], TXT = ['#lootAll', '.scTip', '.eslot > small', '#mapScreen header .muted'];
 export function padLabels(on) {
-  for (const [q, t] of SWAP) { const k = document.querySelector(q)?.parentElement?.querySelector('.k'); if (!k) continue; k.dataset.key ??= k.textContent; k.textContent = on ? (t === 'TAB' ? shareName(Input.padModel) : t) : k.dataset.key; }
-  const sh = document.getElementById('hlpShare'); if (sh) sh.textContent = !on ? 'Share / Create' : shareName(Input.padModel);
-  for (const q of TXT) for (const e of document.querySelectorAll(q)) { e.dataset.txt ??= e.textContent; e.textContent = !on ? e.dataset.txt : q === '.scTip' ? '△: muda o zoom · segure L2 para mirar' : Input.text(e.dataset.txt); }
+  for (const [q, t] of SWAP) { const k = document.querySelector(q)?.parentElement?.querySelector('.k'); if (!k) continue; k.dataset.key ??= k.textContent; k.textContent = on ? Input.sym(t) : k.dataset.key; }
+  // lista de botões: com um controle ligado mostra só os nomes dele; sem nenhum, mostra os do PlayStation e os do Xbox
+  for (const e of document.querySelectorAll('#controls .ps4 [data-b]')) { const p = e.dataset.b, x = sym(p, 'xbox'); e.textContent = on ? Input.sym(p) : p === x || p === 'Touchpad' ? p : p + ' / ' + x; if (p === 'Touchpad') e.parentElement.style.display = on && Input.padModel === 'xbox' ? 'none' : ''; }
+  for (const e of document.querySelectorAll('#controls .ps4 [data-d]')) e.textContent = on ? Input.sym(e.dataset.d) : e.dataset.d;
+  for (const q of TXT) for (const e of document.querySelectorAll(q)) { e.dataset.txt ??= e.textContent; e.textContent = !on ? e.dataset.txt : q === '.scTip' ? Input.sym('△: muda o zoom · segure L2 para mirar') : Input.text(e.dataset.txt); }
 }
-// aviso de controle desligado ou que não é de PlayStation
+// aviso de controle desligado ou de um tipo que o jogo não conhece
 export function padNotices(ui) {
   if (Input.padGone) { Input.padGone = false; Bus.toast('Controle desconectado.'); if (G.state === 'play' && ui && !ui.isOpen() && !ui.c.player.dead) ui.openPause(); }
-  if (Input.otherPad && !Input.hasGamepad && !PadMenu.warned) { PadMenu.warned = true; Bus.toast('Este jogo funciona com os controles de PS4 e PS5. O controle ligado é de outro tipo.'); }
+  if (Input.otherPad && !Input.hasGamepad && !PadMenu.warned) { PadMenu.warned = true; Bus.toast('Este jogo funciona com os controles de PS4, PS5 e Xbox. O controle ligado é de outro tipo.'); }
 }
