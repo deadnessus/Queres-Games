@@ -205,7 +205,7 @@ export class Missions {
     this.c.fade(() => {
       this.c.space?.stop();
       this.c.setLevel('ship'); P.place(ship.pad.x, ship.pad.y + 0.35, ship.pad.z - 3, 0, 'ship');
-      for (const s of ship.intSpawns) this.c.aliens.wave(s.species, s.x, s.z, { level: 'ship', y: INT_Y });
+      if (!this.c.coop?.at('ship')) for (const s of ship.intSpawns) this.c.aliens.wave(s.species, s.x, s.z, { level: 'ship', y: INT_Y });
       Bus.radio('Você', 'Atraquei a Fênix no hangar da nave-mãe. O reator fica no fim do corredor.', 5);
     });
   }

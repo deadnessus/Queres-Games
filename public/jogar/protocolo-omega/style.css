@@ -455,3 +455,24 @@ body.touch #tMore{right:30px;bottom:222px;width:50px;height:50px;font-size:20px;
 body.moreOpen.touch #weaponBox{visibility:hidden}
 #btnSoundTest{min-height:44px;font-size:15px}
 body.moreOpen.touch #hint{visibility:hidden}
+
+/* ---- jogar com amigos (sala online) ---- */
+#coop{background:rgba(8,8,6,.78);z-index:60}
+#coop .menuBox{background:#14150f;border:1px solid var(--line);border-radius:6px;max-height:94vh;overflow:auto}
+.coopCode{font:700 clamp(44px,12vw,76px)/1 var(--ui);letter-spacing:.18em;text-indent:.18em;text-align:center;color:var(--warn);padding:14px 0;margin:8px 0 14px;border:1px dashed var(--line);border-radius:6px;user-select:text;-webkit-user-select:text}
+.coopList{display:flex;flex-direction:column;gap:6px;margin-bottom:14px}
+.coopRow{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;padding:0 12px;background:rgba(236,230,214,.05);border-radius:4px}
+.coopRow b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.coopJoin{display:flex;gap:10px}.coopJoin button{flex:1}
+#coopCode{width:132px;font:700 24px var(--ui);letter-spacing:.14em;text-align:center;color:var(--ink);background:#22241d;border:1px solid var(--line);border-radius:4px;min-height:48px;text-transform:uppercase}
+.coopMsg{min-height:1.4em;color:var(--warn);margin:4px 0 12px}
+#mates{position:absolute;right:16px;top:104px;display:flex;flex-direction:column;align-items:flex-end;gap:5px;font:600 13px var(--ui);text-shadow:0 1px 3px #000;pointer-events:none;max-width:min(240px,40vw)}
+#mates div{display:flex;flex-direction:column;align-items:flex-end;gap:2px;max-width:100%}
+#mates span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+#mates i{display:block;width:104px;height:6px;background:rgba(0,0,0,.55);border-radius:3px;overflow:hidden}#mates u{display:block;height:100%}
+.nt.mateTag{position:absolute;left:0;top:0;font:700 15px var(--ui);white-space:nowrap;text-shadow:0 0 3px #000,0 1px 3px #000}
+#btnSig{display:none;position:absolute;left:206px;top:16px;width:46px;min-height:44px;padding:0;font-size:20px;pointer-events:auto;background:rgba(18,19,16,.72);border-radius:8px}#btnSig.on{display:block}
+#sigMenu{position:absolute;left:206px;top:66px;display:flex;flex-direction:column;gap:5px;pointer-events:auto;z-index:5}#sigMenu.hidden{display:none}
+#sigMenu button{text-align:left;background:rgba(18,19,16,.9);padding:8px 14px}
+@media(max-width:700px),(max-height:500px){#btnSig{left:142px}#sigMenu{left:142px}#mates{font-size:11px}#mates i{width:70px;height:5px}}
+@media(max-width:560px){#btnSig{left:112px;top:8px}#sigMenu{left:12px;top:60px}}

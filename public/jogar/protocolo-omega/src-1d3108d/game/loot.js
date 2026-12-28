@@ -60,6 +60,7 @@ export class Loot {
   }
   // ---------- busca do alvo de interação ----------
   findTarget(P) {
+    const fallen = this.coop && !P.dead && P.mode === 'walk' ? this.coop.fallen(P) : null; if (fallen) return { kind: 'mate', mate: fallen, label: 'Levantar ' + fallen.name, hold: 2.2, s: -9 };
     if (P.dead || P.mode === 'drive') return P.mode === 'drive' && this.vehicles ? this.vehicles.exitTarget(P) : null;
     const cands = [];
     const fx = -Math.sin(P.yaw), fz = -Math.cos(P.yaw);
@@ -96,7 +97,7 @@ export class Loot {
   update(dt, P, inp, ui) {
     this.t += dt;
     const t = inp ? this.findTarget(P) : null;
-    const same = t && this.target && t.kind === this.target.kind && (t.c === this.target.c && t.g === this.target.g && t.npc === this.target.npc && t.m?.id === this.target.m?.id && t.l === this.target.l && t.p === this.target.p && t.v === this.target.v);
+    const same = t && this.target && t.kind === this.target.kind && (t.c === this.target.c && t.g === this.target.g && t.npc === this.target.npc && t.m?.id === this.target.m?.id && t.l === this.target.l && t.p === this.target.p && t.mate === this.target.mate && t.v === this.target.v);
     if (!same) this.hold = 0;
     this.target = t;
     if (t && !t.disabled && inp) {
@@ -109,15 +110,16 @@ export class Loot {
     this.updatePickMeshes(P);
   }
   // animação do jogador: mexer no objeto enquanto segura, e pegar/puxar quando abre
-  animSpot(t) { const o = t.c || t.g || t.m || t.v || t.npc?.p; return o ? { x: o.x, z: o.z } : null; }
+  animSpot(t) { const o = t.c || t.g || t.m || t.v || t.npc?.p || t.mate?.p; return o ? { x: o.x, z: o.z } : null; }
   animLow(t) { return t.kind === 'ground' || (t.kind === 'container' && LOW_CONT.has(t.c.type)); }
-  animWork(t, P) { if (t.kind !== 'container' && t.kind !== 'mission' && t.kind !== 'rest') return; P.anim.work = 0.15; P.anim.workLow = t.kind === 'rest' || this.animLow(t); P.anim.face = this.animSpot(t); }
+  animWork(t, P) { if (t.kind !== 'mate' && t.kind !== 'container' && t.kind !== 'mission' && t.kind !== 'rest') return; P.anim.work = 0.15; P.anim.workLow = t.kind === 'mate' || t.kind === 'rest' || this.animLow(t); P.anim.face = this.animSpot(t); }
   activate(t, P, ui) {
     if (t.kind === 'container' || t.kind === 'ground') { P.anim.pick = 0.7; P.anim.pickLow = this.animLow(t); P.anim.face = this.animSpot(t); }
     switch (t.kind) {
       case 'container': { const o = this.contents(t.c); Audio.play('open', { pos: P.p }); noise(P.p.x, P.p.y, P.p.z, 5, 'abrir'); ui.openLoot(t.c, o); if (this.onOpen) this.onOpen(t.c); break; }
       case 'ground': this.pickup(t.g); break;
       case 'npc': ui.openDialogue(t.npc); break;
+      case 'mate': this.coop.revive(t.mate); break;
       case 'ladder': P.startClimb(t.l, t.top); break;
       case 'portal': if (this.onPortal) this.onPortal(t.p); break;
       case 'vehicle': this.vehicles.enter(t.v, P); break;

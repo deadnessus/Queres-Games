@@ -170,6 +170,7 @@ export class Combat {
       if (segL > 0.5) { seg.divideScalar(segL); const ob = this.trace(muzzle, seg, segL - 0.05); if (ob.dist < segL - 0.3) hit = ob; }
       const sh = def.shot || { c: 0xffd890, w: 0.04, v: 0, len: 7, fl: 1 }; const tl = hit.point.distanceTo(muzzle);
       this.fx.tracer(muzzle, hit.point, sh.c, sh.w, sh.v ? tl / sh.v + 0.05 : 0.07, sh.v, sh.len);
+      if (this.coop) this.coop.shot(hit.point);
       const r = this.applyHit(hit, weaponDmg(w), def, muzzle);
       if (r) { hitAny = true; if (r.kill) killAny = true; }
     }
@@ -296,8 +297,13 @@ export class Combat {
       const mesh = new THREE.Mesh(id === 'bolinha' ? this.ballGeo : this.grenGeo, id === 'bolinha' ? this.ballMat : id === 'pem' ? this.empMat : this.grenMat);
       mesh.castShadow = true; this.scene.add(mesh); mesh.position.copy(pos);
       this.throws.push({ id, pos, vel, mesh, t: 0, beeps: 0, settled: false, nextBeep: 0 });
-      Audio.play('whoosh', { pos, vol: 0.6 });
+      Audio.play('whoosh', { pos, vol: 0.6 }); this.coop?.sendThrow(id, pos, vel);
     }, 220);
+  }
+  // arremesso de um amigo da sala (mesma bolinha/granada; o dano é contado no aparelho dele)
+  mateThrow(id, pos, vel) {
+    const mesh = new THREE.Mesh(id === 'bolinha' ? this.ballGeo : this.grenGeo, id === 'bolinha' ? this.ballMat : id === 'pem' ? this.empMat : this.grenMat);
+    mesh.castShadow = true; this.scene.add(mesh); mesh.position.copy(pos); this.throws.push({ id, pos, vel, mesh, t: 0, beeps: 0, settled: false, nextBeep: 0, mate: true });
   }
   updateThrows(dt) {
     const col = this.world.col; const nrm = new THREE.Vector3();
@@ -329,14 +335,14 @@ export class Combat {
         }
       } else if (t.t >= (t.id === 'pem' ? 1.6 : 2.6)) {
         this.scene.remove(t.mesh); this.throws.splice(i, 1);
-        if (t.id === 'granada') this.explode(t.pos, 7.5, 170, 'player', 'sua própria granada');
-        else this.emp(t.pos, 11);
+        if (t.id === 'granada') this.explode(t.pos, 7.5, 170, t.mate ? 'mate' : 'player', 'sua própria granada');
+        else this.emp(t.pos, 11, t.mate);
       }
     }
   }
-  emp(pos, R) {
+  emp(pos, R, mate) {
     this.fx.emp(pos, R); Audio.play('emp', { pos }); noise(pos.x, pos.y, pos.z, 30, 'explosão');
-    if (this.aliens) for (const a of this.aliens.inRadius(pos, R)) this.aliens.stun(a, 5, true);
+    if (this.aliens && !mate) for (const a of this.aliens.inRadius(pos, R)) this.aliens.stun(a, 5, true);
   }
   // ---------- explosões ----------
   explode(pos, R, dmg, owner = 'player', who = 'uma explosão') {
@@ -347,9 +353,10 @@ export class Combat {
     G.fxShake = Math.max(G.fxShake || 0, clamp(1 - pos.distanceTo(this.player.p) / 60, 0, 1) * 1.4);
     if (this.aliens) for (const a of this.aliens.inRadius(pos, R + 1.5)) {
       const d = Math.max(0, a.p.distanceTo(pos) - a.def.radius); const k = Math.pow(clamp(1 - d / R, 0, 1), 0.7); if (k <= 0) continue;
-      this.aliens.damage(a, dmg * k * (owner === 'alien' ? 0.3 : 1), { part: 'body', from: pos, kind: 'explosion', point: a.p.clone().setY(a.p.y + 1), knock: 9 * k });
+      this.aliens.damage(a, dmg * k * (owner === 'alien' ? 0.3 : 1), { part: 'body', from: pos, kind: 'explosion', point: a.p.clone().setY(a.p.y + 1), knock: 9 * k, by: owner });
     }
     const pd = this.player.p.distanceTo(pos);
+    if (owner === 'mate') { if (this.vehicles) this.vehicles.explosion(pos, R, dmg); return; } // granada de amigo não machuca você nem os aliados
     if (pd < R) this.player.damage(dmg * 0.55 * Math.pow(1 - pd / R, 0.8), { from: pos, explosion: true, who });
     if (this.companions) this.companions.explosion(pos, R, dmg);
     if (this.ship) for (const g of this.ship.gens) { if (!g.alive) continue; const d = Math.hypot(g.x - pos.x, g.z - pos.z) - 3.5; if (d < R) { this.ship.damageGenerator(g.k, dmg * 2.6 * (1 - Math.max(0, d) / R)); Bus.dmgNum(new THREE.Vector3(g.x, 8, g.z), dmg * 2.6, true); } }
@@ -358,6 +365,7 @@ export class Combat {
   }
   // ---------- projéteis (jogador e aliens) ----------
   spawnProjectile(o) {
+    if (this.coop && !o.net && o.owner !== 'mate') this.coop.sendProj(o);
     const m = this.pool.find((x) => !x.visible); if (!m) return;
     m.visible = true; m.material.color.set(o.color || 0x55ffcc); m.scale.setScalar(o.size || 0.2); m.position.copy(o.pos);
     this.projectiles.push({ ...o, mesh: m, t: 0, prev: o.pos.clone() });
@@ -377,6 +385,8 @@ export class Combat {
           const ah = this.aliens ? this.aliens.raycast(p.prev, seg, Math.min(best, L)) : null;
           if (ah) { best = ah.dist; hitPt = ah.point; hitN = seg.clone().negate(); hitBox = null; if (!p.explode) { this.aliens.damage(ah.alien, p.dmg, { part: ah.part, from: p.prev, kind: 'plasma', point: ah.point }); this.fx.impact(ah.point, hitN, 'alien'); Bus.hitmarker(!ah.alien.alive); } done = true; }
           for (const t of this.targets) { if (!t.alive) continue; const h = raySphere(p.prev, seg, t.pos, t.r); if (h !== null && h < Math.min(best, L)) { best = h; hitPt = p.prev.clone().addScaledVector(seg, h); done = true; if (!p.explode) { t.hit(p.dmg, hitPt); Bus.dmgNum(hitPt, p.dmg, false); } } }
+        } else if (p.owner === 'mate') { // tiro de um amigo: aqui é só para ver, o dano é contado no aparelho dele
+          const ah = this.aliens ? this.aliens.raycast(p.prev, seg, Math.min(best, L)) : null; if (ah) { best = ah.dist; hitPt = ah.point; hitN = seg.clone().negate(); done = true; if (!p.explode) this.fx.impact(ah.point, hitN, 'alien'); }
         } else {
           // projétil alienígena: jogador e aliados
           const tg = this.actorHit(p.prev, seg, Math.min(best, L));

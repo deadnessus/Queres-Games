@@ -54,9 +54,11 @@ export function attachSkin(h, gltf, o = {}) {
   const restM = {}; for (const k in bones) restM[k] = rs(bones[k]).clone();
   const restP = (k) => new THREE.Vector3().setFromMatrixPosition(restM[k]);
   const U = armorUniforms(); let PM = null; const visorMats = [];
+  // amigo da sala online: usa as mesmas imagens e a mesma malha do seu soldado (só a cor é dele), para não gastar memória
+  if (o.mate) for (const m of meshes) { const g0 = m.geometry, g = new THREE.BufferGeometry(); for (const k in g0.attributes) if (k !== 'color' && k !== 'aReg') g.setAttribute(k, g0.attributes[k]); g.setIndex(g0.index); g.boundingSphere = g0.boundingSphere; g.boundingBox = g0.boundingBox; m.geometry = g; m.material = /visor/i.test(m.name) ? o.mate.visor : o.mate.body; }
   // materiais: placas pintadas (a textura original é bege), metal levemente brilhante
   const recolored = new Map();
-  for (const m of meshes) {
+  if (!o.mate) for (const m of meshes) {
     const mats = Array.isArray(m.material) ? m.material : [m.material];
     for (const mt of mats) {
       if (!mt) continue;
@@ -137,6 +139,7 @@ export function attachSkin(h, gltf, o = {}) {
   for (const m of meshes) {
     if (/visor/i.test(m.name) || !m.geometry?.attributes?.position) continue;
     const g = m.geometry; const P = g.attributes.position; const n = P.count;
+    if (o.mate) { const z = o.mate.paint[paint.length]; const col = new THREE.Float32BufferAttribute(new Float32Array(z.n * 3).fill(1), 3); g.setAttribute('color', col); paint.push({ ...z, col }); continue; }
     const si = g.attributes.skinIndex, sw = g.attributes.skinWeight;
     let y0 = Infinity, y1 = -Infinity; for (let i = 0; i < n; i++) { const y = P.getY(i); if (y < y0) y0 = y; if (y > y1) y1 = y; }
     const helm = new Float32Array(n), hgt = new Float32Array(n), leg = new Float32Array(n);
@@ -232,7 +235,7 @@ export function attachSkin(h, gltf, o = {}) {
   // tinta clara (branca) brilha menos como metal e mais como tinta
   const metalOf = (p) => { const tb = p.B.a, lum = (tb[0] + tb[1] + tb[2]) / 3, met = lum > 0.95 ? 0.35 : lum > 0.6 ? 0.7 : 1; for (const mt of allMats()) if (mt.metalnessMap) mt.metalness = met; };
   const ctl = {
-    holder, bones, meshes, scale,
+    holder, bones, meshes, scale, paint,
     // pinta a armadura: body/head = cor das placas; prog (0..1) = troca animada em andamento
     setArmor(body, head, prog = 1, legs, ids = {}) {
       const to = palOf(body, head, legs, ids); if (prog >= 0.5) setLook(ids);
