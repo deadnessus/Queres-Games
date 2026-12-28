@@ -336,6 +336,8 @@ body.touch #hint{top:96px}
 .dn{position:absolute;left:0;top:0;font:700 20px/1 var(--ui);color:#fff;text-shadow:0 0 3px #000,0 2px 3px #000;display:none;will-change:transform;white-space:nowrap}
 .dn.crit{color:var(--warn);font-size:27px}
 .dn.crit::after{content:"!";margin-left:1px}
+.dn.heavy{font-size:36px;color:#ffb03a;text-shadow:0 0 5px #000,0 0 14px rgba(255,90,0,.85),0 3px 4px #000}
+.dn.heavy.crit{font-size:40px;color:#ff6a2a}
 .dn.shield{color:#7fd8ff}
 .dn.player{color:#ff5a4f;font-size:22px}
 .dn.heal{color:var(--ok)}
@@ -435,3 +437,21 @@ body.touch #district{display:none}
 
 /* flash vermelho nas bordas quando um golpe acerta forte */
 #hitFlash{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at center,transparent 55%,rgba(255,40,20,.55) 100%);mix-blend-mode:screen}
+
+/* ---- Tela limpa: menos botões ---- */
+.off{display:none!important}
+#quick .q{font-size:0;display:inline-flex;align-items:center;gap:3px}#quick .q i,#quick .q span{font-size:13px}
+#quick .q::before{font-size:15px;content:"🔴"}#quick .q:nth-child(2)::before{content:"💣"}#quick .q:nth-child(3)::before{content:"➕"}#quick .q:nth-child(4){display:none}
+#noise.n0{display:none}#stealth.s0 #stealthText{display:none}#stealth.s0{background:none;opacity:.75}
+#topLeft #btnView,body.touch #tTop #btnView{font-size:0;padding:6px 9px;opacity:.7;background:rgba(18,19,16,.45)}#topLeft #btnView::before,#tTop #btnView::before{content:"👁";font-size:15px}
+body:not(.touch) .tMoreBtn{display:none}
+body.touch #touch .x{display:none}body.touch #touch.more .x{display:block}body.touch #touch #tHeal.need{display:block;border-color:#6fe08a;background:rgba(60,190,90,.35)}
+body.touch #tTop .m{display:none}body.touch #tTop.open .m{display:flex;align-items:center}
+body.touch #vitals{top:14px;right:16px;bottom:auto;left:auto;width:min(190px,34vw)}body.touch .vlab{display:none}
+body.touch #weaponBox{top:64px;bottom:auto}body.touch #wAmmo{font-size:24px}body.touch #quick{display:none}
+body.touch #tMore{right:30px;bottom:222px;width:50px;height:50px;font-size:20px;line-height:1}body.touch #tMore.on{background:rgba(255,90,54,.5)}
+#tHeal{right:92px;bottom:214px}#tSwap{right:152px;bottom:214px}#tDodge{right:212px;bottom:214px}#tBlock{right:272px;bottom:214px}
+#tBall{right:92px;bottom:272px}#tGren{right:152px;bottom:272px}#tLight{right:212px;bottom:272px}#tGadget{right:272px;bottom:272px}
+body.moreOpen.touch #weaponBox{visibility:hidden}
+#btnSoundTest{min-height:44px;font-size:15px}
+body.moreOpen.touch #hint{visibility:hidden}

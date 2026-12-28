@@ -1,0 +1,608 @@
+// Protocolo Ômega — inicialização, laço principal, estados, salvar/carregar e transições.
+import * as THREE from 'three';
+import { CloseUp } from './game/closeup.js';
+import { G, Bus } from './game/ctx.js';
+import { Input } from './core/input.js';
+import { Audio } from './core/audio.js';
+import { clamp, lerp } from './core/utils.js';
+import { generateTextures, TEX } from './gfx/textures.js';
+import { GPUParticles, SmokeVolumes, slopeMask } from './gfx/extras.js';
+import { HitFeel } from './gfx/hitfeel.js';
+import { Puzzles } from './game/puzzles.js';
+import { updateWind } from './gfx/wind.js';
+const windPush = [];
+import { SkySystem } from './gfx/sky.js';
+import { createPost } from './gfx/post.js';
+import { Effects } from './gfx/effects.js';
+import { generatePlan, POI } from './world/layout.js';
+import { World } from './world/builder.js';
+import { Playgrounds } from './game/playground.js';
+import { Rain } from './gfx/rain.js';
+import { Carpet } from './world/carpet.js';
+import { Grass } from './world/grass.js';
+import { CityInvasion } from './world/vines.js';
+import { Overpasses } from './world/overpass.js';
+import { Mothership, SHIP_Y } from './world/mothership.js';
+import { Levels } from './world/levels.js';
+import { Floors } from './world/floors.js';
+import { Space } from './world/space.js';
+import { Inventory } from './game/inventory.js';
+import { Player } from './game/player.js';
+import { loadSoldier } from './game/skin.js';
+let soldier = null;
+import { Combat } from './game/combat.js';
+import { Breach } from './game/breach.js';
+import { SunShadow } from './gfx/sunshadow.js';
+import { Aliens } from './game/aliens.js';
+import { Loot } from './game/loot.js';
+import { NPCs } from './game/npcs.js';
+import { Eggs } from './game/eggs.js';
+import { PhysProps } from './game/physprops.js';
+import { Animals } from './game/animals.js';
+import { Vehicles } from './game/vehicles.js';
+import { Missions } from './game/missions.js';
+import { HUD } from './game/hud.js';
+import { UI } from './game/ui.js';
+
+const $ = (id) => document.getElementById(id);
+const SAVE_KEY = 'protocolo-omega-save-v1', SET_KEY = 'protocolo-omega-settings-v1', BOOT_KEY = 'protocolo-omega-boot';
+const store = {
+  get(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } },
+  set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+  sget(k) { try { const v = sessionStorage.getItem(k); sessionStorage.removeItem(k); return v ? JSON.parse(v) : null; } catch (e) { return null; } },
+  sset(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return false; } },
+};
+window.__err = window.__err || [];
+addEventListener('error', (e) => window.__err.push(String(e.message) + ' @ ' + String(e.error && e.error.stack || '').split('\n').slice(1, 4).join(' | ')));
+addEventListener('unhandledrejection', (e) => window.__err.push(String(e.reason && e.reason.stack || e.reason)));
+
+let renderer, scene, camera, sky, post, fx, plan, world, ship, levels;
+let props, gpuP, smoke, feel, puzzles;
+let inv, P, combat, aliens, loot, npcs, vehicles, missions, hud, ui, eggs, floors, space, animals, grass, invasion, overpasses;
+let playg, rain, carpet, bushes = [];
+let sunShadow = null, started = false, last = performance.now(), deathShown = false, endT = 0, endKind = null;
+let dynScale = 1, frameAvg = 16, hotData = null;
+const _sunV = new THREE.Vector3(), _sunL = new THREE.Vector3();
+const ending = { boom: 0 };
+
+// ---------- configurações ----------
+// botão no canto da tela para trocar a câmera (1ª / 3ª pessoa); não deixa o clique virar tiro
+{ const bv = document.getElementById('btnView'); if (bv) { let last = 0;
+  const go = (e) => { e.stopPropagation(); if (e.cancelable) e.preventDefault(); const t = performance.now(); if (t - last < 350) return; last = t;
+    if (G.state !== 'play' || P.dead || P.mode === 'drive' || P.talkTo) return; P.setFP(!P.fp); Bus.toast(P.fp ? 'Câmera em 1ª pessoa' : 'Câmera em 3ª pessoa'); };
+  bv.addEventListener('pointerdown', go); bv.addEventListener('touchstart', go, { passive: false }); bv.addEventListener('mousedown', (e) => e.stopPropagation()); bv.addEventListener('click', (e) => { e.stopPropagation(); e.preventDefault(); }); } }
+
+function loadSettings() {
+  const s = store.get(SET_KEY); if (s) Object.assign(G.settings, s);
+  // qualidade automática: computador → Alta; celular/tablet bom → Média; aparelho fraco → Baixa.
+  // (qv 2: configurações antigas, que escolhiam Baixa/Média demais, são detectadas de novo uma vez)
+  const pad = (matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window) && Math.min(screen.width, screen.height) >= 700; // tablet: tela grande, aguenta a qualidade Média
+  if (G.settings.quality < 0 || (G.settings.qv ?? 0) < 2 || (G.settings.qv < 3 && pad && G.settings.quality === 0)) {
+    const touch = matchMedia('(pointer: coarse)').matches || 'ontouchstart' in window;
+    const cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 4; const small = Math.min(screen.width, screen.height) < 500;
+    G.settings.quality = !touch ? (cores >= 4 ? 2 : 1) : (pad || (cores >= 6 && mem >= 4 && !small)) ? 1 : 0;
+    G.settings.qv = 3; G.autoQuality = true; saveSettings();
+  }
+}
+function saveSettings() { store.set(SET_KEY, G.settings); }
+function applySettings() {
+  Audio.setVolumes?.(G.settings.vol, G.settings.music);
+  if (camera) camera.fov = G.settings.fov;
+  Input.setTouchMode(G.settings.touch === 'on' || (G.settings.touch === 'auto' && Input.touchMode), G.settings.touch === 'on');
+}
+
+// ---------- carregamento ----------
+const PR_MAX = [1.2, 1.5, 1.5, 1.75]; // nitidez máxima em cada qualidade
+const nextFrame = () => new Promise((r) => requestAnimationFrame(() => setTimeout(r, 0)));
+async function boot() {
+  loadSettings();
+  const q = G.settings.quality;
+  try {
+    renderer = new THREE.WebGLRenderer({ canvas: $('game'), antialias: q === 0, powerPreference: 'high-performance' });
+  } catch (e) { $('loadText').textContent = 'Seu navegador não conseguiu iniciar o WebGL. Tente outro navegador ou ative a aceleração de hardware.'; return; }
+  renderer.setPixelRatio(Math.min(devicePixelRatio, PR_MAX[q]));
+  renderer.setSize(innerWidth, innerHeight);
+  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.outputColorSpace = THREE.SRGBColorSpace;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; // sombras de borda macia
+  scene = new THREE.Scene();
+  camera = new THREE.PerspectiveCamera(G.settings.fov, innerWidth / innerHeight, 0.08, 1400);
+  camera.rotation.order = 'YXZ'; scene.add(camera);
+  Input.init($('game'));
+  applySettings();
+
+  const bar = $('loadBar'), txt = $('loadText');
+  const skinP = loadSoldier();
+  const steps = [];
+  const texSteps = generateTextures(renderer, null, q);
+  texSteps.forEach((s) => steps.push(['Gerando texturas…', s]));
+  steps.push(['Céu e iluminação…', () => { sky = new SkySystem(scene, renderer, q); sky.sun.shadow.camera.layers.enable(1); fx = new Effects(scene, q); post = createPost(renderer, scene, camera, q); }]);
+  steps.push(['Planejando a cidade…', () => { plan = generatePlan(G.seed); world = new World(scene, q, fx, plan); world.fx = fx; }]);
+  steps.push(['__world', null]);
+  steps.push(['Encostas…', () => { if (q >= 1) { slopeMask(world.M.grass, TEX.concrete); slopeMask(world.M.dirt, TEX.concrete); } }]);
+  steps.push(['A nave-mãe…', () => { ship = new Mothership(scene, q, world, fx); }]);
+  steps.push(['Porão e metrô…', () => { levels = new Levels(scene, world); linkLevels(); floors = new Floors(scene, world, levels); }]);
+  let i = 0; const T = window.__bootT = []; let t0 = performance.now(); const mark = (n) => { const t = performance.now(); T.push([n, Math.round(t - t0)]); t0 = t; };
+  for (const [label, fn] of steps) {
+    if (label === '__world') {
+      const ws = world.steps();
+      for (let k = 0; k < ws.length; k++) { ws[k](); mark('world' + k); if (k % 3 === 0) { bar.style.width = (40 + 50 * k / ws.length) + '%'; txt.textContent = 'Construindo a cidade destruída… ' + Math.round(100 * k / ws.length) + '%'; await nextFrame(); } }
+      continue;
+    }
+    fn(); i++; mark(label + i);
+    bar.style.width = (i / steps.length * 40) + '%'; txt.textContent = label;
+    if (i % 2 === 0) await nextFrame();
+  }
+  txt.textContent = 'Carregando o personagem…';
+  soldier = await Promise.race([skinP, new Promise((r) => setTimeout(() => r(null), 20000))]); mark('soldado');
+  bar.style.width = '100%'; txt.textContent = 'Pronto.';
+  // aquece shaders
+  camera.position.set(-280, 30, 330); camera.lookAt(-280, 0, 280);
+  sky.update(0.016, new THREE.Vector3(-280, 0, 280), camera.position, {});
+  try { renderer.compile(scene, camera); } catch (e) { /* ok */ } mark('shaders');
+  addEventListener('resize', onResize);
+  bindMenus();
+  requestAnimationFrame(loop);
+  window.__ready = true; window.__readyAt = Math.round(performance.now());
+  const bootCmd = store.sget(BOOT_KEY);
+  hotData = window.__hot || null;
+  if (hotData && hotData.save) { startGame({ save: hotData.save }); return; }
+  if (bootCmd?.action === 'new') { startGame({ diff: bootCmd.diff, intro: false }); return; }
+  if (bootCmd?.action === 'load') { const s = store.get(SAVE_KEY); if (s) { startGame({ save: s }); return; } }
+  showMenu();
+}
+function linkLevels() {
+  // casa do jogador: casa que pode ser visitada mais perto da Base Delta
+  const ref = { x: -440, z: 200 };
+  const houses = world.buildings.filter((b) => b.enterable && !b.removed && b.kind === 'house' && b.damage <= 1 && b.doors && b.doors.length);
+  houses.sort((a, b) => Math.hypot(a.x - ref.x, a.z - ref.z) - Math.hypot(b.x - ref.x, b.z - ref.z));
+  const house = houses[0] || world.buildings.find((b) => b.enterable && b.doors?.length);
+  levels.linkHouse(house); world.playerHouse = house;
+  const st = plan.props.find((p) => p.type === 'station') || { x: POI.camp.x - 18, z: POI.camp.z - 20 };
+  levels.linkStation({ x: st.x, z: st.z });
+  if (world.caveMouth) levels.linkCave(world.caveMouth);
+}
+function onResize() {
+  renderer.setSize(innerWidth, innerHeight); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); post.setSize(innerWidth, innerHeight);
+}
+
+// ---------- jogo ----------
+function createGame() {
+  inv = new Inventory();
+  P = new Player(scene, camera, world, inv); P.fx = fx;
+  if (soldier) P.useSkin(soldier);
+  combat = new Combat(scene, camera, P, inv, world, fx);
+  combat.breach = new Breach(world, scene); sunShadow = new SunShadow(scene, world);
+  feel = new HitFeel(scene, fx); combat.feel = feel; P.feel = feel;
+  aliens = new Aliens(scene, world, fx, plan);
+  for (const s of levels.metroSpawns) aliens.addGroup({ id: 'metro_' + s.x + '_' + s.z, species: s.species, x: s.x, z: s.z, r: 5, level: 'metro', y: s.y, guard: true });
+  for (const s of levels.abrigoSpawns || []) aliens.addGroup({ id: 'abr_' + Math.round(s.x) + '_' + Math.round(s.z), species: s.species, x: s.x, z: s.z, r: 4, level: 'abrigo', y: s.y, guard: true });
+  for (const s of levels.caveSpawns || []) aliens.addGroup({ id: 'serra_' + Math.round(s.x) + '_' + Math.round(s.z), species: s.species, x: s.x, z: s.z, r: 4, level: 'caverna', y: s.y, guard: true });
+  loot = new Loot(scene, world, levels, inv, plan); floors.loot = loot;
+  npcs = new NPCs(scene, world, plan, levels);
+  vehicles = new Vehicles(scene, world, plan, world.playerHouse && { x: world.playerHouse.x, z: world.playerHouse.z });
+  aliens.player = P; aliens.combat = combat; aliens.companions = npcs; aliens.loot = loot;
+  combat.aliens = aliens; combat.ship = ship; combat.companions = npcs; combat.vehicles = vehicles;
+  npcs.aliens = aliens; npcs.combat = combat; npcs.player = P;
+  vehicles.aliens = aliens; vehicles.combat = combat;
+  eggs = new Eggs(scene, world, plan, fx); eggs.aliens = aliens; eggs.register(combat);
+  props = new PhysProps(scene, world, plan, fx); props.inv = inv; props.player = P; props.aliens = aliens; props.register(combat); combat.props = props; aliens.feel = feel;
+  { const q = G.settings.quality; gpuP = new GPUParticles(scene, q);
+    const sp = (world.fires || []).filter((f) => f.smoke).sort((a, b) => (b.camp ? 1 : 0) - (a.camp ? 1 : 0)).slice(0, q >= 3 ? 60 : q === 2 ? 40 : 22).map((f) => ({ x: f.x, y: f.y, z: f.z, w: f.camp ? 3.4 : 4 + f.s * 3, h: f.camp ? 11 : 14 + f.s * 8 }));
+    smoke = new SmokeVolumes(scene, q, sp); }
+  animals = new Animals(scene, world, plan);
+  bushes = plan.props.filter((p) => p.type === 'bush' || p.type === 'weeds');
+  playg = new Playgrounds(scene, world, plan); P.play = playg; rain = new Rain(scene, G.settings.quality); carpet = new Carpet(scene, world, plan, G.settings.quality);
+  grass = new Grass(scene, world, plan, G.settings.quality <= 0 ? 'low' : G.settings.quality === 1 ? 'medium' : 'high');
+  overpasses = new Overpasses(scene, world);
+  invasion = new CityInvasion(scene, world, plan, G.settings.quality <= 0 ? 'low' : G.settings.quality === 1 ? 'medium' : 'high');
+  ui = new UI({ inv, player: P, combat, loot, world, npcs, plan, onClose: onPanelClose }); ui.closeup = new CloseUp(ui, P);
+  missions = new Missions({ world, ship, levels, inv, npcs, aliens, combat, loot, player: P, fx, plan, ui, scene, fade, setLevel, victory, shipExplosion });
+  space = new Space({ scene, world, ship, levels, aliens, missions, inv, player: P, camera, fx, setLevel, fade, loot, ui, sky }); missions.c.space = space; ui.c.missions = missions;
+  ui.c.missions = missions; loot.missions = missions; missions.c.props = props; props.ui = ui;
+  puzzles = new Puzzles({ world, levels, props, ui, player: P, inv, combat }); missions.c.puzzles = puzzles; missions.c.play = playg; window.__g && (window.__g.puzzles = puzzles);
+  loot.npcs = npcs; loot.vehicles = vehicles;
+  loot.onPortal = (p) => usePortal(p);
+  loot.onRest = () => rest();
+  hud = new HUD({ camera, player: P, combat, inv, aliens, npcs, missions, loot, world, sky, levels });
+  Bus.event = (type, d) => { missions.onEvent(type, d); if (type === 'kill') G.stats.kills++; };
+  missions.buildCocoons();
+  G.save = (kind) => saveGame(kind);
+  warmShaders();
+  window.__g = { playg, rain, carpet, puzzles, props, Input, G, P, inv, combat, aliens, loot, npcs, eggs, floors, space, animals, grass, invasion, overpasses, plan, vehicles, missions, ui, hud, world, levels, ship, sky, camera, usePortal, setLevel, saveGame, fx, scene, THREE, post, renderer };
+}
+function startGame(o) {
+  if (started) { store.sset(BOOT_KEY, o.save ? { action: 'load' } : { action: 'new', diff: o.diff }); location.reload(); return; }
+  started = true;
+  for (const id of ['menu', 'newgame', 'intro', 'loading', 'death', 'victory']) $(id).classList.add('hidden');
+  G.stats = { kills: 0, shots: 0, hits: 0, containers: 0, takedowns: 0, deaths: 0 }; G.time = 0; G.userMark = null; G.timerText = null;
+  if (o.save) G.diff = o.save.diff ?? 1; else G.diff = o.diff ?? 1;
+  const _t0 = performance.now(); createGame(); window.__createT = Math.round(performance.now() - _t0); window.__startAt = Math.round(_t0);
+  if (o.save) applySave(o.save);
+  else {
+    // começo: porão da sua casa, vestindo a armadura de metal
+    inv.equip.body = { id: 'armadura_metal', r: 0 }; inv.equip.body.dur = 55; inv.equip.legs = { id: 'calca_metal', r: 0 };
+    const s = levels.basementSpawn; P.place(s.x, s.y, s.z, s.yaw, 'basement'); setLevel('basement');
+    sky.time = 6.6; missions.start('m1', true);
+  }
+  P.refreshGear(combat.slot); P.setFP(false);
+  hud.show(true);
+  G.state = 'play';
+  if (o.intro !== false && !o.save) playIntro(); else afterIntro(!!o.save);
+}
+const INTRO = [
+  'Você é da Unidade de Elite da Base Delta, treinado durante anos para proteger o seu país.',
+  'Há doze dias, uma nave do tamanho de uma montanha parou sobre Porto Aurora. Em uma única noite, o Centro virou uma cratera.',
+  'Os aliens tomaram as ruas. A sua unidade caiu. Você se escondeu no porão da sua casa, ferido, enquanto a cidade queimava.',
+  'Hoje você acordou. Lá em cima, o silêncio. Ainda há sobreviventes… e ainda há uma chance de destruir a nave-mãe.',
+];
+let introT = null;
+function playIntro() {
+  G.state = 'intro'; $('intro').classList.remove('hidden'); hud.show(false);
+  let k = 0; const show = () => { if (k >= INTRO.length) { endIntro(); return; } $('introText').innerHTML = `<p${k === 0 ? ' class="big"' : ''}>${INTRO[k]}</p>`; const el = $('introText').firstChild; requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on'))); k++; introT = setTimeout(show, 5200); };
+  show();
+}
+function endIntro() { clearTimeout(introT); $('intro').classList.add('hidden'); afterIntro(false); }
+function afterIntro(loaded) {
+  G.state = 'play'; hud.show(true); $('touch').classList.toggle('hidden', !Input.touchMode);
+  if (!Input.touchMode) Input.requestLock();
+  if (!loaded) {
+    setTimeout(() => Bus.banner('Sobrevivente', 'Porão da sua casa'), 600);
+    setTimeout(() => Bus.hint(Input.touchMode ? 'Chegue perto do armário do porão e toque em Usar para pegar sua pistola. Sem arma, o botão Atirar dá socos.' : 'Abra o armário do porão [E] para pegar sua pistola. Você pode lutar com as mãos [botão esquerdo] e trocar a câmera com [V].', 9), 2600);
+  } else Bus.notify('Jogo carregado', 'ok');
+}
+function setLevel(level) {
+  levels.setLevel(level);
+  world.group.visible = !level;
+  ship.showInterior(level === 'ship');
+  if (ship.group) ship.group.visible = level !== 'ship';
+  sky.inside = !!level; G.inShip = level === 'ship';
+  const sp = level === 'espaco'; ship.hull.visible = sp; for (const k of ['dome', 'beam', 'beamCore']) if (ship[k] && sp) ship[k].visible = false;
+  for (const g of ship.gens || []) if (g.mesh) g.mesh.visible = !sp;
+  camera.far = sp ? 14000 : 1400; camera.updateProjectionMatrix();
+  if (sky.mesh) sky.mesh.visible = !level || level === 'ship';
+}
+function fade(cb, white = false) {
+  const f = $('fade'); f.classList.toggle('white', white); f.style.opacity = 1;
+  setTimeout(() => { try { cb(); } catch (e) { window.__err.push(String(e.stack || e)); } setTimeout(() => { f.style.opacity = 0; }, 120); }, 520);
+}
+function usePortal(p) {
+  // escadas dos prédios: troca de andar
+  if (p.floorGo) { const { b, f } = p.floorGo; fade(() => { floors.go(b, f, P, setLevel); Bus.notify(f === 0 ? 'Térreo' : f < 0 ? 'Subsolo' : f + 'º andar', 'ok'); }); Audio.play('step', { vol: 0.6 }); return; }
+  const t = p.to;
+  fade(() => {
+    P.place(t.x, t.level || t.keepY ? t.y : world.groundBase(t.x, t.z), t.z, t.yaw, t.level || null);
+    setLevel(t.level || null); npcs.teleportParty(P);
+    Bus.event('portal', { id: p.id });
+    if (t.level === 'metro') Bus.notify('Metrô da Estação Aurora', 'ok');
+    if (t.level === 'caverna') Bus.notify('Caverna da Serra do Vigia', 'ok');
+    if (t.level === 'abrigo') Bus.notify('Abrigo Ω-0', 'ok');
+    // saiu do porão de casa: salva o jogo
+    if (p.id === 'porao_sair') saveGame('porao');
+  });
+  Audio.play('open');
+}
+function rest() {
+  const near = aliens.alertLevel() > 0; if (near) { Bus.toast('Não dá para descansar com aliens por perto!'); return; }
+  fade(() => {
+    const h = sky.time; sky.time = h >= 19 || h < 6 ? 7 : (h + 6) % 24; P.heal(100); P.stamina = 1;
+    const b = inv.equip.body; if (b) b.dur = Math.max(b.dur ?? 0, Math.round((b.dur ?? 0) + 25));
+    Bus.notify('Você descansou na fogueira. Vida recuperada.', 'ok');
+    saveGame('rest');
+  });
+}
+function victory(kind) {
+  endKind = kind; G.state = 'cutscene';
+  if (kind === 'sacrifice') { $('fade').classList.add('white'); $('fade').style.opacity = 1; Audio.play('explosion', { vol: 1.6 }); setTimeout(() => showVictory(kind), 2200); }
+}
+function shipExplosion() {
+  G.state = 'cutscene'; endKind = 'escape'; ending.boom = 0.001;
+  Bus.radio('Rafa', 'Olha o céu! A nave-mãe explodiu lá no espaço! Você conseguiu!', 5);
+  const c = new THREE.Vector3(0, SHIP_Y, 0);
+  fx.explosion(c, 60, { scale: 8, shake: 1 }); Audio.play('explosion', { vol: 1.8 });
+  post.grade.uniforms.uFlash.value = 1;
+  ship.startFall();
+  for (let k = 0; k < 8; k++) setTimeout(() => { const a = Math.random() * 6.28; fx.explosion(new THREE.Vector3(Math.cos(a) * 70, SHIP_Y - k * 8, Math.sin(a) * 70), 30, { scale: 4 }); Audio.play('explosion', { vol: 1.2 }); }, 600 + k * 700);
+  setTimeout(() => showVictory('escape'), 9000);
+}
+function showVictory(kind) {
+  G.state = 'victory'; hud.show(false); $('touch').classList.add('hidden');
+  const done = Object.values(missions.st).filter((s) => s.status === 'done').length;
+  ui.showVictory(kind, { ...G.stats, time: G.time, missions: done, party: npcs.party.length });
+  store.set(SAVE_KEY, null); try { localStorage.removeItem(SAVE_KEY); } catch (e) { /* ok */ }
+  $('fade').style.opacity = 0;
+}
+
+// ---------- salvar / carregar ----------
+function snapshot() {
+  return {
+    v: 1, diff: G.diff, time: G.time, hour: sky.time, stats: G.stats, userMark: G.userMark,
+    player: (() => { const sp = floors?.safeSpot(); return { x: sp ? sp.x : P.p.x, y: sp ? sp.y : P.p.y, z: sp ? sp.z : P.p.z, yaw: P.yaw, level: sp ? null : P.level, hp: P.hp, fp: P.fp }; })(),
+    inv: inv.save(), missions: missions.save(), loot: loot.save(), aliens: aliens.save(), npcs: npcs.save(), vehicles: vehicles.save(), eggs: eggs.save(), props: props.save(), breach: combat.breach ? combat.breach.save() : null, puzzles: puzzles ? puzzles.save() : null,
+    ship: ship.getState(), bunkerOpen: !!world.doors.bunker?.open, slot: combat.slot,
+  };
+}
+// aquece os gráficos (shaders) de tudo que já existe e de cada espécie de alien, para o jogo não travar
+// na primeira vez que algo aparece na tela
+// não desenha o que está longe demais para ser visto (na névoa): pedaços da cidade, tufos de grama e cipós
+let cullList = null;
+let occList = null, occI = 0; const OCC_KINDS = new Set(['building', 'wall', 'tower']);
+function distCull() {
+  if (!cullList) {
+    cullList = []; const v = new THREE.Vector3();
+    const addAll = (root, d) => root && root.traverse((o) => { if (!o.isMesh || !o.geometry) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingSphere || !isFinite(g.boundingSphere.radius)) return;
+      o.updateWorldMatrix(true, false); const bs = o.isInstancedMesh && o.boundingSphere ? o.boundingSphere : g.boundingSphere; v.copy(bs.center).applyMatrix4(o.matrixWorld);
+      const r = bs.radius * o.matrixWorld.getMaxScaleOnAxis(); if (r > 900) return; cullList.push({ o, x: v.x, y: v.y, z: v.z, r, d }); });
+    const q = G.settings.quality; const far = q <= 0 ? 430 : q === 1 ? 520 : 640;
+    // objetos pequenos (carros, entulho, folhas, móveis) somem antes: de longe eles nem aparecem na névoa
+    const DET = new Set(['plain', 'metal', 'carpaint', 'carglass', 'fabric', 'wood', 'leaf', 'foliage', 'bark', 'alien', 'glow', 'flower', 'needle', 'paint', 'paint2', 'chrome', 'sand', 'trash', 'tin', 'bottle', 'bag', 'woodend', 'granule']);
+    const detMats = new Set(Object.entries(world.M).filter(([k]) => DET.has(k)).map(([, m]) => m));
+    addAll(world.group, far); for (const e of cullList) if (detMats.has(e.o.material)) e.d = Math.round(far * 0.6); addAll(invasion && invasion.group, Math.min(far, 460));
+    for (const o of scene.children) if (o.userData && o.userData.cullD === 'small') addAll(o, q <= 0 ? 110 : q === 1 ? 150 : 200);
+    for (const m of (grass && grass.meshes) || []) addAll(m, q <= 0 ? 55 : q === 1 ? 80 : 105);
+    occList = cullList.filter((e) => e.r < 24); G.occStats = { total: cullList.length, testable: occList.length };
+  }
+  const c = camera.position; const inside = !!P.level;
+  // oclusão (como nos jogos de mundo aberto): objetos pequenos escondidos atrás de prédios não são desenhados.
+  // A cada chamada testa um pedaço da lista com raios da câmera até o objeto (centro e topo).
+  if (!inside && occList) {
+    const col = world.col, dir = new THREE.Vector3(); const n = Math.min(occList.length, 260);
+    for (let k = 0; k < n; k++) {
+      const e = occList[occI = (occI + 1) % occList.length]; const dx = e.x - c.x, dz = e.z - c.z; const dh = Math.hypot(dx, dz);
+      if (dh < 22 || dh - e.r > e.d) { e.occ = false; continue; }
+      let blocked = 0;
+      for (const yy of [e.y, e.y + e.r]) { dir.set(dx, yy - c.y, dz); const L = dir.length(); dir.divideScalar(L); const h = col.raycast(c, dir, L - e.r - 1); if (h && h.box && h.box !== 'ground' && OCC_KINDS.has(h.box.kind)) blocked++; else break; }
+      e.occ = blocked === 2;
+    }
+  }
+  for (const e of cullList) { const dx = e.x - c.x, dy = e.y - c.y, dz = e.z - c.z; const show = inside || (Math.sqrt(dx * dx + dy * dy + dz * dz) - e.r < e.d && !e.occ); if (show) e.o.layers.enable(0); else e.o.layers.disable(0); }
+}
+function warmShaders() {
+  try {
+    const fwd = new THREE.Vector3(); camera.getWorldDirection(fwd);
+    const at = camera.position.clone().addScaledVector(fwd, 6);
+    const tmp = aliens.prewarm(at);
+    renderer.compile(scene, camera);
+    for (const r of tmp) { r.visible = false; r.position.set(0, -500, 0); }
+    setTimeout(() => { for (const r of tmp) scene.remove(r); }, 4000);
+  } catch (e) { /* ok */ }
+}
+function saveGame(kind) {
+  if (!P || P.dead || P.level === 'ship' || P.level === 'espaco' || P.level === 'naveaberta' || G.state === 'victory' || missions.ending) return false;
+  if (P.mode === 'drive' || P.mode === 'para') return false;
+  const ok = store.set(SAVE_KEY, snapshot());
+  if (kind === 'manual') $('saveMsg').textContent = ok ? 'Jogo salvo.' : 'Não foi possível salvar neste navegador.';
+  else if (kind === 'settings') { $('setSaveMsg').textContent = ok ? 'Jogo salvo!' : 'Não foi possível salvar neste navegador.'; if (ok) Bus.notify('Jogo salvo', 'ok'); }
+  else if (ok && kind !== 'silent') Bus.notify('Jogo salvo', 'ok');
+  return ok;
+}
+function applySave(s) {
+  G.time = s.time || 0; G.stats = { ...G.stats, ...(s.stats || {}) }; G.userMark = s.userMark || null; sky.time = s.hour ?? 8;
+  inv.load(s.inv);
+  loot.load(s.loot, plan); aliens.load(s.aliens); npcs.load(s.npcs); vehicles.load(s.vehicles); eggs.load(s.eggs); props.load(s.props); combat.breach && combat.breach.load(s.breach); puzzles && puzzles.load(s.puzzles);
+  ship.setState(s.ship);
+  if (s.bunkerOpen && world.doors.bunker) world.doors.bunker.unlock();
+  missions.load(s.missions);
+  floors.leave(setLevel, true); const p = s.player; if (p.level === 'subsolo') p.level = null; P.place(p.x, p.y, p.z, p.yaw, p.level || null); P.hp = p.hp || 100; setLevel(p.level || null);
+  npcs.teleportParty(P);
+  if (s.slot !== undefined) combat.selectSlot(s.slot);
+}
+
+// ---------- menus ----------
+function showMenu() {
+  G.state = 'menu'; $('loading').classList.add('hidden'); $('menu').classList.remove('hidden');
+  $('btnContinue').classList.toggle('hidden', !store.get(SAVE_KEY));
+  camera.position.set(-180, 60, 420); camera.lookAt(0, 120, 0); sky.time = 17.6;
+}
+function bindMenus() {
+  // botões e ajudas novas (feitos aqui para valer também na página do site)
+  // celular: só os botões principais ficam na tela; o resto abre no ⋯ e o menu abre no ☰
+  { const T = $('touch'), top = $('tTop'); for (const id of ['tBall', 'tGren', 'tHeal', 'tSwap', 'tLight', 'tGadget', 'tDodge', 'tBlock']) $(id)?.classList.add('x');
+    const more = document.createElement('button'); more.id = 'tMore'; more.className = 'tb tMoreBtn'; more.textContent = '⋯'; more.setAttribute('aria-label', 'Mais ações'); T.appendChild(more);
+    const menu = document.createElement('button'); menu.id = 'tMenu'; menu.className = 'tb xs tMoreBtn'; menu.textContent = '☰'; menu.setAttribute('aria-label', 'Abrir menu'); for (const b of top.children) b.classList.add('m'); top.prepend(menu);
+    const tap = (b, fn) => { let last = 0; const go = (e) => { e.preventDefault(); e.stopPropagation(); if (performance.now() - last < 350) return; last = performance.now(); fn(); }; b.addEventListener('touchstart', go, { passive: false }); b.addEventListener('click', go); };
+    tap(more, () => { const on = T.classList.toggle('more'); more.classList.toggle('on', on); document.body.classList.toggle('moreOpen', on); more.textContent = on ? '✕' : '⋯'; });
+    tap(menu, () => { const on = top.classList.toggle('open'); menu.textContent = on ? '✕' : '☰'; }); }
+  { const m = $('tMelee'); if (m) m.textContent = 'Bater';
+    const grid = document.querySelector('#controls .ctrlGrid'); if (grid) { for (const d of grid.children) if (d.firstChild?.textContent === 'F') d.innerHTML = '<b>F</b> bater (mãos ou ferramenta) / eliminação silenciosa'; const n = document.createElement('div'); n.innerHTML = '<b>F no ar</b> smash: cai com tudo e acerta todos em volta'; grid.appendChild(n); }
+    const vl = $('setMusic')?.closest('label'); if (vl) { const b = document.createElement('button'); b.type = 'button'; b.id = 'btnSoundTest'; b.textContent = '🔊 Testar som'; vl.after(b);
+      b.addEventListener('click', () => { Audio.unlock(); applySettings(); Audio.play('punch'); setTimeout(() => Audio.play('clang'), 350); setTimeout(() => Audio.play('smash', { vol: 1 }), 800); setTimeout(() => { b.textContent = G.settings.vol < 0.05 ? '🔇 O volume geral está no zero' : Audio.state === 'running' ? '🔊 Som ligado! Se não ouviu, aumente o volume do aparelho' : '🔇 O navegador bloqueou o som. Toque de novo'; }, 900); }); } }
+  // o som liga (ou volta) com qualquer toque, clique ou tecla
+  for (const ev of ['pointerdown', 'pointerup', 'touchend', 'click', 'keydown']) addEventListener(ev, () => Audio.unlock(), { capture: true, passive: true });
+  const click = (id, fn) => $(id).addEventListener('click', (e) => { Audio.init(); applySettings(); Audio.play('ui'); fn(e); });
+  click('btnContinue', () => { const s = store.get(SAVE_KEY); if (s) startGame({ save: s }); });
+  click('btnNew', () => { $('menu').classList.add('hidden'); $('newgame').classList.remove('hidden'); });
+  click('btnNewBack', () => { $('newgame').classList.add('hidden'); $('menu').classList.remove('hidden'); });
+  document.querySelectorAll('.diff').forEach((b) => b.addEventListener('click', () => { document.querySelectorAll('.diff').forEach((x) => x.classList.remove('sel')); b.classList.add('sel'); }));
+  click('btnStart', () => { const d = +(document.querySelector('.diff.sel')?.dataset.d ?? 1); startGame({ diff: d }); });
+  click('btnSkip', () => endIntro());
+  click('btnControls', () => { $('menu').classList.add('hidden'); openSub('controls'); });
+  click('btnSettings', () => { $('menu').classList.add('hidden'); openSub('settings'); });
+  click('btnCtrlBack', () => closeSub('controls'));
+  click('btnSetBack', () => closeSub('settings'));
+  click('btnSetSave', () => { $('setSaveMsg').textContent = ''; if (!saveGame('settings')) $('setSaveMsg').textContent = $('setSaveMsg').textContent || 'Não dá para salvar agora (dirigindo, de paraquedas, na nave-mãe ou no fim do jogo).'; });
+  click('btnResume', () => { ui.close(); });
+  click('btnPView', () => { if (P.mode === 'drive') { Bus.toast('Saia do veículo para trocar a câmera.'); return; } P.setFP(!P.fp); ui.close(); Bus.toast(P.fp ? 'Câmera em 1ª pessoa' : 'Câmera em 3ª pessoa'); });
+  click('btnSave', () => saveGame('manual') || ($('saveMsg').textContent = $('saveMsg').textContent || 'Não é possível salvar agora.'));
+  click('btnLoad', () => { const s = store.get(SAVE_KEY); if (s) startGame({ save: s }); else $('saveMsg').textContent = 'Nenhum jogo salvo.'; });
+  click('btnPSettings', () => { ui.show('settings'); fillSettings(); });
+  click('btnPControls', () => ui.show('controls'));
+  click('btnFull', () => { try { if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {}); else document.documentElement.requestFullscreen?.().catch(() => {}); } catch (e) { /* ok */ } });
+  click('btnQuit', () => { saveGame('silent'); store.sset(BOOT_KEY, { action: 'menu' }); location.reload(); });
+  click('btnRetry', () => { const s = store.get(SAVE_KEY); startGame(s ? { save: s } : { diff: G.diff }); });
+  click('btnDeathMenu', () => { location.reload(); });
+  click('btnVicMenu', () => { location.reload(); });
+  $('lockHint').addEventListener('click', () => { Input.requestLock(); });
+  $('game').addEventListener('click', () => { if (G.state === 'play' && !ui?.isOpen() && !Input.locked && !Input.touchMode) Input.requestLock(); });
+  // configurações
+  const S = G.settings;
+  const bindSet = (id, key, conv = Number) => $(id).addEventListener('input', (e) => { S[key] = e.target.type === 'checkbox' ? e.target.checked : conv(e.target.value); if (key === 'touch') S.touch = e.target.checked ? 'on' : 'auto'; applySettings(); saveSettings(); });
+  bindSet('setSens', 'sens'); bindSet('setTouchSens', 'touchSens'); bindSet('setFov', 'fov'); bindSet('setVol', 'vol'); bindSet('setMusic', 'music'); bindSet('setInvert', 'invert'); bindSet('setDyn', 'dyn'); bindSet('setTouch', 'touch');
+  $('setQuality').addEventListener('change', (e) => { S.quality = +e.target.value; saveSettings(); $('saveMsg').textContent = ''; Bus.toast('A qualidade nova vale quando o jogo for recarregado.'); });
+  Input.onLockChange = (locked) => {
+    $('lockHint').classList.toggle('hidden', locked || G.state !== 'play' || ui?.isOpen() || Input.touchMode);
+    if (!locked && G.state === 'play' && ui && !ui.isOpen() && !Input.touchMode && !P.dead) ui.openPause();
+  };
+  // trocou de aba ou de app: pausa o jogo e o som
+  document.addEventListener('visibilitychange', () => { Audio.setHidden(document.hidden); if (document.hidden && G.state === 'play' && ui && !ui.isOpen() && P && !P.dead) ui.openPause(); });
+}
+function fillSettings() {
+  const S = G.settings;
+  $('setSaveMsg').textContent = ''; $('btnSetSave').classList.toggle('hidden', !(started && G.state !== 'menu'));
+  $('setQuality').value = S.quality; $('setSens').value = S.sens; $('setTouchSens').value = S.touchSens; $('setFov').value = S.fov; $('setVol').value = S.vol; $('setMusic').value = S.music;
+  $('setInvert').checked = S.invert; $('setDyn').checked = S.dyn; $('setTouch').checked = S.touch === 'on';
+}
+function openSub(id) { $(id).classList.remove('hidden'); if (id === 'settings') fillSettings(); }
+function closeSub(id) { if (G.state === 'play' && ui?.open === id) { ui.close(); return; } $(id).classList.add('hidden'); if (G.state === 'menu') $('menu').classList.remove('hidden'); }
+function onPanelClose() {
+  if (G.state !== 'play') return;
+  $('touch').classList.toggle('hidden', !Input.touchMode);
+  if (!Input.touchMode && !Input.locked) Input.requestLock();
+}
+
+// ---------- laço principal ----------
+const FREEZE = new Set(['pause', 'settings', 'controls', 'mapScreen', 'journal']);
+function loop(now) {
+  requestAnimationFrame(loop);
+  const raw = (now - last) / 1000; last = now;
+  const dt = Math.min(0.05, Math.max(0.0005, raw));
+  Input.poll?.();
+  try {
+    if (G.state === 'play' || G.state === 'cutscene' || G.state === 'dead') playFrame(dt);
+    else if (G.state === 'menu' || G.state === 'intro') menuFrame(dt);
+    else if (G.state === 'victory') menuFrame(dt);
+  } catch (e) { window.__err.push(String(e && e.stack || e)); console.error(e); }
+  Input.endFrame();
+  dynRes(raw);
+}
+function menuFrame(dt) {
+  renderer.shadowMap.autoUpdate = true;
+  const t = performance.now() / 1000;
+  const a = t * 0.03; camera.position.set(Math.sin(a) * 330, 70 + Math.sin(t * 0.1) * 8, Math.cos(a) * 330 + 60); camera.lookAt(0, 150, 0);
+  const st = sky.update(dt, camera.position, camera.position, {}); G.night = st.night;
+  world.update(dt, { night: st.night, px: camera.position.x, pz: camera.position.z });
+  ship.update(dt, { camPos: camera.position, night: st.night });
+  fx.update(dt, camera, scene.fog, st.night);
+  Audio.update(dt, { music: 0, menu: true, indoor: false, night: st.night > 0.5, shipDist: 400, inside: false });
+  post.render(dt);
+}
+// chão molhado na chuva: [material, brilho, cor mais escura]
+const WETM = [['road', 0.22, 0.62], ['asphalt', 0.25, 0.62], ['sidewalk', 0.34, 0.74], ['plaza', 0.34, 0.76], ['concrete', 0.6, 0.86], ['granule', 0.5, 0.86]];
+const windTrail = { x: 0, z: 0 };
+let rustT = 0;
+// passar por arbustos faz barulho de folha e solta umas folhinhas
+function rustle(dt) { rustT -= dt; if (rustT > 0 || P.level || P.mode !== 'walk' || (P.speedNow || 0) < 0.8) return; let hit = null; for (const p of bushes) if (Math.abs(p.x - P.p.x) < 1.3 && Math.abs(p.z - P.p.z) < 1.3 && Math.abs((p.y || 0) - P.p.y) < 1.5) { hit = p; break; } if (!hit) return; rustT = 0.38; Audio.play('rustle', { pos: P.p, vol: 0.5 }); fx.leafPuff && fx.leafPuff(P.p); }
+let frameNo = 0;
+function playFrame(dt) {
+  // sombras: redesenhadas a cada 2 quadros (metade do trabalho, quase não se nota)
+  frameNo++; if (frameNo % 8 === 1) distCull(); if (renderer.shadowMap.enabled) { renderer.shadowMap.autoUpdate = false; if (frameNo % 2 === 0 || P.mode === 'drive') renderer.shadowMap.needsUpdate = true; }
+  { const bv = document.getElementById('btnView'), bp = document.getElementById('btnPView'); if (bv) {
+    // no celular o botão vai para a coluna dos outros botões (Inventário, Mapa...), assim nunca fica embaixo de nenhum
+    const touch = document.body.classList.contains('touch'), home = touch ? document.getElementById('tTop') : document.getElementById('topLeft');
+    if (home && bv.parentNode !== home) { if (touch) home.prepend(bv); else home.append(bv); } const t = P.fp ? '👁 3ª pessoa' : '👁 1ª pessoa'; if (bv.textContent !== t) bv.textContent = t; } if (bp) { const t = P.fp ? '👁 Câmera: 1ª pessoa (trocar)' : '👁 Câmera: 3ª pessoa (trocar)'; if (bp.textContent !== t) bp.textContent = t; } }
+  const panel = ui.isOpen() ? ui.open : null;
+  const freeze = panel && FREEZE.has(panel);
+  const control = G.state === 'play' && !panel && !P.dead;
+  const inp = control && (Input.locked || Input.touchMode || Input.lockFailed);
+  // atalhos
+  if (G.state === 'play' && !P.dead) {
+    if (panel) ui.keys();
+    else if (control) {
+      if (Input.pressed('pause')) ui.openPause();
+      else if (Input.pressed('inventory')) ui.openInventory();
+      else if (Input.pressed('map')) ui.openMap();
+      else if (Input.pressed('journal')) ui.openJournal();
+      else if (Input.pressed('camera') && P.mode !== 'drive') { P.setFP(!P.fp); Bus.toast(P.fp ? 'Câmera em 1ª pessoa' : 'Câmera em 3ª pessoa'); }
+    }
+  }
+  $('lockHint').classList.toggle('hidden', !(G.state === 'play' && !panel && !Input.locked && !Input.touchMode && !Input.lockFailed && !P.dead));
+  // hit stop: no impacto de um golpe forte o jogo quase para por alguns centésimos de segundo
+  const stopK = G.hitStop > 0 ? 0.05 : 1; if (G.hitStop > 0) G.hitStop = Math.max(0, G.hitStop - dt);
+  const sdt = freeze ? 0 : dt * stopK;
+  feel && feel.update(dt);
+  if (!freeze) G.time += dt;
+  G.hour = sky.time;
+  const st = sky.update(sdt, P.p, camera.position, { fogMul: P.level === 'ship' ? 0.4 : P.level === 'espaco' ? 0.0001 : P.level === 'naveaberta' ? 0.3 : 1 });
+  fx.rain = sky.rain || 0;
+  { const wet = P.level ? 0 : sky.wet || 0; for (const [k, r0, c0] of WETM) { const m = world.M[k]; if (!m) continue; if (m.userData.r0 === undefined) { m.userData.r0 = m.roughness; m.userData.e0 = m.envMapIntensity ?? 1; } m.roughness = lerp(m.userData.r0, r0, wet); m.envMapIntensity = lerp(m.userData.e0, 1.5, wet); m.color.setScalar(lerp(1, c0, wet)); }
+    const hideR = !!P.level || P.indoor || camera.position.y < -1.5; rain.update(sdt, camera, P.level ? 0 : sky.rain || 0, st.night, P.baseGround() > 0.5 ? P.baseGround() : 0.17, hideR); carpet.update(camera, !!P.level || P.p.y > 60); }
+  if (sunShadow) sunShadow.update(sdt || 0.001, P, _sunL.copy(sky.sun.position).sub(sky.sun.target.position).normalize(), st.night);
+  G.night = P.level ? 0.6 : st.night;
+  { // embaixo d'água: tudo fica azul-esverdeado e a névoa fecha
+    const camUnder = !P.level && P.mode === 'swim' && camera.position.y < (P.swimY ?? -1.2) - 0.05;
+    if (camUnder) { scene.fog.color.setRGB(0.02, 0.13, 0.16).multiplyScalar(1 - G.night * 0.75); scene.fog.density = 0.07; }
+    sky.mesh.visible = !camUnder; scene.background = camUnder ? scene.fog.color : null; // embaixo d'água não aparece o céu no horizonte
+    const uw = document.getElementById('underwater'); if (uw && uw.classList.contains('on') !== camUnder) uw.classList.toggle('on', camUnder);
+  }
+  { const under = !P.level && P.mode === 'swim' && camera.position.y < (P.swimY ?? -1.2) - 0.05;
+    gpuP && gpuP.update(sdt, camera, G.night, !!P.level || under || P.indoor || (sky.rain || 0) > 0.35, renderer.getPixelRatio());
+    smoke && smoke.update(sdt, camera, G.night, sky.sun ? sky.sun.position : null, !!P.level || under); }
+  sky.shade = P.indoor ? 1 : 0; sky.indoor = P.indoor ? 1 : 0;
+  if (sdt > 0) {
+    if (space.flying) space.update(sdt, inp && !panel);
+    else {
+      P.update(sdt, { inputEnabled: inp, weaponId: combat.weapon?.id, firing: combat.firing });
+      combat.update(sdt, inp);
+      vehicles.update(sdt, P, inp);
+    }
+    aliens.update(sdt, P);
+    npcs.update(sdt, P); floors.update(P, setLevel);
+    eggs.update(sdt, P); props.update(sdt, P); combat.breach && combat.breach.update(sdt); puzzles && puzzles.update(sdt, P);
+    animals.update(sdt, P); grass.update(sdt); playg.update(sdt, P); rustle(sdt);
+    { // vento: quem passa pelas plantas empurra elas (você, o carro e os aliens mais perto)
+      const pu = windPush; pu.length = 0;
+      const v = vehicles.driven(); if (v) pu.push({ x: v.p.x, y: v.p.y, z: v.p.z, r: v.type === 'moto' ? 1.3 : 2.6 }); else pu.push({ x: P.p.x, y: P.p.y, z: P.p.z, r: P.mode === 'swim' ? 0 : 0.95 });
+      const near = []; for (const a of aliens.list) { if (!a.alive || a.level) continue; const d = Math.abs(a.p.x - P.p.x) + Math.abs(a.p.z - P.p.z); if (d < 50) near.push([d, a]); }
+      const me = pu[0]; if (me && !v) { me.r = P.mode === 'walk' ? 1.15 : me.r; const t = windTrail; t.x = lerp(t.x, me.x, Math.min(1, sdt * 1.6)); t.z = lerp(t.z, me.z, Math.min(1, sdt * 1.6)); if (Math.hypot(t.x - me.x, t.z - me.z) > 6) { t.x = me.x; t.z = me.z; } pu.push({ x: t.x, y: me.y, z: t.z, r: P.mode === 'walk' ? 0.85 : 0 }); } // as plantas demoram um pouco para voltar depois que você passa
+      near.sort((x, y) => x[0] - y[0]); for (let i = 0; i < near.length && pu.length < 8; i++) { const a = near[i][1]; pu.push({ x: a.p.x, y: a.p.y, z: a.p.z, r: (a.def.radius || 0.6) + 0.6 }); }
+      updateWind(sdt, pu);
+    }
+    loot.update(sdt, P, inp, ui);
+    missions.update(sdt);
+    G.noises.length = 0;
+  } else { P.updateCamera?.(0); }
+  world.update(sdt, { night: st.night, px: P.p.x, pz: P.p.z });
+  ship.update(sdt, { camPos: camera.position, night: st.night, inside: P.level === 'ship' });
+  fx.update(sdt, camera, scene.fog, G.night);
+  hud.update(dt);
+  // áudio
+  Audio.setListener(camera.position, P.yaw);
+  Audio.update(dt, { music: aliens.alertLevel(), menu: false, indoor: P.indoor || !!P.level, night: st.night > 0.5, shipDist: P.level === 'ship' ? 0 : Math.hypot(P.p.x, P.p.z, (P.p.y - SHIP_Y) * 0.5), inside: !!P.level, rain: P.level ? 0 : sky.rain || 0 });
+  // pós-processamento: dano, visão noturna, clarão do final
+  const U = post.grade.uniforms;
+  U.uDamage.value = lerp(U.uDamage.value, clamp(1 - P.hp / P.maxHp, 0, 1) * (P.dead ? 1.5 : 1) + (P.lastHurt < 0.25 ? 0.4 : 0), Math.min(1, dt * 6));
+  if (P.nv) { U.uSat.value = 0.05; U.uFlashCol.value.setRGB(0.15, 1, 0.3); U.uFlash.value = Math.max(U.uFlash.value * 0.9, 0.18); renderer.toneMappingExposure = 2.6; }
+  else { U.uSat.value = lerp(U.uSat.value, P.dead ? 0.2 : 1, Math.min(1, dt * 3)); if (U.uFlash.value > 0) U.uFlash.value = Math.max(0, U.uFlash.value - dt * 0.6); U.uFlashCol.value.setRGB(1, 0.95, 0.85); }
+  if (feel && U.uHitB) { U.uHitB.value = feel.cam.blur; if (feel.hitPt) { _sunV.copy(feel.hitPt).project(camera); if (_sunV.z < 1) U.uHitC.value.set(clamp(_sunV.x * 0.5 + 0.5, 0, 1), clamp(_sunV.y * 0.5 + 0.5, 0, 1)); } else U.uHitC.value.set(0.5, 0.5); }
+  // raios de sol entre os prédios e na poeira
+  if (post.rays) {
+    const sd = sky.uniforms.uSunDir.value; const R = post.rays.uniforms;
+    const sp = _sunV.copy(camera.position).addScaledVector(sd, 1000).project(camera);
+    const front = sp.z < 1 && sd.y > 0.02 && !P.level && !P.nv;
+    const edge = Math.max(Math.abs(sp.x), Math.abs(sp.y));
+    const want = front ? clamp(1.6 - edge, 0, 1) * clamp(sd.y * 6, 0, 1) * (1 - st.night) * (1 - (sky.rain || 0)) : 0;
+    if (sp.z > 1) R.uOn.value = 0; // sol atrás da câmera: sem clarão
+    R.uOn.value = lerp(R.uOn.value, want, Math.min(1, dt * 4)); R.uSun.value.set(sp.x * 0.5 + 0.5, sp.y * 0.5 + 0.5);
+    R.uCol.value.setRGB(1, 0.78 + sd.y * 0.3, 0.55 + sd.y * 0.45);
+  }
+  // final: nave caindo
+  if (ending.boom > 0) { ending.boom += dt; G.fxShake = 0.3; }
+  // morte
+  if (window.__camOverride) window.__camOverride(camera, P);
+  if (P.dead && !deathShown && P.deadT > 1.6) { deathShown = true; G.state = 'dead'; hud.show(false); $('touch').classList.add('hidden'); ui.showDeath(P.killer); }
+  post.render(dt);
+}
+function dynRes(raw) {
+  if (!renderer || !G.settings.dyn || G.state !== 'play') return;
+  frameAvg = lerp(frameAvg, raw * 1000, 0.05);
+  const base = Math.min(devicePixelRatio, PR_MAX[G.settings.quality]);
+  let ns = dynScale;
+  if (frameAvg > 30 && post.gtao && post.gtao.enabled) { post.gtao.enabled = false; frameAvg = 20; return; } // primeiro desliga a oclusão de ambiente
+  if (frameAvg > 28) ns = Math.max(frameAvg > 45 ? 0.6 : 0.75, dynScale - 0.05); else if (frameAvg < 15) ns = Math.min(1, dynScale + 0.02);
+  if (Math.abs(ns - dynScale) > 0.001) { dynScale = ns; renderer.setPixelRatio(base * dynScale); onResize(); frameAvg = 20; }
+}
+
+// ---------- recarga a quente ----------
+function state() { try { return started && P && !P.dead && G.state === 'play' && P.level !== 'ship' ? { save: snapshot() } : {}; } catch (e) { return {}; } }
+window.claude?.hot?.snapshot?.(state);
+function start(data) { window.__hot = data && data.save ? data : null; boot().catch((e) => { window.__err.push(String(e && e.stack || e)); $('loadText').textContent = 'Erro ao carregar: ' + (e && e.message); }); }
+if (window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data ?? {});
