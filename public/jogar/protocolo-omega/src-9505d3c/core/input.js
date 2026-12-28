@@ -1,5 +1,5 @@
-// Entrada: teclado, mouse (com pointer lock ou arrastar), toque (joystick virtual) e controle de PS4.
-import { B, isPS4, readPS4, padText } from './ps4.js';
+// Entrada: teclado, mouse (com pointer lock ou arrastar), toque (joystick virtual) e controle de PS4 ou PS5.
+import { B, padModel, readPS4, padText } from './ps4.js';
 const BINDS = {
   forward: ['KeyW'], back: ['KeyS'], left: ['KeyA'], right: ['KeyD'],
   sprint: ['ShiftLeft', 'ShiftRight'], crouch: ['KeyC', 'ControlLeft'], jump: ['Space'],
@@ -14,7 +14,7 @@ const BINDS = {
 const CODE2ACT = {};
 for (const [a, codes] of Object.entries(BINDS)) for (const c of codes) (CODE2ACT[c] ||= []).push(a);
 
-// Controle de PS4: um botão = uma ação. As setas fazem uma coisa ao tocar e outra ao segurar.
+// Controle de PS4 e PS5: um botão = uma ação. As setas fazem uma coisa ao tocar e outra ao segurar.
 const PS4_BTN = { [B.X]: 'jump', [B.Q]: 'interact', [B.T]: 'swap', [B.L1]: 'block', [B.R1]: 'melee', [B.L2]: 'aim', [B.R2]: 'fire', [B.SHARE]: 'inventory', [B.OPT]: 'pause', [B.R3]: 'crouch', [B.PAD]: 'map' };
 const PS4_TAP = { [B.UP]: ['light', 'camera'], [B.LEFT]: ['ball', 'signals'], [B.RIGHT]: ['grenade', 'cycleThrow'], [B.DOWN]: ['heal', 'gadget'] };
 const HOLD_MS = 350;
@@ -29,7 +29,8 @@ export const Input = {
   joy: { x: 0, y: 0, id: null, ox: 0, oy: 0 },
   lookTouch: null, fireTouch: null,
   touchHeld: {}, aimToggle: false,
-  // controle de PS4
+  // controle de PS4 ou PS5 (padModel diz qual)
+  padModel: 4,
   gpHeld: {}, gpMove: { x: 0, y: 0 }, gpLook: { x: 0, y: 0 }, hasGamepad: false, padOn: false, pad: null, padEdge: [], padPrev: [], padBlk: [], padT: [], padRun: false, padGone: false,
   padSens: 1, padVib: true, padSlow: 1, ctx: 'walk', hasTarget: false, onPad: null, // ctx e hasTarget: o que o soldado está fazendo (main.js avisa a cada quadro)
   onLockChange: null,
@@ -176,12 +177,12 @@ export const Input = {
 
   // está jogando pela tela de toque agora? (com o controle de PS4 na mão, os botões da tela somem)
   get touchUI() { return this.touchMode && !this.padOn; },
-  text(t) { return this.padOn ? padText(t, this.ctx) : t; },
+  text(t) { return this.padOn ? padText(t, this.ctx, this.padModel) : t; },
   setPad(on) { if (this.padOn === on) return; this.padOn = on; document.body.classList.toggle('pad', on); if (!on) this.padRun = false; this.onPad?.(on); },
   // menu = tem um menu na frente: os botões do controle vão para o menu (padmenu.js) e não para o soldado
   poll(menu) {
     const all = navigator.getGamepads ? navigator.getGamepads() : []; let gp = null;
-    for (const p of all) if (p && p.connected) { if (isPS4(p.id)) { gp = p; break; } this.otherPad = true; }
+    for (const p of all) if (p && p.connected) { const m = padModel(p.id); if (m) { gp = p; if (m !== this.padModel) { this.padModel = m; if (this.padOn) this.onPad?.(true); } break; } this.otherPad = true; }
     const e = this.padEdge; e.length = 0; this.gpHeld = {};
     if (!gp) {
       if (this.pad) { this.pad = null; this.hasGamepad = false; this.padGone = this.padOn; this.setPad(false); this.padPrev = []; this.padBlk = []; this.padT = []; this.gpMove = { x: 0, y: 0 }; this.gpLook = { x: 0, y: 0 }; this.gpL2 = this.gpR2 = 0; }
