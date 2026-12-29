@@ -1,8 +1,10 @@
 // O clube fora do campo: as abas Estádio, CT e base, e Marca, e as janelas de obra, verba, garoto e camisa.
-import { esc, num, reais, plural, minuscula, barra, semanas, idade, teto, comparar, seletor, etiquetas, efeitosDaObra, clube } from './base.js';
+import { esc, num, reais, plural, minuscula, barra, semanas, comNome, idade, teto, comparar, seletor, etiquetas, efeitosDaObra, clube } from './base.js';
 import { estadio, centro, vitrine, camisa } from './cenario.js';
 import { OBRAS, VERBAS, CAMPANHAS, MODELOS, TECIDOS, obra, fama, reacao } from '../dados/estrutura.js';
 import { orcamento } from '../motor/obras.js';
+import { resumoDoPublico } from '../motor/plateia.js';
+import { CLIMAS } from '../motor/partida.js';
 import { modelo, tecido, custoDaPeca, efeitoDoPreco } from '../motor/marca.js';
 import { ECON, FECHADO_NA_OBRA } from '../motor/regras.js';
 
@@ -52,7 +54,29 @@ const PAGA = 'Você paga 40% ao assinar e o resto em parcelas, uma por semana.';
 export function abaEstadio(v) {
   const e = v.eu, s = e.estadio;
   return `<ul class="numeros"><li><strong>${num(s.total)}</strong><span>lugares</span></li><li><strong>${num(s.procura)}</strong><span>querem ir ao jogo</span></li><li><strong>${sinal(s.empurrao)}</strong><span>de força em casa</span></li></ul>
-<p class="nota">${comoEstaOEstadio(e)}</p><h2>Obras no estádio</h2><p class="nota">Uma por vez. ${PAGA} A manutenção de tudo custa ${reais(s.custo)} por semana.</p>${obrasDe(e, 'estadio')}`;
+<p class="nota">${comoEstaOEstadio(e)}</p>${cartaoDoPublico(v)}<h2>Obras no estádio</h2><p class="nota">Uma por vez. ${PAGA} A manutenção de tudo custa ${reais(s.custo)} por semana.</p>${obrasDe(e, 'estadio')}`;
+}
+
+// ---------- quem foi aos jogos em casa ----------
+const vezes = (n) => plural(n, 'jogo', 'jogos'), QUE = { copa: 'Copa do Brasil', mata: 'Mata-mata', liga: '' };
+// O resumo, no Estádio e em Dinheiro. A janela tem jogo por jogo.
+export function cartaoDoPublico(v) {
+  const l = v.eu.plateia; if (!l.length) return '<p class="dica">O público de cada jogo em casa vai aparecer aqui depois do primeiro.</p>';
+  const r = resumoDoPublico(l.at(-1)), u = r.jogos.at(-1);
+  return `<button type="button" class="ficha publico" id="btn-ver-publico"><small>Público em casa em ${r.ano}</small><b>Média de ${num(r.media)} em ${vezes(r.jogos.length)}</b><span>O último: ${num(u.publico)} contra ${comNome('o', u.rival)}. O maior: ${num(r.maior.publico)}.</span><span class="vermais">Ver jogo por jogo</span></button>`;
+}
+function linhaDoPublico(j) {
+  const nota = [j.lugares && (j.lotou ? `Lotado${j.fora ? `, ${num(j.fora)} de fora` : ''}` : `${Math.round(j.cheio * 100)}% dos ${num(j.lugares)} lugares`), j.preco && `ingresso a R$\u00a0${j.preco}`, CLIMAS[j.clima]?.nome.toLowerCase()].filter(Boolean).join(', ');
+  return `<li><p><span>Semana ${j.s}${QUE[j.comp] ? `, ${QUE[j.comp]}` : ''}<b>${j.gf} x ${j.gs} contra ${comNome('o', j.rival)}</b></span><strong>${num(j.publico)}</strong></p>${j.lugares ? barra(j.publico, j.lugares) : ''}${nota ? `<small>${nota}</small>` : ''}</li>`;
+}
+function anoDoPublico(r) {
+  return `<ul class="numeros"><li><strong>${num(r.media)}</strong><span>de média</span></li><li><strong>${num(r.maior.publico)}</strong><span>o maior</span></li>${r.ocupacao === null ? '' : `<li><strong>${Math.round(r.ocupacao * 100)}%</strong><span>de lotação</span></li>`}</ul>
+<p class="miudo">${r.lotados ? `Lotou em ${vezes(r.lotados)}. ` : ''}${r.renda ? `Renda dos ingressos: ${reais(r.renda)}.` : ''}</p><ol class="plateia">${[...r.jogos].reverse().map(linhaDoPublico).join('')}</ol>`;
+}
+export function janelaPublico(v) {
+  const [hoje, ...antes] = v.eu.plateia.map(resumoDoPublico).reverse(); if (!hoje) return null;
+  return `<h2>Público em casa</h2><p>A barra mostra quanto do estádio encheu. Jogo com o mando vendido não entra.</p><h3>${hoje.ano}, Série ${hoje.div}</h3>${anoDoPublico(hoje)}
+${antes.length ? `<h3>Anos anteriores</h3>${antes.map((r) => `<details class="grupo"><summary>${r.ano}, Série ${r.div} <small>média ${num(r.media)}</small></summary>${anoDoPublico(r)}</details>`).join('')}` : ''}<button type="button" class="texto" id="btn-cancelar">Voltar</button>`;
 }
 
 // ---------- centro de treinamento e base ----------

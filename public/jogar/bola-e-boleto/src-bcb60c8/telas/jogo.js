@@ -6,6 +6,7 @@ import { info } from '../motor/clubes.js';
 import { ligaDe } from '../motor/liga.js';
 import { melhoresLances, CLIMAS } from '../motor/partida.js';
 import { rodadaDa } from '../motor/regras.js';
+import { resumoDoPublico } from '../motor/plateia.js';
 import { membro } from '../dados/comissao.js';
 import * as N from '../dados/narracao.js';
 
@@ -101,6 +102,7 @@ export function telaResultado(v) {
   const mata = r.jogos.filter((j) => j.comp === 'mata'), soma = mata.length ? `<p class="dica">Na soma dos dois jogos: ${mata.reduce((s, j) => s + j.fiz, 0)} a ${mata.reduce((s, j) => s + j.levei, 0)}. ${r.fimDeTemporada?.subiu ? 'O clube subiu.' : 'A vaga ficou com o outro lado.'}</p>` : '';
   return `<main class="resultado">${r.jogos.length ? r.jogos.map((u) => faixa(u, r)).join('') : `<section class="faixa"><p class="fase">${r.ano}, semana ${r.semana}</p><h1>Semana sem jogo</h1></section>`}
 <ul class="numeros"><li><strong>${r.pos}º</strong><span>${r.div === 'D' ? 'no grupo' : `na Série ${r.div}`}</span></li><li><strong>${publico ? num(publico) : r.jogos.length ? 'Fora' : 'Zero'}</strong><span>${publico ? 'de público em casa' : !r.jogos.length ? 'de público' : r.jogos.some((j) => j.comp === 'copa' && !j.vendido) ? 'de casa, só a parte de visitante' : 'de casa, sem bilheteria'}</span></li><li><strong class="${r.saldo < 0 ? 'neg' : 'pos'}">${reais(r.saldo, true)}</strong><span>na semana</span></li></ul>${soma}${deFora ? `<p class="dica">Casa cheia: ${num(deFora)} ${deFora === 1 ? 'pessoa ficou' : 'pessoas ficaram'} de fora.${emObra ? ' A obra na arquibancada está andando.' : ' Mais lugares só com obra: veja em Clube, Estádio.'}</p>` : ''}
+${publico && e.plateia.length ? `<p class="nota">Média de público em casa em ${r.ano}: ${num(resumoDoPublico(e.plateia.at(-1)).media)}. <button type="button" class="elo" id="btn-ver-publico">Ver jogo por jogo</button></p>` : ''}
 ${ultimo ? `<h2>${ultimo.real ? 'Depois do jogo' : `${esc(e.tecnico.nome)} falou`}</h2>${ultimo.real ? `<p class="vestiario">${esc(ultimo.fala)}</p>` : `<blockquote>${esc(ultimo.fala)}</blockquote>`}${dica ? `<p class="dica">A imprensa questiona: ${esc(dica.banco)} ficou no banco e vive momento melhor que ${esc(dica.titular)}. ${ultimo.real ? 'A escolha foi do técnico.' : ela(e) ? 'A técnica discorda.' : 'O técnico discorda.'}</p>` : ''}` : ''}
 ${fim ? '' : comissaoNaSemana(e, r)}
 ${baixas.length && !fim ? `<p class="dica">Fora do próximo jogo: ${baixas.map((j) => `${esc(j.nome)} (${esc(baixa(j))})`).join('; ')}.</p>` : ''}

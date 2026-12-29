@@ -11,7 +11,7 @@ import { abertura, escolherClube, fichaDoClube, telaTemporada, telaSemClube, con
 import { topo, menu, mesa, dia, janelaTecnicos, janelaComissao, vagaAberta, janelaPatrocinios, janelaMetas } from './telas/mesa.js';
 import { mercado, janelaOferta, janelaNegocio, janelaPedir, janelaClube, FILTRO } from './telas/mercado.js';
 import { elenco, janelaJogador, tabela, dinheiro, clubeTela } from './telas/clube.js';
-import { janelaObra, janelaVerba, janelaGaroto, janelaCamisa, janelaRemessa, previsao } from './telas/estrutura.js';
+import { janelaObra, janelaPublico, janelaVerba, janelaGaroto, janelaCamisa, janelaRemessa, previsao } from './telas/estrutura.js';
 import { FAIXA_DE_PRECO, PEDIDO_MINIMO, PEDIDO_MAXIMO } from './motor/marca.js';
 import { telaVirou, telaResumo, rodarResumo, telaResultado, plantao } from './telas/jogo.js';
 import { telaOnline, telaSala, telaEntrar, telaPausada } from './telas/online.js';
@@ -198,6 +198,7 @@ const ACOES = {
   // clube: obras, base, marca e camisa
   ...Object.fromEntries(['geral', 'estadio', 'ct', 'marca'].map((p) => ['clube-' + p, () => { lado = p; jogo(false); }])),
   'ver-estadio': () => { aba = 'clube'; lado = 'estadio'; jogo(); }, 'ver-ct': () => { aba = 'clube'; lado = 'ct'; jogo(); },
+  'btn-ver-publico': () => abrirJanela(janelaPublico(f.v), 'alta'),
   'ver-obra': (d) => abrirJanela(janelaObra(f.v, d.id), 'alta'), 'comecar-obra': (d) => agir({ t: 'obra', id: d.id }, { ok: 'Obra contratada.' }),
   'ver-verba': (d) => abrirJanela(janelaVerba(f.v, d.qual), 'alta'), 'mudar-verba': (d) => agir({ t: 'verba', qual: d.qual, n: +d.n }, { ok: 'Verba combinada.' }),
   'ver-garoto': (d) => { const h = janelaGaroto(f.v, +d.jog); if (h) abrirJanela(h); }, 'subir-garoto': (d) => agir({ t: 'subir', jog: +d.jog }, { ok: 'Já está no elenco.' }),

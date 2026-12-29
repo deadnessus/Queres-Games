@@ -1,8 +1,8 @@
 // Bola & Boleto online: o servidor da liga, para o Worker do Fúria (worker-furia/src/bola-e-boleto.js no queres-games).
-// Feito pelo `npm run servidor` do repositório deadnessus/football-simulator. Versão 91e6b427.
+// Feito pelo `npm run servidor` do repositório deadnessus/football-simulator. Versão 0042cbde.
 // Não edite aqui: mude servidor/liga.js ou src/motor/ lá e copie de novo (servidor/LEIA-ME.md).
 // src/motor/regras.js
-var VERSAO = 11;
+var VERSAO = 12;
 var ANO0 = 2012;
 var SEMANAS = 20;
 var AGENDA = 6;
@@ -3547,6 +3547,17 @@ function veredito(m, t, [x, ...depois], preso, furo) {
   return diz("amarelo", depois.length ? "Sai mais do que entra, e as próximas semanas não cobrem a diferença." : "Sai mais do que entra nesta semana.");
 }
 
+// src/motor/plateia.js
+function guardarPublico(t, ano, jogo) {
+  let a = t.plateia.at(-1);
+  if (a?.[0] !== ano) t.plateia.push(a = [ano, t.div, []]);
+  a[2].push(jogo);
+}
+function publicoDeAntes(m, t) {
+  t.plateia = [];
+  for (const h of t.historico) if (h.casa) guardarPublico(t, m.temporada, [h.s, h.comp, h.rival, h.publico, null, null, null, null, h.gf, h.gs, null]);
+}
+
 // src/motor/gestao.js
 var pedida = (x, div) => x.daA && div !== "A" ? Math.round(x.salario * 0.42 / 100) * 100 : x.salario;
 var taxaPara = (m, id) => {
@@ -4324,6 +4335,7 @@ function assumirClube(m, pid, id, elenco) {
     extrato: [],
     avisos: [],
     historico: [],
+    plateia: [],
     cedidos: [],
     memoria: {},
     forma: m.ligas[ligaDe(m, id)]?.tab[id].forma ?? "",
@@ -4534,6 +4546,7 @@ function contasDoJogo(m, t, eu, ele2, jogo, meu, { comp, rotulo, pen, v, renda }
   if (casa && !renda.vendido) {
     const campo = tem(t, "gramado");
     ({ publico, fora } = renda);
+    guardarPublico(t, m.temporada, [m.semana, comp, ele2.id, publico, fora, lugares(t), t.preco, renda.total - renda.visitante, gf, gs, jogo.clima]);
     lancar(t, "Bilheteria", renda.total, "entra");
     lancar(t, "Parte do visitante na bilheteria", -renda.visitante, "sai");
     lancar(t, "Bares e lanchonete", publico * consumo(t), "entra");
@@ -4872,6 +4885,7 @@ function visao(m, pid) {
     extrato: t.extrato,
     caixas: t.caixas ?? [],
     historico: t.historico,
+    plateia: t.plateia,
     elenco: t.elenco.map((j) => ({ ...j, origem: origemDe(j), valor: valorDe(j, m.temporada), renova: j.fim === m.temporada && !j.emp ? { ...proposta(t, j, m.temporada), nao: porQueNaoRenova(m, t, j) } : null, lote: lotes.get(j.id) ?? null, naoVende: porQueNaoVende(m, t, j), chances: chances(m, t, j), naoSai: porQueNaoSai(m, t, j), rescisao: custoDispensa(m, j), para: avisouQuePara(m, j), risco: chanceDeParar(j) })),
     cedidos: t.cedidos.map((c) => {
       const l = m.clubes[c.para]?.el.find((x) => x[0] === c.id), j = l && ficha(l);
@@ -4970,7 +4984,12 @@ var PASSOS = {
   // Só a regra mudou: o assunto sem resposta segue a alternativa incerta. A versão sobe para a página da liga pedir para recarregar.
   10(m) {
     m.versao = 11;
+  },
+  11(m) {
+    for (const t of Object.values(m.times)) publicoDeAntes(m, t);
+    m.versao = 12;
   }
+  // o público de cada jogo em casa
 };
 function migrar(m) {
   while (m && Object.hasOwn(PASSOS, m.versao)) PASSOS[m.versao](m);

@@ -7,6 +7,7 @@ import { novaBase } from './base.js';
 import { novoRelatorio } from './olheiro.js';
 import { avisar, pedidaSalarial } from './mercado.js';
 import { comHistoria } from './historico.js';
+import { publicoDeAntes } from './plateia.js';
 import { IDS, nome } from './clubes.js';
 // Mundo salvo numa versão anterior continua de onde parou: aqui ele ganha o que ainda não existia. Usado pelo aparelho (save.js) e pelo servidor (servidor/liga.js).
 // Cada passo leva de uma versão para a seguinte. As versões 1 a 3 (testes que começavam em 2027) não têm passo: o jogo passou a
@@ -47,5 +48,6 @@ const PASSOS = {
   },
   // Só a regra mudou: o assunto sem resposta segue a alternativa incerta. A versão sobe para a página da liga pedir para recarregar.
   10(m) { m.versao = 11; },
+  11(m) { for (const t of Object.values(m.times)) publicoDeAntes(m, t); m.versao = 12; }, // o público de cada jogo em casa
 };
 export function migrar(m) { while (m && Object.hasOwn(PASSOS, m.versao)) PASSOS[m.versao](m); return m; }

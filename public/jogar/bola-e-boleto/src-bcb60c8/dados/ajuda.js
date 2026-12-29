@@ -147,7 +147,8 @@ export const GLOSSARIO = [
     ['Meta', 'O que você promete no começo do ano. A ousada traz verba na hora e cobrança pesada se falhar.'],
     ['Verba', 'Dinheiro que o conselho libera junto com uma meta mais difícil.'],
     ['Torcida', 'Quanta gente acompanha o clube. Enche o estádio, compra camisa e melhora o patrocínio. Cresce com vitória, encolhe com derrota e ingresso caro. Quando falta lugar no estádio, cresce mais devagar.'],
-    ['Público', 'Quem foi ao jogo. Tem um teto: os lugares do estádio.'],
+    ['Público', 'Quem foi ao jogo. Tem um teto: os lugares do estádio. O histórico, jogo por jogo e ano por ano, está em Clube, Estádio, e também em Dinheiro, embaixo do preço do ingresso.'],
+    ['Lotação', 'Quanto dos lugares do estádio foi ocupado. Se lota sempre, dá para cobrar mais ou ampliar a arquibancada.'],
     ['Gramado', 'De 5 a 100. Gasta a cada jogo em casa. Bem cuidado, ajuda o seu time. Ruim, machuca jogador.'],
   ] },
   { id: 'obras', nome: 'Obras, base e camisa', termos: [
