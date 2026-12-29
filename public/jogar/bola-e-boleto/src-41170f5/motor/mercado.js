@@ -9,6 +9,7 @@ import { nome, com, equipe, disponiveis, receber, reforcos, emprestados } from '
 import { lancar } from './financas.js';
 import { usarAgenda, temAgenda } from './mesa.js';
 import { membro } from '../dados/comissao.js';
+import { comHistoria, chegada, novoSalario, saiuEmprestado, voltouDoEmprestimo } from './historico.js';
 
 export const novoMercado = () => ({ seq: 1, lotes: [], propostas: [] });
 const lista = (m) => Object.values(m.times);
@@ -54,7 +55,7 @@ function negociar(m, { jog, de, para, valor, luvas = false }) {
   const vende = m.times[de], compra = m.times[para], j = sair(m, de, jog); if (!j) return null;
   if (compra) lancar(compra, `${luvas ? 'Luvas' : 'Compra'}: ${j.nome}`, -valor, 'mercado');
   if (vende) lancar(vende, `Venda: ${j.nome}`, valor, 'mercado');
-  entrar(m, para, j);
+  entrar(m, para, j, { h: chegada(m, j, luvas ? 'luvas' : 'compra', { de, pago: valor, sal: pedidaSalarial(j) }) });
   avisar(m, para, true, `${j.nome} é seu${de ? `, vindo ${com('do', de)}` : ''}, por ${dinheiro(valor)}.`); avisar(m, de, true, `${j.nome} vendido ${com('ao', para)} por ${dinheiro(valor)}.`);
   if (compra || vende) noticia(m, `${nome(para)} contrata ${j.nome}${de ? `, ex-${nome(de)}` : ', que estava sem clube'}, por ${dinheiro(valor)}.`, [para, de].filter(Boolean));
   return j;
@@ -92,7 +93,7 @@ export function anunciar(m, t, jog, fator) {
 export function retirarAnuncio(m, t, id) { const l = m.mercado.lotes.find((x) => x.id === id && x.de === t.id); if (!l) return 'Este leilão acabou.'; if (Object.keys(l.ofertas).length) return 'Já tem oferta: agora vale até o fim.'; m.mercado.lotes = m.mercado.lotes.filter((x) => x !== l); return null; }
 const PARA = 'Avisou que para de jogar no fim do ano.';
 // Quem chegou há menos de um ano ainda não pode ser vendido nem emprestado. Não vale para quem já estava no clube, subiu da base ou voltou de empréstimo.
-const quando = (s) => `semana ${((s - 1) % SEMANAS) + 1} de ${ANO0 + Math.floor((s - 1) / SEMANAS)}`;
+export const quando = (s) => `semana ${((s - 1) % SEMANAS) + 1} de ${ANO0 + Math.floor((s - 1) / SEMANAS)}`;
 const recemChegado = (m, j) => (j.desde !== undefined && agora(m) < j.desde + ANO_DE_CLUBE ? `Chegou há menos de um ano e só pode ser vendido ou emprestado a partir da ${quando(j.desde + ANO_DE_CLUBE)}.` : null);
 export const porQueNaoVende = (m, t, j) => porQueNaoSai(m, t, j) ?? (avisouQuePara(m, j) ? PARA : recemChegado(m, j));
 export function porQueNaoSai(m, t, j) {
@@ -250,8 +251,9 @@ function assediar(m) { // clubes da máquina querem os jogadores dos presidentes
 // Quando quem recebe é da máquina, o dono guarda em `cedidos` com quem ele está e o salário.
 function emprestar(m, jog, de, para, taxa) {
   const dono = m.times[de], recebe = m.times[para], j = sair(m, de, jog); if (!j) return;
+  if (dono) saiuEmprestado(m, dono, j);
   if (dono) lancar(dono, `Aluguel: ${j.nome}`, taxa, 'mercado');
-  if (recebe) { lancar(recebe, `Aluguel: ${j.nome}`, -taxa, 'mercado'); recebe.elenco.push(doPresidente({ ...ficha(curta(j)), fase: j.fase ?? 0 }, { salario: j.salario ?? pedidaSalarial(j), emp: de })); }
+  if (recebe) { lancar(recebe, `Aluguel: ${j.nome}`, -taxa, 'mercado'); recebe.elenco.push(comHistoria(m, doPresidente({ ...ficha(curta(j)), fase: j.fase ?? 0 }, { salario: j.salario ?? pedidaSalarial(j), emp: de }), 'aluguel', { de, pago: taxa })); }
   else { dono.cedidos.push({ id: j.id, nome: j.nome, para, salario: j.salario }); receber(m, m.clubes[para], curta(j)); }
   avisar(m, para, true, `${j.nome} chega emprestado ${com('do', de)} até o fim da temporada.`); avisar(m, de, true, `${j.nome} vai emprestado ${com('ao', para)} até o fim da temporada.`);
   noticia(m, `${nome(para)} pega ${j.nome} emprestado ${com('do', de)}.`, [para, de]);
@@ -275,9 +277,9 @@ export function trazerDeVolta(m, c) { // tira do clube da máquina quem estava l
 export function devolverEmprestados(m) { // fim da temporada: cada um volta para o dono
   for (const t of lista(m)) for (const j of t.elenco.filter((x) => x.emp)) {
     t.elenco = t.elenco.filter((x) => x !== j); const dono = m.times[j.emp];
-    if (dono) dono.elenco.push({ ...j, emp: undefined, antes: j.gols }); else if (m.clubes[j.emp]) receber(m, m.clubes[j.emp], curta(j));
+    if (dono) dono.elenco.push(voltouDoEmprestimo(m, dono, { ...j, emp: undefined, antes: j.gols }, t.id)); else if (m.clubes[j.emp]) receber(m, m.clubes[j.emp], curta(j));
   }
-  for (const t of lista(m)) { for (const c of t.cedidos) { const j = trazerDeVolta(m, c); if (j) t.elenco.push(doPresidente(j, { salario: c.salario })); } t.cedidos = []; }
+  for (const t of lista(m)) { for (const c of t.cedidos) { const j = trazerDeVolta(m, c); if (j) t.elenco.push(voltouDoEmprestimo(m, t, doPresidente(j, { salario: c.salario }), c.para)); } t.cedidos = []; t.memoria = {}; }
 }
 
 // ---------- contratos e jogadores sem clube ----------
@@ -298,7 +300,7 @@ export function porQueNaoRenova(m, t, j) {
 export function renovar(m, t, jog) {
   const j = t.elenco.find((x) => x.id === jog); if (!j) return 'Jogador não encontrado.';
   const nao = porQueNaoRenova(m, t, j); if (nao) return nao;
-  const p = proposta(t, j, m.temporada); usarAgenda(t, 'contratos'); lancar(t, 'Renovações de contrato', -p.luvas, 'mercado'); j.salario = p.salario; j.fim = p.fim; return null;
+  const p = proposta(t, j, m.temporada); usarAgenda(t, 'contratos'); lancar(t, 'Renovações de contrato', -p.luvas, 'mercado'); j.salario = p.salario; j.fim = p.fim; novoSalario(m, j, p.luvas); return null;
 }
 export const custoDispensa = (m, j) => j.salario * Math.min(8, Math.max(2, SEMANAS - m.semana + 1));
 export function dispensar(m, t, jog) {

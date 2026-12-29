@@ -1,5 +1,5 @@
 // O topo, o menu e a Mesa do Presidente.
-import { esc, reais, plural, minuscula, forma, etiquetas, etiquetasDaComissao, clube, nomeDe, comNome, setorDe, emLista, notas, perfil, ESTILO } from './base.js';
+import { esc, reais, plural, minuscula, forma, sobraOuFalta, etiquetas, etiquetasDaComissao, clube, nomeDe, comNome, setorDe, emLista, notas, perfil, ESTILO } from './base.js';
 import { escudo, icone } from './desenhos.js';
 import { estadio } from './cenario.js';
 import { meuEstadio, andamento } from './estrutura.js';
@@ -62,12 +62,17 @@ const semGoleiro = (e) => (e.elenco.some((j) => setorDe(j) === 'GOL' && disponiv
 const sobreOJogo = (j) => (j ? `<span class="qualjogo">${j.dia === 'quarta' ? 'Quarta' : 'Domingo'}, ${j.casa ? 'em casa' : 'fora'}, contra ${comNome('o', j.rival)}</span>` : '');
 const acaso = (x) => (x ? `<section class="imprevisto"><p class="passo">Imprevisto da semana</p>${sobreOJogo(x.jogo)}<h3>${esc(x.titulo)}</h3><p>${esc(x.texto)}</p><p class="tags">${etiquetas({ ef: x.ef })}</p></section>` : '');
 
+// O caixa até a virada: o que há, o que ainda entra, o que ainda sai e com quanto a semana fecha. Fica sempre no alto da Mesa.
+function caixaDaSemana(e) {
+  const p = e.previsao, x = p.semanas[0], passo = (nome, valor, cor = '') => `<span><small>${nome}</small><strong class="${cor}">${valor}</strong></span>`;
+  return `<button type="button" class="fluxo ${p.cor}" id="btn-ver-dinheiro"><b>${sobraOuFalta(x.saldo)}</b><span class="passos">${passo('Caixa hoje', reais(e.caixa), e.caixa < 0 ? 'neg' : '')}${passo('Ainda entra', reais(p.entra))}${passo('Ainda sai', reais(-p.sai))}${passo('Deve fechar', reais(x.caixa), x.caixa < 0 ? 'neg' : '')}</span><span class="porque">${esc(p.frase)}</span><span class="ver">Ver a conta</span></button>`;
+}
 export function mesa(v) {
   const e = v.eu, livre = AGENDA - e.agenda.usadas, junto = v.modo !== 'solo', novos = e.avisos.filter((a) => a.s === v.agora);
   return `${cartaz(v)}
 <div class="agenda" role="status"><span>${livre ? `Agenda: ${plural(livre, 'espaço livre', 'espaços livres')}` : 'Agenda cheia'}</span><span class="vagas" aria-hidden="true">${Array.from({ length: AGENDA }, (_, i) => `<i class="${i < e.agenda.usadas ? 'cheia' : ''}"></i>`).join('')}</span></div>
 ${e.pronto ? `<div class="recado verde"><strong>Semana encerrada</strong><p>${esperando(v)}</p></div>` : ''}${junto ? presentes(v) : ''}
-${e.financas.cor === 'verde' || e.pronto ? '' : `<button type="button" class="alerta ${e.financas.cor}" id="btn-ver-dinheiro"><b>${esc(e.financas.frase)}</b><span>Ver Dinheiro</span></button>`}
+${caixaDaSemana(e)}
 ${semGoleiro(e)}${faltaNaComissao(v)}${acaso(e.imprevisto)}
 ${comeco(v)}${canteiro(e)}${recadoDoOlheiro(v)}
 ${novos.length ? `<h2>Recados</h2><ul class="avisos">${novos.map(aviso).join('')}</ul>` : ''}
@@ -122,9 +127,11 @@ export const vagaAberta = (e) => vagasDaComissao(e)[0]?.id ?? null;
 export const janelaPatrocinios = (v) => `<h2>Quem vai patrocinar o clube?</h2><p>Um contrato até o fim da temporada. Segurança ou aposta?</p>${v.eu.ofertas.map((p) => `<button type="button" class="ficha" data-acao="assinar-patrocinio" data-id="${p.id}"><b>${esc(p.nome)}</b><span>${esc(p.frase)}</span><span class="tags"><span class="tag bom">${reais(p.semana)} por semana</span>${p.vitoria ? `<span class="tag bom">${reais(p.vitoria)} por vitória</span>` : ''}${p.acesso ? `<span class="tag bom">${reais(p.acesso)} ${v.eu.div === 'A' ? 'se ficar entre os 4 primeiros' : 'se subir'}</span>` : ''}</span></button>`).join('')}<button type="button" class="texto" id="btn-cancelar">Voltar</button>`;
 export const janelaMetas = (v) => `<h2>O que você promete ao conselho?</h2><p>Meta ousada vem com verba na hora. Se falhar, a confiança despenca. Com confiança zero, você está fora.</p>${v.eu.metas.map((x, n) => `<button type="button" class="ficha" data-acao="combinar-meta" data-n="${n}"><b>${esc(x.nome)}</b><span>${esc(x.texto)}</span><span class="tags"><span class="tag ${x.verba ? 'bom' : ''}">${x.verba ? `${reais(x.verba, true)} agora` : 'sem verba'}</span><span class="tag ${n ? 'ruim' : ''}">${['cobrança leve', 'cobrança média', 'cobrança pesada'][n]}</span></span></button>`).join('')}<button type="button" class="texto" id="btn-cancelar">Voltar</button>`;
 
+// A última chance de perceber que a conta não fecha, antes de virar a semana.
+const fechaEm = (e) => { const p = e.previsao, x = p.semanas[0]; return `<p class="dica ${p.cor === 'vermelho' ? 'furo' : ''}">${sobraOuFalta(x.saldo)}. O caixa deve fechar em <b>${reais(x.caixa)}</b>.${p.cor === 'vermelho' ? ` ${esc(p.frase)}` : ''}</p>`; };
 export function dia(v) {
   const e = v.eu, faltam = e.assuntos.filter((a) => a.escolha === null).length, junto = v.modo !== 'solo', escolhas = v.semana === 1 ? [e.tecnico.id === 'interino' && 'técnico', !e.patrocinio && 'patrocínio', e.metas && 'meta'].filter(Boolean) : [];
-  const alerta = `${escolhas.length ? `<p class="dica">Você ainda não escolheu: ${escolhas.join(', ')}. Sem escolha, vale a opção mais simples.</p>` : ''}<p>${faltam ? `Há ${faltam === 1 ? 'um assunto' : faltam + ' assuntos'} sem resposta na mesa. Ignorar também é uma decisão, e costuma ser a mais cara.` : 'Mesa limpa. Agora é com o técnico.'}</p>`;
+  const alerta = `${escolhas.length ? `<p class="dica">Você ainda não escolheu: ${escolhas.join(', ')}. Sem escolha, vale a opção mais simples.</p>` : ''}<p>${faltam ? `Há ${faltam === 1 ? 'um assunto' : faltam + ' assuntos'} sem resposta na mesa. Ignorar também é uma decisão, e costuma ser a mais cara.` : 'Mesa limpa. Agora é com o técnico.'}</p>${fechaEm(e)}`;
   if (junto) return `<h2>Encerrar a semana?</h2>${alerta}<button type="button" class="grande" id="btn-confirmar-encerrar">Encerrar</button><button type="button" class="texto" id="btn-cancelar">Voltar para a mesa</button>`;
   if (!e.jogos.length) return `<h2>${v.semana === SEMANAS ? 'Encerrar a temporada?' : 'Passar a semana?'}</h2>${alerta}<button type="button" class="grande" id="btn-pular">${v.semana === SEMANAS ? 'Encerrar a temporada' : 'Passar a semana'}</button><button type="button" class="texto" id="btn-cancelar">Voltar para a mesa</button>`;
   return `<div class="diajogo">${escudo(clube(e.id), 54)}<span>x</span>${e.jogos.map((j) => escudo(clube(j.rival), 54)).slice(0, e.jogos[0].rival === e.jogos[1]?.rival ? 1 : 2).join('')}</div><h2>${e.jogos.length > 1 ? 'Dois jogos nesta semana' : 'Dia de jogo'}</h2>${alerta}<button type="button" class="grande" id="btn-assistir">Assistir ao resumo</button><button type="button" id="btn-pular">Pular para o resultado</button><button type="button" class="texto" id="btn-cancelar">Voltar para a mesa</button>`;

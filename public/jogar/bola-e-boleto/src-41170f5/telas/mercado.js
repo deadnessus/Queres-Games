@@ -1,5 +1,5 @@
 // O Mercado: o relatório do olheiro, leilões, busca de reforço, propostas e o jornal. O mercado é o mesmo para todos os presidentes.
-import { esc, num, reais, plural, clube, nomeDe, comNome, idade, teto, comparar, seletor, noAno, avisosDe, baixa, ela, anosDoTecnico, notasPorExtenso, linhaJogador } from './base.js';
+import { esc, num, reais, plural, clube, nomeDe, comNome, idade, teto, comparar, seletor, seDerCerto, noAno, avisosDe, baixa, ela, anosDoTecnico, notasPorExtenso, linhaJogador } from './base.js';
 import { escudo } from './desenhos.js';
 import { pendentes } from './mesa.js';
 import { abaOlheiro, indicado, naOferta, naProposta, naPropostaDeles, olheiroDo } from './olheiro.js';
@@ -12,7 +12,7 @@ import { contratoNovo } from '../motor/mercado.js';
 const PARTES = [['olheiro', 'Olheiro'], ['leiloes', 'Leilões'], ['procurar', 'Busca'], ['propostas', 'Propostas'], ['jornal', 'Jornal']];
 // Só quem existe de verdade tem aviso na ficha. Sem origem: veio de uma carreira salva com a lista antiga.
 export const deOnde = (j) => (j.origem ? ` Jogador de verdade: em ${j.origem.ano}, estava ${comNome('no', j.origem.clube)}.` : ehReal(j) ? ' Jogador de verdade.' : '');
-const tagDoAno = (j) => (j.jogos ? `<span class="tag">${noAno(j)} no ano</span>` : '');
+const tagDoAno = (j) => (j.jogos ? `<span class="tag">${noAno(j)}${j.ass ? `, ${plural(j.ass, 'assistência', 'assistências')}` : ''} no ano</span>` : '');
 const doClube = (id) => (id ? comNome('do', id) : 'sem clube');
 
 export function mercado(v, { parte = 'leiloes', filtro, achados }) {
@@ -38,7 +38,7 @@ export function janelaOferta(v, l, valor) {
   const vale = Math.max(l.min, l.j.valor), op = [[l.min, 'Mínima'], [vale, 'Valor de mercado'], [Math.round(vale * 1.2 / 100) * 100, '20% acima']].filter(([x], i, t) => t.findIndex((y) => y[0] === x) === i);
   return `<h2>Oferta por ${esc(l.j.nome)}</h2><p>${l.j.pos}, força ${l.j.forca}, ${idade(l.j)}. Vale ${reais(l.j.valor)} no mercado.</p>${seletor(valor, 'valor', 'a oferta')}
 <div class="chips ofertas" role="group" aria-label="Valores prontos">${op.map(([x, t], i) => `<button type="button" data-acao="oferta-${['minima', 'mercado', 'alta'][t === 'Mínima' ? 0 : t === '20% acima' ? 2 : 1]}" data-v="${x}" ${x === valor ? 'aria-current="true"' : ''}>${t}<small>${reais(x)}</small></button>`).join('')}</div>${naOferta(v, l, valor)}
-<p class="dica">É uma oferta só: depois de enviada, não muda nem volta. ${v.presidentes.length < 2 ? 'Os outros clubes' : 'Os outros presidentes e clubes'} não ficam sabendo do valor. Caixa livre: ${reais(v.eu.livre)}.</p>${FICA}<button type="button" class="grande" data-acao="confirmar-oferta" ${valor > v.eu.livre ? 'disabled' : ''}>Enviar oferta de ${reais(valor)}</button><button type="button" class="texto" id="btn-cancelar">Voltar</button>`;
+<p class="dica">É uma oferta só: depois de enviada, não muda nem volta. ${v.presidentes.length < 2 ? 'Os outros clubes' : 'Os outros presidentes e clubes'} não ficam sabendo do valor. Caixa livre: ${reais(v.eu.livre)}.</p>${seDerCerto(v.eu, valor, l.j.salario)}${FICA}<button type="button" class="grande" data-acao="confirmar-oferta" ${valor > v.eu.livre ? 'disabled' : ''}>Enviar oferta de ${reais(valor)}</button><button type="button" class="texto" id="btn-cancelar">Voltar</button>`;
 }
 
 // ---------- busca ----------
@@ -55,10 +55,10 @@ export function janelaNegocio(v, n, { tipo, valor }) {
   const j = n.j, e = v.eu, compra = tipo === 'compra', nao = !n.clube ? n.naoCompra : compra ? n.naoCompra : n.naoAluga, livre = v.livres.find((x) => x.id === j.id);
   const topo = `<div class="cabeca"><h2>${esc(j.nome)}</h2><p>${j.pos}, ${idade(j)}, força ${j.forca}. ${n.clube ? `Joga ${comNome('no', n.clube)}, com contrato até ${j.fim}.` : 'Está sem clube.'}${deOnde(j)}</p></div><p class="tags centro">${comparar(e, j)}${avisosDe(j)}${tagDoAno(j)}${teto(j) ? `<span class="tag bom">${teto(j)}</span>` : ''}<span class="tag">vale ${reais(n.valor)}</span><span class="tag">${reais(j.salario)} por semana</span></p>`;
   const fim = '<button type="button" class="texto" id="btn-cancelar">Voltar</button>';
-  if (!n.clube) return `${topo}<p>Assina na hora, com contrato até ${contratoNovo(j, v.temporada)}. As luvas saem do caixa hoje.</p>${FICA}${livre && !livre.nao && !e.pronto ? `<button type="button" class="grande" data-acao="assinar-livre" data-jog="${j.id}">Contratar: ${reais(livre.luvas)} de luvas</button>` : `<p class="dica">${esc(livre?.nao ?? 'Não dá para contratar agora.')}</p>`}${fim}`;
+  if (!n.clube) return `${topo}<p>Assina na hora, com contrato até ${contratoNovo(j, v.temporada)}. As luvas saem do caixa hoje.</p>${livre && !livre.nao && !e.pronto ? seDerCerto(e, livre.luvas, j.salario) : ''}${FICA}${livre && !livre.nao && !e.pronto ? `<button type="button" class="grande" data-acao="assinar-livre" data-jog="${j.id}">Contratar: ${reais(livre.luvas)} de luvas</button>` : `<p class="dica">${esc(livre?.nao ?? 'Não dá para contratar agora.')}</p>`}${fim}`;
   const dica = compra ? `O preço de mercado é ${reais(n.valor)}. Titular costuma custar mais; reserva, menos.` : `O aluguel vai até o fim da temporada e você paga o salário. A taxa costuma ficar perto de ${reais(n.aluguel)}.`;
   return `${topo}<div class="chips dois" role="group" aria-label="Tipo de proposta"><button type="button" data-acao="tipo-compra" ${compra ? 'aria-current="true"' : ''}>Comprar</button><button type="button" data-acao="tipo-aluguel" ${compra ? '' : 'aria-current="true"'}>Alugar</button></div>
-${nao || e.pronto ? `<p class="dica">${esc(nao ?? 'A sua semana está encerrada.')}</p>` : `${seletor(valor, 'valor', 'a proposta')}${naProposta(v, n, tipo, valor)}<p class="dica">${dica} ${n.humano ? 'Quem responde é o outro presidente.' : 'O clube responde na virada da semana.'} Caixa livre: ${reais(n.livre)}.</p>${compra ? FICA : ''}<button type="button" class="grande" data-acao="mandar-proposta" ${valor > n.livre ? 'disabled' : ''}>Propor ${reais(valor)}</button>`}${fim}`;
+${nao || e.pronto ? `<p class="dica">${esc(nao ?? 'A sua semana está encerrada.')}</p>` : `${seletor(valor, 'valor', 'a proposta')}${naProposta(v, n, tipo, valor)}<p class="dica">${dica} ${n.humano ? 'Quem responde é o outro presidente.' : 'O clube responde na virada da semana.'} Caixa livre: ${reais(n.livre)}.</p>${seDerCerto(e, valor, j.salario)}${compra ? FICA : ''}<button type="button" class="grande" data-acao="mandar-proposta" ${valor > n.livre ? 'disabled' : ''}>Propor ${reais(valor)}</button>`}${fim}`;
 }
 
 // ---------- propostas ----------

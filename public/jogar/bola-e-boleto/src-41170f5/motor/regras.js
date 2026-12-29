@@ -1,6 +1,6 @@
 // Os números que mandam no jogo, num lugar só. Dinheiro em reais do jogo (não são valores do futebol real).
 // VERSAO: aumente quando mudar o que o mundo guarda ou o que cada presidente recebe. As carreiras antigas passam por migrar.js, e quem está com uma liga aberta é avisado para recarregar.
-export const VERSAO = 9, ANO0 = 2012, SEMANAS = 20, AGENDA = 6;
+export const VERSAO = 10, ANO0 = 2012, SEMANAS = 20, AGENDA = 6;
 export const DIVS = ['A', 'B', 'C', 'D'], ACIMA = { D: 'C', C: 'B', B: 'A', A: null }, ABAIXO = { A: 'B', B: 'C', C: 'D', D: null };
 // Como no Brasileiro de 2012: 20 clubes na A, na B e na C e 40 na D, que tem dois grupos. Todo mundo joga 19 rodadas, em turno único; a semana 20 é do mata-mata do acesso.
 export const LIGAS = ['A', 'B', 'C', 'D1', 'D2'], VAGAS = 20, RODADAS = VAGAS - 1;

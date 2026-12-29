@@ -139,6 +139,14 @@ export function etiquetasDaComissao(ef) {
   return v.join('');
 }
 
+// ---------- o caixa da semana (motor/previsao.js) ----------
+export const sobraOuFalta = (v) => (Math.abs(v) < 500 ? 'Esta semana empata' : v > 0 ? `Esta semana sobram ${reais(v)}` : `Esta semana faltam ${reais(-v)}`);
+// Antes de gastar: com quanto o caixa fecha a semana se este negócio e tudo o que já foi oferecido derem certo. salario: o que o jogador passa a custar por semana.
+export function seDerCerto(e, valor, salario) {
+  const p = e.previsao, fica = p.semanas[0].caixa - p.preso - valor - salario;
+  return `<p class="dica ${fica < 0 ? 'furo' : ''}">${p.preso ? 'Se tudo o que você ofereceu der certo' : 'Se der certo'}, o caixa fecha esta semana perto de <b>${reais(fica)}</b>, já com o salário dele.${fica < 0 ? ' No vermelho, o clube paga juros.' : ''}</p>`;
+}
+
 // ---------- janelas e recados ----------
 const janela = () => document.getElementById('janela');
 export function abrirJanela(html, classe = '') { const j = janela(), y = j.open ? j.scrollTop : 0; j.className = classe; j.innerHTML = (classe === 'alta' ? '<button type="button" class="fechar" id="btn-fechar" aria-label="Fechar">×</button>' : '') + html; if (!j.open) j.showModal(); j.scrollTop = y; }

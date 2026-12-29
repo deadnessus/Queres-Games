@@ -65,6 +65,8 @@ const porSemana = (t, k) => { const c = t.camisa; return (interessados(t) * ritm
 // Média para as contas da semana: quanto entra e por quanto tempo o estoque dura.
 export function vendaDeCamisas(t) { const c = t.camisa; if (!c?.estoque) return null; const n = Math.max(0.5, porSemana(t, RITMO.length)); return { valor: Math.min(n, c.estoque) * c.preco, semanas: Math.ceil(c.estoque / n) }; }
 
+// Quanto a loja deve vender nesta semana (k = 0) ou daqui a k semanas, com as que já saíram até lá. Devolve [peças, dinheiro].
+export function vendaPrevista(m, t, k, sairam = 0) { const c = t.camisa; if (!c) return [0, 0]; const n = Math.min(c.estoque - sairam, porSemana(t, m.semana - c.semana + k) * (k ? 1 : t.mods.camisa ?? 1)); return [n, n * c.preco * (k ? 1 : 1 - (t.mods.desconto ?? 0))]; }
 // Quantas a torcida ainda deve comprar até o fim do ano, além do que já está na loja.
 export const faltaVender = (m, t) => Math.max(0, Math.round(porSemana(t, m.semana - t.camisa.semana) * (SEMANAS - m.semana + 1)) - t.camisa.estoque);
 
