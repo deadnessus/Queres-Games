@@ -10,6 +10,7 @@ import { tem } from './estrutura.js';
 import { lancar, verba } from './financas.js';
 import { usarAgenda, temAgenda } from './mesa.js';
 import { avisar, faro } from './mercado.js';
+import { comHistoria } from './historico.js';
 
 const DE_GRACA = { D: 0, C: 0.5, B: 1, A: 1.5 }; // clube de divisão maior atrai garoto melhor, mesmo sem investir
 export const SOBE_COM = 18, SAI_COM = 19; // com 18 anos sobe quem está pronto; com 19, sobe ou vai embora
@@ -37,7 +38,7 @@ export function semanaDaBase(m, t) {
 
 // ---------- subir para o elenco ----------
 export const salarioDeGaroto = (l) => Math.max(500, Math.round((pedidaSalarialPadrao(ficha(l)) * 0.7) / 50) * 50);
-const contratoDeGaroto = (l, m) => doPresidente({ ...ficha(l), fim: m.temporada + 2 }, { salario: salarioDeGaroto(l) });
+const contratoDeGaroto = (l, m) => comHistoria(m, doPresidente({ ...ficha(l), fim: m.temporada + 2 }, { salario: salarioDeGaroto(l) }), 'base');
 export function porQueNaoSobe(m, t, id) {
   const l = t.base.garotos.find((x) => x[0] === id); if (!l) return 'Este garoto não está mais na base.';
   if (l[4] < 17) return 'Tem 16 anos: só sobe a partir dos 17.';

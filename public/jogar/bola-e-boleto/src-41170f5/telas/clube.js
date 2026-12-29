@@ -1,5 +1,5 @@
 // Elenco, Tabela, Dinheiro e Clube.
-import { esc, num, reais, plural, barra, forma, clube, nomeDe, comNome, idade, teto, setorDe, NOME_SETOR, FASE, baixa, noAno, semanas, jogoDoPais, etiquetasDaComissao, ela, perfil, ESTILO, linhaJogador } from './base.js';
+import { esc, num, reais, plural, barra, forma, clube, nomeDe, comNome, idade, teto, setorDe, NOME_SETOR, FASE, baixa, noAno, semanas, jogoDoPais, etiquetasDaComissao, ela, perfil, ESTILO, linhaJogador, sobraOuFalta } from './base.js';
 import { escudo } from './desenhos.js';
 import { desenho, abaEstadio, abaCT, abaMarca } from './estrutura.js';
 import { carreira } from './inicio.js';
@@ -9,8 +9,9 @@ import { classificar, vencedor, ligaDe } from '../motor/liga.js';
 import { lesaoDe } from '../motor/corpo.js';
 import { PAPEIS, membro } from '../dados/comissao.js';
 import { publicoEsperado } from '../motor/financas.js';
-import { PRECO_DE_SAIDA } from '../motor/mercado.js';
-import { COPA_FASES, COPA_PREMIO, AGENDA, COPA_SEMANAS, RODADAS, TORCIDA_ESPERADA } from '../motor/regras.js';
+import { resumo } from '../motor/historico.js';
+import { PRECO_DE_SAIDA, quando } from '../motor/mercado.js';
+import { COPA_FASES, COPA_PREMIO, AGENDA, COPA_SEMANAS, RODADAS, SEMANAS, ANO0, TORCIDA_ESPERADA } from '../motor/regras.js';
 import { fama } from '../dados/estrutura.js';
 
 // ---------- elenco ----------
@@ -21,21 +22,35 @@ export function elenco(v, ordem = 'posicao') {
 <span class="rodape"><small>${reais(j.salario)}/sem.</small><small class="${j.fim === v.temporada && !j.emp ? 'ruim' : ''}">${j.emp ? `emprestado ${comNome('pelo', j.emp)}` : `contrato até ${j.fim}`}</small>${j.jogos ? `<small>${noAno(j)}</small>` : ''}${j.lesao ? `<small class="ruim">${lesaoDe(j).nome}</small>` : ''}${j.fase ? `<small class="${j.fase > 0 ? 'bom' : 'ruim'}">${FASE[j.fase]}</small>` : ''}${j.para ? '<small class="ruim">para no fim do ano</small>' : ''}${j.lote ? '<small class="ruim">em leilão</small>' : j.vitrine ? '<small>oferecido para aluguel</small>' : ''}</span></button></li>`;
   const f = ORDENS[ordem]?.[1], fora = e.elenco.filter((j) => baixa(j)), t = e.treino, p = membro(e.comissao.preparador?.id);
   return `<h1 class="titulo">Elenco</h1><ul class="numeros"><li><strong>${media((j) => j.forca)}</strong><span>força média</span></li><li><strong>${n}</strong><span>jogadores</span></li><li><strong>${reais(e.financas.folha$)}</strong><span>folha semanal</span></li></ul>
-<p class="nota">${esc(e.tecnico.nome)} deve ir de ${e.formacao}. A escalação é decisão ${ela(e) ? 'dela' : 'dele'}. A faixa laranja marca os prováveis titulares. Toque em um jogador para renovar, vender ou alugar.${p && t?.carga ? ` Treino desta semana: carga ${t.carga}, por conta de ${esc(p.nome)}.` : ''}</p>
+<p class="nota">${esc(e.tecnico.nome)} deve ir de ${e.formacao}. A escalação é decisão ${ela(e) ? 'dela' : 'dele'}. A faixa laranja marca os prováveis titulares. Toque em um jogador para ver a história dele no clube, renovar, vender ou alugar.${p && t?.carga ? ` Treino desta semana: carga ${t.carga}, por conta de ${esc(p.nome)}.` : ''}</p>
 ${fora.length ? `<p class="dica">Fora do próximo jogo: ${fora.map((j) => `${esc(j.nome)} (${esc(baixa(j))})`).join('; ')}.</p>` : ''}
 ${vencem ? `<p class="dica">${vencem === 1 ? 'Um contrato acaba' : `${vencem} contratos acabam`} no fim desta temporada. Quem não renovar sai de graça.</p>` : ''}
 <div class="chips tres" role="group" aria-label="Ordenar o elenco">${Object.entries(ORDENS).map(([k, [t]]) => `<button type="button" id="ordem-${k}" ${k === ordem ? 'aria-current="true"' : ''}>${t}</button>`).join('')}</div>
 ${f ? `<ul class="lista toque">${[...e.elenco].sort(f).map(linha).join('')}</ul>` : ['GOL', 'DEF', 'MEI', 'ATA'].map((s) => `<h2>${NOME_SETOR[s]}</h2><ul class="lista toque">${e.elenco.filter((j) => setorDe(j) === s).sort((a, b) => b.forca - a.forca).map(linha).join('')}</ul>`).join('')}
 ${e.cedidos.length ? `<h2>Emprestados a outros clubes</h2><ul class="extrato">${e.cedidos.map((c) => `<li><span>${esc(c.nome)}, ${c.pos}, força ${c.forca}<small>${[noAno(c), baixa(c)].filter(Boolean).join('. ') || 'ainda não jogou'}</small></span><b>${nomeDe(c.para)}</b></li>`).join('')}</ul><p class="nota">Voltam no fim da temporada.</p>` : ''}`;
 }
+// O que ele fez aqui desde que chegou: quando veio, quanto custou, quanto ganhava e os números de cada temporada.
+const VEIO = { compra: (h) => (h.de ? `Comprado ${comNome('do', h.de)}` : 'Comprado'), luvas: () => 'Estava sem clube', aluguel: (h) => `Emprestado ${comNome('pelo', h.de)}`, base: () => 'Subiu da base', antes: () => 'Já estava no clube quando você assumiu', registro: () => 'Chegou antes de o jogo guardar o histórico' };
+const PAGOU = { compra: 'Preço pago', luvas: 'Luvas pagas', aluguel: 'Taxa do aluguel', registro: 'Quanto custou' }, SEM = '<i>sem registro</i>';
+function historia(v, j) {
+  const h = resumo(j, v.temporada, v.eu.div); if (!h) return '';
+  const linha = (nome, valor, mais = '') => `<li><span>${nome}${mais ? `<small>${mais}</small>` : ''}</span><b>${valor}</b></li>`, chegou = h.via === 'antes' ? `antes d${h.s ? `a ${quando(h.s)}` : 'e você'}` : h.s ? quando(h.s) : SEM;
+  const sabe = h.via !== 'registro' || h.s; // de quem já estava em uma carreira antiga, às vezes não se sabe nada
+  const linhas = [linha('Chegada', chegou, VEIO[h.via](h)), PAGOU[h.via] && sabe && (h.pago !== null || h.via !== 'aluguel') && linha(PAGOU[h.via], h.pago === null ? SEM : reais(h.pago), h.pago !== null && !j.emp ? `Hoje vale ${reais(j.valor)}` : ''),
+    sabe && linha(h.via === 'antes' ? 'Salário quando você assumiu' : 'Salário ao chegar', h.sal === null ? SEM : `${reais(h.sal)}/sem.`, h.sal !== null && h.sal !== j.salario ? `Hoje ganha ${reais(j.salario)}` : ''),
+    ...h.ev.map(([s, sal, luvas]) => linha(luvas ? 'Renovou o contrato' : 'Teve aumento', `${reais(sal)}/sem.`, `${quando(s).replace(/^s/, 'S')}${luvas ? `, com ${reais(luvas)} de luvas` : ''}`))].filter(Boolean);
+  const antes = h.ja[0] && !h.falta && h.s && quando(h.s).endsWith(v.temporada) ? `Em ${v.temporada}, antes de chegar, ele já tinha ${plural(h.ja[0], 'jogo', 'jogos')}${h.ja[1] ? ` e ${plural(h.ja[1], 'gol', 'gols')}` : ''}. Não entram na conta.` : h.falta && h.falta > (v.temporada - ANO0) * SEMANAS ? `Os números de ${v.temporada} contam a partir da ${quando(h.falta)}: antes disso o jogo não separava o que ele fez em cada clube.` : '';
+  const anos = `<table class="tabela anos"><thead><tr><th class="esq">Ano</th><th>Jogos</th><th>Gols</th><th>Assist.</th><th>Força</th><th>Salário</th></tr></thead><tbody>${h.anos.map((x) => `<tr><td class="esq"><b>${x.ano}</b><small>${x.fora ? comNome('no', x.onde) : `Série ${x.onde}`}</small></td><td>${x.jogos}</td><td>${x.gols}</td><td>${x.ass}</td><td>${x.forca}</td><td>${reais(x.salario)}</td></tr>`).join('')}</tbody></table>`;
+  return `<h3>História no clube</h3><ul class="numeros"><li><strong>${num(h.jogos)}</strong><span>${h.jogos === 1 ? 'jogo' : 'jogos'}</span></li><li><strong>${num(h.gols)}</strong><span>${h.gols === 1 ? 'gol' : 'gols'}</span></li><li><strong>${num(h.ass)}</strong><span>${h.ass === 1 ? 'assistência' : 'assistências'}</span></li></ul><ul class="extrato">${linhas.join('')}</ul>${antes ? `<p class="miudo">${antes}</p>` : ''}${h.anos.length > 1 ? `<details class="grupo" ${h.anos.length < 4 ? 'open' : ''}><summary>Ano a ano <small>${h.anos.length}</small></summary>${anos}</details>` : ''}`;
+}
 export function janelaJogador(v, j) {
   const e = v.eu, r = j.renova, trava = e.pronto, cheia = e.agenda.usadas >= AGENDA, olho = noJogador(v, j), preco = (f) => reais(Math.round(j.valor * f / 100) * 100);
   const partes = [`<div class="cabeca"><h2>${esc(j.nome)}</h2><p>${j.pos}, ${idade(j)}, força ${j.forca}${teto(j) ? `, ${teto(j)}` : ''}.${deOnde(j)}</p></div>
 <ul class="numeros"><li><strong>${reais(j.valor)}</strong><span>valor</span></li><li><strong>${reais(j.salario)}</strong><span>por semana</span></li><li><strong>${j.fim}</strong><span>fim do contrato</span></li></ul>`];
-  const ano = [plural(j.jogos, 'jogo', 'jogos'), (j.gols || j.pos !== 'GOL') && plural(j.gols, 'gol', 'gols'), j.ass && `${plural(j.ass, 'passe', 'passes')} para gol`, j.amarelos && plural(j.amarelos, 'amarelo', 'amarelos')].filter(Boolean).join(', '), corpo = [
+  const ano = [plural(j.jogos, 'jogo', 'jogos'), (j.gols || j.pos !== 'GOL') && plural(j.gols, 'gol', 'gols'), j.ass && plural(j.ass, 'assistência', 'assistências'), j.amarelos && plural(j.amarelos, 'amarelo', 'amarelos')].filter(Boolean).join(', '), corpo = [
     j.lesao ? `Machucado: ${lesaoDe(j).nome}. Volta em ${semanas(j.lesao)}.` : j.suspenso ? 'Suspenso: não joga a próxima.' : `Energia ${Math.round(j.energia)} de 100.${j.fragil ? ' Voltou de lesão há pouco: o risco de sentir de novo é maior.' : ''}`,
     j.fase ? `Vive ${FASE[j.fase]}.` : '', j.para ? 'Avisou que para de jogar no fim do ano.' : j.risco ? `Aos ${Math.floor(j.idade)} anos, pode parar de jogar no fim da temporada.` : ''].filter(Boolean).join(' ');
-  partes.push(`<p><b>Nesta temporada:</b> ${ano}. ${corpo}</p>${trava ? '' : olho.conselho}`);
+  partes.push(`<p><b>Nesta temporada:</b> ${ano}. ${corpo}</p>${trava ? '' : olho.conselho}`, historia(v, j));
   if (trava) partes.push('<p class="dica">A sua semana está encerrada.</p>');
   else if (j.emp) partes.push(`<p class="dica">Emprestado ${comNome('pelo', j.emp)} até o fim da temporada. Não dá para vender nem renovar.</p>`);
   else if (j.lote) partes.push('<p class="dica">Está em leilão. Acompanhe no Mercado.</p>');
@@ -72,20 +87,29 @@ ${c.anterior ? `<h2>${COPA_FASES[c.anterior.fase]}: resultados</h2>${lista(c.ant
 }
 
 // ---------- dinheiro ----------
+// A conta desta semana, linha por linha, e como o caixa deve ficar nas próximas, com os jogos marcados.
+function semanaDoCaixa(v) {
+  const e = v.eu, p = e.previsao, [x, ...depois] = p.semanas, linha = (l) => `<li><span>${esc(l.nome)}${l.de === undefined ? '' : `<small>${l.valor ? `de ${reais(l.de)} a ${reais(l.ate)}` : `até ${reais(l.ate, true)}`}</small>`}</span><b class="${l.valor < 0 ? 'neg' : 'pos'}">${l.valor ? reais(l.valor, true) : '?'}</b></li>`;
+  const jogo = (y) => (y.jogos.length ? y.jogos.map((j) => `${j.casa ? 'em casa' : 'fora'}, contra ${comNome('o', j.rival)}${j.comp === 'copa' ? ' (Copa)' : ''}`).join('; ') : 'sem jogo marcado'), ordem = [...p.linhas].sort((a, b) => (b.valor >= 0) - (a.valor >= 0) || Math.abs(b.valor) - Math.abs(a.valor));
+  return `<h2>${x.s === SEMANAS ? 'A última semana' : 'A conta desta semana'}</h2><p class="nota">O que ainda entra e sai até a virada: ${jogo(x)}.</p>
+<ul class="extrato"><li><span>Caixa hoje</span><b class="${e.caixa < 0 ? 'neg' : ''}">${reais(e.caixa)}</b></li>${ordem.map(linha).join('')}<li class="total"><span>Deve fechar em${x.pior !== x.melhor ? `<small>de ${reais(x.pior)} a ${reais(x.melhor)}, conforme o público${p.linhas.some((l) => l.nome === 'Bônus se vencer') ? ' e o resultado' : ''}</small>` : ''}</span><b class="${x.caixa < 0 ? 'neg' : ''}">${reais(x.caixa)}</b></li></ul>
+<p class="nota">${p.preso ? `Você tem ${reais(p.preso)} em ofertas e propostas. Se tudo der certo, a semana fecha perto de ${reais(x.caixa - p.preso)}. ` : ''}Não entram na conta: vendas ainda não fechadas, imprevistos${x.s === SEMANAS ? ', prêmios do fim da temporada' : ''} e assuntos sem resposta na Mesa.</p>
+${depois.length ? `<h2>As próximas semanas</h2><ul class="extrato proximas">${depois.slice(0, 5).map((y) => `<li class="${y.caixa < 0 ? 'furou' : ''}"><span>Semana ${y.s}<small>${jogo(y)}</small></span><b><span class="${y.saldo < 0 ? 'neg' : 'pos'}">${reais(y.saldo, true)}</span><small>caixa ${reais(y.caixa)}</small></b></li>`).join('')}</ul><p class="nota">Com o elenco e os contratos de hoje. Fase da Copa que o clube ainda não garantiu fica de fora.</p>` : ''}`;
+}
 export function dinheiro(v) {
   const e = v.eu, f = e.financas, r = f.rotina, h = e.caixas, max = Math.max(1, ...h.map(Math.abs), Math.abs(e.caixa)), k = Math.abs(f.falencia) / 280000, pode = e.agenda.preco && !e.pronto;
   const est = Math.min(f.lugares, publicoEsperado({ torcida: e.torcida, forma: e.forma, preco: e.preco, div: e.div }));
   const linha = (n, x) => `<li><span>${esc(n)}</span><b class="${x < 0 ? 'neg' : 'pos'}">${reais(x, true)}</b></li>`;
   const indicador = (nome, x, cor, txt) => `<li class="${cor}"><span>${nome}</span><strong>${x}</strong><small>${txt}</small></li>`;
-  return `<h1 class="titulo">Dinheiro</h1><div class="recado ${f.cor}"><strong>${reais(e.caixa)}</strong><p>${f.frase}</p></div>
+  return `<h1 class="titulo">Dinheiro</h1><div class="recado ${e.previsao.cor}"><strong>${reais(e.caixa)}</strong><p><b>${sobraOuFalta(e.previsao.semanas[0].saldo)}.</b> ${esc(e.previsao.frase)}</p></div>${semanaDoCaixa(v)}
 ${h.length > 1 ? `<h2>O caixa, semana a semana</h2><div class="caixas" role="img" aria-label="Caixa das últimas ${h.length} semanas, de ${reais(h[0])} a ${reais(h.at(-1))}">${h.map((x) => `<span><i class="${x < 0 ? 'neg' : ''}" style="height:${Math.max(3, (Math.abs(x) / max) * 100)}%"></i></span>`).join('')}</div>` : ''}
 <h2>Banco</h2>${e.emprestimos.length ? `<ul class="lotes">${e.emprestimos.map((x) => `<li><p class="situacao"><b>${esc(x.nome)}</b>: ${reais(x.parcela)} por semana, ${x.restam === 1 ? 'última parcela' : `faltam ${x.restam} parcelas`}.</p><button type="button" data-acao="quitar" data-id="${x.id}" ${e.pronto || x.quitar > e.livre ? 'disabled' : ''}>Quitar tudo por ${reais(x.quitar)}</button></li>`).join('')}</ul>` : ''}
 ${e.banco.filter((l) => !e.emprestimos.some((x) => x.id === l.id)).map((l) => `<button type="button" class="ficha" data-acao="emprestimo-${l.id}" data-id="${l.id}" ${l.nao || e.pronto ? 'disabled' : ''}><b>${l.nome}: ${reais(l.valor)}</b><span>${l.texto}</span><span class="tags"><span class="tag ruim">${reais(l.parcela)} por semana, ${l.semanas} vezes</span><span class="tag">devolve ${reais(l.total)}</span></span>${l.nao ? `<span class="motivo">${esc(l.nao)}</span>` : ''}</button>`).join('')}
 <h2>Preço do ingresso</h2><div class="preco"><button type="button" id="btn-preco-menos" aria-label="Baixar o ingresso" ${pode ? '' : 'disabled'}>−</button><strong>R$ ${e.preco}</strong><button type="button" id="btn-preco-mais" aria-label="Aumentar o ingresso" ${pode ? '' : 'disabled'}>+</button></div>
 <p class="nota">Com esse preço, espere perto de ${num(est)} pessoas por jogo em casa (cabem ${num(f.lugares)}) e ${reais(est * e.preco)} de bilheteria.${est >= f.lugares ? ' Vai lotar: dá para cobrar um pouco mais ou fazer obra na arquibancada, em Clube.' : ''} O preço comum na Série ${e.div} é R$ ${f.referencia}.</p>
-<h2>Indicadores</h2><ul class="indicadores">${indicador('Folha sobre a receita', `${Math.round(f.folha * 100)}%`, f.folha > 0.95 ? 'ruim' : f.folha > 0.8 ? 'medio' : 'bom', 'Quanto da receita semanal vai para jogadores, técnico e comissão. Acima de 80% sobra pouco para o resto.')}${indicador('Fôlego do caixa', e.caixa < 0 ? 'no vermelho' : f.dura === null ? 'até o fim' : f.dura < 1 ? 'esta semana' : plural(f.dura, 'semana', 'semanas'), e.caixa < 0 || (f.dura !== null && f.dura < 6) ? 'ruim' : f.dura === null ? 'bom' : 'medio', f.dura === null ? 'Sem gasto novo, o caixa chega ao fim da temporada sem ficar negativo.' : 'Até o caixa zerar, no ritmo atual.')}${indicador('Público de equilíbrio', num(f.empate), f.empate > f.lugares ? 'ruim' : f.empate > est ? 'medio' : 'bom', `Por jogo em casa, a R$ ${e.preco}. Hoje a previsão é ${num(est)}.${f.empate > f.lugares ? ' Não cabe no estádio: só bilheteria não resolve.' : ''}`)}${indicador('Parcelas assumidas', reais(Math.abs(f.compromissos)), f.compromissos > 80000 * k ? 'ruim' : f.compromissos > 0 ? 'medio' : 'bom', 'O que ainda vai sair em empréstimos, obras, acordos e contratos semanais.')}${indicador('Limite da dívida', reais(f.falencia), e.caixa < f.falencia / 2 ? 'ruim' : e.caixa < 0 ? 'medio' : 'bom', 'Abaixo disso, é falência e você perde o clube.')}</ul>
+<h2>Indicadores</h2><ul class="indicadores">${indicador('Folha sobre a receita', `${Math.round(f.folha * 100)}%`, f.folha > 0.95 ? 'ruim' : f.folha > 0.8 ? 'medio' : 'bom', 'Quanto da receita semanal vai para jogadores, técnico e comissão. Acima de 80% sobra pouco para o resto.')}${indicador('Fôlego do caixa', e.caixa < 0 ? 'no vermelho' : f.dura === null ? 'até o fim' : f.dura < 1 ? 'esta semana' : plural(f.dura, 'semana', 'semanas'), e.caixa < 0 || (f.dura !== null && f.dura < 6) ? 'ruim' : f.dura === null ? 'bom' : 'medio', f.dura === null ? 'Sem gasto novo, o caixa chega ao fim da temporada sem ficar negativo.' : 'Até o caixa ficar negativo, com os jogos que faltam e sem gasto novo.')}${indicador('Público de equilíbrio', num(f.empate), f.empate > f.lugares ? 'ruim' : f.empate > est ? 'medio' : 'bom', `Por jogo em casa, a R$ ${e.preco}. Hoje a previsão é ${num(est)}.${f.empate > f.lugares ? ' Não cabe no estádio: só bilheteria não resolve.' : ''}`)}${indicador('Parcelas assumidas', reais(Math.abs(f.compromissos)), f.compromissos > 80000 * k ? 'ruim' : f.compromissos > 0 ? 'medio' : 'bom', 'O que ainda vai sair em empréstimos, obras, acordos e contratos semanais.')}${indicador('Limite da dívida', reais(f.falencia), e.caixa < f.falencia / 2 ? 'ruim' : e.caixa < 0 ? 'medio' : 'bom', 'Abaixo disso, é falência e você perde o clube.')}</ul>
 <h2>Uma semana comum</h2><ul class="extrato">${r.linhas.filter((x) => Math.round(x[1])).map(([n, x]) => linha(n, x)).join('')}${r.temporarias.map(([n, x, s]) => linha(`${n} (${s} sem.)`, x)).join('')}<li class="total"><span>Sobra ou falta</span><b class="${r.saldo < 0 ? 'neg' : 'pos'}">${reais(r.saldo, true)}</b></li></ul>
-${e.extrato.length ? `<h2>Nesta semana</h2><ul class="extrato">${e.extrato.map((x) => linha(x.nome, x.valor)).join('')}</ul>` : ''}`;
+${e.extrato.length ? `<h2>O que você já decidiu nesta semana</h2><ul class="extrato">${e.extrato.map((x) => linha(x.nome, x.valor)).join('')}</ul>` : ''}`;
 }
 
 // ---------- clube ----------

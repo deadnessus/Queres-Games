@@ -1,8 +1,8 @@
 // Todo dinheiro que entra ou sai passa por lancar(). O extrato da semana e o histórico saem daqui.
 import { limitar } from './aleatorio.js';
-import { ECON, TORCIDA_ESPERADA, RODADAS, IDA } from './regras.js';
+import { ECON, TORCIDA_ESPERADA, RODADAS, IDA, NIVEL } from './regras.js';
 import { VERBAS } from '../dados/estrutura.js';
-import { assentos, lugares, consumo, cotaDeTV, custoDoEstadio, custoDoCT, espacoParaCrescer, nomeDaObra } from './estrutura.js';
+import { tem, assentos, lugares, consumo, cotaDeTV, custoDoEstadio, custoDoCT, espacoParaCrescer, nomeDaObra } from './estrutura.js';
 import { vendaDeCamisas } from './marca.js';
 
 export function lancar(t, nome, valor, tipo) {
@@ -19,6 +19,8 @@ export function publicoEsperado(t, atracao = 1, publico = 1) {
   const ref = econ(t).ingresso;
   return t.torcida * IDA * Math.exp(-(t.preco - ref) / (ref * 1.3)) * embalo(t) * atracao * publico;
 }
+// Quanto o jogo chama: a força do visitante, a decisão e, no meio da semana, a iluminação do estádio.
+export const atracaoDoJogo = (t, div, visitante, comp) => 0.9 + limitar((visitante - NIVEL[div]) * 0.045, -0.1, 1.5) + (comp === 'mata' ? 0.6 : 0) + (t && comp !== 'liga' ? tem(t, 'luz').noite : 0);
 // Ganhar torcida fica mais difícil quanto maior ela já é para a divisão, e quando falta lugar no estádio. Perder é sempre igual.
 export function mexerTorcida(t, fracao) { if (fracao > 0) fracao *= limitar(1.6 - t.torcida / (2 * TORCIDA_ESPERADA[t.div]), 0.08, 1.3) * espacoParaCrescer(t); t.torcida = Math.max(500, Math.round(t.torcida * (1 + fracao))); }
 export const folha = (t) => t.elenco.reduce((s, j) => s + j.salario, 0);
@@ -49,11 +51,4 @@ export function indicadores(t, semanas) {
     empate: Math.max(0, Math.ceil((r.bilheteria - r.saldo) / ((t.preco + consumo(t)) * 0.5))), // público por jogo em casa que zera a conta
     compromissos: -r.temporarias.filter((x) => x[1] < 0).reduce((s, x) => s + x[1] * x[2], 0),
   };
-}
-// A frase que explica o caixa para quem não quer ler número.
-export function diagnostico(t, semanas) {
-  const { projecao, dura } = indicadores(t, semanas), limite = -econ(t).falencia, mil = (v) => (Math.abs(v) >= 1e6 ? (v / 1e6).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + (Math.abs(v) < 1.95e6 ? ' milhão' : ' milhões') : Math.round(v / 1000).toLocaleString('pt-BR') + ' mil');
-  if (t.caixa < 0) return { cor: 'vermelho', frase: `O clube está no vermelho e paga juros toda semana. Com mais de R$ ${mil(limite)} negativos, é falência.` };
-  if (dura !== null) return { cor: dura <= 5 ? 'vermelho' : 'amarelo', frase: dura < 1 ? 'Neste ritmo o caixa acaba já nesta semana.' : `Neste ritmo o caixa acaba em ${dura} semana${dura > 1 ? 's' : ''}.` };
-  return { cor: projecao > t.caixa * 0.6 ? 'verde' : 'amarelo', frase: `Neste ritmo o clube termina a temporada com cerca de R$ ${mil(projecao)}.` };
 }

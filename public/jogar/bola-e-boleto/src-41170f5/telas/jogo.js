@@ -104,7 +104,7 @@ ${fim ? '' : comissaoNaSemana(e, r)}
 ${baixas.length && !fim ? `<p class="dica">Fora do próximo jogo: ${baixas.map((j) => `${esc(j.nome)} (${esc(baixa(j))})`).join('; ')}.</p>` : ''}
 ${outros.length ? `<h2>Os outros presidentes</h2><ul class="rodada">${outros.map((p) => rodadaDe(p, fim)).join('')}</ul>` : ''}
 ${r.avisos.length ? `<h2>Mercado e bastidores</h2><ul class="avisos">${r.avisos.map(aviso).join('')}</ul>` : ''}
-<h2>O dinheiro da semana</h2><ul class="extrato">${r.extrato.map((x) => `<li><span>${nomeDoGasto(x)}</span><b class="${x.valor < 0 ? 'neg' : 'pos'}">${reais(x.valor, true)}</b></li>`).join('')}<li class="total"><span>Caixa do clube</span><b class="${r.caixa < 0 ? 'neg' : ''}">${reais(r.caixa)}</b></li></ul>
+<h2>O dinheiro da semana</h2><ul class="extrato">${r.extrato.map((x) => `<li><span>${nomeDoGasto(x)}</span><b class="${x.valor < 0 ? 'neg' : 'pos'}">${reais(x.valor, true)}</b></li>`).join('')}<li class="total"><span>Caixa do clube${r.previsto === undefined || fim ? '' : `<small>A previsão, sem contar os negócios, era ${reais(r.previsto)}</small>`}</span><b class="${r.caixa < 0 ? 'neg' : ''}">${reais(r.caixa)}</b></li></ul>
 ${Math.abs(mudou) >= 1 && !fim ? `<p class="nota">Confiança do conselho: ${Math.round(r.conselho.depois)} de 100 (${mudou > 0 ? '+' : '−'}${Math.abs(mudou).toLocaleString('pt-BR', { maximumFractionDigits: 1 })}).${r.conselho.depois < 25 ? ' Se chegar a zero, você perde o cargo.' : ''}</p>` : ''}
 ${restoDaRodada(v, r)}
 <div class="acao"><button type="button" class="grande" id="btn-proxima">${fim ? 'Ver o fim da temporada' : 'Próxima semana'}</button></div></main>`;
