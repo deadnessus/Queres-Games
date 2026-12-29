@@ -544,6 +544,7 @@ function desenhar(dt) {
   if (mapaAtual !== 'grama' && !parado && bolaV.visible && bola.vel.length() > 6) part.nova(bola.pos, sorte(-1, 1), sorte(-1, 1), sorte(-1, 1), 0.7, 1.6, 2, ...(mapaAtual === 'marte' ? [1, 0.4, 0.1] : [0.55, 0.45, 1]));
   if (!parado) { mira.visible = bolaV.visible && bola.pos.y > 3.5; const k = 1 + bola.pos.y / 22; mira.scale.set(k, k, 1); mira.position.set(bola.pos.x, 0.08, bola.pos.z); }
   for (const c of cristais) { c.v.visible = tipoJogo !== 'livre' && !parado; c.v.gema.visible = !c.volta; c.v.gema.rotation.y = relogio * 1.2; c.v.gema.position.y = 1.5 + Math.sin(relogio * 2 + c.p.x) * 0.15; }
+  arena.userData.anim?.(relogio, estado === 'gol');
   part.passo(dt);
   va.copy(eu.pos); va.y = 0; sol.target.position.copy(va); sol.position.copy(va).add(parado ? vb.set(26, 40, 44) : vb.set(24, 62, -22));
 }

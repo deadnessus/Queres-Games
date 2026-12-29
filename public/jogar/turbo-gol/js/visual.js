@@ -111,10 +111,11 @@ function criarCarro(time, cfg = {}) {
   const propria = CORES[cfg.cor], corT = time ? 0x0f9ad6 : 0xf0620e;
   const G = new THREE.Group(), cor = propria ?? corT, esc = propria !== undefined ? new THREE.Color(propria).multiplyScalar(0.45).getHex() : time ? 0x0a4f9e : 0xa81c06, D = THREE.DoubleSide;
   const desenho = cfg.pintura && cfg.pintura !== 'lisa' ? padrao(cor, cfg.pintura) : null;
-  const lata = mat({ map: desenho || (propria !== undefined ? null : pintura(time)), color: desenho ? 0xffffff : propria ?? 0xffffff, metalness: 0.45, roughness: 0.28, side: D });
-  const liso = mat({ color: cor, metalness: 0.45, roughness: 0.28, side: D }), liso2 = mat({ color: esc, metalness: 0.5, roughness: 0.3, side: D });
+  const tinta = (o) => new THREE.MeshPhysicalMaterial({ clearcoat: 1, clearcoatRoughness: 0.06, envMapIntensity: 1.25, ...o });
+  const lata = tinta({ map: desenho || (propria !== undefined ? null : pintura(time)), color: desenho ? 0xffffff : propria ?? 0xffffff, metalness: 0.45, roughness: 0.28, side: D });
+  const liso = tinta({ color: cor, metalness: 0.45, roughness: 0.28, side: D }), liso2 = tinta({ color: esc, metalness: 0.5, roughness: 0.3, side: D });
   const preto = mat({ color: 0x17191e, metalness: 0.5, roughness: 0.5 }), cromo = mat({ color: 0xaeb6c2, metalness: 1, roughness: 0.25 });
-  const vidro = mat({ color: 0x0a1420, metalness: 0.9, roughness: 0.08, side: D });
+  const vidro = tinta({ color: 0x0a1420, envMapIntensity: 2, metalness: 0.9, roughness: 0.04, side: D });
   // corpo
   G.add(new THREE.Mesh(carroceria([
     [-2.2, [[0.6, -0.2], [0.8, 0.0], [0.82, 0.36], [0.68, 0.5]]],
@@ -185,6 +186,9 @@ function criarCarro(time, cfg = {}) {
   }
   const luzFogo = brilho(0xff7a20, 1.5, 0.5); luzFogo.position.set(0, -0.08, -2.7); G.fogo.add(luzFogo);
   G.fogo.visible = false; G.add(G.fogo);
+  const lanterna = mat({ color: 0xff2018, emissive: 0xc01008, roughness: 0.2 }), placa = mat({ map: tela(256, 128, (c) => { c.fillStyle = '#f4f4f0'; c.fillRect(0, 0, 256, 128); c.fillStyle = '#1b3f9a'; c.fillRect(0, 0, 256, 30); c.fillStyle = '#15171c'; c.font = 'bold 62px sans-serif'; c.textAlign = 'center'; c.fillText('TURBO', 128, 100); }), roughness: 0.4 });
+  for (const s of [-1, 1]) { G.add(tubo([s * 0.7, 0.55, 0.62], [s * 1.02, 0.68, 0.55], 0.035, preto)); const esp = malha(new THREE.SphereGeometry(0.17, 16, 12), liso, s * 1.1, 0.7, 0.52); esp.scale.set(1.1, 0.75, 0.7); G.add(esp, malha(new THREE.BoxGeometry(0.34, 0.11, 0.05), lanterna, s * 0.5, 0.2, -2.23)); }
+  G.add(malha(new THREE.BoxGeometry(0.62, 0.28, 0.03), placa, 0, 0.02, -2.25));
   extrasDoCarro(G, cfg, liso, liso2, preto, cromo);
   // luz do time embaixo: assim dá para saber o time com qualquer cor
   const aura = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.15, 32), new THREE.MeshBasicMaterial({ color: corT, transparent: true, opacity: 0.55, side: D, depthWrite: false }));
@@ -319,7 +323,7 @@ function criarArena(cena, mapa) {
   const { W, L, H, R, GW, GH, GD } = CFG, D = THREE.DoubleSide, M = MAPAS[mapa];
   const pg = new THREE.PlaneGeometry(W * 2, (L + GD) * 2); pg.rotateX(-Math.PI / 2); pg.rotateY(Math.PI);
   // rotação de 180°: o topo do canvas fica em +z
-  const chao = new THREE.Mesh(pg, mat({ map: chaoTex(mapa), roughness: 0.85, emissive: mapa === 'espaco' ? 0x0c0826 : 0x000000 })); chao.receiveShadow = true; cena.add(chao);
+  const chao = new THREE.Mesh(pg, mat({ map: chaoTex(mapa), roughness: 0.85, emissive: mapa === 'espaco' ? 0x0c0826 : 0x000000 })); chao.receiveShadow = true; chaoReal(chao.material, mapa); cena.add(chao);
 
   // rampa curva, parede de vidro e curva do teto
   const arco = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n * Math.PI / 2));
@@ -343,17 +347,25 @@ function criarArena(cena, mapa) {
     const cor = s > 0 ? AZUL : LARANJA, g = new THREE.Group(), luz = new THREE.MeshBasicMaterial({ color: cor });
     const tampa = new THREE.Shape(); tampa.moveTo(0, 0); rampa.forEach(([i, y]) => tampa.lineTo(R - i, y)); tampa.lineTo(R, 0);
     const mt = mat({ color: 0x2a3846, side: D, roughness: 0.5 });
+    const branco = mat({ color: 0xf2f4f5, metalness: 0.35, roughness: 0.25 }), ferro = mat({ color: 0xaab0b8, metalness: 0.9, roughness: 0.3 });
+    const trave = (p0, p1, raio, m) => g.add(tubo(p0, p1, raio, m));
     for (const k of [-1, 1]) {
       const t = malha(new THREE.ShapeGeometry(tampa), mt, k * GW, 0, s * (L - R)); t.rotation.y = -s * Math.PI / 2; g.add(t);
-      g.add(malha(new THREE.BoxGeometry(0.5, GH + 0.5, 0.5), luz, k * (GW + 0.25), GH / 2, s * L));
+      trave([k * (GW + 0.3), 0, s * L], [k * (GW + 0.3), GH + 0.3, s * L], 0.38, branco);
+      trave([k * (GW + 0.3), 0, s * (L + 0.35)], [k * (GW + 0.3), GH + 0.3, s * (L + 0.35)], 0.11, luz); // faixa na cor do time
+      trave([k * GW, GH, s * L], [k * GW, GH, s * (L + GD * 0.55)], 0.14, ferro); trave([k * GW, GH, s * (L + GD * 0.55)], [k * GW, 0.1, s * (L + GD)], 0.14, ferro); trave([k * GW, 0.1, s * L], [k * GW, 0.1, s * (L + GD)], 0.14, ferro);
+      g.add(malha(new THREE.SphereGeometry(0.38, 16, 12), branco, k * (GW + 0.3), GH + 0.3, s * L));
     }
-    g.add(malha(new THREE.BoxGeometry(GW * 2 + 1, 0.5, 0.5), luz, 0, GH + 0.25, s * L));
-    const painel = (w, h, x, y, z, rx, ry) => {
-      const t = rede.clone(); t.repeat.set(w / 1.1, h / 1.1);
-      for (const m of [new THREE.MeshBasicMaterial({ map: t, color: cor, transparent: true, opacity: 0.9, depthWrite: false, side: D }), new THREE.MeshBasicMaterial({ color: cor, transparent: true, opacity: 0.13, depthWrite: false, side: D })]) { const k = malha(new THREE.PlaneGeometry(w, h), m, x, y, z); k.rotation.set(rx, ry, 0); g.add(k); }
+    trave([-(GW + 0.3), GH + 0.3, s * L], [GW + 0.3, GH + 0.3, s * L], 0.38, branco); trave([-GW, 0.1, s * (L + GD)], [GW, 0.1, s * (L + GD)], 0.14, ferro);
+    const malhaRede = tela(128, 128, (c) => { c.strokeStyle = '#fff'; c.lineWidth = 7; c.beginPath(); c.moveTo(0, 0); c.lineTo(128, 128); c.moveTo(128, 0); c.lineTo(0, 128); c.stroke(); }, true);
+    const painel = (w, h, x, y, z, rx, ry, barriga) => { // rede que afunda um pouco no meio
+      const t = malhaRede.clone(); t.repeat.set(w / 0.9, h / 0.9); t.needsUpdate = true;
+      const geo = new THREE.PlaneGeometry(w, h, 24, 16), q = geo.attributes.position;
+      for (let i = 0; i < q.count; i++) q.setZ(i, barriga * (1 - (2 * q.getX(i) / w) ** 2) * (1 - (2 * q.getY(i) / h) ** 2));
+      const k = malha(geo, new THREE.MeshBasicMaterial({ map: t, color: 0xe8eef2, transparent: true, opacity: 0.8, depthWrite: false, side: D }), x, y, z); k.rotation.set(rx, ry, 0); g.add(k);
     };
-    painel(GW * 2, GH, 0, GH / 2, s * (L + GD), 0, 0); painel(GD, GH, GW, GH / 2, s * (L + GD / 2), 0, Math.PI / 2); painel(GD, GH, -GW, GH / 2, s * (L + GD / 2), 0, Math.PI / 2); painel(GW * 2, GD, 0, GH, s * (L + GD / 2), Math.PI / 2, 0);
-    const b = brilho(cor, 34, 0.32); b.position.set(0, GH / 2, s * (L + GD + 1)); g.add(b); cena.add(g);
+    painel(GW * 2, GH, 0, GH / 2, s * (L + GD), 0, 0, s * 0.9); painel(GD, GH, GW, GH / 2, s * (L + GD / 2), 0, Math.PI / 2, 0.6); painel(GD, GH, -GW, GH / 2, s * (L + GD / 2), 0, Math.PI / 2, -0.6); painel(GW * 2, GD, 0, GH, s * (L + GD / 2), Math.PI / 2, 0, 0.7);
+    const b = brilho(cor, 30, 0.18); b.position.set(0, GH / 2, s * (L + GD + 1)); g.add(b); cena.add(g);
   }
 
   if (mapa === 'espaco') espaco(cena);
@@ -447,19 +459,22 @@ function criarBola(mapa) {
   const casca = (o) => mat({ transparent: true, depthWrite: false, ...o });
   const soltas = new THREE.Group(); g.add(soltas);
   if (mapa === 'grama') { // bola-bolha: gelatina com um coração de estrela e três anéis
-    g.add(new THREE.Mesh(new THREE.SphereGeometry(r, 40, 28), casca({ color: 0x7dffd8, emissive: 0x0e6a55, opacity: 0.42, roughness: 0.05, metalness: 0.3 })));
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(r, 64, 48), new THREE.MeshPhysicalMaterial({ color: 0x9fffe4, emissive: 0x06382c, transparent: true, depthWrite: false, opacity: 0.38, roughness: 0.02, metalness: 0.25, clearcoat: 1, iridescence: 1, envMapIntensity: 2.4 })));
     const miolo = malha(new THREE.OctahedronGeometry(r * 0.5), luz(0xfff27a)), miolo2 = malha(new THREE.OctahedronGeometry(r * 0.5), luz(0xff9ad5)); miolo2.rotation.set(0.78, 0.78, 0); soltas.add(miolo, miolo2);
     for (const [c, rx, ry] of [[0xffffff, 0, 0], [0xff7ac8, 1.57, 0], [0x6ad8ff, 0, 1.57]]) { const a = malha(new THREE.TorusGeometry(r * 0.96, 0.12, 8, 48), luz(c)); a.rotation.set(rx, ry, 0); soltas.add(a); }
     soltas.add(brilho(0xfff2a0, r * 3, 0.55));
   } else if (mapa === 'espaco') { // cometa de cristal com três luas
-    g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), mat({ color: 0x9a7cff, emissive: 0x3a1ca0, roughness: 0.12, metalness: 0.5, flatShading: true })));
+    g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), new THREE.MeshPhysicalMaterial({ color: 0xa890ff, emissive: 0x2a1470, roughness: 0.03, metalness: 0.65, flatShading: true, clearcoat: 1, iridescence: 1, envMapIntensity: 2.6 })));
     g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(r * 1.02, 0), new THREE.MeshBasicMaterial({ color: 0x9ff8ff, wireframe: true })));
     for (let i = 0; i < 3; i++) { const l = malha(new THREE.SphereGeometry(0.28, 10, 8), luz([0xffe27a, 0x7affc0, 0xff8ad0][i]), Math.cos(i * 2.09) * r * 1.45, Math.sin(i * 2.09) * r * 0.6, Math.sin(i * 2.09) * r * 1.3); soltas.add(l); }
     soltas.add(brilho(0x9a7cff, r * 4.2, 0.5));
   } else { // meteoro com rachaduras de lava
-    g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(r * 0.98, 1), mat({ color: 0x3a2a26, roughness: 0.95, flatShading: true })));
-    g.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(r, 1), 1), new THREE.LineBasicMaterial({ color: 0xff8a1a })));
-    for (let i = 0; i < 9; i++) { const d = new V3(sorte(-1, 1), sorte(-1, 1), sorte(-1, 1)).normalize(); g.add(malha(new THREE.DodecahedronGeometry(0.42), luz(0xffc040), d.x * r * 0.82, d.y * r * 0.82, d.z * r * 0.82)); }
+    const pele = unica('meteoro', () => esferica(512, 256, (x, y, z) => { const t = fbm(x * 2.6, y * 2.6, z * 2.6, 5), racha = Math.abs(fbm(x * 3.4 + 9, y * 3.4, z * 3.4, 4) - 0.47); return racha < 0.022 ? [255, 170 - racha * 3500, 30] : escala(t, [[0.3, [34, 24, 22]], [0.55, [86, 62, 52]], [0.75, [140, 108, 90]]]); }));
+    const brasa = unica('brasa', () => esferica(512, 256, (x, y, z) => { const racha = Math.abs(fbm(x * 3.4 + 9, y * 3.4, z * 3.4, 4) - 0.47); return racha < 0.022 ? [255, 130 - racha * 3000, 10] : [0, 0, 0]; }));
+    const geo = new THREE.SphereGeometry(r, 64, 48), q = geo.attributes.position, v = new V3();
+    for (let i = 0; i < q.count; i++) { v.fromBufferAttribute(q, i).normalize(); v.multiplyScalar(r * (0.86 + 0.28 * fbm(v.x * 2.2, v.y * 2.2, v.z * 2.2, 4))); q.setXYZ(i, v.x, v.y, v.z); }
+    geo.computeVertexNormals();
+    g.add(new THREE.Mesh(geo, mat({ map: pele, emissiveMap: brasa, emissive: 0xffffff, emissiveIntensity: 1.6, roughness: 0.95, bumpMap: pele, bumpScale: 3 })));
     soltas.add(brilho(0xff6a20, r * 3.4, 0.4));
   }
   g.traverse((o) => { if (o.isMesh && !o.material.transparent) o.castShadow = true; });
