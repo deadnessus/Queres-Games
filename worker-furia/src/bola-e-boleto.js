@@ -1,8 +1,8 @@
 // Bola & Boleto online: o servidor da liga, para o Worker do Fúria (worker-furia/src/bola-e-boleto.js no queres-games).
-// Feito pelo `npm run servidor` do repositório deadnessus/football-simulator. Versão b6143880.
+// Feito pelo `npm run servidor` do repositório deadnessus/football-simulator. Versão 91e6b427.
 // Não edite aqui: mude servidor/liga.js ou src/motor/ lá e copie de novo (servidor/LEIA-ME.md).
 // src/motor/regras.js
-var VERSAO = 10;
+var VERSAO = 11;
 var ANO0 = 2012;
 var SEMANAS = 20;
 var AGENDA = 6;
@@ -1816,8 +1816,8 @@ var ASSUNTOS = [
   // ---------- estádio e estrutura ----------
   { id: "cano", titulo: "Infiltração no vestiário", texto: 'O laudo fala em "risco moderado". O encanador usou outra palavra.', cada: 9, opcoes: [
     { t: "Trocar a tubulação", ef: { caixa: -9e3, moral: 1 } },
-    { t: "Remendar", ef: { caixa: -500 }, sorte: [{ p: 0.55, ef: { caixa: -16e3, moral: -3 }, texto: "O remendo cedeu na madrugada. O conserto saiu quase o dobro." }, { p: 0.45, ef: {}, texto: "O remendo segurou. Por enquanto." }] }
-  ], ignorar: { moral: -4 } },
+    { t: "Remendar", adiar: true, ef: { caixa: -500 }, sorte: [{ p: 0.55, ef: { caixa: -16e3, moral: -3 }, texto: "O remendo cedeu na madrugada. O conserto saiu quase o dobro." }, { p: 0.45, ef: {}, texto: "O remendo segurou. Por enquanto." }] }
+  ] },
   { id: "luz", titulo: "Reajuste na energia", texto: "Os refletores são de outro século e consomem como tal.", max: 1, se: (e) => !e.nivel.luz, opcoes: [
     { t: "Trocar por modelos econômicos", ef: { caixa: -18e3, semanal: { nome: "Economia de energia", valor: 1800, semanas: 20 } } },
     { t: "Pagar a diferença", ef: { caixa: -5e3 } },
@@ -1834,13 +1834,13 @@ var ASSUNTOS = [
   ], ignorar: { gramado: -6 } },
   { id: "laudo", titulo: "O laudo dos bombeiros venceu", texto: "Faltam corrimão, extintor e uma saída de emergência que abra.", max: 1, onde: "casa", cond: (e) => e.semana >= 3, opcoes: [
     { t: "Fazer a obra exigida", ef: { caixa: -2e4 } },
-    { t: "Pedir prazo", ef: {}, sorte: [{ p: 0.6, ef: {}, depois: { id: "laudo", em: 4 }, texto: "Deram mais algumas semanas. Só isso." }, { p: 0.4, ef: { publico: 0.45 }, depois: { id: "laudo", em: 2 }, texto: "Negado. Só parte da arquibancada foi liberada neste jogo." }] },
+    { t: "Pedir prazo", adiar: true, ef: {}, sorte: [{ p: 0.6, ef: {}, depois: { id: "laudo", em: 4 }, texto: "Deram mais algumas semanas. Só isso." }, { p: 0.4, ef: { publico: 0.45 }, depois: { id: "laudo", em: 2 }, texto: "Negado. Só parte da arquibancada foi liberada neste jogo." }] },
     { t: "Jogar com capacidade reduzida", ef: { publico: 0.5 }, depois: { id: "laudo", em: 4 } }
-  ], ignorar: { publico: 0.4 } },
+  ] },
   { id: "chuva", titulo: "Alerta de temporal", texto: "A previsão dá 60% de chance de chuva forte. A drenagem do estádio é um conceito.", onde: "casa", se: (e) => !e.nivel.gramado, cada: 7, opcoes: [
     { t: "Alugar lona e bomba", ef: { caixa: -7e3 } },
-    { t: "Arriscar", ef: {}, sorte: [{ p: 0.6, ef: { gramado: -13, publico: 0.85, clima: "chuva" }, texto: "Vem água a tarde inteira. O jogo vai ser quase polo aquático." }, { p: 0.4, ef: { clima: "bom" }, texto: "A chuva desviou para a cidade vizinha." }] }
-  ], ignorar: { gramado: -9, publico: 0.9, clima: "chuva" } },
+    { t: "Arriscar", adiar: true, ef: {}, sorte: [{ p: 0.6, ef: { gramado: -13, publico: 0.85, clima: "chuva" }, texto: "Vem água a tarde inteira. O jogo vai ser quase polo aquático." }, { p: 0.4, ef: { clima: "bom" }, texto: "A chuva desviou para a cidade vizinha." }] }
+  ] },
   { id: "academia", titulo: "Academia sucateada", texto: "Metade dos aparelhos está parada. A outra metade devia estar.", max: 1, se: (e) => !e.nivel.academia, opcoes: [
     { t: "Comprar equipamento novo", ef: { caixa: -26e3, energia: 10, moral: 4 } },
     { t: "Recuperar o que dá", ef: { caixa: -8e3, energia: 4 } },
@@ -1849,14 +1849,14 @@ var ASSUNTOS = [
   // ---------- obras ----------
   { id: "aditivo", titulo: "A empreiteira pediu um aditivo", texto: 'Obra: {obra}. O cimento subiu e o frete também. A planilha nova tem uma linha chamada "diversos".', alvo: "obra", cond: (e) => e.obra, cada: 7, opcoes: [
     { t: "Pagar o aditivo", ef: { custoDaObra: 0.08 } },
-    { t: "Exigir o que está no contrato", ef: {}, sorte: [{ p: 0.5, ef: { obra: 2 }, texto: "A equipe sumiu por duas semanas. Volta com o mesmo preço e menos sorriso." }, { p: 0.5, ef: {}, texto: "Encontraram cimento pelo preço antigo. Estava atrás do outro cimento." }] },
+    { t: "Exigir o que está no contrato", adiar: true, ef: {}, sorte: [{ p: 0.5, ef: { obra: 2 }, texto: "A equipe sumiu por duas semanas. Volta com o mesmo preço e menos sorriso." }, { p: 0.5, ef: {}, texto: "Encontraram cimento pelo preço antigo. Estava atrás do outro cimento." }] },
     { t: "Aceitar um acabamento mais simples", ef: { marca: -1, torcida: -0.01 } }
-  ], ignorar: { obra: 2 } },
+  ] },
   { id: "fiscalobra", titulo: "Fiscalização na obra", texto: "Obra: {obra}. Faltou a placa com o nome do engenheiro. O engenheiro também faltou.", alvo: "obra", cond: (e) => e.obra, cada: 9, opcoes: [
     { t: "Regularizar na hora", ef: { caixa: -6e3 } },
     { t: "Parar até sair o papel", ef: { obra: 2 } },
-    { t: "Conversar com o fiscal", ef: {}, sorte: [{ p: 0.45, ef: {}, texto: "O engenheiro apareceu com a placa debaixo do braço. Deu tudo certo, e ninguém entendeu como." }, { p: 0.55, ef: { obra: 2, caixa: -4e3 }, texto: "A conversa rendeu uma parada de duas semanas e uma multa." }] }
-  ], ignorar: { obra: 3 } },
+    { t: "Conversar com o fiscal", adiar: true, ef: {}, sorte: [{ p: 0.45, ef: {}, texto: "O engenheiro apareceu com a placa debaixo do braço. Deu tudo certo, e ninguém entendeu como." }, { p: 0.55, ef: { obra: 2, caixa: -4e3 }, texto: "A conversa rendeu uma parada de duas semanas e uma multa." }] }
+  ] },
   { id: "turno", titulo: "Dá para acelerar a obra", texto: "Obra: {obra}. O mestre de obras entrega antes, se trabalhar à noite. A vizinhança tem outra opinião.", alvo: "obra", cond: (e) => e.obra, cada: 9, opcoes: [
     { t: "Pagar o turno da noite", ef: { custoDaObra: 0.06, obra: -2 } },
     { t: "Manter o ritmo", ef: {} }
@@ -1869,18 +1869,18 @@ var ASSUNTOS = [
   { id: "setor", titulo: "O setor novo precisa de um nome", texto: "A melhor oferta veio de uma funerária. A torcida já fez todas as piadas.", max: 1, se: (e) => e.nivel.arquibancada >= 1, opcoes: [
     { t: "Vender o nome", ef: { semanal: { nome: "Nome do setor", valor: 2400, semanas: 20 }, torcida: -0.015, marca: -2 } },
     { t: "Homenagear quem vende pipoca há 40 anos", ef: { torcida: 0.02, marca: 1 } },
-    { t: "Abrir votação", ef: {}, sorte: [{ p: 0.6, ef: { torcida: 0.03, marca: 1 }, texto: "Ganhou um nome bonito, com 61% dos votos. Ninguém pediu recontagem." }, { p: 0.4, ef: { torcida: 0.01, marca: -1 }, texto: 'Ganhou "Setor Sem Wi-Fi". A decisão é soberana.' }] }
-  ], ignorar: { torcida: -5e-3 } },
+    { t: "Abrir votação", adiar: true, ef: {}, sorte: [{ p: 0.6, ef: { torcida: 0.03, marca: 1 }, texto: "Ganhou um nome bonito, com 61% dos votos. Ninguém pediu recontagem." }, { p: 0.4, ef: { torcida: 0.01, marca: -1 }, texto: 'Ganhou "Setor Sem Wi-Fi". A decisão é soberana.' }] }
+  ] },
   // ---------- base ----------
   { id: "assedio", titulo: "Querem levar {j} da base", texto: "Um clube maior viu dois treinos e mandou proposta. O garoto pediu para você decidir logo.", alvo: "garoto", cond: (e) => e.semana >= 4, cada: 11, opcoes: [
     { t: "Vender", ef: { garoto: { vende: 1 } } },
     { t: "Aumentar a ajuda de custo", ef: { semanal: { nome: "Ajuda de custo na base", valor: -700, semanas: 20 }, garoto: { pot: 1 } } },
-    { t: "Dizer que ele fica", ef: {}, sorte: [{ p: 0.65, ef: {}, texto: "Ficou. Disse que aqui ele joga, e lá ia segurar colete." }, { p: 0.35, ef: { garoto: { sai: true } }, texto: "Saiu sem render nada. Sem contrato assinado, garoto de base vai para onde quiser." }] }
-  ], ignorar: { garoto: { pot: -2 } } },
+    { t: "Dizer que ele fica", adiar: true, ef: {}, sorte: [{ p: 0.65, ef: {}, texto: "Ficou. Disse que aqui ele joga, e lá ia segurar colete." }, { p: 0.35, ef: { garoto: { sai: true } }, texto: "Saiu sem render nada. Sem contrato assinado, garoto de base vai para onde quiser." }] }
+  ] },
   { id: "boletim", titulo: "O boletim da base chegou", texto: "Quem ficar abaixo da média não treina. Metade do ataque está em recuperação.", cada: 11, se: (e) => e.garotos >= 2, opcoes: [
     { t: "Pagar aula de reforço", ef: { caixa: -4500, turma: 1, marca: 1 } },
-    { t: "Pedir empenho", ef: {}, sorte: [{ p: 0.5, ef: {}, texto: "Passaram todos, com a nota exata que precisavam." }, { p: 0.5, ef: { turma: -1 }, texto: "Três semanas de recuperação e nenhum treino." }] }
-  ], ignorar: { turma: -1 } },
+    { t: "Pedir empenho", adiar: true, ef: {}, sorte: [{ p: 0.5, ef: {}, texto: "Passaram todos, com a nota exata que precisavam." }, { p: 0.5, ef: { turma: -1 }, texto: "Três semanas de recuperação e nenhum treino." }] }
+  ] },
   { id: "olheiro", titulo: "Um olheiro mandou um vídeo", texto: "Campo de terra, imagem tremida e um drible que ninguém soube explicar.", cada: 9, opcoes: [
     { t: "Pagar a passagem e fazer um teste", ef: { caixa: -4e3 }, sorte: [{ p: 0.6, ef: { vem: 1 }, texto: "Era de verdade. Chega à base na semana que vem." }, { p: 0.4, ef: {}, texto: "Quem driblava no vídeo era o tio, que tem 41 anos." }] },
     { t: "Agradecer e arquivar", ef: {} }
@@ -1920,13 +1920,13 @@ var ASSUNTOS = [
   { id: "planilha", titulo: "Vazou a folha salarial", texto: "A planilha do financeiro caiu num grupo de jornalistas. O vestiário leu antes de você.", max: 1, cond: (e) => e.semana >= 4, opcoes: [
     { t: "Reunir o grupo e abrir os números", ef: { moral: -1, torcida: 0.01 } },
     { t: "Procurar o culpado", ef: { caixa: -2e3, moral: -5 } },
-    { t: "Dizer que é falsa", ef: {}, sorte: [{ p: 0.5, ef: {}, texto: "O assunto morreu em dois dias." }, { p: 0.5, ef: { moral: -8, torcida: -0.01 }, texto: "Um jornalista conferiu. Era verdadeira, e agora você também mentiu." }] }
-  ], ignorar: { moral: -5 } },
+    { t: "Dizer que é falsa", adiar: true, ef: {}, sorte: [{ p: 0.5, ef: {}, texto: "O assunto morreu em dois dias." }, { p: 0.5, ef: { moral: -8, torcida: -0.01 }, texto: "Um jornalista conferiu. Era verdadeira, e agora você também mentiu." }] }
+  ] },
   { id: "leva", titulo: "Querem levar {j}", texto: "Um clube maior ofereceu mais do que os {s} por semana que você paga. {j} contou antes de responder, o que é raro.", alvo: "comissao", cada: 9, max: 2, cond: (e) => e.semana >= 5, opcoes: [
     { t: "Dar aumento de 25%", ef: { membro: { salario: 0.25 } } },
     { t: "Liberar e receber a multa", ef: { caixa: 9e3, membro: { sai: true } } },
-    { t: "Apelar para o coração", ef: {}, sorte: [{ p: 0.55, ef: {}, texto: "Ficou. Pediu só uma vaga coberta no estacionamento." }, { p: 0.45, ef: { membro: { sai: true } }, texto: "Foi embora na sexta. Deixou um bilhete educado." }] }
-  ], ignorar: { moral: -2 } },
+    { t: "Apelar para o coração", adiar: true, ef: {}, sorte: [{ p: 0.55, ef: {}, texto: "Ficou. Pediu só uma vaga coberta no estacionamento." }, { p: 0.45, ef: { membro: { sai: true } }, texto: "Foi embora na sexta. Deixou um bilhete educado." }] }
+  ] },
   { id: "adeus", titulo: "{j} vai pendurar as chuteiras", texto: "Avisou que para no fim do ano. A torcida quer se despedir direito.", alvo: "adeus", max: 1, onde: "casa", cond: (e) => e.semana >= 13, opcoes: [
     { t: "Jogo de despedida, com festa", ef: { caixa: -9e3, publico: 1.45, torcida: 0.02, moral: 3 } },
     { t: "Placa e volta olímpica", ef: { caixa: -1500, publico: 1.1, torcida: 8e-3, moral: 2 } },
@@ -1944,8 +1944,8 @@ var ASSUNTOS = [
   { id: "trabalhista", titulo: "Ação trabalhista antiga", texto: "Um ex-funcionário do escritório cobra horas extras de três anos atrás. O advogado avalia a causa em meio a meio.", max: 1, cond: (e) => e.semana >= 3, opcoes: [
     { t: "Fazer acordo", ef: { caixa: -24e3 } },
     { t: "Acordo parcelado", ef: { semanal: { nome: "Acordo trabalhista", valor: -3700, semanas: 8 } } },
-    { t: "Ir a julgamento", ef: {}, sorte: [{ p: 0.5, ef: { caixa: -3e3 }, texto: "O juiz considerou a cobrança prescrita. Sobrou só o advogado." }, { p: 0.5, ef: { caixa: -46e3 }, texto: "Condenação, com juros e correção." }] }
-  ], ignorar: { semanal: { nome: "Penhora trabalhista", valor: -5e3, semanas: 8 } } },
+    { t: "Ir a julgamento", adiar: true, ef: {}, sorte: [{ p: 0.5, ef: { caixa: -3e3 }, texto: "O juiz considerou a cobrança prescrita. Sobrou só o advogado." }, { p: 0.5, ef: { caixa: -46e3 }, texto: "Condenação, com juros e correção." }] }
+  ] },
   { id: "antecipar", titulo: "Antecipação de receita", texto: "Um banco adianta parte da cota de TV. O custo total é de 18%, descontado em dez parcelas.", max: 1, cond: (e) => e.semana >= 4 && e.semana <= 11, opcoes: [
     { t: "Antecipar R$ 150 mil", ef: { caixa: 15e4, semanal: { nome: "Desconto da antecipação", valor: -17700, semanas: 10 } } },
     { t: "Antecipar R$ 60 mil", ef: { caixa: 6e4, semanal: { nome: "Desconto da antecipação", valor: -7080, semanas: 10 } } },
@@ -1964,8 +1964,8 @@ var ASSUNTOS = [
   { id: "justica", so: true, titulo: "O sindicato foi à Justiça", texto: "Cobra o direito de imagem atrasado, com multa. A audiência é nesta semana.", opcoes: [
     { t: "Fechar acordo", ef: { caixa: -56e3, moral: 5 } },
     { t: "Parcelar em juízo", ef: { moral: 2, semanal: { nome: "Acordo judicial", valor: -8200, semanas: 8 } } },
-    { t: "Recorrer", ef: { moral: -5 }, sorte: [{ p: 0.3, ef: { caixa: -3e4 }, texto: "O tribunal reduziu o valor." }, { p: 0.7, ef: { caixa: -78e3 }, texto: "Recurso negado. Entraram multa, juros e honorários." }] }
-  ], ignorar: { moral: -6, semanal: { nome: "Penhora de renda", valor: -9800, semanas: 8 } } },
+    { t: "Recorrer", adiar: true, ef: { moral: -5 }, sorte: [{ p: 0.3, ef: { caixa: -3e4 }, texto: "O tribunal reduziu o valor." }, { p: 0.7, ef: { caixa: -78e3 }, texto: "Recurso negado. Entraram multa, juros e honorários." }] }
+  ] },
   { id: "protesto", so: true, titulo: "Título protestado", texto: "O fornecedor que ficou para depois não esperou.", opcoes: [
     { t: "Pagar com multa", ef: { caixa: -22500 } },
     { t: "Renegociar", ef: { semanal: { nome: "Fornecedor renegociado", valor: -3300, semanas: 8 } } }
@@ -1978,8 +1978,8 @@ var ASSUNTOS = [
   { id: "fundo", so: true, titulo: "O fundo sumiu", texto: "O telefone cai na caixa postal. O memorando manda devolver o sinal, com multa.", opcoes: [
     { t: "Devolver tudo", ef: { caixa: -76e3, torcida: 0.02 } },
     { t: "Devolver em parcelas", ef: { semanal: { nome: "Sinal da SAF", valor: -10800, semanas: 8 } } },
-    { t: "Contestar o contrato", ef: { caixa: -6e3 }, sorte: [{ p: 0.35, ef: { torcida: 0.02 }, texto: "O contrato tinha CNPJ inválido. O sinal ficou com o clube." }, { p: 0.65, ef: { caixa: -92e3 }, texto: "O contrato valia. Agora com multa e honorários." }] }
-  ], ignorar: { semanal: { nome: "Sinal da SAF com multa", valor: -12500, semanas: 8 } } },
+    { t: "Contestar o contrato", adiar: true, ef: { caixa: -6e3 }, sorte: [{ p: 0.35, ef: { torcida: 0.02 }, texto: "O contrato tinha CNPJ inválido. O sinal ficou com o clube." }, { p: 0.65, ef: { caixa: -92e3 }, texto: "O contrato valia. Agora com multa e honorários." }] }
+  ] },
   // ---------- receita e marca ----------
   { id: "socio", titulo: "Programa de sócio-torcedor", texto: "O retorno vem em meses, o custo vem agora.", max: 1, opcoes: [
     { t: "Lançar o programa completo", ef: { caixa: -24e3, torcida: 0.03, semanal: { nome: "Sócio-torcedor", valor: 4200, semanas: 30 } } },
@@ -2037,20 +2037,20 @@ var ASSUNTOS = [
   { id: "organizada", titulo: "A organizada pediu uma reunião", texto: "Querem duzentos ingressos por jogo e ônibus para as viagens. Falaram baixo. Vieram em quarenta.", cada: 9, opcoes: [
     { t: "Ceder", ef: { caixa: -9e3, torcida: 0.015, forca: 0.6 } },
     { t: "Oferecer só desconto", ef: { caixa: -2500, torcida: 3e-3 } },
-    { t: "Recusar", ef: { torcida: -0.02 }, sorte: [{ p: 0.35, ef: { moral: -4 }, texto: "O próximo treino teve plateia. E faixa." }, { p: 0.65, ef: { torcida: 0.015 }, texto: "O torcedor comum aplaudiu a decisão." }] }
-  ], ignorar: { torcida: -0.02 } },
+    { t: "Recusar", adiar: true, ef: { torcida: -0.02 }, sorte: [{ p: 0.35, ef: { moral: -4 }, texto: "O próximo treino teve plateia. E faixa." }, { p: 0.65, ef: { torcida: 0.015 }, texto: "O torcedor comum aplaudiu a decisão." }] }
+  ] },
   { id: "conselheiro", titulo: "O sobrinho do conselheiro", texto: "Um conselheiro influente indica o sobrinho para o marketing. O currículo cabe num guardanapo.", max: 1, cond: (e) => e.semana >= 3, opcoes: [
     { t: "Contratar", ef: { semanal: { nome: "Salário do sobrinho", valor: -1400, semanas: 12 } }, depois: { id: "sobrinho", em: 4 } },
-    { t: "Recusar", ef: {}, sorte: [{ p: 0.5, ef: { torcida: -0.02 }, texto: "O conselheiro passou a dar entrevistas. Muitas." }, { p: 0.5, ef: { moral: 2 }, texto: "O conselheiro resmungou e esqueceu. O escritório agradeceu." }] }
-  ], ignorar: { torcida: -0.01 } },
+    { t: "Recusar", adiar: true, ef: {}, sorte: [{ p: 0.5, ef: { torcida: -0.02 }, texto: "O conselheiro passou a dar entrevistas. Muitas." }, { p: 0.5, ef: { moral: 2 }, texto: "O conselheiro resmungou e esqueceu. O escritório agradeceu." }] }
+  ] },
   { id: "sobrinho", so: true, titulo: "O sobrinho tem uma campanha", texto: "Ele quer R$ 8 mil para um vídeo. O roteiro envolve o ônibus, um balão e o seu nome.", opcoes: [
     { t: "Aprovar", ef: { caixa: -8e3 }, sorte: [{ p: 0.5, ef: { torcida: 0.06, publico: 1.3 }, texto: "Funcionou. O rapaz é bom, e isso vai ser insuportável no próximo Natal." }, { p: 0.5, ef: { torcida: -0.02, moral: -2 }, texto: "Virou piada nacional. O balão ainda não foi encontrado." }] },
     { t: "Engavetar", ef: {} }
   ], ignorar: {} },
   { id: "ligacao", titulo: "Uma ligação sem número", texto: 'A voz oferece dinheiro para o clube "facilitar" um resultado. Isso é crime.', max: 1, cond: (e) => e.semana >= 6, opcoes: [
     { t: "Denunciar à polícia e à federação", ef: { caixa: -3e3, torcida: 0.02, moral: 3 } },
-    { t: "Desligar e não contar a ninguém", ef: {}, sorte: [{ p: 0.4, ef: { torcida: -0.05, moral: -5 }, texto: "A investigação achou a ligação. Agora perguntam por que você se calou." }, { p: 0.6, ef: {}, texto: "Não ligaram mais." }] }
-  ], ignorar: { torcida: -0.02 } },
+    { t: "Desligar e não contar a ninguém", adiar: true, ef: {}, sorte: [{ p: 0.4, ef: { torcida: -0.05, moral: -5 }, texto: "A investigação achou a ligação. Agora perguntam por que você se calou." }, { p: 0.6, ef: {}, texto: "Não ligaram mais." }] }
+  ] },
   { id: "escola", titulo: "Projeto social no estádio", texto: "A rede municipal quer usar o campo com duzentos alunos. Rende pouco dinheiro e muita simpatia.", cada: 8, opcoes: [
     { t: "Bancar o projeto", ef: { caixa: -6e3, torcida: 0.035 } },
     { t: "Ceder só o espaço", ef: { caixa: -1e3, torcida: 0.015 } },
@@ -2099,13 +2099,13 @@ var ASSUNTOS = [
   ], ignorar: { torcida: -0.01 } },
   { id: "sondagem", titulo: "Sondaram {tec}", texto: "Outro clube quer levar quem comanda o time. A conversa vazou, e ninguém sabe por onde.", cond: (e) => e.semana >= 6 && e.tecnicoFixo && e.forma.endsWith("V") && e.pos <= 8, cada: 12, max: 1, opcoes: [
     { t: "Dar aumento de 25%", ef: { tecnico: { salario: 0.25 }, moral: 2 } },
-    { t: "Confiar no contrato", ef: {}, sorte: [{ p: 0.6, ef: { moral: -2 }, texto: "Ficou. Mas agora toda entrevista começa com essa pergunta." }, { p: 0.4, ef: { moral: -5, tecnico: { sai: true } }, texto: "{Outro} pagou a multa e levou. O auxiliar assume até você contratar alguém." }] }
-  ], ignorar: { moral: -3 } },
+    { t: "Confiar no contrato", adiar: true, ef: {}, sorte: [{ p: 0.6, ef: { moral: -2 }, texto: "Ficou. Mas agora toda entrevista começa com essa pergunta." }, { p: 0.4, ef: { moral: -5, tecnico: { sai: true } }, texto: "{Outro} pagou a multa e levou. O auxiliar assume até você contratar alguém." }] }
+  ] },
   { id: "reuniao", titulo: "Reunião extraordinária do conselho", texto: 'Doze conselheiros, um café e a palavra "transição" no convite.', cond: (e) => e.conselho < 38, cada: 5, opcoes: [
     { t: "Levar um plano com números", ef: { conselho: 9, caixa: -5e3 } },
     { t: "Prometer contratações", ef: { conselho: 14 }, depois: { id: "promessa", em: 4 } },
-    { t: "Peitar a oposição", ef: {}, sorte: [{ p: 0.45, ef: { conselho: 16 }, texto: "O discurso funcionou. Dois conselheiros mudaram de lado antes do café." }, { p: 0.55, ef: { conselho: -9 }, texto: "O discurso foi gravado. E editado." }] }
-  ], ignorar: { conselho: -8 } },
+    { t: "Peitar a oposição", adiar: true, ef: {}, sorte: [{ p: 0.45, ef: { conselho: 16 }, texto: "O discurso funcionou. Dois conselheiros mudaram de lado antes do café." }, { p: 0.55, ef: { conselho: -9 }, texto: "O discurso foi gravado. E editado." }] }
+  ] },
   { id: "promessa", so: true, titulo: "O conselho cobra a promessa", texto: "Você falou em contratações. Eles anotaram a data.", opcoes: [
     { t: "Apresentar um pacote para o elenco", ef: { caixa: -22e3, conselho: 6, moral: 4 } },
     { t: "Explicar que faltou dinheiro", ef: { conselho: -8 } }
@@ -2971,7 +2971,7 @@ var reais = (v) => "R$ " + v.toLocaleString("pt-BR");
 function assunto(m, t, a) {
   const d = porId[a.id], j = d.alvo === "comissao" ? { nome: membro(a.quem)?.nome, salario: a.paga ?? 0 } : t.elenco.find((x) => x.id === a.alvo);
   const p = { ...palavras(m, t), j: a.nome ?? j?.nome ?? (d.alvo === "comissao" ? "o profissional" : "o jogador"), s: j ? reais(j.salario) : "", obra: a.obra ?? "", Orival: a.rival ? com("O", a.rival) : "" };
-  return { id: a.id, jogo: jogoDe(jogosDaSemana(m, t.id), d.onde), titulo: trocar(d.titulo, p), texto: trocar(d.texto, p), opcoes: d.opcoes.map((o) => ({ t: trocar(o.t, p), ef: valores(t, a, o.ef), incerto: !!o.sorte, volta: !!o.depois })), escolha: a.escolha, resultado: a.resultado, efeito: a.efeito ?? null };
+  return { id: a.id, jogo: jogoDe(jogosDaSemana(m, t.id), d.onde), titulo: trocar(d.titulo, p), texto: trocar(d.texto, p), opcoes: d.opcoes.map((o) => ({ t: trocar(o.t, p), ef: valores(t, a, o.ef), incerto: !!o.sorte, volta: !!o.depois, ...o.adiar ? { adiar: true } : {} })), escolha: a.escolha, resultado: a.resultado, efeito: a.efeito ?? null };
 }
 function valores(t, a, ef) {
   if (!ef) return ef;
@@ -3160,7 +3160,11 @@ var temAgenda = (t, chave) => agendaLivre(t) > 0 || !!chave && t.agenda.feitas.i
 function decidir(m, t, i, o) {
   const a = t.assuntos[i], op = a && porId[a.id].opcoes[o];
   if (!op || a.escolha !== null || !usarAgenda(t)) return false;
-  const titulo = assunto(m, t, a).titulo;
+  resolver(m, t, a, o);
+  return true;
+}
+function resolver(m, t, a, o) {
+  const op = porId[a.id].opcoes[o], titulo = assunto(m, t, a).titulo;
   a.escolha = o;
   aplicarAssunto(m, t, valores(t, a, op.ef), titulo, a.alvo);
   agendar(m, t, op.depois);
@@ -3181,15 +3185,23 @@ function decidir(m, t, i, o) {
     aplicarAssunto(m, t, a.efeito, titulo, a.alvo);
     agendar(m, t, s2.depois);
   }
-  return true;
 }
 function fecharMesa(m, t) {
+  const v = [], tem2 = (ef) => ef && Object.keys(ef).length > 0;
   for (const a of t.assuntos) if (a.escolha === null) {
-    const d = porId[a.id];
-    aplicarAssunto(m, t, valores(t, a, d.ignorar), assunto(m, t, a).titulo, a.alvo);
+    const d = porId[a.id], o = d.opcoes.findIndex((x) => x.adiar), { titulo, opcoes } = assunto(m, t, a);
+    if (o >= 0) {
+      resolver(m, t, a, o);
+      v.push({ titulo, opcao: opcoes[o].t, resultado: a.resultado, efs: [opcoes[o].ef, a.efeito].filter(tem2) });
+      continue;
+    }
+    const ef = valores(t, a, d.ignorar);
+    aplicarAssunto(m, t, ef, titulo, a.alvo);
     agendar(m, t, d.ignorarDepois);
     a.escolha = -1;
+    if (tem2(ef)) v.push({ titulo, efs: [ef], ...d.ignorarDepois ? { volta: true } : {} });
   }
+  return v;
 }
 var INICIATIVAS = [
   { id: "divulgar", nome: "Divulgar o jogo", texto: "Mídia local, carro de som e redes.", ef: { caixa: -5e3, publico: 1.22 }, onde: "casa" },
@@ -4701,9 +4713,8 @@ function virarSemana(m) {
   for (const t of times) {
     if (!t.patrocinio) t.patrocinio = t.ofertas[0];
     if (t.meta === null) escolherMeta(t, 0);
-    const previsto = preverCaixa(m, t).semanas[0].caixa;
-    fecharMesa(m, t);
-    t.rel = { id: agora(m), ano, semana, div: t.div, jogos: [], extrato: [], fimDeTemporada: null, previsto };
+    const previsto = preverCaixa(m, t).semanas[0].caixa, mesa = fecharMesa(m, t);
+    t.rel = { id: agora(m), ano, semana, div: t.div, jogos: [], extrato: [], fimDeTemporada: null, previsto, mesa };
   }
   virarMercado(m);
   if (semana === SEMANAS) jogarMata(m, fatos);
@@ -4955,6 +4966,10 @@ var PASSOS = {
       }
     }
     m.versao = 10;
+  },
+  // Só a regra mudou: o assunto sem resposta segue a alternativa incerta. A versão sobe para a página da liga pedir para recarregar.
+  10(m) {
+    m.versao = 11;
   }
 };
 function migrar(m) {

@@ -1,5 +1,5 @@
 // Dia de jogo: o resumo narrado (ou pular) e o relatório da semana.
-import { esc, num, reais, clube, nomeDe, minuto, baixa, jogoDoPais, ela } from './base.js';
+import { esc, num, reais, etiquetas, clube, nomeDe, minuto, baixa, jogoDoPais, ela } from './base.js';
 import { escudo, campo } from './desenhos.js';
 import { aviso } from './mesa.js';
 import { info } from '../motor/clubes.js';
@@ -93,6 +93,8 @@ function restoDaRodada(v, r) {
   const gente = new Set(v.presidentes.map((p) => p.clube)), v2 = lg.ultima.filter(([a, b]) => a !== v.eu.id && b !== v.eu.id);
   return `<h2>O resto da rodada</h2><ul class="placares pais">${v2.map(([casa, fora, x, y, f]) => jogoDoPais({ casa, fora, placar: `${x} x ${y}`, f }, gente.has(casa) || gente.has(fora) ? 'gente' : '')).join('')}</ul>`;
 }
+// Um assunto que se resolveu sem o presidente: o que valeu, o que aconteceu e o efeito.
+const semVoce = (x) => `<li><b>${esc(x.titulo)}.</b> ${x.opcao ? `Valeu a alternativa incerta: ${esc(x.opcao)}. ${esc(x.resultado ?? '')}` : 'Ficou para trás.'}<p class="tags">${x.efs.map((ef) => etiquetas({ ef })).join('') || '<span class="tag">sem prejuízo</span>'}${x.volta ? '<span class="tag risco">volta depois</span>' : ''}</p></li>`;
 export function telaResultado(v) {
   const e = v.eu, r = e.rel, ultimo = r.jogos.at(-1), publico = Math.max(0, ...r.jogos.map((j) => j.publico)), baixas = e.elenco.filter((j) => j.lesao || j.suspenso), fim = !!r.fimDeTemporada, dica = r.jogos.map((j) => j.dica).find(Boolean), mudou = r.conselho.depois - r.conselho.antes, outros = v.modo === 'online' ? v.presidentes.filter((p) => p.clube !== e.id) : [];
   const deFora = Math.max(0, ...r.jogos.map((j) => j.ficaramFora ?? 0)), emObra = e.obras.some((o) => o.id === 'arquibancada'), nomeDoGasto = (x) => esc(x.nome) + (x.nome === 'Camisas' && r.camisas ? ` (${num(r.camisas)})` : '');
@@ -102,6 +104,7 @@ export function telaResultado(v) {
 ${ultimo ? `<h2>${ultimo.real ? 'Depois do jogo' : `${esc(e.tecnico.nome)} falou`}</h2>${ultimo.real ? `<p class="vestiario">${esc(ultimo.fala)}</p>` : `<blockquote>${esc(ultimo.fala)}</blockquote>`}${dica ? `<p class="dica">A imprensa questiona: ${esc(dica.banco)} ficou no banco e vive momento melhor que ${esc(dica.titular)}. ${ultimo.real ? 'A escolha foi do técnico.' : ela(e) ? 'A técnica discorda.' : 'O técnico discorda.'}</p>` : ''}` : ''}
 ${fim ? '' : comissaoNaSemana(e, r)}
 ${baixas.length && !fim ? `<p class="dica">Fora do próximo jogo: ${baixas.map((j) => `${esc(j.nome)} (${esc(baixa(j))})`).join('; ')}.</p>` : ''}
+${r.mesa?.length ? `<h2>O que ficou sem resposta</h2><ul class="avisos">${r.mesa.map(semVoce).join('')}</ul>` : ''}
 ${outros.length ? `<h2>Os outros presidentes</h2><ul class="rodada">${outros.map((p) => rodadaDe(p, fim)).join('')}</ul>` : ''}
 ${r.avisos.length ? `<h2>Mercado e bastidores</h2><ul class="avisos">${r.avisos.map(aviso).join('')}</ul>` : ''}
 <h2>O dinheiro da semana</h2><ul class="extrato">${r.extrato.map((x) => `<li><span>${nomeDoGasto(x)}</span><b class="${x.valor < 0 ? 'neg' : 'pos'}">${reais(x.valor, true)}</b></li>`).join('')}<li class="total"><span>Caixa do clube${r.previsto === undefined || fim ? '' : `<small>A previsão, sem contar os negócios, era ${reais(r.previsto)}</small>`}</span><b class="${r.caixa < 0 ? 'neg' : ''}">${reais(r.caixa)}</b></li></ul>

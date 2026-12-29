@@ -100,6 +100,7 @@ export function etiquetas(o) {
   if (e.clima === 'chuva') põe(false, 'jogo com chuva');
   if (o.incerto) v.push('<span class="tag risco">resultado incerto</span>');
   if (o.volta) v.push('<span class="tag risco">volta depois</span>');
+  if (o.adiar) v.push('<span class="tag">vale se você não responder</span>');
   return v.length ? v.join('') : '<span class="tag">sem efeito imediato</span>';
 }
 

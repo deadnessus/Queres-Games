@@ -298,7 +298,7 @@ export function virarSemana(m) {
   for (const p of m.presidentes) if (p.clube && !m.times[p.clube].pronto) p.faltas++;
   for (const t of times) {
     if (!t.patrocinio) t.patrocinio = t.ofertas[0]; if (t.meta === null) Gestao.escolherMeta(t, 0); // quem não escolheu fica com a opção segura
-    const previsto = preverCaixa(m, t).semanas[0].caixa; Mesa.fecharMesa(m, t); t.rel = { id: agora(m), ano, semana, div: t.div, jogos: [], extrato: [], fimDeTemporada: null, previsto };
+    const previsto = preverCaixa(m, t).semanas[0].caixa, mesa = Mesa.fecharMesa(m, t); t.rel = { id: agora(m), ano, semana, div: t.div, jogos: [], extrato: [], fimDeTemporada: null, previsto, mesa };
   }
   Mercado.virarMercado(m);
   if (semana === SEMANAS) jogarMata(m, fatos);

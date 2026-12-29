@@ -40,8 +40,9 @@ const papel = Object.fromEntries(PAPEIS.map((p) => [p.id, p.texto]));
 export const GLOSSARIO = [
   { id: 'semana', nome: 'A semana do presidente', termos: [
     ['Agenda', `Os ${AGENDA} espaços da semana. Cada resposta na mesa, iniciativa, negócio, obra ou campanha ocupa um. O que sobra não passa para a semana seguinte.`],
-    ['Assunto', 'O que chega à sua mesa pedindo resposta: conta, cobrança, convite, reclamação. Ignorar também é uma decisão, e costuma ser a mais cara.'],
+    ['Assunto', 'O que chega à sua mesa pedindo resposta: conta, cobrança, convite, reclamação. O que você não responde se resolve sozinho, e o resultado da semana conta como.'],
     ['Resultado incerto', 'A escolha depende da sorte. O jogo avisa que há risco, mas não conta o que vai acontecer.'],
+    ['Vale se você não responder', 'Adiar também resolve. A alternativa com este aviso, sempre de resultado incerto, é a que acontece se você deixar o assunto na mesa. Não usa a agenda. Assunto sem este aviso tem um preço por ser ignorado, e costuma ser o mais caro.'],
     ['Volta depois', 'A decisão tem consequência daqui a algumas semanas.'],
     ['Iniciativa', 'O que você faz sem ninguém pedir, como reunir o elenco. Cada uma vale uma vez por semana. Divulgar o jogo e cuidar do gramado só aparecem em semana com jogo em casa. Viajar de avião, em semana com jogo fora.'],
     ['Imprevisto', 'Acontece sozinho, em cerca de uma semana a cada três. Não usa a agenda e não pede licença.'],
