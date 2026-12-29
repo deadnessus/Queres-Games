@@ -2,7 +2,7 @@
 // m.clubes: clubes da máquina { div, el: [listas curtas], alvo, tec (quantas vezes trocou de técnico), prof (o técnico, só na Série A: treinadores.js) }. m.times: clubes de presidente. Quem não está em nenhum dos dois
 // é da reserva: disputa só o estadual e entra na Série D quando abre vaga.
 import { CLUBES } from '../dados/clubes.js';
-import { NIVEL, COMISSAO_DA_MAQUINA, FIRMEZA, VAGAS } from './regras.js';
+import { NIVEL, COMISSAO_DA_MAQUINA, FIRMEZA, VAGAS, ARQUIBANCADA_COMUM } from './regras.js';
 import { embaralhar, entre, fixo, normal, chance, limitar } from './aleatorio.js';
 import { SETOR, escalar, setores, disponivel } from './tecnico.js';
 import { ficha, curta, evoluir, chanceDeParar, doArquivo, doId, idsEntre, anoDe, jaUsado, usar, ehReal, contar, garoto, profissional, futuro, MINIMO } from './jogadores.js';
@@ -20,6 +20,8 @@ export const IDS = Object.keys(CLUBES);
 export const inicial = (d) => IDS.filter((i) => CLUBES[i].div === d); // quem começa em cada divisão em 2012; 'R' é a reserva
 export const divDe = (m, id) => (m.times[id] ?? m.clubes[id])?.div ?? null;
 export const doMundo = (m) => [...Object.keys(m.times), ...Object.keys(m.clubes)];
+// O tamanho do estádio. Clube da máquina não faz obra: vale o comum da divisão dele ou o que um presidente deixou pronto lá.
+export const arquibancadaDe = (m, id) => m.times[id]?.estrutura.arquibancada ?? Math.max(ARQUIBANCADA_COMUM[divDe(m, id)], m.clubes[id].est?.estrutura.arquibancada ?? 0);
 const media11 = (el) => { const v = el.map((l) => l[3] ?? l.forca).sort((a, b) => b - a).slice(0, 11); return v.reduce((a, b) => a + b, 0) / Math.max(1, v.length); };
 export const mediaDosTitulares = (elenco) => media11(elenco);
 

@@ -8,6 +8,7 @@ import { IDS, info, nome, com, flexao, equipe, criarClube, montarLigas, enxugar,
 import { classificar, vencedor, ligaDe, noMata } from './liga.js';
 import { novaCopa } from './copa.js';
 import { lancar } from './financas.js';
+import { comHistoria, fecharAno, novoSalario } from './historico.js';
 import { noticia, devolverEmprestados, fecharMercado, pedidaSalarial } from './mercado.js';
 import { avaliarMeta, propostasDePatrocinio, avisar, INTERINO } from './gestao.js';
 import { tecnico, montarBancos, continua, comando } from './treinadores.js';
@@ -109,12 +110,13 @@ function acertarClubes(m) {
 // ---------- clube de presidente ----------
 function envelhecerPresidente(m, t, ausente, adeus) {
   const saiu = [], cresceu = [], antes = new Map(t.elenco.map((j) => [j.id, j.forca])), parou = [];
+  for (const j of t.elenco) fecharAno(m, t, j);
   t.elenco = maisUmAno(m, t.elenco, t.id, parou, { base: t.tecnico.base });
   for (const j of t.elenco) { if (j.forca - antes.get(j.id) >= 2) cresceu.push({ nome: j.nome, de: antes.get(j.id), para: j.forca }); Object.assign(j, { fase: 0, antes: 0, vitrine: false }); }
   adeus.push(...parou);
   t.elenco = t.elenco.filter((j) => {
     if (j.fim > m.temporada) return true;
-    if (ausente) { j.fim = m.temporada + 2; j.salario = Math.max(j.salario, pedidaSalarial(j)); return true; }
+    if (ausente) { j.fim = m.temporada + 2; j.salario = Math.max(j.salario, pedidaSalarial(j)); novoSalario(m, j); return true; }
     m.livres.push(curta(j)); saiu.push(j.nome); return false;
   });
   return { saiu, parou: parou.map((x) => x[0]), cresceu: cresceu.sort((a, b) => (b.para - b.de) - (a.para - a.de)).slice(0, 5) };
@@ -122,7 +124,7 @@ function envelhecerPresidente(m, t, ausente, adeus) {
 // A base. Na Série A sobem até 3 garotos de verdade: os que chegaram ao clube naquele ano ou, se o clube não estava na Série A de verdade, até 2 de um clube que neste mundo está em outra divisão.
 // Depois sobem os que estão prontos na base do clube (base.js). Se ainda faltar gente num setor, o clube completa com garotos da região: ninguém começa a temporada sem time.
 function subirDaBase(m, t) {
-  const n = contar(t.elenco), base = [], nivel = Math.min(NIVEL[t.div] - 10, mediaDosTitulares(t.elenco) - 8), sobe = (g) => { t.elenco.push(doPresidente(g, { salario: Math.round(pedidaSalarial(g) * 0.7 / 50) * 50 })); base.push(g.nome); n[SETOR[g.pos]]++; };
+  const n = contar(t.elenco), base = [], nivel = Math.min(NIVEL[t.div] - 10, mediaDosTitulares(t.elenco) - 8), sobe = (g) => { t.elenco.push(comHistoria(m, doPresidente(g, { salario: Math.round(pedidaSalarial(g) * 0.7 / 50) * 50 }), 'base')); base.push(g.nome); n[SETOR[g.pos]]++; };
   const turmas = t.div === 'A' ? clubesDoAno(m.temporada) : [], meu = turmas.includes(t.id), jovens = (meu ? [t.id] : turmas.filter((i) => divDe(m, i) !== 'A')).flatMap((i) => doArquivo(i, m.temporada).map(ficha)).filter((x) => x.idade <= 21.5 && !jaUsado(m, x.id));
   for (const j of meu ? jovens.sort((a, b) => b.forca - a.forca || b.pot - a.pot).slice(0, 3) : embaralhar(m, jovens).slice(0, 2)) { usar(m, j.id); j.fim = m.temporada + 2; sobe(j); }
   const turma = anoDaBase(m, t); base.push(...turma.subiu); Object.assign(n, contar(t.elenco));

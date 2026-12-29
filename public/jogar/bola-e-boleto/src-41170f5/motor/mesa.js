@@ -18,6 +18,7 @@ import { minuscula } from './estrutura.js';
 import { obra } from '../dados/estrutura.js';
 import { mexerMarca } from './marca.js';
 import { noticia } from './mercado.js';
+import { novoSalario } from './historico.js';
 
 // ---------- o que vem pela frente ----------
 export function jogosDaSemana(m, id) {
@@ -146,6 +147,8 @@ export function aplicar(t, ef, titulo, alvoId) {
     if (ef.alvo.salario) j.salario = Math.round(j.salario * (1 + ef.alvo.salario) / 50) * 50;
   }
 }
+// Um assunto que aumenta o salário do jogador também entra na história dele.
+function aplicarAssunto(m, t, ef, titulo, alvo) { aplicar(t, ef, titulo, alvo); const j = ef?.alvo?.salario && t.elenco.find((x) => x.id === alvo); if (j) novoSalario(m, j); }
 const agendar = (m, t, d) => { if (d && !t.agendados.some((x) => x.id === d.id)) t.agendados.push({ id: d.id, s: agora(m) + d.em }); };
 export const agendaLivre = (t) => AGENDA - t.agenda.usadas;
 // Gasta um espaço da agenda. Com chave, o mesmo tema na mesma semana só gasta uma vez (cobrir de novo o mesmo leilão, por exemplo).
@@ -159,19 +162,19 @@ export const temAgenda = (t, chave) => agendaLivre(t) > 0 || (!!chave && t.agend
 export function decidir(m, t, i, o) {
   const a = t.assuntos[i], op = a && porId[a.id].opcoes[o]; if (!op || a.escolha !== null || !usarAgenda(t)) return false;
   const titulo = assunto(m, t, a).titulo;
-  a.escolha = o; aplicar(t, valores(t, a, op.ef), titulo, a.alvo); agendar(m, t, op.depois);
+  a.escolha = o; aplicarAssunto(m, t, valores(t, a, op.ef), titulo, a.alvo); agendar(m, t, op.depois);
   if (op.sorte) {
     let r = sorteio(t); const s = op.sorte.find((x) => (r -= x.p) <= 0) ?? op.sorte[op.sorte.length - 1];
     const p = palavras(m, t); a.efeito = valores(t, a, s.ef);
     if (s.ef.tecnico?.sai) { // quem leva paga a multa do contrato
       a.efeito.caixa = multaDe(t.tecnico); const para = levar(m, t); if (para) { p.Outro = com('O', para); noticia(m, `${nome(para)} paga a multa e tira ${t.tecnico.nome} ${com('do', t.id)}.`, [para, t.id]); }
     }
-    a.resultado = trocar(s.texto, p); aplicar(t, a.efeito, titulo, a.alvo); agendar(m, t, s.depois);
+    a.resultado = trocar(s.texto, p); aplicarAssunto(m, t, a.efeito, titulo, a.alvo); agendar(m, t, s.depois);
   }
   return true;
 }
 export function fecharMesa(m, t) { // o que ficou sem resposta também tem preço
-  for (const a of t.assuntos) if (a.escolha === null) { const d = porId[a.id]; aplicar(t, valores(t, a, d.ignorar), assunto(m, t, a).titulo, a.alvo); agendar(m, t, d.ignorarDepois); a.escolha = -1; }
+  for (const a of t.assuntos) if (a.escolha === null) { const d = porId[a.id]; aplicarAssunto(m, t, valores(t, a, d.ignorar), assunto(m, t, a).titulo, a.alvo); agendar(m, t, d.ignorarDepois); a.escolha = -1; }
 }
 
 // ---------- iniciativas: o que o presidente resolve por conta própria, uma vez por semana cada ----------
