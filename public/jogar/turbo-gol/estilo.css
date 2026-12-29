@@ -52,7 +52,8 @@ h1{margin:0;font-size:clamp(46px,8vw,92px);line-height:.9;font-style:italic;font
 .acoes button{background:rgba(11,26,34,.9);padding:0 16px;min-height:52px;flex:1 1 auto}
 .acoes .grande{background:#e85d0c;font-size:28px;font-style:italic;font-weight:800;flex:1 1 100%;min-height:58px}
 .coluna{flex-direction:column}
-#prateleiras{max-height:46vh;overflow-y:auto;touch-action:pan-y;margin-bottom:8px;background:rgba(11,26,34,.8);padding:4px 10px 10px}
+#abas{display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px}#abas button{background:rgba(11,26,34,.8);min-height:44px;padding:0 10px;font-size:16px}#abas button.on{background:#ffc27a;color:var(--esc)}
+#prateleiras{max-height:32vh;overflow-y:auto;touch-action:pan-y;margin-bottom:8px;background:rgba(11,26,34,.8);padding:4px 10px 10px}
 #prateleiras h2{margin:8px 0 4px;font-size:19px;color:#ffc27a}
 .fila{display:flex;flex-wrap:wrap;gap:6px}
 .item{background:#1c3442;padding:8px 12px;min-width:92px;min-height:44px;text-align:left;touch-action:pan-y}
@@ -70,6 +71,6 @@ h1{margin:0;font-size:clamp(46px,8vw,92px);line-height:.9;font-style:italic;font
 #ajuda{position:absolute;left:50%;top:66px;transform:translateX(-50%);width:max-content;max-width:min(92vw,520px);background:rgba(11,26,34,.85);padding:8px 16px;text-align:center;font-size:20px}
 .treme{animation:treme .9s ease-out}
 @keyframes treme{10%{transform:translate(-18px,10px) rotate(-1.5deg) scale(1.06)}25%{transform:translate(16px,-12px) rotate(1.5deg) scale(1.06)}40%{transform:translate(-13px,-8px) rotate(-1deg) scale(1.05)}55%{transform:translate(10px,9px) rotate(1deg) scale(1.04)}70%{transform:translate(-6px,4px) scale(1.02)}85%{transform:translate(3px,-3px)}}
-@media(max-width:560px){#topo{top:64px;left:10px;right:auto}#topo button{padding:0 9px}#placar{font-size:28px}#ajuda{top:196px}#recado{top:170px}}
+@media(max-width:560px){#topo{top:64px;left:10px;right:auto}#topo button{padding:0 7px;font-size:15px}#placar{font-size:28px}#ajuda{top:196px}#recado{top:170px}}
 @media(min-aspect-ratio:1/1){#menu{background:linear-gradient(90deg,rgba(7,17,23,.95) 0,rgba(7,17,23,.6) 45%,transparent 68%)}#caixa{width:min(52%,620px);margin-top:auto;margin-bottom:auto}}
-@media(max-height:460px){h1{font-size:42px}#sub{margin:4px 0 8px;font-size:17px}#menu{padding:10px 18px}.seg button{height:38px}.acoes button,.acoes .grande{min-height:40px;font-size:18px}#prateleiras{max-height:42vh}#teclas,#dicaToque{display:none!important}.toque #ader{bottom:20px}#aviso{top:16%;font-size:90px}#ajuda{top:58px;font-size:17px}}
+@media(max-height:460px){h1{font-size:42px}#sub{margin:4px 0 8px;font-size:17px}#menu{padding:10px 18px}.seg button{height:38px}.acoes button,.acoes .grande{min-height:40px;font-size:18px}#prateleiras{max-height:34vh}#abas button{min-height:36px;font-size:15px}#teclas,#dicaToque{display:none!important}.toque #ader{bottom:20px}#aviso{top:16%;font-size:90px}#ajuda{top:58px;font-size:17px}}

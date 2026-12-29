@@ -14,13 +14,19 @@ const CARROS = {
   tanque: ['Tanque', 'Resistência', [2, 2, 5, 4, 2]],
   martelo: ['Martelo', 'Bom em quebrar', [3, 2, 3, 5, 2]],
   canguru: ['Canguru', 'Bom em pular', [3, 3, 2, 2, 5]],
+  foguete: ['Foguete', 'Veloz e pula', [5, 2, 2, 2, 4]],
+  besouro: ['Besouro', 'Curva e forte', [2, 5, 4, 2, 2]],
+  caminhao: ['Caminhão', 'Muito forte', [2, 1, 5, 5, 1]],
 };
 const ITENS = {
   tipo: Object.fromEntries(Object.entries(CARROS).map(([k, v]) => [k, v[0]])),
-  cor: { time: 'Do time', vermelho: 'Vermelho', rosa: 'Rosa', roxo: 'Roxo', verde: 'Verde', amarelo: 'Amarelo', turquesa: 'Turquesa', branco: 'Branco', preto: 'Preto' },
-  roda: { classica: 'Clássica', ouro: 'De ouro', neon: 'Neon', disco: 'Disco', gigante: 'Gigante' },
-  enfeite: { nada: 'Nenhum', bandeira: 'Bandeira', coroa: 'Coroa', chapeu: 'Chapéu de festa', pato: 'Patinho' },
-  rastro: { fogo: 'Fogo', arco: 'Arco-íris', gelo: 'Gelo', folhas: 'Folhas', chiclete: 'Chiclete' },
+  cor: { time: 'Do time', vermelho: 'Vermelho', rosa: 'Rosa', roxo: 'Roxo', verde: 'Verde', amarelo: 'Amarelo', turquesa: 'Turquesa', branco: 'Branco', preto: 'Preto', laranja: 'Laranja', azul: 'Azul', lima: 'Limão', dourado: 'Dourado', vinho: 'Vinho' },
+  pintura: { lisa: 'Normal', listras: 'Listras', bolinhas: 'Bolinhas', xadrez: 'Xadrez', raios: 'Raios', estrelas: 'Estrelas' },
+  roda: { classica: 'Clássica', ouro: 'De ouro', neon: 'Neon', disco: 'Disco', gigante: 'Gigante', gelo: 'De gelo', fogo: 'De fogo', arco: 'Colorida' },
+  enfeite: { nada: 'Nenhum', bandeira: 'Bandeira', coroa: 'Coroa', chapeu: 'Chapéu de festa', pato: 'Patinho', cartola: 'Cartola', oculos: 'Óculos', unicornio: 'Unicórnio', asas: 'Asas', antena: 'Antena', sorvete: 'Sorvete' },
+  rastro: { fogo: 'Fogo', arco: 'Arco-íris', gelo: 'Gelo', folhas: 'Folhas', chiclete: 'Chiclete', ouro: 'Ouro', galaxia: 'Galáxia', neve: 'Neve' },
+  buzina: { bip: 'Bi-bi', pato: 'Pato', vaca: 'Vaca', trem: 'Trem', musica: 'Musiquinha', robo: 'Robô' },
+  festa: { time: 'Do time', confete: 'Confete', fogos: 'Fogos', estrelas: 'Estrelas', bolhas: 'Bolhas' },
 };
 const limpa = (c) => { const o = {}; for (const k in ITENS) o[k] = c && Object.hasOwn(ITENS[k], c[k]) ? c[k] : Object.keys(ITENS[k])[0]; return o; };
 let meu = limpa(guarda('carro'));
@@ -43,7 +49,7 @@ Object.assign(sol.shadow.camera, { left: -38, right: 38, top: 38, bottom: -38, n
 cena.add(sol, sol.target);
 const part = new Particulas(2600); cena.add(part.obj);
 const bola = new Bola();
-const mira = new THREE.Mesh(new THREE.RingGeometry(1.9, 2.2, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false })); mira.rotation.x = -Math.PI / 2; cena.add(mira);
+const mira = new THREE.Mesh(new THREE.RingGeometry(2.4, 2.75, 40), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.6, depthWrite: false })); mira.rotation.x = -Math.PI / 2; cena.add(mira);
 const guia = new THREE.Mesh(new THREE.RingGeometry(1.2, 1.7, 32), new THREE.MeshBasicMaterial({ color: 0xffe66a, transparent: true, opacity: 0.75, depthWrite: false, side: THREE.DoubleSide })); guia.rotation.x = -Math.PI / 2; guia.visible = false; cena.add(guia);
 
 // mapa: apaga o anterior e constrói o novo
@@ -58,10 +64,10 @@ function usarMapa(nome) {
   hemi.color.set(M.luz[0]); hemi.groundColor.set(M.luz[1]); hemi.intensity = M.luz[2];
 }
 
-// cristais: 12 no chão e 4 nas paredes
+// cristais: 20 no chão e 4 nas paredes
 const cristais = [];
-for (const [x, z] of [[0, 37], [0, -37], [38, 0], [-38, 0], [36, 50], [-36, 50], [36, -50], [-36, -50], [20, 21], [-20, 21], [20, -21], [-20, -21]]) cristais.push({ p: new V3(x, 0, z), n: new V3(0, 1, 0) });
-for (const x of [-1, 1]) for (const z of [-22, 22]) cristais.push({ p: new V3(x * CFG.W, 11.5, z), n: new V3(-x, 0, 0) });
+for (const [x, z] of [[0, 56], [0, -56], [58, 0], [-58, 0], [54, 76], [-54, 76], [54, -76], [-54, -76], [30, 32], [-30, 32], [30, -32], [-30, -32], [28, 0], [-28, 0], [0, 90], [0, -90], [58, 38], [-58, 38], [58, -38], [-58, -38]]) cristais.push({ p: new V3(x, 0, z), n: new V3(0, 1, 0) });
+for (const x of [-1, 1]) for (const z of [-34, 34]) cristais.push({ p: new V3(x * CFG.W, 15, z), n: new V3(-x, 0, 0) });
 for (const c of cristais) { c.v = criarCristal(); c.v.position.copy(c.p); c.v.quaternion.setFromUnitVectors(UP, c.n); c.centro = c.p.clone().addScaledVector(c.n, 1.2); c.volta = 0; cena.add(c.v); }
 
 // ---------- som e música calma ----------
@@ -106,7 +112,7 @@ function novoCarro(time, bot, cfg) {
   c.resto = 0; c.alvo = new V3(); c.pensa = 0; c.desvio = new V3(); c.peer = null; c.pulos_ = null; c.puloT = 0; carros.push(c); return c;
 }
 function trocarCarro(c, cfg) { c.cfg = limpa(cfg); c.atributos(CARROS[c.cfg.tipo][2]); apagar(c.m); c.m = criarCarro(c.time, c.cfg); cena.add(c.m); }
-const cfgBot = () => { const s = (o) => { const k = Object.keys(o); return k[Math.random() * k.length | 0]; }; return { tipo: s(CARROS), cor: 'time', roda: 'classica', enfeite: 'nada', rastro: 'fogo' }; };
+const cfgBot = () => { const s = (o) => { const k = Object.keys(o); return k[Math.random() * k.length | 0]; }; return { tipo: s(CARROS), cor: 'time', pintura: 'lisa', roda: 'classica', enfeite: 'nada', rastro: 'fogo' }; };
 function montar() {
   limparCarros();
   eu = novoCarro(0, false, meu);
@@ -114,7 +120,7 @@ function montar() {
   for (let i = 1; i < opc.tam; i++) novoCarro(0, true, cfgBot());
   for (let i = 0; i < opc.tam; i++) novoCarro(1, true, cfgBot());
 }
-const VAGAS = [[0, 34], [-14, 46], [14, 46], [0, 58]];
+const VAGAS = [[0, 40], [-20, 58], [20, 58], [0, 76]];
 function nascer(c, i) { const s = c.time ? 1 : -1, [x, z] = VAGAS[i % 4]; c.zerar(x * -s, z * s, c.time ? Math.PI : 0); }
 function posicionar() {
   bola.zerar(); bolaV.visible = true;
@@ -152,24 +158,54 @@ function vitrine() { // o meu carro parado, para ver no menu e na loja
 }
 function menu() { if (estado !== 'menu') { if (estado !== 'loja') { estado = 'x'; } vitrine(); estado = 'menu'; } tela_('inicio', 'Turbo Gol', 'Futebol de carros, com calma. Faça o gol no lado azul.'); }
 function loja() { if (estado !== 'loja') { vitrine(); estado = 'loja'; } tela_('loja', 'Loja', 'Tudo de graça. Escolha do seu jeito.'); desenharLoja(); }
+let aba = 'tipo';
+const NOMES = { tipo: 'Carros', cor: 'Cores', pintura: 'Pinturas', roda: 'Rodas', enfeite: 'Enfeites', rastro: 'Rastros', buzina: 'Buzinas', festa: 'Festa de gol' };
 function desenharLoja() {
-  const box = $('prateleiras'); box.textContent = '';
-  const nomes = { tipo: 'Carro', cor: 'Cor', roda: 'Rodas', enfeite: 'Enfeite', rastro: 'Rastro do turbo' };
-  for (const k in ITENS) {
-    const h = document.createElement('h2'); h.textContent = nomes[k];
-    const l = document.createElement('div'); l.className = 'fila';
-    for (const id in ITENS[k]) {
-      const b = document.createElement('button'); b.className = 'item' + (meu[k] === id ? ' on' : ''); b.setAttribute('aria-pressed', meu[k] === id); b.dataset.item = k + ':' + id;
-      const n = document.createElement('b'); n.textContent = ITENS[k][id]; b.append(n);
-      if (k === 'tipo') {
-        const [, bom, notas] = CARROS[id]; const e = document.createElement('em'); e.textContent = bom; b.append(e);
-        ['Veloc.', 'Curva', 'Resist.', 'Quebrar', 'Pular'].forEach((t, i) => { const s = document.createElement('span'); s.textContent = t; const m = document.createElement('i'); m.style.setProperty('--n', notas[i]); s.append(m); b.append(s); });
-      }
-      if (k === 'cor') { b.style.setProperty('--c', id === 'time' ? '#ff7a1a' : '#' + CORES[id].toString(16).padStart(6, '0')); b.classList.add('tinta'); }
-      b.onclick = () => { const x = box.scrollTop; meu[k] = id; guarda('carro', meu); trocarCarro(eu, meu); eu.zerar(0, -20, 0.6); desenharLoja(); box.scrollTop = x; };
-      l.append(b);
+  const box = $('prateleiras'), abas = $('abas'), k = aba; box.textContent = ''; abas.textContent = '';
+  for (const id in ITENS) {
+    const b = document.createElement('button'); b.textContent = NOMES[id]; b.dataset.aba = id; b.className = id === k ? 'on' : ''; b.setAttribute('aria-pressed', id === k);
+    b.onclick = () => { aba = id; desenharLoja(); box.scrollTop = 0; }; abas.append(b);
+  }
+  const l = document.createElement('div'); l.className = 'fila';
+  for (const id in ITENS[k]) {
+    const b = document.createElement('button'); b.className = 'item' + (meu[k] === id ? ' on' : ''); b.setAttribute('aria-pressed', meu[k] === id); b.dataset.item = k + ':' + id;
+    const n = document.createElement('b'); n.textContent = ITENS[k][id]; b.append(n);
+    if (k === 'tipo') {
+      const [, bom, notas] = CARROS[id]; const e = document.createElement('em'); e.textContent = bom; b.append(e);
+      ['Veloc.', 'Curva', 'Resist.', 'Quebrar', 'Pular'].forEach((t, i) => { const s = document.createElement('span'); s.textContent = t; const m = document.createElement('i'); m.style.setProperty('--n', notas[i]); s.append(m); b.append(s); });
     }
-    box.append(h, l);
+    if (k === 'cor') { b.style.setProperty('--c', id === 'time' ? '#ff7a1a' : '#' + CORES[id].toString(16).padStart(6, '0')); b.classList.add('tinta'); }
+    b.onclick = () => { const x = box.scrollTop; meu[k] = id; guarda('carro', meu); trocarCarro(eu, meu); eu.zerar(0, -20, 0.6); if (k === 'buzina') { ligarSom(); buzinar(); } if (k === 'festa') { ligarSom(); festejar(va.set(eu.pos.x, 3, eu.pos.z), eu.time, 160); } desenharLoja(); box.scrollTop = x; };
+    l.append(b);
+  }
+  box.append(l);
+}
+
+// ---------- buzina e festa de gol ----------
+const BUZINAS = {
+  bip: [[440, 440, 0.14, 'square', 0], [440, 440, 0.22, 'square', 0.2]],
+  pato: [[620, 330, 0.18, 'sawtooth', 0], [620, 300, 0.24, 'sawtooth', 0.22]],
+  vaca: [[180, 120, 0.8, 'sawtooth', 0]],
+  trem: [[311, 311, 0.7, 'triangle', 0], [370, 370, 0.7, 'triangle', 0], [466, 466, 0.7, 'triangle', 0]],
+  musica: [[523, 523, 0.14, 'square', 0], [659, 659, 0.14, 'square', 0.15], [784, 784, 0.14, 'square', 0.3], [1047, 1047, 0.3, 'square', 0.45]],
+  robo: [[200, 900, 0.16, 'square', 0], [900, 200, 0.16, 'square', 0.18], [500, 1200, 0.12, 'square', 0.36]],
+};
+let buzinou = -1;
+function buzinar() {
+  if (relogio - buzinou < 0.7) return; buzinou = relogio;
+  for (const [f0, f1, t, tipo, atraso] of BUZINAS[meu.buzina]) tom(f0, f1, t, tipo === 'triangle' ? 0.16 : 0.07, tipo, atraso);
+}
+function festejar(p, t, n = 700) {
+  const estilo = meu.festa, meuGol = t === eu.time, e = meuGol ? estilo : 'time', base = t === 0 ? [1, 0.5, 0.12] : [0.2, 0.65, 1];
+  const q = new THREE.Color(), centros = e === 'fogos' ? [0, 1, 2, 3, 4].map(() => [new V3(p.x + sorte(-18, 18), p.y + sorte(4, 18), p.z + sorte(-12, 12)), new THREE.Color().setHSL(Math.random(), 1, 0.6)]) : null;
+  for (let i = 0; i < n; i++) {
+    const a = Math.random() * 6.283, y = sorte(-0.3, 1), r = Math.sqrt(Math.max(0, 1 - y * y));
+    let v = sorte(6, 46), dura = sorte(0.7, 2.2), tam = sorte(0.6, 2.2), tipo = 1, o = p, cor = Math.random() < 0.3 ? [1, 1, 1] : base;
+    if (e === 'confete') { q.setHSL(Math.random(), 1, 0.55); cor = [q.r, q.g, q.b]; dura = sorte(1.2, 2.8); tam = sorte(0.8, 1.4); }
+    if (e === 'fogos') { const c = centros[i % 5]; o = c[0]; cor = [c[1].r, c[1].g, c[1].b]; v = sorte(10, 22); tipo = 2; }
+    if (e === 'estrelas') { cor = Math.random() < 0.4 ? [1, 1, 1] : [1, 0.82, 0.2]; tam = sorte(1.2, 3.6); v = sorte(4, 30); tipo = 2; }
+    if (e === 'bolhas') { cor = [0.4, 0.8, 1]; tam = sorte(1.5, 3.8); v = sorte(2, 16); dura = sorte(1.4, 2.8); tipo = 2; }
+    part.nova(o, Math.cos(a) * r * v, y * v, Math.sin(a) * r * v, dura, tam, tipo, ...cor);
   }
 }
 
@@ -192,8 +228,7 @@ function fim() {
 // ---------- gol ----------
 function explosao(t, p) {
   tremor = 2.4; const tl = $('tela'); tl.classList.remove('treme'); void tl.offsetWidth; tl.classList.add('treme');
-  const c = t === 0 ? [1, 0.5, 0.12] : [0.2, 0.65, 1];
-  for (let i = 0; i < 700; i++) { const a = Math.random() * 6.283, y = sorte(-0.3, 1), r = Math.sqrt(Math.max(0, 1 - y * y)), v = sorte(6, 46), w = Math.random() < 0.3; part.nova(p, Math.cos(a) * r * v, y * v, Math.sin(a) * r * v, sorte(0.7, 2.2), sorte(0.6, 2.2), 1, w ? 1 : c[0], w ? 1 : c[1], w ? 1 : c[2]); }
+  festejar(p, t);
   bolaV.visible = false; tom(90, 28, 1.3, 0.8); chiado(1.4, 0.6, 700); [392, 523, 659, 784].forEach((f, i) => tom(f, f, 0.8, 0.14, 'triangle', 0.15 + i * 0.14));
 }
 function gol(t) {
@@ -211,7 +246,7 @@ function quebrou(c) {
 function batida(a, b, va_, vb_, f) {
   if (a.time === b.time || f < 8) return;
   const [atk, def, v] = va_ >= vb_ ? [a, b, va_] : [b, a, vb_];
-  const precisa = 30 + (def.res - 3) * 3.5 - (atk.que - 3) * 3.5;
+  const precisa = 39 + (def.res - 3) * 3.5 - (atk.que - 3) * 3.5;
   if (v < precisa) return;
   def.morto = 3; def.m.visible = false; quebrou(def);
 }
@@ -227,21 +262,21 @@ function pensar(c, dt) {
   // quantos do meu time estão mais perto da bola do que eu (0 = eu ataco)
   let ordem = 0; for (const k of carros) if (k !== c && k.time === c.time && !k.morto && k.pos.distanceTo(bola.pos) + 3 < dist2) ordem++;
   const alvo = c.alvo;
-  if (ordem === 1) alvo.set(va.x * 0.3 + (c.pos.x > va.x ? 16 : -16), 0, va.z - s * 18);
+  if (ordem === 1) alvo.set(va.x * 0.3 + (c.pos.x > va.x ? 24 : -24), 0, va.z - s * 28);
   else if (ordem > 1) alvo.set(va.x * 0.4 + (ordem === 3 ? (c.pos.x > 0 ? 12 : -12) : 0), 0, lerp(va.z, -s * CFG.L, 0.65));
   else {
     vb.set(-va.x * 0.75, 0, s * (CFG.L + 4) - va.z).normalize(); // da bola para o gol
     if ((c.pos.z - va.z) * s > 1) alvo.set(va.x + (c.pos.x > va.x ? 7 : -7), 0, va.z - s * 9); // dá a volta para não fazer gol contra
     else alvo.copy(va).addScaledVector(vb, -clamp(dist2 * 0.35, 1, 8)).add(c.desvio);
   }
-  if (c.turbo < 30 && dist2 > 16) { let m = 22; for (const k of cristais) if (!k.volta && k.n.y > 0.5) { const d = k.p.distanceTo(c.pos); if (d < m) { m = d; alvo.copy(k.p); } } }
+  if (c.turbo < 30 && dist2 > 16) { let m = 34; for (const k of cristais) if (!k.volta && k.n.y > 0.5) { const d = k.p.distanceTo(c.pos); if (d < m) { m = d; alvo.copy(k.p); } } }
   alvo.x = clamp(alvo.x, -CFG.W + 3, CFG.W - 3); alvo.z = clamp(alvo.z, -CFG.L - 2, CFG.L + 2);
   if (Math.abs(c.pos.z) > CFG.L - 1 && Math.abs(alvo.z) < CFG.L - 2) alvo.set(clamp(alvo.x, -6, 6), 0, Math.sign(c.pos.z) * (CFG.L - 10)); // sai de dentro do gol
   va.copy(alvo).sub(c.pos); const ang = Math.atan2(va.dot(c.esq), va.dot(c.frente));
   i.dir = clamp(ang * 2.4, -1, 1); i.ac = Math.abs(ang) > 1.7 && va.length() < 14 ? 0.45 : D.ac; i.empinar = 0;
   i.turbo = c.querTurbo && Math.abs(ang) < 0.25 && va.length() > 9 && c.chao && c.n.y > 0.9;
   if (ordem > 0 && va.length() < 6) { i.ac = 0; i.turbo = false; }
-  i.pulo = ordem === 0 && c.chao && dist2 < 8 && bola.pos.y > 3.4 && bola.pos.y < 7.5 && Math.abs(ang) < 0.5 && c.pos.y < 2;
+  i.pulo = ordem === 0 && c.chao && dist2 < 8 && bola.pos.y > 4 && bola.pos.y < 8.5 && Math.abs(ang) < 0.5 && c.pos.y < 2;
   c.preso = c.vel.length() < 2 && i.ac ? c.preso + dt : 0;
   if (c.preso > 1) { c.re = 0.9; c.preso = 0; }
   if (c.re > 0) { c.re -= dt; i.ac = -1; i.dir = -i.dir; i.turbo = false; }
@@ -267,7 +302,7 @@ function treinar(dt) {
 // ---------- online ----------
 let ultimoEnvio = 0, pulosMeus = 0, puloAntes = false;
 const temGente = () => !convidado && carros.some((c) => c.peer);
-function aparencias() { return carros.map((c) => { const k = c.cfg; return [c.time, c.peer, k.tipo, k.cor, k.roda, k.enfeite, k.rastro]; }); }
+function aparencias() { return carros.map((c) => { const k = c.cfg; return [c.time, c.peer, k.tipo, k.cor, k.roda, k.enfeite, k.rastro, k.pintura]; }); }
 const r2 = (v) => Math.round(v * 100) / 100;
 function hospedar() { // eu sou o dono: recebo quem entrou e mando o jogo
   if (!Online.sala || tipoJogo !== 'partida' || estado === 'menu' || estado === 'loja') return;
@@ -301,7 +336,7 @@ function entrar(peer, lado) {
   const p = Online.outros().find((k) => k.peer === peer), h = p?.presence.h;
   if (!valido(h)) { recado('Essa partida já acabou.'); return menu(); }
   convidado = { peer, lado, chegou: false, t: 0 }; tipoJogo = 'partida'; limparCarros(); usarMapa(h.m);
-  for (const s of h.s) novoCarro(s[0] === 1 ? 1 : 0, false, { tipo: s[2], cor: s[3], roda: s[4], enfeite: s[5], rastro: s[6] });
+  for (const s of h.s) novoCarro(s[0] === 1 ? 1 : 0, false, { tipo: s[2], cor: s[3], roda: s[4], enfeite: s[5], rastro: s[6], pintura: s[7] });
   eu = carros[0]; gols = [num(h.g[0]), num(h.g[1])]; estado = 'jogo'; entrarNoCampo(); aviso('Entrando…'); placar(); Online.manda({ h: null });
 }
 const qa = new THREE.Quaternion();
@@ -342,6 +377,7 @@ addEventListener('keydown', (e) => {
   if (!$('menu').hidden) return;
   if (e.code === 'KeyC' && !e.repeat) trocaCam();
   if (e.code === 'KeyV' && !e.repeat) trocaCeu();
+  if (e.code === 'KeyB' && !e.repeat) buzinar();
   const m = MAPA[e.code]; if (!m) return; e.preventDefault(); tecla[m] = true;
 });
 addEventListener('keyup', (e) => { const m = MAPA[e.code]; if (m) tecla[m] = false; });
@@ -374,12 +410,13 @@ function lerControles() {
   i.turbo = !!livre && (!!tecla.turbo || b(1) > 0.5); i.pulo = !!livre && (!!tecla.pulo || b(0) > 0.5);
   i.empinar = livre * clamp((tecla.re && !TOQUE ? 1 : 0) + dedo.emp + ey, -1, 1);
   if (i.pulo && !puloAntes) pulosMeus++; puloAntes = i.pulo;
+  if (b(2) > 0.5) buzinar();
   if (b(3) > 0.5 && !padAntes) trocaCam(); padAntes = b(3) > 0.5;
 }
 function trocaCam() { camBola = !camBola; $('bCam').textContent = 'Câmera: ' + (camBola ? 'bola' : 'carro'); }
 const rotCeu = () => { $('bCeu').textContent = olhaCeu ? 'Voltar' : 'Ver o céu'; };
 function trocaCeu() { olhaCeu = !olhaCeu; rotCeu(); }
-$('bCam').onclick = () => { trocaCam(); $('bCam').blur(); }; $('bCeu').onclick = () => { trocaCeu(); $('bCeu').blur(); }; $('bPausa').onclick = pausar;
+$('bCam').onclick = () => { trocaCam(); $('bCam').blur(); }; $('bCeu').onclick = () => { trocaCeu(); $('bCeu').blur(); }; $('bPausa').onclick = pausar; $('bBuz').onclick = () => { ligarSom(); buzinar(); $('bBuz').blur(); };
 
 // botões dos menus
 const clique = (id, f) => { $(id).onclick = () => { ligarSom(); f(); }; };
@@ -457,7 +494,7 @@ function fisica(dt) {
     if (estado === 'jogo' && Math.abs(bola.pos.z) > CFG.L + CFG.BOLA_R * 0.8) { gol(bola.pos.z > 0 ? 0 : 1); return; }
   }
 }
-const pe_ = new V3(), RASTROS = { arco: null, gelo: [0.5, 0.85, 1], folhas: [0.3, 1, 0.35], chiclete: [1, 0.35, 0.75] };
+const pe_ = new V3(), RASTROS = { arco: null, gelo: [0.5, 0.85, 1], folhas: [0.3, 1, 0.35], chiclete: [1, 0.35, 0.75], ouro: [1, 0.8, 0.2], galaxia: [0.6, 0.3, 1], neve: [0.9, 0.95, 1] };
 function desenhar(dt) {
   const parado = estado === 'menu' || estado === 'loja';
   for (const c of carros) {

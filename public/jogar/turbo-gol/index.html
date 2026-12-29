@@ -5,14 +5,14 @@
 <title>Turbo Gol</title>
 <meta name="claude:search" content="Jogo 3D de futebol com carros. O jogador dirige um carro numa arena fechada, bate na bola gigante, usa turbo com fogo no escapamento, sobe nas paredes e no teto e pega cristais de energia. Três campos (grama, espaço e Marte), loja grátis, treino e times de 2 a 4 contra o computador, com teclado, toque ou controle.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="estilo.css?v=75326e9">
+<link rel="stylesheet" href="estilo.css?v=d52c992">
 </head>
 <body>
 <canvas id="tela" aria-label="Arena do jogo"></canvas>
 
 <div id="hud" hidden>
   <div id="placar"><b id="golsL">0</b><span id="tempo">3:00</span><b id="golsA">0</b></div>
-  <div id="topo"><button id="bCeu">Ver o céu</button><button id="bCam">Câmera: carro</button><button id="bPausa">Pausa</button></div>
+  <div id="topo"><button id="bBuz">Buzina</button><button id="bCeu">Ver o céu</button><button id="bCam">Câmera: carro</button><button id="bPausa">Pausa</button></div>
   <div id="ajuda" aria-live="polite" hidden></div>
   <div id="seta" aria-hidden="true"><i></i>Bola</div>
   <div id="ader"><span id="aderTxt">Parede</span><div><i id="aderBarra"></i></div></div>
@@ -33,6 +33,7 @@
     <p id="sub"></p>
 
     <section data-tela="loja" hidden>
+      <div id="abas" role="group" aria-label="Prateleiras da loja"></div>
       <div id="prateleiras"></div>
       <div class="acoes"><button id="pronto" class="grande">Pronto</button></div>
     </section>
@@ -45,7 +46,7 @@
       <div class="acoes"><button id="jogar" class="grande">Jogar</button><button id="treinar">Treinar</button><button id="abrirLoja">Loja</button><button id="som"></button><button id="musica"></button></div>
       <dl id="teclas">
         <div><dt>W A S D</dt><dd>dirigir</dd></div><div><dt>Shift</dt><dd>turbo</dd></div><div><dt>Espaço</dt><dd>pular (2x no ar)</dd></div>
-        <div><dt>C</dt><dd>câmera na bola</dd></div><div><dt>V</dt><dd>ver o céu</dd></div><div><dt>P</dt><dd>pausa</dd></div>
+        <div><dt>B</dt><dd>buzina</dd></div><div><dt>C</dt><dd>câmera na bola</dd></div><div><dt>V</dt><dd>ver o céu</dd></div><div><dt>P</dt><dd>pausa</dd></div>
       </dl>
       <p id="dicaToque">Alavanca vira o carro. Segure Acelerar ou Turbo.</p>
     </section>
@@ -58,10 +59,10 @@
     <section data-tela="fim" hidden><div class="acoes"><button id="denovo" class="grande">Jogar de novo</button><button id="menuFim">Voltar ao menu</button></div></section>
   </div>
 </main>
-<script src="vendor/three.min.js?v=75326e9"></script>
-<script src="js/fisica.js?v=75326e9"></script>
-<script src="js/visual.js?v=75326e9"></script>
-<script src="js/online.js?v=75326e9"></script>
-<script src="js/jogo.js?v=75326e9"></script>
+<script src="vendor/three.min.js?v=d52c992"></script>
+<script src="js/fisica.js?v=d52c992"></script>
+<script src="js/visual.js?v=d52c992"></script>
+<script src="js/online.js?v=d52c992"></script>
+<script src="js/jogo.js?v=d52c992"></script>
 </body>
 </html>

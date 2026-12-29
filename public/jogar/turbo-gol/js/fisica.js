@@ -2,18 +2,18 @@
 // Ajuste os números de CFG para mudar como o jogo se comporta.
 const CFG = {
   // arena (meia largura, meio comprimento, altura, raio das rampas, raio dos cantos)
-  W: 54, L: 74, H: 25, R: 8, CANTO: 18,
+  W: 82, L: 112, H: 32, R: 10, CANTO: 26,
   // gol (meia largura, altura, profundidade)
-  GW: 13, GH: 10.5, GD: 10,
+  GW: 17, GH: 12.5, GD: 12,
   GRAVIDADE: 28, GRAV_BOLA: 31,   // bola pesada: cai rápido e voa pouco
-  VEL_MAX: 26, VEL_TURBO: 40, ACEL: 25, ACEL_TURBO: 28,
-  GASTO_TURBO: 30,          // % por segundo (tanque cheio dura uns 3,3 s)
+  VEL_MAX: 33, VEL_TURBO: 52, ACEL: 33, ACEL_TURBO: 38,
+  GASTO_TURBO: 22,          // % por segundo (tanque cheio dura uns 4,5 s)
   CRISTAL: 25,              // cada cristal recupera um quarto
   CRISTAL_VOLTA: 7,         // segundos até o cristal reaparecer
   VEL_PAREDE: 11,           // velocidade mínima para ficar na parede
   VEL_TETO: 32,             // no teto só com turbo (maior que VEL_MAX)
   TEMPO_PAREDE: 6, TEMPO_TETO: 3,
-  PULO: 11.5, ALTURA: 0.72, BOLA_R: 2.4,
+  PULO: 11.5, ALTURA: 0.72, BOLA_R: 3,
 };
 const V3 = THREE.Vector3, UP = new V3(0, 1, 0);
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
@@ -178,7 +178,7 @@ class Bola {
   passo(dt) {
     const v = this.vel, r = CFG.BOLA_R;
     v.y -= CFG.GRAV_BOLA * dt; v.multiplyScalar(1 - 0.12 * dt);
-    if (v.length() > 44) v.setLength(44);
+    if (v.length() > 56) v.setLength(56);
     this.pos.addScaledVector(v, dt);
     const d = dist(this.pos.x, this.pos.y, this.pos.z);
     if (d < r) {
@@ -198,7 +198,7 @@ const CAIXA = new V3(1.25, 0.65, 2.2), _c = new V3(), _r = new V3();
 // Carro bate na bola. Devolve a força da batida (0 = não tocou).
 function carroBola(c, b) {
   _p.copy(b.pos).sub(c.pos);
-  if (_p.lengthSq() > 30) return 0;
+  if (_p.lengthSq() > 42) return 0;
   _q.copy(c.q).invert(); _p.applyQuaternion(_q);
   _c.set(clamp(_p.x, -CAIXA.x, CAIXA.x), clamp(_p.y, -CAIXA.y, CAIXA.y), clamp(_p.z, -CAIXA.z, CAIXA.z));
   _n.copy(_p).sub(_c);
