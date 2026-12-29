@@ -1,0 +1,60 @@
+@font-face{font-family:"Barlow Condensed";font-style:normal;font-weight:600;font-display:swap;src:url("fonts/barlow-condensed-latin-600-normal.woff2") format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-style:italic;font-weight:700;font-display:swap;src:url("fonts/barlow-condensed-latin-700-italic.woff2") format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-style:italic;font-weight:800;font-display:swap;src:url("fonts/barlow-condensed-latin-800-italic.woff2") format("woff2")}
+:root{color-scheme:dark;--lar:#ff7a1a;--azu:#2aa8f0;--ener:#4df0ff;--esc:#0b1a22}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;overflow:hidden;background:var(--esc);color:#fff;font:600 18px/1.35 "Barlow Condensed","Arial Narrow",sans-serif;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;touch-action:none;overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;cursor:pointer;touch-action:none}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+#tela{position:fixed;inset:0;width:100%;height:100%;display:block}
+#hud{position:fixed;inset:0;pointer-events:none}
+#placar{position:absolute;top:10px;left:50%;transform:translateX(-50%) skewX(-10deg);display:flex;background:var(--esc);font-size:32px;line-height:46px;font-style:italic;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
+#placar b{width:54px}#golsL{background:#d9550a}#golsA{background:#0f7fc4}#placar span{width:92px}
+#topo{position:absolute;top:10px;right:10px;display:flex;gap:6px;pointer-events:auto}
+#topo button{background:rgba(11,26,34,.8);padding:0 14px;height:44px;font-size:17px}
+#medidor{position:absolute;right:22px;bottom:22px;width:132px;height:132px;display:grid;place-content:center;text-align:center}
+#medidor svg{position:absolute;inset:0;transform:rotate(135deg)}
+#medidor circle{fill:rgba(11,26,34,.78);stroke:rgba(255,255,255,.18);stroke-width:11;stroke-dasharray:75 100}
+#arcoT{fill:none!important;stroke:var(--lar)!important}
+#medidor b{position:relative;font-size:46px;line-height:.9;font-style:italic;font-weight:800;font-variant-numeric:tabular-nums}
+#medidor small{position:relative;font-size:16px}
+#medidor.pegou b{color:var(--ener)}#medidor.vazio b{color:#ff5a4a}
+#ader{position:absolute;left:50%;bottom:26px;transform:translateX(-50%);width:210px;text-align:center;opacity:0;transition:opacity .15s;text-shadow:0 1px 4px #000}
+#ader.on{opacity:1}#ader div{height:10px;background:rgba(11,26,34,.8);transform:skewX(-20deg)}#ader i{display:block;height:100%;background:var(--ener)}
+#seta{position:absolute;left:0;top:0;display:none;font-size:16px;text-align:center;width:60px;margin:-30px;text-shadow:0 1px 3px #000}
+#seta i{display:block;width:0;height:0;margin:0 auto 4px;border:13px solid transparent;border-top:0;border-bottom:24px solid #ffe08a}
+#aviso{position:fixed;left:0;right:0;top:24%;text-align:center;pointer-events:none;font-size:clamp(64px,15vw,150px);line-height:1;font-style:italic;font-weight:800;text-shadow:0 4px 0 rgba(11,26,34,.7),0 0 30px rgba(0,0,0,.4)}
+#aviso small{display:block;font-size:26px;margin-top:8px}
+#toque{display:none}
+.toque #toque{display:block}
+#toque>*{position:absolute;pointer-events:auto}
+#alav{left:18px;bottom:26px;width:140px;height:140px;border-radius:50%;background:rgba(11,26,34,.5);border:3px solid rgba(255,255,255,.4)}
+#alav i{position:absolute;left:50%;top:50%;width:62px;height:62px;margin:-31px;border-radius:50%;background:rgba(255,255,255,.85)}
+#toque button{border-radius:50%;background:rgba(11,26,34,.62);border:3px solid rgba(255,255,255,.55);font-size:17px;padding:0}
+#toque button.on{background:#fff;color:var(--esc)}
+#tAc{right:16px;bottom:26px;width:100px;height:100px}
+#tTurbo{right:122px;bottom:22px;width:88px;height:88px;background:rgba(217,85,10,.85)!important}
+#tTurbo.on{background:#ffb070!important}
+#tPulo{right:26px;bottom:138px;width:80px;height:80px}
+#tRe{right:118px;bottom:122px;width:64px;height:64px}
+.toque #medidor{bottom:auto;top:62px;right:10px;width:92px;height:92px}
+.toque #medidor b{font-size:32px}.toque #medidor small{font-size:14px;line-height:1}
+.toque #ader{bottom:210px;width:170px}
+#menu{position:fixed;inset:0;display:flex;align-items:flex-end;padding:clamp(16px,4vw,52px);background:linear-gradient(0deg,rgba(7,17,23,.94) 0,rgba(7,17,23,.6) 38%,transparent 66%);overflow:auto}
+#caixa{width:min(100%,760px)}
+h1{margin:0;font-size:clamp(60px,12vw,120px);line-height:.88;font-style:italic;font-weight:800;text-shadow:0 4px 18px rgba(0,0,0,.5)}
+#sub{margin:12px 0 18px;font-size:21px;max-width:21em;text-shadow:0 1px 4px #000}
+#opcoes,#acoes{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
+.seg{display:flex;background:rgba(11,26,34,.88)}
+.seg button,#acoes button{background:none;padding:0 16px;height:48px}
+.seg button.on{background:#fff;color:var(--esc)}
+#acoes button{background:rgba(11,26,34,.88)}
+#acoes #jogar{background:#e85d0c;font-size:28px;font-style:italic;font-weight:800;padding:0 46px;height:58px}
+#acoes button:not(#jogar){height:58px}
+#teclas{display:flex;flex-wrap:wrap;gap:6px 22px;margin:14px 0 0;font-size:17px}
+#teclas div{display:flex;gap:7px}#teclas dt{color:#ffc27a}#teclas dd{margin:0}
+#dicaToque{display:none;margin:8px 0 0;font-size:17px}
+.toque #teclas{display:none}.toque #dicaToque{display:block}
+@media(max-width:560px){#topo{top:64px;left:10px;right:auto}#topo button{padding:0 10px}#placar{font-size:28px}#menu{align-items:flex-end}.seg{width:100%}.seg button{flex:1;padding:0 6px}#acoes button:not(#jogar){flex:1}#acoes #jogar{width:100%}}
+@media(max-height:460px){h1{font-size:54px}#sub{margin:6px 0 10px;font-size:18px}#menu{padding:12px 20px}.toque #ader{bottom:20px}#aviso{top:16%;font-size:90px}}
