@@ -45,7 +45,7 @@ const reais = (v) => 'R$ ' + v.toLocaleString('pt-BR');
 export function assunto(m, t, a) {
   const d = porId[a.id], j = d.alvo === 'comissao' ? { nome: membro(a.quem)?.nome, salario: a.paga ?? 0 } : t.elenco.find((x) => x.id === a.alvo);
   const p = { ...palavras(m, t), j: a.nome ?? j?.nome ?? (d.alvo === 'comissao' ? 'o profissional' : 'o jogador'), s: j ? reais(j.salario) : '', obra: a.obra ?? '', Orival: a.rival ? com('O', a.rival) : '' };
-  return { id: a.id, jogo: jogoDe(jogosDaSemana(m, t.id), d.onde), titulo: trocar(d.titulo, p), texto: trocar(d.texto, p), opcoes: d.opcoes.map((o) => ({ t: trocar(o.t, p), ef: valores(t, a, o.ef), incerto: !!o.sorte, volta: !!o.depois })), escolha: a.escolha, resultado: a.resultado, efeito: a.efeito ?? null };
+  return { id: a.id, jogo: jogoDe(jogosDaSemana(m, t.id), d.onde), titulo: trocar(d.titulo, p), texto: trocar(d.texto, p), opcoes: d.opcoes.map((o) => ({ t: trocar(o.t, p), ef: valores(t, a, o.ef), incerto: !!o.sorte, volta: !!o.depois, ...(o.adiar ? { adiar: true } : {}) })), escolha: a.escolha, resultado: a.resultado, efeito: a.efeito ?? null };
 }
 // O efeito em números de verdade: o tamanho da divisão, a parte do orçamento da obra e o que o mercado paga pelo garoto da base. A tela mostra e o motor aplica a mesma coisa.
 function valores(t, a, ef) {
@@ -161,7 +161,10 @@ export const temAgenda = (t, chave) => agendaLivre(t) > 0 || (!!chave && t.agend
 
 export function decidir(m, t, i, o) {
   const a = t.assuntos[i], op = a && porId[a.id].opcoes[o]; if (!op || a.escolha !== null || !usarAgenda(t)) return false;
-  const titulo = assunto(m, t, a).titulo;
+  resolver(m, t, a, o); return true;
+}
+function resolver(m, t, a, o) {
+  const op = porId[a.id].opcoes[o], titulo = assunto(m, t, a).titulo;
   a.escolha = o; aplicarAssunto(m, t, valores(t, a, op.ef), titulo, a.alvo); agendar(m, t, op.depois);
   if (op.sorte) {
     let r = sorteio(t); const s = op.sorte.find((x) => (r -= x.p) <= 0) ?? op.sorte[op.sorte.length - 1];
@@ -171,10 +174,17 @@ export function decidir(m, t, i, o) {
     }
     a.resultado = trocar(s.texto, p); aplicarAssunto(m, t, a.efeito, titulo, a.alvo); agendar(m, t, s.depois);
   }
-  return true;
 }
-export function fecharMesa(m, t) { // o que ficou sem resposta também tem preço
-  for (const a of t.assuntos) if (a.escolha === null) { const d = porId[a.id]; aplicarAssunto(m, t, valores(t, a, d.ignorar), assunto(m, t, a).titulo, a.alvo); agendar(m, t, d.ignorarDepois); a.escolha = -1; }
+// O que ficou sem resposta segue sozinho: pela opção de resultado incerto (adiar) ou, se o assunto não tem uma, pelo preço de ignorar.
+// Devolve o que o resultado da semana conta ao presidente.
+export function fecharMesa(m, t) {
+  const v = [], tem = (ef) => ef && Object.keys(ef).length > 0;
+  for (const a of t.assuntos) if (a.escolha === null) {
+    const d = porId[a.id], o = d.opcoes.findIndex((x) => x.adiar), { titulo, opcoes } = assunto(m, t, a);
+    if (o >= 0) { resolver(m, t, a, o); v.push({ titulo, opcao: opcoes[o].t, resultado: a.resultado, efs: [opcoes[o].ef, a.efeito].filter(tem) }); continue; }
+    const ef = valores(t, a, d.ignorar); aplicarAssunto(m, t, ef, titulo, a.alvo); agendar(m, t, d.ignorarDepois); a.escolha = -1; if (tem(ef)) v.push({ titulo, efs: [ef], ...(d.ignorarDepois ? { volta: true } : {}) });
+  }
+  return v;
 }
 
 // ---------- iniciativas: o que o presidente resolve por conta própria, uma vez por semana cada ----------

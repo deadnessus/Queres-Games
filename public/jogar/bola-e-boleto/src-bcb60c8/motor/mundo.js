@@ -13,6 +13,7 @@ import { lancar, folha, custoDaComissao, publicoEsperado, atracaoDoJogo, econ, e
 import { semEstrutura, tem, assentos, lugares, lugaresDaMaquina, consumo, cotaDeTV, custoDoEstadio, custoDoCT, espacoParaCrescer } from './estrutura.js';
 import { preverCaixa } from './previsao.js';
 import { comHistoria, voltouDoEmprestimo } from './historico.js';
+import { guardarPublico } from './plateia.js';
 import * as Mesa from './mesa.js';
 import * as Mercado from './mercado.js';
 import * as Gestao from './gestao.js';
@@ -52,7 +53,7 @@ function assumirClube(m, pid, id, elenco) {
   const geral = mediaDosTitulares(elenco), p = presidente(m, pid), tinha = m.clubes[id]?.est; // o que outro presidente construiu aqui continua de pé
   const t = m.times[id] = { id, div: 'D', pres: pid, rng: Math.floor(fixo(`${m.semente}|${pid}|${id}|${agora(m)}`) * 2 ** 31), desde: { temporada: m.temporada, semana: m.semana },
     caixa: caixaInicial(geral), torcida: torcidaInicial(geral), moral: 60, gramado: 72, preco: ECON.D.ingresso, conselho: 60,
-    tecnico: { ...Gestao.INTERINO, desde: agora(m) }, comissao: Comissao.semComissao(), olheiro: Olheiro.novoRelatorio(), treino: null, seguro: 0, imprevisto: null, patrocinio: null, ofertas: [], meta: null, emprestimos: [], semanais: [], mods: {}, vistos: {}, agendados: [], agenda: { usadas: 0, feitas: [] }, assuntos: [], extrato: [], avisos: [], historico: [], cedidos: [], memoria: {}, forma: m.ligas[ligaDe(m, id)]?.tab[id].forma ?? '', pronto: false, rel: null, visto: 0,
+    tecnico: { ...Gestao.INTERINO, desde: agora(m) }, comissao: Comissao.semComissao(), olheiro: Olheiro.novoRelatorio(), treino: null, seguro: 0, imprevisto: null, patrocinio: null, ofertas: [], meta: null, emprestimos: [], semanais: [], mods: {}, vistos: {}, agendados: [], agenda: { usadas: 0, feitas: [] }, assuntos: [], extrato: [], avisos: [], historico: [], plateia: [], cedidos: [], memoria: {}, forma: m.ligas[ligaDe(m, id)]?.tab[id].forma ?? '', pronto: false, rel: null, visto: 0,
     estrutura: { ...semEstrutura(), ...tinha?.estrutura }, obras: [], base: null, marca: tinha?.marca ?? MARCA.D, comunicacao: 0, campanhas: {}, camisa: null,
     elenco: elenco.map((j) => { const dono = Object.values(m.times).find((x) => x.cedidos?.some((c) => c.id === j.id)); // quem estava aqui emprestado por outro presidente continua sendo dele
       if (!dono) return comHistoria(m, doPresidente(j, { salario: pedidaSalarialPadrao(j) }), 'antes'); const c = dono.cedidos.find((x) => x.id === j.id); dono.cedidos = dono.cedidos.filter((x) => x !== c); return comHistoria(m, doPresidente(j, { salario: c.salario, emp: dono.id }), 'aluguel', { de: dono.id }); }) };
@@ -191,7 +192,7 @@ function contasDoJogo(m, t, eu, ele, jogo, meu, { comp, rotulo, pen, v, renda })
   // público e dinheiro
   let publico = 0, fora = 0, vendido = false;
   if (casa && !renda.vendido) {
-    const campo = tem(t, 'gramado'); ({ publico, fora } = renda);
+    const campo = tem(t, 'gramado'); ({ publico, fora } = renda); guardarPublico(t, m.temporada, [m.semana, comp, ele.id, publico, fora, lugares(t), t.preco, renda.total - renda.visitante, gf, gs, jogo.clima]);
     lancar(t, 'Bilheteria', renda.total, 'entra'); lancar(t, 'Parte do visitante na bilheteria', -renda.visitante, 'sai'); lancar(t, 'Bares e lanchonete', publico * consumo(t), 'entra'); t.gramado = limitar(t.gramado - campo.desgaste + CLIMAS[jogo.clima].gramado * campo.chuva, 5, 100);
   } else { vendido = casa; lancar(t, 'Viagem', -c.viagem, 'sai'); if (!casa) lancar(t, 'Bilheteria: parte de visitante', renda.visitante, 'entra'); }
   if (decide) { lancar(t, 'Cota da Copa do Brasil', COPA_PREMIO[m.copa.fase], 'entra'); if (passou && m.copa.fase === 6) lancar(t, 'Título da Copa do Brasil', COPA_TITULO, 'entra'); }
@@ -298,7 +299,7 @@ export function virarSemana(m) {
   for (const p of m.presidentes) if (p.clube && !m.times[p.clube].pronto) p.faltas++;
   for (const t of times) {
     if (!t.patrocinio) t.patrocinio = t.ofertas[0]; if (t.meta === null) Gestao.escolherMeta(t, 0); // quem não escolheu fica com a opção segura
-    const previsto = preverCaixa(m, t).semanas[0].caixa; Mesa.fecharMesa(m, t); t.rel = { id: agora(m), ano, semana, div: t.div, jogos: [], extrato: [], fimDeTemporada: null, previsto };
+    const previsto = preverCaixa(m, t).semanas[0].caixa, mesa = Mesa.fecharMesa(m, t); t.rel = { id: agora(m), ano, semana, div: t.div, jogos: [], extrato: [], fimDeTemporada: null, previsto, mesa };
   }
   Mercado.virarMercado(m);
   if (semana === SEMANAS) jogarMata(m, fatos);
@@ -364,7 +365,7 @@ export function visao(m, pid) {
     tecnico: { ...t.tecnico, multa: Gestao.multaDoTecnico(t) }, formacao: esc.formacao, titulares, fora: desfalques(m, t.id), pede: setorFraco(esc), tecnicos: Gestao.listaDeTecnicos(m, t),
     patrocinio: t.patrocinio, ofertas: t.patrocinio ? null : t.ofertas, meta: t.meta === null ? null : Gestao.METAS[t.div][t.meta], metas: t.meta === null ? Gestao.METAS[t.div] : null,
     banco: Gestao.linhasDoBanco(m, t), emprestimos: t.emprestimos.map((x) => ({ ...x, quitar: Gestao.paraQuitar(x) })),
-    previsao, financas: { ...indicadores(t, semanas), dura, rotina: rotina(t), lugares: lugares(t), consumo: consumo(t), referencia: econ(t).ingresso, falencia: econ(t).falencia, folha$: folha(t), semanas }, semanais: t.semanais, extrato: t.extrato, caixas: t.caixas ?? [], historico: t.historico,
+    previsao, financas: { ...indicadores(t, semanas), dura, rotina: rotina(t), lugares: lugares(t), consumo: consumo(t), referencia: econ(t).ingresso, falencia: econ(t).falencia, folha$: folha(t), semanas }, semanais: t.semanais, extrato: t.extrato, caixas: t.caixas ?? [], historico: t.historico, plateia: t.plateia,
     elenco: t.elenco.map((j) => ({ ...j, origem: origemDe(j), valor: valorDe(j, m.temporada), renova: j.fim === m.temporada && !j.emp ? { ...Mercado.proposta(t, j, m.temporada), nao: Mercado.porQueNaoRenova(m, t, j) } : null, lote: lotes.get(j.id) ?? null, naoVende: Mercado.porQueNaoVende(m, t, j), chances: Olheiro.chances(m, t, j), naoSai: Mercado.porQueNaoSai(m, t, j), rescisao: Mercado.custoDispensa(m, j), para: avisouQuePara(m, j), risco: chanceDeParar(j) })),
     cedidos: t.cedidos.map((c) => { const l = m.clubes[c.para]?.el.find((x) => x[0] === c.id), j = l && ficha(l); return j && { nome: j.nome, pos: j.pos, forca: j.forca, para: c.para, jogos: j.jogos, gols: j.gols, lesao: j.lesao, tipo: j.tipo }; }).filter(Boolean),
     ...foraDoCampo(m, t), rel: t.rel && t.visto < agora(m) ? t.rel : null, avisos: t.avisos.filter((x) => x.s >= agora(m) - 2) };
