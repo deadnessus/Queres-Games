@@ -18,6 +18,7 @@ Fica em Dinheiro, logo no começo, e não usa a agenda.
 ## Bugs
 
 - Sem dinheiro para quitar, o botão ficava apagado e não dizia por quê.
+- A torcida pedia ingresso em semana sem jogo. Agora esse pedido, o protesto no portão e a fila do bar só aparecem quando há jogo em casa.
 
 ## Dá para fazer agora?
 
