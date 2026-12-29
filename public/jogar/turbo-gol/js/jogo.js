@@ -31,6 +31,22 @@ const ITENS = {
 const limpa = (c) => { const o = {}; for (const k in ITENS) o[k] = c && Object.hasOwn(ITENS[k], c[k]) ? c[k] : Object.keys(ITENS[k])[0]; return o; };
 let meu = limpa(guarda('carro'));
 
+// ---------- moedas (de brincadeira, guardadas só neste aparelho) ----------
+const PRECOS = {
+  tipo: { foguete: 300, besouro: 300, caminhao: 500 },
+  cor: { laranja: 60, azul: 60, lima: 60, vinho: 60, dourado: 200 },
+  pintura: { listras: 100, bolinhas: 100, xadrez: 100, raios: 120, estrelas: 150 },
+  roda: { gelo: 150, fogo: 150, arco: 250 },
+  enfeite: { antena: 80, cartola: 100, oculos: 100, sorvete: 150, unicornio: 200, asas: 300 },
+  rastro: { neve: 120, ouro: 200, galaxia: 200 },
+  buzina: { pato: 50, vaca: 50, trem: 80, robo: 80, musica: 100 },
+  festa: { confete: 150, bolhas: 150, estrelas: 200, fogos: 250 },
+};
+let moedas = Math.max(0, num(guarda('moedas'), 100)), ganhas = 0;
+const guardadas = guarda('compras'), compras = new Set(Array.isArray(guardadas) ? guardadas : []);
+const preco = (k, id) => (compras.has(k + ':' + id) ? 0 : PRECOS[k]?.[id] || 0);
+function ganhar(n) { moedas += n; ganhas += n; guarda('moedas', moedas); }
+
 // ---------- cena ----------
 const R = new THREE.WebGLRenderer({ canvas: $('tela'), antialias: true, powerPreference: 'high-performance' });
 let nitidez = Math.min(devicePixelRatio || 1, TOQUE ? 1.6 : 2);
@@ -134,7 +150,7 @@ function entrarNoCampo() {
   $('medidor').hidden = false;
 }
 function comecar(tipo) {
-  tipoJogo = tipo; convidado = null; Online.manda({ j: null, i: null, h: null });
+  tipoJogo = tipo; ganhas = 0; convidado = null; Online.manda({ j: null, i: null, h: null });
   usarMapa(opc.mapa); gols = [0, 0]; tempo = 240; extra = false; montar(); entrarNoCampo(); posicionar(); placar();
   if (tipo === 'ajuda') { licao = 0; licaoT = 0; novaLicao(); }
 }
@@ -157,7 +173,7 @@ function vitrine() { // o meu carro parado, para ver no menu e na loja
   aviso(''); $('hud').hidden = true; pausado = false; part.vida.fill(0);
 }
 function menu() { if (estado !== 'menu') { if (estado !== 'loja') { estado = 'x'; } vitrine(); estado = 'menu'; } tela_('inicio', 'Turbo Gol', 'Futebol de carros, com calma. Faça o gol no lado azul.'); }
-function loja() { if (estado !== 'loja') { vitrine(); estado = 'loja'; } tela_('loja', 'Loja', 'Tudo de graça. Escolha do seu jeito.'); desenharLoja(); }
+function loja() { if (estado !== 'loja') { vitrine(); estado = 'loja'; } tela_('loja', 'Loja', ''); saldo(); desenharLoja(); }
 let aba = 'tipo';
 const NOMES = { tipo: 'Carros', cor: 'Cores', pintura: 'Pinturas', roda: 'Rodas', enfeite: 'Enfeites', rastro: 'Rastros', buzina: 'Buzinas', festa: 'Festa de gol' };
 function desenharLoja() {
@@ -174,12 +190,19 @@ function desenharLoja() {
       const [, bom, notas] = CARROS[id]; const e = document.createElement('em'); e.textContent = bom; b.append(e);
       ['Veloc.', 'Curva', 'Resist.', 'Quebrar', 'Pular'].forEach((t, i) => { const s = document.createElement('span'); s.textContent = t; const m = document.createElement('i'); m.style.setProperty('--n', notas[i]); s.append(m); b.append(s); });
     }
+    const custa = preco(k, id);
+    if (custa) { const p = document.createElement('small'); p.textContent = custa + ' moedas'; b.append(p); b.classList.add('pago'); }
     if (k === 'cor') { b.style.setProperty('--c', id === 'time' ? '#ff7a1a' : '#' + CORES[id].toString(16).padStart(6, '0')); b.classList.add('tinta'); }
-    b.onclick = () => { const x = box.scrollTop; meu[k] = id; guarda('carro', meu); trocarCarro(eu, meu); eu.zerar(0, -20, 0.6); if (k === 'buzina') { ligarSom(); buzinar(); } if (k === 'festa') { ligarSom(); festejar(va.set(eu.pos.x, 3, eu.pos.z), eu.time, 160); } desenharLoja(); box.scrollTop = x; };
+    b.onclick = () => {
+      const x = box.scrollTop, valor = preco(k, id);
+      if (valor > moedas) { $('sub').textContent = `Faltam ${valor - moedas} moedas. Jogue para ganhar mais!`; return; }
+      if (valor) { moedas -= valor; compras.add(k + ':' + id); guarda('moedas', moedas); guarda('compras', [...compras]); ligarSom(); tom(880, 1320, 0.2, 0.15, 'triangle'); }
+      saldo(); meu[k] = id; guarda('carro', meu); trocarCarro(eu, meu); eu.zerar(0, -20, 0.6); if (k === 'buzina') { ligarSom(); buzinar(); } if (k === 'festa') { ligarSom(); festejar(va.set(eu.pos.x, 3, eu.pos.z), eu.time, 160); } desenharLoja(); box.scrollTop = x; };
     l.append(b);
   }
   box.append(l);
 }
+const saldo = () => { $('sub').textContent = `Você tem ${moedas} moedas.`; };
 
 // ---------- buzina e festa de gol ----------
 const BUZINAS = {
@@ -220,8 +243,9 @@ function sair() { $('aviso').hidden = false; pausado = false; estado = 'x'; limp
 function fim() {
   estado = 'fim'; aviso(''); soltarTudo(); pausado = false;
   const meuT = eu.time, ganhei = gols[meuT] > gols[1 - meuT];
+  ganhar(ganhei ? 80 : 30);
   if (ganhei) [523, 659, 784, 1047].forEach((f, i) => tom(f, f, 0.45, 0.2, 'triangle', i * 0.16));
-  tela_('fim', ganhei ? 'Você venceu' : 'Fim de jogo', `Laranja ${gols[0]} x ${gols[1]} Azul. ${ganhei ? 'Mandou bem!' : 'Foi por pouco. Quer tentar de novo?'}`);
+  tela_('fim', ganhei ? 'Você venceu' : 'Fim de jogo', `Laranja ${gols[0]} x ${gols[1]} Azul. ${ganhei ? 'Mandou bem!' : 'Foi por pouco. Quer tentar de novo?'} Você ganhou ${ganhas} moedas nesta partida e tem ${moedas}.`);
   $('denovo').hidden = !!convidado;
 }
 
@@ -229,6 +253,7 @@ function fim() {
 function explosao(t, p) {
   tremor = 2.4; const tl = $('tela'); tl.classList.remove('treme'); void tl.offsetWidth; tl.classList.add('treme');
   festejar(p, t);
+  if (tipoJogo === 'partida' && eu && t === eu.time) { ganhar(20); recado('+20 moedas pelo gol!'); }
   bolaV.visible = false; tom(90, 28, 1.3, 0.8); chiado(1.4, 0.6, 700); [392, 523, 659, 784].forEach((f, i) => tom(f, f, 0.8, 0.14, 'triangle', 0.15 + i * 0.14));
 }
 function gol(t) {
@@ -249,6 +274,7 @@ function batida(a, b, va_, vb_, f) {
   if (a.time === b.time || f < 8) return;
   const [atk, def] = va_ >= vb_ ? [a, b] : [b, a];
   if (atk.turboT < tempoParaQuebrar(atk, def)) return;
+  if (atk === eu) { ganhar(10); recado('Quebrou! +10 moedas'); }
   def.morto = 3; def.m.visible = false; quebrou(def);
 }
 
@@ -336,7 +362,7 @@ const valido = (h) => h && Object.hasOwn(MAPAS, h.m) && [2, 3, 4].includes(h.n) 
 function entrar(peer, lado) {
   const p = Online.outros().find((k) => k.peer === peer), h = p?.presence.h;
   if (!valido(h)) { recado('Essa partida já acabou.'); return menu(); }
-  convidado = { peer, lado, chegou: false, t: 0 }; tipoJogo = 'partida'; limparCarros(); usarMapa(h.m);
+  ganhas = 0; convidado = { peer, lado, chegou: false, t: 0 }; tipoJogo = 'partida'; limparCarros(); usarMapa(h.m);
   for (const s of h.s) novoCarro(s[0] === 1 ? 1 : 0, false, { tipo: s[2], cor: s[3], roda: s[4], enfeite: s[5], rastro: s[6], pintura: s[7] });
   eu = carros[0]; gols = [num(h.g[0]), num(h.g[1])]; estado = 'jogo'; entrarNoCampo(); aviso('Entrando…'); placar(); Online.manda({ h: null });
 }

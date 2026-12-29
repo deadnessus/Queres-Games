@@ -75,3 +75,4 @@ h1{margin:0;font-size:clamp(46px,8vw,92px);line-height:.9;font-style:italic;font
 @media(min-aspect-ratio:1/1){#menu{background:linear-gradient(90deg,rgba(7,17,23,.95) 0,rgba(7,17,23,.6) 45%,transparent 68%)}#caixa{width:min(52%,620px);margin-top:auto;margin-bottom:auto}}
 @media(max-height:460px){h1{font-size:42px}#sub{margin:4px 0 8px;font-size:17px}#menu{padding:10px 18px}.seg button{height:38px}.acoes button,.acoes .grande{min-height:40px;font-size:18px}#prateleiras{max-height:34vh}#abas button{min-height:36px;font-size:15px}#teclas,#dicaToque{display:none!important}.toque #ader{bottom:20px}#aviso{top:16%;font-size:90px}#ajuda{top:58px;font-size:17px}}
 #medidor.forte{filter:drop-shadow(0 0 8px #ff3b30)}#medidor.forte circle#arcoT{stroke:#ff3b30}
+.item small{display:block;font-size:14px;color:#ffe08a;margin-top:2px}.item.on small{color:#b4480a}.item.pago{border:2px dashed #ffe08a}
