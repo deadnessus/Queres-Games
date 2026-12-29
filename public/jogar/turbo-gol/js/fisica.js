@@ -2,11 +2,11 @@
 // Ajuste os números de CFG para mudar como o jogo se comporta.
 const CFG = {
   // arena (meia largura, meio comprimento, altura, raio das rampas, raio dos cantos)
-  W: 40, L: 54, H: 21, R: 7.5, CANTO: 15,
+  W: 54, L: 74, H: 25, R: 8, CANTO: 18,
   // gol (meia largura, altura, profundidade)
-  GW: 11, GH: 9.5, GD: 9,
-  GRAVIDADE: 28, GRAV_BOLA: 19,
-  VEL_MAX: 28, VEL_TURBO: 47, ACEL: 30, ACEL_TURBO: 36,
+  GW: 13, GH: 10.5, GD: 10,
+  GRAVIDADE: 28, GRAV_BOLA: 31,   // bola pesada: cai rápido e voa pouco
+  VEL_MAX: 26, VEL_TURBO: 40, ACEL: 25, ACEL_TURBO: 28,
   GASTO_TURBO: 30,          // % por segundo (tanque cheio dura uns 3,3 s)
   CRISTAL: 25,              // cada cristal recupera um quarto
   CRISTAL_VOLTA: 7,         // segundos até o cristal reaparecer
@@ -53,14 +53,20 @@ class Carro {
     this.up = new V3(0, 1, 0); this.frente = new V3(0, 0, 1); this.esq = new V3(1, 0, 0);
     this.n = new V3(0, 1, 0);
     this.in = { ac: 0, dir: 0, turbo: false, pulo: false, empinar: 0 };
+    this.atributos(); this.morto = 0; this.voando = 0; this.giroLouco = new V3(1, 0, 0);
     this.zerar(0, 0, 0);
+  }
+  // notas de 1 a 5 (3 é o normal)
+  atributos(a = [3, 3, 3, 3, 3]) {
+    const [vel, curvaN, res, que, pul] = a;
+    this.mVel = 1 + (vel - 3) * 0.07; this.mCurva = 1 + (curvaN - 3) * 0.13; this.mPulo = 1 + (pul - 3) * 0.13; this.res = res; this.que = que;
   }
   zerar(x, z, ang) {
     this.pos.set(x, CFG.ALTURA, z); this.vel.set(0, 0, 0);
     this.q.setFromAxisAngle(UP, ang); this.eixos();
     this.turbo = 100; this.aderencia = 1; this.chao = true; this.soltou = 0; this.semParede = 0;
     this.pulos = 0; this.puloAntes = false; this.dirSuave = 0; this.queimando = false;
-    this.n.copy(UP); this.toque = 0; this.preso = 0; this.re = 0;
+    this.voando = 0; this.morto = 0; this.n.copy(UP); this.toque = 0; this.preso = 0; this.re = 0;
   }
   eixos() {
     this.up.set(0, 1, 0).applyQuaternion(this.q);
@@ -76,6 +82,8 @@ class Carro {
 
   passo(dt) {
     const c = CFG, i = this.in, v = this.vel, n = this.n;
+    const vmax = c.VEL_MAX * this.mVel, vturbo = c.VEL_TURBO * this.mVel;
+    this.voando = Math.max(0, this.voando - dt);
     this.soltou = Math.max(0, this.soltou - dt);
     this.semParede = Math.max(0, this.semParede - dt);
     this.toque = Math.max(0, this.toque - dt);
@@ -110,18 +118,18 @@ class Carro {
       const fr = _p.copy(this.frente).addScaledVector(n, -this.frente.dot(n)).normalize();
       let f = v.dot(fr);
       const af = Math.abs(f);
-      this.girar(n, this.dirSuave * Math.min(af / 8, 1) * lerp(3, 1.75, clamp(af / c.VEL_TURBO, 0, 1)) * (f < -0.5 ? -1 : 1) * dt);
+      this.girar(n, this.dirSuave * this.mCurva * Math.min(af / 8, 1) * lerp(2.8, 1.75, clamp(af / vturbo, 0, 1)) * (f < -0.5 ? -1 : 1) * dt);
       fr.copy(this.frente).addScaledVector(n, -this.frente.dot(n)).normalize();
       const es = _t.crossVectors(n, fr);
       f = v.dot(fr);
       const lado = v.dot(es), lado2 = lado * Math.exp(-(this.queimando ? 5 : 8) * dt);
       const antes = Math.hypot(f, lado);
       if (af > 3) f += Math.sign(f) * 0.8 * (antes - Math.hypot(f, lado2));
-      if (this.queimando) { if (f < c.VEL_TURBO) f = Math.min(c.VEL_TURBO, f + c.ACEL_TURBO * dt); }
-      else if (i.ac > 0) { if (f < c.VEL_MAX) f = Math.min(c.VEL_MAX, f + (f < 0 ? 60 : c.ACEL * (1.15 - f / c.VEL_MAX)) * i.ac * dt); }
+      if (this.queimando) { if (f < vturbo) f = Math.min(vturbo, f + c.ACEL_TURBO * this.mVel * dt); }
+      else if (i.ac > 0) { if (f < vmax) f = Math.min(vmax, f + (f < 0 ? 60 : c.ACEL * this.mVel * (1.15 - f / vmax)) * i.ac * dt); }
       else if (i.ac < 0) f = Math.max(-17, f - (f > 0 ? 55 : 24) * dt);
       else f -= Math.sign(f) * Math.min(Math.abs(f), 9 * dt);
-      if (f > c.VEL_MAX && !this.queimando) f -= 5 * dt;
+      if (f > vmax && !this.queimando) f -= 5 * dt;
       v.copy(fr).multiplyScalar(f).addScaledVector(es, lado2);
       if (n.y < 0.95) { // a gravidade puxa para baixo na rampa e na parede
         const g = c.GRAVIDADE * 0.5 * dt;
@@ -130,10 +138,12 @@ class Carro {
     } else {
       v.y -= c.GRAVIDADE * dt;
       if (this.queimando) v.addScaledVector(this.frente, c.ACEL_TURBO * dt);
-      if (v.length() > c.VEL_TURBO + 3) v.setLength(c.VEL_TURBO + 3);
-      this.girar(this.up, this.dirSuave * 2.4 * dt);
+      if (v.length() > vturbo + 3 && this.voando <= 0) v.setLength(vturbo + 3);
+      this.girar(this.up, this.dirSuave * 2.4 * this.mCurva * dt);
+      if (this.voando > 0) this.girar(this.giroLouco, 7 * dt);
       const perto = d < c.ALTURA + 0.8;
-      if (perto && this.soltou <= 0 && (n.y > 0.3 || (this.semParede <= 0 && v.length() > 14))) this.alinhar(n, 1 - Math.exp(-9 * dt));
+      if (this.voando > 0.3) { /* rodopiando depois do gol */ }
+      else if (perto && this.soltou <= 0 && (n.y > 0.3 || (this.semParede <= 0 && v.length() > 14))) this.alinhar(n, 1 - Math.exp(-9 * dt));
       else if (i.empinar) this.girar(_t.copy(this.esq), -i.empinar * 2.8 * dt);
       else this.alinhar(UP, 1 - Math.exp(-2.6 * dt));
       if (d < c.ALTURA) {
@@ -143,8 +153,8 @@ class Carro {
     }
     // pulo e pulo duplo
     if (i.pulo && !this.puloAntes) {
-      if (gruda) { v.addScaledVector(n, c.PULO); this.pulos = 1; this.soltou = 0.18; if (inclinado) this.semParede = 0.6; this.pulou = true; }
-      else if (this.pulos < 2) { v.y = Math.max(v.y, 0) + c.PULO; this.pulos = 2; this.pulou = true; }
+      if (gruda) { v.addScaledVector(n, c.PULO * this.mPulo); this.pulos = 1; this.soltou = 0.18; if (inclinado) this.semParede = 0.6; this.pulou = true; }
+      else if (this.pulos < 2) { v.y = Math.max(v.y, 0) + c.PULO * this.mPulo; this.pulos = 2; this.pulou = true; }
     }
     this.puloAntes = i.pulo;
     // o bico e a traseira não podem atravessar as paredes
@@ -167,16 +177,16 @@ class Bola {
   zerar() { this.pos.set(0, CFG.BOLA_R, 0); this.vel.set(0, 0, 0); this.giro.set(0, 0, 0); this.batida = 0; }
   passo(dt) {
     const v = this.vel, r = CFG.BOLA_R;
-    v.y -= CFG.GRAV_BOLA * dt; v.multiplyScalar(1 - 0.04 * dt);
-    if (v.length() > 64) v.setLength(64);
+    v.y -= CFG.GRAV_BOLA * dt; v.multiplyScalar(1 - 0.12 * dt);
+    if (v.length() > 44) v.setLength(44);
     this.pos.addScaledVector(v, dt);
     const d = dist(this.pos.x, this.pos.y, this.pos.z);
     if (d < r) {
       normal(this.pos, _n);
       this.pos.addScaledVector(_n, r - d);
       const vn = v.dot(_n);
-      if (vn < 0) { v.addScaledVector(_n, -vn * (vn < -2.5 ? 1.68 : 1)); if (vn < -6) this.batida = -vn; }
-      v.multiplyScalar(1 - 0.22 * dt);
+      if (vn < 0) { v.addScaledVector(_n, -vn * (vn < -4 ? 1.42 : 1)); if (vn < -6) this.batida = -vn; }
+      v.multiplyScalar(1 - 0.4 * dt);
       _t.crossVectors(_n, v).divideScalar(r); this.giro.lerp(_t, 0.2);
     }
     const w = this.giro.length();
@@ -199,13 +209,13 @@ function carroBola(c, b) {
   b.pos.addScaledVector(_n, CFG.BOLA_R - d);
   const vn = _r.copy(c.vel).sub(b.vel).dot(_n);
   if (vn <= 0) return 0;
-  b.vel.addScaledVector(_n, vn * 1.1);
+  b.vel.addScaledVector(_n, vn * 0.95);
   c.vel.addScaledVector(_n, -vn * 0.15);
   if (c.toque > 0) return 0;
   c.toque = 0.15;
   // empurrão extra: quanto mais rápido o carro, mais a bola voa
   _t.copy(b.pos).sub(c.pos); _t.y *= 0.4; _t.normalize();
-  b.vel.addScaledVector(_t, vn * 0.6); b.vel.y += vn * 0.2;
+  b.vel.addScaledVector(_t, vn * 0.3); b.vel.y += vn * 0.07;
   return vn;
 }
 function carroCarro(a, b) {

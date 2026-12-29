@@ -10,7 +10,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #tela{position:fixed;inset:0;width:100%;height:100%;display:block}
 #hud{position:fixed;inset:0;pointer-events:none}
 #placar{position:absolute;top:10px;left:50%;transform:translateX(-50%) skewX(-10deg);display:flex;background:var(--esc);font-size:32px;line-height:46px;font-style:italic;font-weight:800;text-align:center;font-variant-numeric:tabular-nums}
-#placar b{width:54px}#golsL{background:#d9550a}#golsA{background:#0f7fc4}#placar span{width:92px}
+#placar b{width:54px}#golsL{background:#d9550a}#golsA{background:#0f7fc4}#placar span{min-width:92px;padding:0 8px}
 #topo{position:absolute;top:10px;right:10px;display:flex;gap:6px;pointer-events:auto}
 #topo button{background:rgba(11,26,34,.8);padding:0 14px;height:44px;font-size:17px}
 #medidor{position:absolute;right:22px;bottom:22px;width:132px;height:132px;display:grid;place-content:center;text-align:center}
@@ -41,20 +41,35 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .toque #medidor{bottom:auto;top:62px;right:10px;width:92px;height:92px}
 .toque #medidor b{font-size:32px}.toque #medidor small{font-size:14px;line-height:1}
 .toque #ader{bottom:210px;width:170px}
-#menu{position:fixed;inset:0;display:flex;align-items:flex-end;padding:clamp(16px,4vw,52px);background:linear-gradient(0deg,rgba(7,17,23,.94) 0,rgba(7,17,23,.6) 38%,transparent 66%);overflow:auto}
-#caixa{width:min(100%,760px)}
-h1{margin:0;font-size:clamp(60px,12vw,120px);line-height:.88;font-style:italic;font-weight:800;text-shadow:0 4px 18px rgba(0,0,0,.5)}
-#sub{margin:12px 0 18px;font-size:21px;max-width:21em;text-shadow:0 1px 4px #000}
-#opcoes,#acoes{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:12px}
-.seg{display:flex;background:rgba(11,26,34,.88)}
-.seg button,#acoes button{background:none;padding:0 16px;height:48px}
+#menu{position:fixed;inset:0;display:flex;align-items:flex-end;padding:clamp(12px,3vw,40px);background:linear-gradient(0deg,rgba(7,17,23,.95) 0,rgba(7,17,23,.6) 45%,transparent 70%);overflow:auto}
+#caixa{width:min(100%,640px);margin-top:auto}
+h1{margin:0;font-size:clamp(46px,8vw,92px);line-height:.9;font-style:italic;font-weight:800;text-shadow:0 4px 18px rgba(0,0,0,.5)}
+#sub{margin:8px 0 12px;font-size:20px;text-shadow:0 1px 4px #000}
+.seg{display:flex;background:rgba(11,26,34,.88);margin-bottom:8px}
+.seg button{flex:1;background:none;padding:0 8px;height:46px}
 .seg button.on{background:#fff;color:var(--esc)}
-#acoes button{background:rgba(11,26,34,.88)}
-#acoes #jogar{background:#e85d0c;font-size:28px;font-style:italic;font-weight:800;padding:0 46px;height:58px}
-#acoes button:not(#jogar){height:58px}
-#teclas{display:flex;flex-wrap:wrap;gap:6px 22px;margin:14px 0 0;font-size:17px}
-#teclas div{display:flex;gap:7px}#teclas dt{color:#ffc27a}#teclas dd{margin:0}
-#dicaToque{display:none;margin:8px 0 0;font-size:17px}
+.acoes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:8px}
+.acoes button{background:rgba(11,26,34,.9);padding:0 16px;min-height:52px;flex:1 1 auto}
+.acoes .grande{background:#e85d0c;font-size:28px;font-style:italic;font-weight:800;flex:1 1 100%;min-height:58px}
+.coluna{flex-direction:column}
+#prateleiras{max-height:46vh;overflow-y:auto;touch-action:pan-y;margin-bottom:8px;background:rgba(11,26,34,.8);padding:4px 10px 10px}
+#prateleiras h2{margin:8px 0 4px;font-size:19px;color:#ffc27a}
+.fila{display:flex;flex-wrap:wrap;gap:6px}
+.item{background:#1c3442;padding:8px 12px;min-width:92px;min-height:44px;text-align:left;touch-action:pan-y}
+.item b,.item em{display:block}.item em{font-style:normal;color:#ffe08a;margin-bottom:4px}
+.item.on{background:#fff;color:var(--esc)}.item.on em{color:#b4480a}
+.item span{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:15px}
+.item i{width:50px;height:7px;background:linear-gradient(90deg,#ff7a1a calc(var(--n)*20%),rgba(128,128,128,.4) 0)}
+.item.tinta{border-bottom:8px solid var(--c)}
+#convite{background:rgba(30,110,60,.92);padding:8px 10px 2px;margin-bottom:8px}#convite p{margin:0 0 6px}
+#teclas{display:flex;flex-wrap:wrap;gap:4px 18px;margin:8px 0 0;font-size:16px}
+#teclas div{display:flex;gap:6px}#teclas dt{color:#ffc27a}#teclas dd{margin:0}
+#dicaToque{display:none;margin:4px 0 0;font-size:16px}
 .toque #teclas{display:none}.toque #dicaToque{display:block}
-@media(max-width:560px){#topo{top:64px;left:10px;right:auto}#topo button{padding:0 10px}#placar{font-size:28px}#menu{align-items:flex-end}.seg{width:100%}.seg button{flex:1;padding:0 6px}#acoes button:not(#jogar){flex:1}#acoes #jogar{width:100%}}
-@media(max-height:460px){h1{font-size:54px}#sub{margin:6px 0 10px;font-size:18px}#menu{padding:12px 20px}.toque #ader{bottom:20px}#aviso{top:16%;font-size:90px}}
+#recado{position:fixed;left:12px;right:12px;top:118px;text-align:center;pointer-events:none;z-index:3;font-size:21px;text-shadow:0 1px 5px #000}
+#ajuda{position:absolute;left:50%;top:66px;transform:translateX(-50%);width:max-content;max-width:min(92vw,520px);background:rgba(11,26,34,.85);padding:8px 16px;text-align:center;font-size:20px}
+.treme{animation:treme .9s ease-out}
+@keyframes treme{10%{transform:translate(-18px,10px) rotate(-1.5deg) scale(1.06)}25%{transform:translate(16px,-12px) rotate(1.5deg) scale(1.06)}40%{transform:translate(-13px,-8px) rotate(-1deg) scale(1.05)}55%{transform:translate(10px,9px) rotate(1deg) scale(1.04)}70%{transform:translate(-6px,4px) scale(1.02)}85%{transform:translate(3px,-3px)}}
+@media(max-width:560px){#topo{top:64px;left:10px;right:auto}#topo button{padding:0 9px}#placar{font-size:28px}#ajuda{top:196px}#recado{top:170px}}
+@media(min-aspect-ratio:1/1){#menu{background:linear-gradient(90deg,rgba(7,17,23,.95) 0,rgba(7,17,23,.6) 45%,transparent 68%)}#caixa{width:min(52%,620px);margin-top:auto;margin-bottom:auto}}
+@media(max-height:460px){h1{font-size:42px}#sub{margin:4px 0 8px;font-size:17px}#menu{padding:10px 18px}.seg button{height:38px}.acoes button,.acoes .grande{min-height:40px;font-size:18px}#prateleiras{max-height:42vh}#teclas,#dicaToque{display:none!important}.toque #ader{bottom:20px}#aviso{top:16%;font-size:90px}#ajuda{top:58px;font-size:17px}}

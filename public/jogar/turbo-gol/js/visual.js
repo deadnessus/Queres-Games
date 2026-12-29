@@ -66,8 +66,8 @@ function tubo(a, b, r, m) {
   const A = new V3(...a), B = new V3(...b), k = new THREE.Mesh(new THREE.CylinderGeometry(r, r, A.distanceTo(B), 8), m);
   k.position.copy(A).add(B).multiplyScalar(0.5); k.quaternion.setFromUnitVectors(UP, B.sub(A).normalize()); return k;
 }
-function roda(r, larg, corAro) {
-  const g = new THREE.Group(), pneu = mat({ color: 0x15161a, roughness: 0.92 }), aro = mat({ color: 0xd3d9e2, metalness: 1, roughness: 0.22 });
+function roda(r, larg, corAro, tipo = 'classica') {
+  const g = new THREE.Group(), pneu = mat({ color: 0x15161a, roughness: 0.92 }), aro = mat({ color: tipo === 'ouro' ? 0xffc93c : tipo === 'neon' ? corAro : 0xd3d9e2, metalness: 1, roughness: 0.22, emissive: tipo === 'neon' ? corAro : 0x000000, emissiveIntensity: 0.8 });
   const h = larg / 2, per = [[r * 0.62, -h], [r * 0.9, -h], [r, -h * 0.6], [r, h * 0.6], [r * 0.9, h], [r * 0.62, h]].map((p) => new THREE.Vector2(...p));
   const deita = (k) => { k.rotation.z = Math.PI / 2; g.add(k); return k; };
   deita(new THREE.Mesh(new THREE.LatheGeometry(per, 28), pneu));
@@ -79,6 +79,7 @@ function roda(r, larg, corAro) {
     const t = malha(new THREE.TorusGeometry(r * 0.63, 0.045, 8, 28), aro, s * h * 0.9); t.rotation.y = Math.PI / 2; g.add(t);
     const t2 = malha(new THREE.TorusGeometry(r * 0.56, 0.022, 6, 28), mat({ color: corAro, emissive: corAro, emissiveIntensity: 0.7 }), s * h * 0.93); t2.rotation.y = Math.PI / 2; g.add(t2);
     for (let i = 0; i < 5; i++) { const k = malha(new THREE.BoxGeometry(0.07, r * 1.16, 0.11), aro, s * h * 0.78); k.rotation.x = i * Math.PI / 5; g.add(k); }
+    if (tipo === 'disco') { const d = malha(new THREE.CylinderGeometry(r * 0.56, r * 0.56, 0.05, 28), aro, s * h * 0.84); d.rotation.z = Math.PI / 2; g.add(d); const e = malha(new THREE.BoxGeometry(0.06, r * 0.9, 0.09), mat({ color: corAro, emissive: corAro }), s * h * 0.95); g.add(e); }
     const c = malha(new THREE.CylinderGeometry(0.1, 0.13, 0.1, 6), aro, s * h * 0.95); c.rotation.z = Math.PI / 2; g.add(c);
   }
   return g;
@@ -91,9 +92,10 @@ function coneFogo(r, comp, c1, c2) {
   g.setAttribute('color', new THREE.Float32BufferAttribute(cor, 3));
   return new THREE.Mesh(g, new THREE.MeshBasicMaterial({ vertexColors: true, blending: THREE.AdditiveBlending, transparent: true, depthWrite: false, side: THREE.DoubleSide }));
 }
-function criarCarro(time) {
-  const G = new THREE.Group(), cor = time ? 0x0f9ad6 : 0xf0620e, esc = time ? 0x0a4f9e : 0xa81c06, D = THREE.DoubleSide;
-  const lata = mat({ map: pintura(time), metalness: 0.45, roughness: 0.28, side: D });
+function criarCarro(time, cfg = {}) {
+  const propria = CORES[cfg.cor], corT = time ? 0x0f9ad6 : 0xf0620e;
+  const G = new THREE.Group(), cor = propria ?? corT, esc = propria !== undefined ? new THREE.Color(propria).multiplyScalar(0.45).getHex() : time ? 0x0a4f9e : 0xa81c06, D = THREE.DoubleSide;
+  const lata = mat({ map: propria !== undefined ? null : pintura(time), color: propria ?? 0xffffff, metalness: 0.45, roughness: 0.28, side: D });
   const liso = mat({ color: cor, metalness: 0.45, roughness: 0.28, side: D }), liso2 = mat({ color: esc, metalness: 0.5, roughness: 0.3, side: D });
   const preto = mat({ color: 0x17191e, metalness: 0.5, roughness: 0.5 }), cromo = mat({ color: 0xaeb6c2, metalness: 1, roughness: 0.25 });
   const vidro = mat({ color: 0x0a1420, metalness: 0.9, roughness: 0.08, side: D });
@@ -127,7 +129,8 @@ function criarCarro(time) {
   // rodas e para-lamas
   G.rodas = [];
   for (const [z, r, l, x] of [[1.4, 0.6, 0.46, 1.08], [-1.35, 0.7, 0.58, 1.12]]) for (const s of [-1, 1]) {
-    const eixo = new THREE.Group(), w = roda(r, l, time ? 0xc8f02a : 0xffb52e);
+    const rr = cfg.roda === 'gigante' || cfg.tipo === 'canguru' ? r * 1.18 : r;
+    const eixo = new THREE.Group(), w = roda(rr, l, time ? 0x48c8ff : 0xffa02e, cfg.roda);
     eixo.position.set(s * x, r - CFG.ALTURA, z); eixo.add(w); G.add(eixo); G.rodas.push({ eixo, w, r, frente: z > 0 });
     const a0 = 0.25, a1 = Math.PI - 0.25, sh = new THREE.Shape(), n = 14;
     for (let i = 0; i <= n; i++) { const a = lerp(a0, a1, i / n); sh.lineTo(Math.cos(a) * (r + 0.2), Math.sin(a) * (r + 0.2)); }
@@ -166,8 +169,30 @@ function criarCarro(time) {
   }
   const luzFogo = brilho(0xff7a20, 1.5, 0.5); luzFogo.position.set(0, -0.08, -2.7); G.fogo.add(luzFogo);
   G.fogo.visible = false; G.add(G.fogo);
+  extrasDoCarro(G, cfg, liso, liso2, preto, cromo);
+  // luz do time embaixo: assim dá para saber o time com qualquer cor
+  const aura = new THREE.Mesh(new THREE.RingGeometry(1.7, 2.15, 32), new THREE.MeshBasicMaterial({ color: corT, transparent: true, opacity: 0.55, side: D, depthWrite: false }));
+  aura.rotation.x = -Math.PI / 2; aura.scale.y = 1.35; aura.position.y = -0.66; G.add(aura);
   G.traverse((o) => { if (o.isMesh && !o.material.transparent) { o.castShadow = true; o.receiveShadow = true; } });
   return G;
+}
+
+const CORES = { branco: 0xe9eef5, preto: 0x23262e, rosa: 0xff5fa8, roxo: 0x8a4dff, verde: 0x2fc45a, amarelo: 0xffd21f, vermelho: 0xe02a2a, turquesa: 0x16d0c0 };
+// o que muda em cada modelo de carro, mais os enfeites
+function extrasDoCarro(G, cfg, liso, liso2, preto, cromo) {
+  const cx = (w, h, d, m, x, y, z, rx = 0, rz = 0) => { const k = malha(new THREE.BoxGeometry(w, h, d), m, x, y, z); k.rotation.set(rx, 0, rz); G.add(k); return k; };
+  const cone = (r, h, m, x, y, z) => { const k = malha(new THREE.ConeGeometry(r, h, 12), m, x, y, z); G.add(k); return k; };
+  const t = cfg.tipo;
+  if (t === 'raio') { cx(0.08, 0.7, 1.3, liso2, 0, 1.2, -1.5, -0.35); for (const s of [-1, 1]) cx(0.5, 0.05, 1.1, liso, s * 1.3, 0, -1.2, 0, s * 0.15); cone(0.4, 1.1, cromo, 0, -0.05, 2.7).rotation.x = Math.PI / 2; }
+  if (t === 'gato') for (const s of [-1, 1]) { cone(0.24, 0.55, liso, s * 0.42, 1.3, -0.3); cone(0.12, 0.3, mat({ color: 0xff8fc0 }), s * 0.42, 1.26, -0.17); cx(0.7, 0.03, 0.03, preto, s * 0.8, 0.12, 2.3, 0, s * 0.12); }
+  if (t === 'tanque') { for (const s of [-1, 1]) { cx(0.4, 0.55, 3.2, liso2, s * 1.2, 0.25, -0.1); cx(0.1, 0.1, 1.6, preto, s * 0.6, 1.28, -0.5); } cx(1.4, 0.1, 0.1, preto, 0, 1.28, 0.2); cx(1.4, 0.1, 0.1, preto, 0, 1.28, -1.2); cx(2.3, 0.5, 0.25, cromo, 0, -0.1, 2.45); }
+  if (t === 'martelo') { cx(2.3, 0.45, 0.35, preto, 0, -0.1, 2.45); for (let i = -2; i <= 2; i++) cone(0.17, 0.55, cromo, i * 0.45, -0.1, 2.85).rotation.x = Math.PI / 2; cx(0.14, 0.9, 0.14, preto, 0, 1.35, -0.6); cx(1.0, 0.42, 0.42, cromo, 0, 1.85, -0.6); }
+  if (t === 'canguru') for (const s of [-1, 1]) for (const z of [-1.0, 1.0]) for (let i = 0; i < 4; i++) { const m = malha(new THREE.TorusGeometry(0.2, 0.05, 6, 14), cromo, s * 0.95, 0.3 + i * 0.14, z); m.rotation.x = Math.PI / 2; G.add(m); }
+  const e = cfg.enfeite, ouro = mat({ color: 0xffc93c, metalness: 0.9, roughness: 0.25 });
+  if (e === 'bandeira') { G.add(tubo([0.5, 0.9, -1.4], [0.5, 2.5, -1.4], 0.03, preto)); cx(0.02, 0.45, 0.75, mat({ color: 0x3ee07a, emissive: 0x1a7a3c }), 0.5, 2.27, -1.78); }
+  if (e === 'coroa') { const a = malha(new THREE.CylinderGeometry(0.36, 0.33, 0.22, 16, 1, true), mat({ color: 0xffc93c, metalness: 0.9, roughness: 0.25, side: THREE.DoubleSide }), 0, 1.22, -0.45); G.add(a); for (let i = 0; i < 6; i++) cone(0.09, 0.26, ouro, Math.cos(i * Math.PI / 3) * 0.33, 1.44, -0.45 + Math.sin(i * Math.PI / 3) * 0.33); }
+  if (e === 'chapeu') { cone(0.33, 0.8, mat({ color: 0xff4fa0 }), 0, 1.47, -0.45); G.add(malha(new THREE.SphereGeometry(0.12, 10, 8), mat({ color: 0xffe64a }), 0, 1.92, -0.45)); }
+  if (e === 'pato') { const am = mat({ color: 0xffd93a }); G.add(malha(new THREE.SphereGeometry(0.34, 14, 10), am, 0, 1.33, -0.45), malha(new THREE.SphereGeometry(0.22, 14, 10), am, 0, 1.72, -0.28)); cone(0.09, 0.22, mat({ color: 0xff7a1a }), 0, 1.69, -0.03).rotation.x = Math.PI / 2; }
 }
 
 // ---------- PARTÍCULAS (fogo, faíscas, explosão do gol) ----------
@@ -193,7 +218,7 @@ class Particulas {
     for (let i = 0; i < this.max; i++) {
       if (this.vida[i] <= 0) { this.tam[i] = 0; continue; }
       this.vida[i] -= dt; const k = Math.max(0, this.vida[i] / this.dura[i]), j = i * 3;
-      if (this.tipo[i] === 1) this.v[j + 1] -= 16 * dt;
+      if (this.tipo[i] === 1) this.v[j + 1] -= 16 * dt; // 2 = colorida e leve
       this.p[j] += this.v[j] * dt; this.p[j + 1] += this.v[j + 1] * dt; this.p[j + 2] += this.v[j + 2] * dt;
       if (this.tipo[i] === 0) { // fogo: amarelo claro -> laranja -> vermelho
         this.cor[j] = Math.min(1, k * 1.7) * 0.9; this.cor[j + 1] = k * k * 0.72; this.cor[j + 2] = k * k * k * k * 0.4; this.tam[i] = this.t0[i] * (0.45 + 0.55 * k);
@@ -239,45 +264,51 @@ function hexTex(linha, fundo) {
     }
   }, true);
 }
-function criarArena(cena) {
-  const { W, L, H, R, GW, GH, GD, CANTO } = CFG, D = THREE.DoubleSide;
-  // gramado
-  const px = 14, gw = W * 2 * px, gh = (L + GD) * 2 * px;
-  const grama = tela(gw, gh, (g) => {
-    for (let i = 0; i < 18; i++) { g.fillStyle = i % 2 ? '#2f7d2b' : '#3f9634'; g.fillRect(0, i * gh / 18, gw, gh / 18 + 1); }
-    const n = g.getImageData(0, 0, gw, gh), d = n.data;
-    for (let i = 0; i < d.length; i += 4) { const k = Math.random() * 34 - 17; d[i] += k * 0.8; d[i + 1] += k; d[i + 2] += k * 0.5; }
-    g.putImageData(n, 0, 0);
+const MAPAS = {
+  grama: { nome: 'Grama', linha: '#a8c4d8', fundo: '#3a4a58', vidro: '220,240,255', nevoa: [0x5a7a7c, 150, 520], luz: [0xd4ecf4, 0x2f5a2c, 1.1] },
+  espaco: { nome: 'Espaço', linha: '#b58cff', fundo: '#1b1238', vidro: '190,150,255', nevoa: null, luz: [0xb9a8ff, 0x1a1040, 1.3] },
+  marte: { nome: 'Marte', linha: '#ffb08a', fundo: '#5a2b1e', vidro: '255,200,170', nevoa: [0x6a2e22, 190, 700], luz: [0xffd4c0, 0x7a2f18, 1.15] },
+};
+function chaoTex(mapa) {
+  const { W, L, R, GW, GD, CANTO } = CFG, px = 11, gw = W * 2 * px, gh = (L + GD) * 2 * px;
+  return tela(gw, gh, (g) => {
+    if (mapa === 'grama') for (let i = 0; i < 22; i++) { g.fillStyle = i % 2 ? '#2f7d2b' : '#3f9634'; g.fillRect(0, i * gh / 22, gw, gh / 22 + 1); }
+    else { g.fillStyle = mapa === 'marte' ? '#a5482a' : '#141031'; g.fillRect(0, 0, gw, gh); }
+    if (mapa === 'marte') for (let i = 0; i < 260; i++) { const x = sorte(0, gw), y = sorte(0, gh), r = sorte(6, 60); g.fillStyle = Math.random() < 0.5 ? 'rgba(90,30,15,.22)' : 'rgba(230,130,80,.18)'; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill(); }
+    if (mapa === 'espaco') { g.strokeStyle = 'rgba(130,100,255,.28)'; g.lineWidth = 2; for (let x = 0; x < gw; x += 66) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, gh); g.stroke(); } for (let y = 0; y < gh; y += 66) { g.beginPath(); g.moveTo(0, y); g.lineTo(gw, y); g.stroke(); } }
+    else { const n = g.getImageData(0, 0, gw, gh), d = n.data; for (let i = 0; i < d.length; i += 4) { const k = Math.random() * 30 - 15; d[i] += k * 0.8; d[i + 1] += k; d[i + 2] += k * 0.5; } g.putImageData(n, 0, 0); }
     const tinta = (y0, y1, c) => { const l = g.createLinearGradient(0, y0, 0, y1); l.addColorStop(0, c); l.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = l; g.fillRect(0, Math.min(y0, y1), gw, Math.abs(y1 - y0)); };
     // no canvas, y=0 é o lado do gol azul
-    tinta(0, gh * 0.36, 'rgba(0,120,255,.55)'); tinta(gh, gh * 0.64, 'rgba(255,100,0,.5)');
-    g.translate(gw / 2, gh / 2); g.scale(px, px); g.strokeStyle = 'rgba(255,255,255,.88)'; g.lineWidth = 0.45;
+    tinta(0, gh * 0.34, 'rgba(0,120,255,.5)'); tinta(gh, gh * 0.66, 'rgba(255,100,0,.45)');
+    g.translate(gw / 2, gh / 2); g.scale(px, px); g.strokeStyle = mapa === 'espaco' ? '#7ff6ff' : 'rgba(255,255,255,.85)'; g.lineWidth = 0.5;
     g.beginPath(); g.moveTo(-W + R, 0); g.lineTo(W - R, 0); g.stroke();
-    g.beginPath(); g.arc(0, 0, 10, 0, 7); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, 0.8, 0, 7); g.fill();
+    g.beginPath(); g.arc(0, 0, 13, 0, 7); g.stroke(); g.fillStyle = '#fff'; g.beginPath(); g.arc(0, 0, 0.9, 0, 7); g.fill();
     for (const s of [-1, 1]) {
-      g.strokeRect(-17, s > 0 ? L - 17 : -L, 34, 17); g.beginPath(); g.arc(0, s * (L - 17), 6, s > 0 ? Math.PI : 0, s > 0 ? Math.PI * 2 : Math.PI); g.stroke();
+      g.strokeRect(-22, s > 0 ? L - 22 : -L, 44, 22); g.beginPath(); g.arc(0, s * (L - 22), 8, s > 0 ? Math.PI : 0, s > 0 ? Math.PI * 2 : Math.PI); g.stroke();
       g.beginPath(); g.moveTo(-GW, s * L); g.lineTo(GW, s * L); g.stroke();
     }
     g.beginPath(); g.roundRect(-(W - R), -(L - R), (W - R) * 2, (L - R) * 2, CANTO - R); g.stroke();
   });
-  const grao = tela(256, 256, (g, w, h) => { g.fillStyle = '#777'; g.fillRect(0, 0, w, h); for (let i = 0; i < 5000; i++) { const c = Math.random() * 255 | 0; g.strokeStyle = `rgba(${c},${c},${c},.6)`; const x = sorte(0, w), y = sorte(0, h); g.beginPath(); g.moveTo(x, y); g.lineTo(x + sorte(-3, 3), y + sorte(3, 9)); g.stroke(); } }, true);
-  grao.repeat.set(26, 40); grao.colorSpace = THREE.NoColorSpace;
+}
+function criarArena(cena, mapa) {
+  const { W, L, H, R, GW, GH, GD } = CFG, D = THREE.DoubleSide, M = MAPAS[mapa];
   const pg = new THREE.PlaneGeometry(W * 2, (L + GD) * 2); pg.rotateX(-Math.PI / 2); pg.rotateY(Math.PI);
   // rotação de 180°: o topo do canvas fica em +z
-  const chao = new THREE.Mesh(pg, mat({ map: grama, bumpMap: grao, bumpScale: 3, roughness: 0.85 })); chao.receiveShadow = true; cena.add(chao);
+  const chao = new THREE.Mesh(pg, mat({ map: chaoTex(mapa), roughness: 0.85, emissive: mapa === 'espaco' ? 0x0c0826 : 0x000000 })); chao.receiveShadow = true; cena.add(chao);
 
   // rampa curva, parede de vidro e curva do teto
   const arco = (n, f) => Array.from({ length: n + 1 }, (_, i) => f(i / n * Math.PI / 2));
   const rampa = arco(10, (a) => [R * (1 - Math.sin(a)), R * (1 - Math.cos(a)) + 0.01, R * a]);
   const v0 = R * Math.PI / 2, parede = [[0, R, v0], [0, GH, v0 + GH - R], [0, H - R, v0 + H - 2 * R]];
   const topo = arco(8, (a) => [R * (1 - Math.cos(a)), H - R + R * Math.sin(a), v0 + H - 2 * R + R * a]);
-  const mr = new THREE.Mesh(varrer(rampa, 6, 6 * 1.734, true), mat({ map: hexTex('#a8c4d8', '#3a4a58'), vertexColors: true, roughness: 0.45, metalness: 0.35, side: D })); mr.receiveShadow = true; cena.add(mr);
-  const vidro = new THREE.MeshBasicMaterial({ map: hexTex('rgba(220,240,255,.42)', 'rgba(150,190,220,.07)'), vertexColors: true, transparent: true, depthWrite: false, side: D });
-  cena.add(new THREE.Mesh(varrer(parede, 6, 6 * 1.734, true), vidro), new THREE.Mesh(varrer(topo, 6, 6 * 1.734), vidro));
+  const mr = new THREE.Mesh(varrer(rampa, 6, 6 * 1.734, true), mat({ map: hexTex(M.linha, M.fundo), vertexColors: true, roughness: 0.45, metalness: 0.35, side: D })); mr.receiveShadow = true; cena.add(mr);
+  const vidro = new THREE.MeshBasicMaterial({ map: hexTex(`rgba(${M.vidro},.36)`, `rgba(${M.vidro},.05)`), vertexColors: true, transparent: true, depthWrite: false, side: D });
+  cena.add(new THREE.Mesh(varrer(parede, 6, 6 * 1.734, true), vidro));
+  if (mapa !== 'marte') cena.add(new THREE.Mesh(varrer(topo, 6, 6 * 1.734), vidro)); // em Marte o céu fica livre
   const forma = new THREE.Shape(); contorno().forEach((p) => forma.lineTo(p.x - p.nx * R, p.z - p.nz * R));
   const tg = new THREE.ShapeGeometry(forma); tg.rotateX(Math.PI / 2);
-  const tt = hexTex('rgba(200,230,255,.3)', 'rgba(150,190,220,.04)'); tt.repeat.set(1 / 6, 1 / 10.4);
-  cena.add(malha(tg, new THREE.MeshBasicMaterial({ map: tt, transparent: true, depthWrite: false, side: D }), 0, H, 0));
+  const tt = hexTex(`rgba(${M.vidro},.2)`, `rgba(${M.vidro},.02)`); tt.repeat.set(1 / 6, 1 / 10.4);
+  cena.add(malha(tg, new THREE.MeshBasicMaterial({ visible: mapa === 'grama', map: tt, transparent: true, depthWrite: false, side: D }), 0, H, 0));
   // frisos luminosos no alto da rampa
   for (const [s, y, e] of [[-0.02, R, 0.16], [-0.02, H - R, 0.1]]) cena.add(new THREE.Mesh(varrer([[s, y - e, 0], [s, y + e, 1]], 1, 1, true), new THREE.MeshBasicMaterial({ vertexColors: true, side: D })));
 
@@ -300,6 +331,63 @@ function criarArena(cena) {
     const b = brilho(cor, 34, 0.32); b.position.set(0, GH / 2, s * (L + GD + 1)); g.add(b); cena.add(g);
   }
 
+  if (mapa === 'espaco') espaco(cena);
+  else if (mapa === 'marte') marte(cena);
+  else estadio(cena);
+}
+function ceuTex(cores, estrelas, nuvens) {
+  return tela(2048, 1024, (g, w, h) => {
+    const l = g.createLinearGradient(0, 0, 0, h); cores.forEach((c, i) => l.addColorStop(i / (cores.length - 1), c)); g.fillStyle = l; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < nuvens.length * 14; i++) { const x = sorte(200, w - 200), y = sorte(150, h - 150), r = sorte(60, 200), q = g.createRadialGradient(x, y, 0, x, y, r); q.addColorStop(0, nuvens[i % nuvens.length]); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.fillRect(x - r, y - r, r * 2, r * 2); }
+    for (let i = 0; i < estrelas; i++) { const k = Math.random() < 0.04 ? 3 : 1.5; g.fillStyle = `rgba(255,255,255,${sorte(0.35, 1)})`; g.fillRect(sorte(0, w), sorte(0, h), k, k); }
+  });
+}
+const ceuEsfera = (t) => new THREE.Mesh(new THREE.SphereGeometry(600, 40, 24), new THREE.MeshBasicMaterial({ map: t, side: THREE.BackSide, fog: false, depthWrite: false }));
+function planeta(cena, raio, pos, faixas, anel) {
+  const t = tela(512, 256, (g, w, h) => {
+    const terra = faixas === 'terra';
+    g.fillStyle = terra ? '#1f6fd0' : faixas[0]; g.fillRect(0, 0, w, h);
+    if (terra) { for (let i = 0; i < 70; i++) { g.fillStyle = i % 3 ? '#3fa34d' : '#c9a86a'; g.beginPath(); g.ellipse(sorte(0, w), sorte(30, 225), sorte(8, 45), sorte(5, 24), sorte(0, 3), 0, 7); g.fill(); } g.fillStyle = 'rgba(255,255,255,.6)'; for (let i = 0; i < 90; i++) { g.beginPath(); g.ellipse(sorte(0, w), sorte(0, h), sorte(8, 40), sorte(2, 7), 0, 0, 7); g.fill(); } }
+    else for (let y = 0; y < h; y += 8) { g.fillStyle = faixas[Math.random() * faixas.length | 0]; g.fillRect(0, y, w, sorte(6, 16)); }
+  });
+  const p = new THREE.Group(); p.position.set(...pos); p.rotation.set(0.35, 0, 0.2);
+  p.add(new THREE.Mesh(new THREE.SphereGeometry(raio, 40, 28), new THREE.MeshStandardMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.55, fog: false })));
+  if (anel) { const a = new THREE.Mesh(new THREE.RingGeometry(raio * 1.4, raio * 2.2, 64), new THREE.MeshBasicMaterial({ color: anel, side: THREE.DoubleSide, transparent: true, opacity: 0.7, fog: false, depthWrite: false })); a.rotation.x = -1.25; p.add(a); }
+  cena.add(p);
+}
+function pedra(cena, r, x, y, z, cor) {
+  const m = malha(new THREE.DodecahedronGeometry(r), mat({ color: cor, roughness: 1, flatShading: true }), x, y, z); m.rotation.set(sorte(0, 6), sorte(0, 6), sorte(0, 6)); cena.add(m); return m;
+}
+// ESPAÇO: o campo flutua e não tem nada em volta
+function espaco(cena) {
+  const { L, GD } = CFG;
+  cena.add(ceuEsfera(ceuTex(['#05030f', '#0d0726', '#05030f'], 2600, ['rgba(150,60,255,.17)', 'rgba(0,190,255,.12)', 'rgba(255,60,160,.1)'])));
+  const borda = new THREE.MeshBasicMaterial({ color: 0x7ff6ff });
+  for (const y of [-0.6, -3]) cena.add(new THREE.Mesh(varrer([[-0.5, y, 0], [-0.5, y + 0.3, 1]], 1, 1), new THREE.MeshBasicMaterial({ color: 0x8a5cff, side: THREE.DoubleSide })));
+  for (const s of [-1, 1]) cena.add(malha(new THREE.BoxGeometry(CFG.GW * 2 + 1, 0.4, GD), borda, 0, -0.5, s * (L + GD / 2)));
+  for (let i = 0; i < 40; i++) { const a = sorte(0, 6.28), d = sorte(150, 330); pedra(cena, sorte(1.5, 7), Math.cos(a) * d, sorte(-90, 110), Math.sin(a) * d, 0x5a4a78); }
+  planeta(cena, 40, [-230, 90, 210], ['#7a4dd0', '#b07cff', '#4d2a9a'], 0xd8b8ff);
+}
+// MARTE: chão vermelho, montanhas e planetas no céu em todas as direções
+function marte(cena) {
+  cena.add(ceuEsfera(ceuTex(['#06040c', '#12081a', '#3a1420', '#a04a2c', '#3a140e'], 2000, ['rgba(255,120,80,.07)'])));
+  const solo = new THREE.Mesh(new THREE.RingGeometry(1, 500, 80, 12), mat({ color: 0x7e341f, roughness: 1 }));
+  solo.rotation.x = -Math.PI / 2; solo.position.y = -0.25; cena.add(solo);
+  for (let i = 0; i < 60; i++) { const a = i / 60 * 6.283, d = sorte(190, 260), h = sorte(12, 45); const m = malha(new THREE.ConeGeometry(sorte(22, 45), h, 6), mat({ color: i % 2 ? 0x6e2a18 : 0x8a3a22, roughness: 1, flatShading: true }), Math.cos(a) * d, h / 2 - 2, Math.sin(a) * d); cena.add(m); }
+  for (let i = 0; i < 90; i++) { const a = sorte(0, 6.28), d = sorte(100, 180); pedra(cena, sorte(0.8, 4), Math.cos(a) * d, 0, Math.sin(a) * d, 0x7a3320); }
+  // cúpulas da base
+  for (const [x, z] of [[-95, 40], [100, -50], [85, 75]]) { cena.add(malha(new THREE.SphereGeometry(11, 24, 12, 0, 6.3, 0, 1.57), mat({ color: 0xcfe8ff, metalness: 0.6, roughness: 0.2, emissive: 0x20405a }), x, 0, z)); }
+  const jupiter = ['#d9a066', '#f0d2a8', '#a8663c', '#e8b888'], saturno = ['#e8d090', '#c8a860', '#f4e4b0'];
+  planeta(cena, 28, [35, 135, 235], 'terra');
+  planeta(cena, 46, [-190, 130, 200], jupiter);
+  planeta(cena, 25, [175, 160, 190], saturno, 0xe8d8a8);
+  planeta(cena, 40, [30, 155, -250], saturno, 0xe8d8a8);
+  planeta(cena, 30, [-180, 140, -180], jupiter);
+  planeta(cena, 16, [180, 120, -190], 'terra');
+  planeta(cena, 12, [240, 190, -30], ['#b8b4b0', '#98948e', '#cfcac4']);
+}
+function estadio(cena) {
+  const D = THREE.DoubleSide;
   // arquibancada com torcida
   const torcida = tela(1024, 512, (g, w, h) => {
     g.fillStyle = '#0d151d'; g.fillRect(0, 0, w, h);
@@ -315,8 +403,8 @@ function criarArena(cena) {
   cena.add(new THREE.Mesh(varrer([[-33.9, 18.2, 0], [-33.9, 22, 1]], 60, 1), new THREE.MeshBasicMaterial({ map: faixa, side: D })));
   // refletores
   const lp = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
-  for (const x of [-1, 1]) for (const z of [-66, -22, 22, 66]) {
-    const g = new THREE.Group(); g.position.set(x * 76, 61, z); g.add(new THREE.Mesh(new THREE.BoxGeometry(1, 4, 12), lp));
+  for (const x of [-1, 1]) for (const z of [-90, -30, 30, 90]) {
+    const g = new THREE.Group(); g.position.set(x * 92, 61, z); g.add(new THREE.Mesh(new THREE.BoxGeometry(1, 4, 12), lp));
     const b = brilho(0xdff2ff, 46, 0.75); g.add(b); cena.add(g);
   }
   // céu de tempestade
@@ -324,28 +412,33 @@ function criarArena(cena) {
     const l = g.createLinearGradient(0, 0, 0, h); l.addColorStop(0, '#12232c'); l.addColorStop(0.35, '#2b4a52'); l.addColorStop(0.52, '#7d9a90'); l.addColorStop(1, '#16252c'); g.fillStyle = l; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 240; i++) { const x = sorte(0, w), y = sorte(0, h * 0.5), r = sorte(20, 90), e = Math.random() < 0.55; for (const dx of [-w, 0, w]) { const q = g.createRadialGradient(x + dx, y, 0, x + dx, y, r); q.addColorStop(0, e ? 'rgba(14,26,34,.32)' : 'rgba(150,180,175,.14)'); q.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = q; g.save(); g.translate(0, y * 0.55); g.scale(1, 0.45); g.fillRect(x + dx - r, y - r, r * 2, r * 2); g.restore(); } }
   });
-  cena.add(new THREE.Mesh(new THREE.SphereGeometry(400, 32, 16), new THREE.MeshBasicMaterial({ map: ceu, side: THREE.BackSide, fog: false, depthWrite: false })));
+  cena.add(new THREE.Mesh(new THREE.SphereGeometry(600, 32, 16), new THREE.MeshBasicMaterial({ map: ceu, side: THREE.BackSide, fog: false, depthWrite: false })));
+
 }
 
-function criarBola() {
-  const g = new THREE.Group(), r = CFG.BOLA_R;
-  const t = tela(1024, 512, (c, w, h) => {
-    c.fillStyle = '#c3c8b4'; c.fillRect(0, 0, w, h); c.lineWidth = 9;
-    const cel = 128;
-    for (let l = 0; l < 4; l++) for (let k = -1; k < 9; k++) {
-      const x = k * cel + (l & 1 ? 64 : 0) + 64, y = l * cel + 64; c.beginPath();
-      for (let i = 0; i < 6; i++) { const a = i * Math.PI / 3 + Math.PI / 6; c.lineTo(x + Math.cos(a) * 60, y + Math.sin(a) * 60); }
-      c.closePath(); c.fillStyle = (k + l) % 3 ? '#a9b096' : '#5d6650'; c.fill(); c.strokeStyle = '#2f352b'; c.stroke();
-      c.fillStyle = '#e9edd8'; c.beginPath(); c.arc(x, y, 15, 0, 7); c.fill();
-    }
-  });
-  const b = new THREE.Mesh(new THREE.SphereGeometry(r, 40, 28), mat({ map: t, metalness: 0.35, roughness: 0.4 })); b.castShadow = true; g.add(b);
-  // luzes embutidas
-  const dirs = new THREE.IcosahedronGeometry(1).attributes.position, vistos = new Set();
-  for (let i = 0; i < dirs.count; i++) {
-    const d = new V3().fromBufferAttribute(dirs, i).normalize(), k = d.toArray().map((x) => x.toFixed(1)).join(); if (vistos.has(k)) continue; vistos.add(k);
-    const m = malha(new THREE.CylinderGeometry(0.34, 0.42, 0.12, 6), new THREE.MeshBasicMaterial({ color: 0xffe9b0 })); m.position.copy(d).multiplyScalar(r); m.quaternion.setFromUnitVectors(UP, d); g.add(m);
+// Uma bola diferente em cada mapa. userData.girar(t) mexe as partes soltas.
+function criarBola(mapa) {
+  const g = new THREE.Group(), r = CFG.BOLA_R, luz = (c) => new THREE.MeshBasicMaterial({ color: c });
+  const casca = (o) => mat({ transparent: true, depthWrite: false, ...o });
+  const soltas = new THREE.Group(); g.add(soltas);
+  if (mapa === 'grama') { // bola-bolha: gelatina com um coração de estrela e três anéis
+    g.add(new THREE.Mesh(new THREE.SphereGeometry(r, 40, 28), casca({ color: 0x7dffd8, emissive: 0x0e6a55, opacity: 0.42, roughness: 0.05, metalness: 0.3 })));
+    const miolo = malha(new THREE.OctahedronGeometry(r * 0.5), luz(0xfff27a)), miolo2 = malha(new THREE.OctahedronGeometry(r * 0.5), luz(0xff9ad5)); miolo2.rotation.set(0.78, 0.78, 0); soltas.add(miolo, miolo2);
+    for (const [c, rx, ry] of [[0xffffff, 0, 0], [0xff7ac8, 1.57, 0], [0x6ad8ff, 0, 1.57]]) { const a = malha(new THREE.TorusGeometry(r * 0.96, 0.12, 8, 48), luz(c)); a.rotation.set(rx, ry, 0); soltas.add(a); }
+    soltas.add(brilho(0xfff2a0, r * 3, 0.55));
+  } else if (mapa === 'espaco') { // cometa de cristal com três luas
+    g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(r, 0), mat({ color: 0x9a7cff, emissive: 0x3a1ca0, roughness: 0.12, metalness: 0.5, flatShading: true })));
+    g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(r * 1.02, 0), new THREE.MeshBasicMaterial({ color: 0x9ff8ff, wireframe: true })));
+    for (let i = 0; i < 3; i++) { const l = malha(new THREE.SphereGeometry(0.28, 10, 8), luz([0xffe27a, 0x7affc0, 0xff8ad0][i]), Math.cos(i * 2.09) * r * 1.45, Math.sin(i * 2.09) * r * 0.6, Math.sin(i * 2.09) * r * 1.3); soltas.add(l); }
+    soltas.add(brilho(0x9a7cff, r * 4.2, 0.5));
+  } else { // meteoro com rachaduras de lava
+    g.add(new THREE.Mesh(new THREE.IcosahedronGeometry(r * 0.98, 1), mat({ color: 0x3a2a26, roughness: 0.95, flatShading: true })));
+    g.add(new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.IcosahedronGeometry(r, 1), 1), new THREE.LineBasicMaterial({ color: 0xff8a1a })));
+    for (let i = 0; i < 9; i++) { const d = new V3(sorte(-1, 1), sorte(-1, 1), sorte(-1, 1)).normalize(); g.add(malha(new THREE.DodecahedronGeometry(0.42), luz(0xffc040), d.x * r * 0.82, d.y * r * 0.82, d.z * r * 0.82)); }
+    soltas.add(brilho(0xff6a20, r * 3.4, 0.4));
   }
+  g.traverse((o) => { if (o.isMesh && !o.material.transparent) o.castShadow = true; });
+  g.userData.girar = (t) => soltas.rotation.set(t * 0.7, t * 1.1, t * 0.4);
   return g;
 }
 function criarCristal() {
