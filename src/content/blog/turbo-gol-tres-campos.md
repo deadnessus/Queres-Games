@@ -12,7 +12,7 @@ O **Turbo Gol** mudou bastante!
 - **Três campos:** Grama, Espaço (o campo flutua, sem nada em volta) e Marte, com planetas no céu. Cada um tem uma bola diferente.
 - **Loja de graça:** 9 carros (cada um bom numa coisa), cores, pinturas, rodas, enfeites, rastros do turbo, buzinas (tecla **B**) e festas de gol.
 - **Times de 2, 3 ou 4**, com o computador.
-- **Quebrar:** se o carro bate muito rápido, o do outro time quebra e volta em 3 segundos.
+- **Quebrar:** segure o turbo por 2 segundos e bata no carro do outro time: ele quebra e volta em 3 segundos. Com um carro bom em quebrar, basta 1 segundo. Os muito resistentes precisam de meio segundo a mais.
 - **Gol:** a tela treme e os carros saem voando.
 - **Treinar:** sozinho, só com a bola, ou com ajuda, com dicas curtas.
 

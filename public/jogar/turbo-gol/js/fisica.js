@@ -65,7 +65,7 @@ class Carro {
     this.pos.set(x, CFG.ALTURA, z); this.vel.set(0, 0, 0);
     this.q.setFromAxisAngle(UP, ang); this.eixos();
     this.turbo = 100; this.aderencia = 1; this.chao = true; this.soltou = 0; this.semParede = 0;
-    this.pulos = 0; this.puloAntes = false; this.dirSuave = 0; this.queimando = false;
+    this.turboT = 0; this.turboSolto = 0; this.pulos = 0; this.puloAntes = false; this.dirSuave = 0; this.queimando = false;
     this.voando = 0; this.morto = 0; this.n.copy(UP); this.toque = 0; this.preso = 0; this.re = 0;
   }
   eixos() {
@@ -89,6 +89,9 @@ class Carro {
     this.toque = Math.max(0, this.toque - dt);
     this.dirSuave += (i.dir - this.dirSuave) * (1 - Math.exp(-12 * dt));
     this.queimando = i.turbo && this.turbo > 0;
+    // há quantos segundos o turbo está ligado (vale para quebrar outro carro)
+    if (this.queimando) { this.turboT += dt; this.turboSolto = 0; }
+    else if ((this.turboSolto += dt) > 0.25) this.turboT = 0;
     if (this.queimando) this.turbo = Math.max(0, this.turbo - c.GASTO_TURBO * dt);
 
     let d = dist(this.pos.x, this.pos.y, this.pos.z);

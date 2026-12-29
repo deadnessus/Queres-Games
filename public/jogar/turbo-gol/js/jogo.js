@@ -243,11 +243,12 @@ function quebrou(c) {
   for (let i = 0; i < 160; i++) part.nova(c.pos, sorte(-16, 16), sorte(0, 22), sorte(-16, 16), sorte(0.5, 1.3), sorte(0.4, 1.4), 1, 1, sorte(0.4, 0.9), 0.15);
   batidaSom(45); if (c === eu) { tremor = 1; recado('Seu carro quebrou. Volta em 3 segundos.'); }
 }
+// segundos de turbo para quebrar: 2 no carro normal, 1 no carro bom em quebrar (e meio a mais contra os muito resistentes)
+const tempoParaQuebrar = (atk, def) => (atk.que >= 4 ? 1 : 2) + (def && def.res >= 5 ? 0.5 : 0);
 function batida(a, b, va_, vb_, f) {
   if (a.time === b.time || f < 8) return;
-  const [atk, def, v] = va_ >= vb_ ? [a, b, va_] : [b, a, vb_];
-  const precisa = 39 + (def.res - 3) * 3.5 - (atk.que - 3) * 3.5;
-  if (v < precisa) return;
+  const [atk, def] = va_ >= vb_ ? [a, b] : [b, a];
+  if (atk.turboT < tempoParaQuebrar(atk, def)) return;
   def.morto = 3; def.m.visible = false; quebrou(def);
 }
 
@@ -521,7 +522,7 @@ function desenhar(dt) {
   va.copy(eu.pos); va.y = 0; sol.target.position.copy(va); sol.position.copy(va).add(parado ? vb.set(26, 40, 44) : vb.set(24, 62, -22));
 }
 function hud() {
-  const t = Math.round(eu.turbo); $('turboN').textContent = t; $('arcoT').style.strokeDasharray = `${eu.turbo * 0.75} 100`; $('medidor').classList.toggle('vazio', t === 0);
+  const t = Math.round(eu.turbo); $('turboN').textContent = t; $('medidor').classList.toggle('forte', eu.turboT >= tempoParaQuebrar(eu)); $('arcoT').style.strokeDasharray = `${eu.turbo * 0.75} 100`; $('medidor').classList.toggle('vazio', t === 0);
   const par = eu.chao && eu.n.y < 0.45; $('ader').classList.toggle('on', par);
   if (par) { $('aderTxt').textContent = eu.n.y < -0.5 ? 'No teto' : 'Na parede'; $('aderBarra').style.width = eu.aderencia * 100 + '%'; }
   va.copy(bola.pos).applyMatrix4(cam.matrixWorldInverse); const tras = va.z > 0; va.copy(bola.pos).project(cam);
