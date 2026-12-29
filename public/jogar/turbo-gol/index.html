@@ -3,16 +3,17 @@
 <head>
 <meta charset="utf-8">
 <title>Turbo Gol</title>
-<meta name="claude:search" content="Jogo 3D de futebol com carros. O jogador dirige um carro numa arena fechada, bate na bola gigante, usa turbo com fogo no escapamento, sobe nas paredes e no teto e pega cristais de energia. Tem treino, 1 contra 1 e 2 contra 2 contra o computador, com teclado, toque ou controle.">
+<meta name="claude:search" content="Jogo 3D de futebol com carros. O jogador dirige um carro numa arena fechada, bate na bola gigante, usa turbo com fogo no escapamento, sobe nas paredes e no teto e pega cristais de energia. Três campos (grama, espaço e Marte), loja grátis, treino e times de 2 a 4 contra o computador, com teclado, toque ou controle.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<link rel="stylesheet" href="estilo.css?v=e8954e6">
+<link rel="stylesheet" href="estilo.css?v=bd8801a">
 </head>
 <body>
 <canvas id="tela" aria-label="Arena do jogo"></canvas>
 
 <div id="hud" hidden>
   <div id="placar"><b id="golsL">0</b><span id="tempo">3:00</span><b id="golsA">0</b></div>
-  <div id="topo"><button id="bCam">Câmera: carro</button><button id="bPausa">Pausa</button></div>
+  <div id="topo"><button id="bBuz">Buzina</button><button id="bCeu">Ver o céu</button><button id="bCam">Câmera: carro</button><button id="bPausa">Pausa</button></div>
+  <div id="ajuda" aria-live="polite" hidden></div>
   <div id="seta" aria-hidden="true"><i></i>Bola</div>
   <div id="ader"><span id="aderTxt">Parede</span><div><i id="aderBarra"></i></div></div>
   <div id="medidor"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="50" pathLength="100"/><circle id="arcoT" cx="60" cy="60" r="50" pathLength="100"/></svg><b id="turboN">100</b><small>Turbo</small></div>
@@ -24,25 +25,44 @@
 </div>
 <div id="aviso" aria-live="assertive"></div>
 
+<div id="recado" aria-live="polite"></div>
+
 <main id="menu">
   <div id="caixa">
     <h1 id="titulo">Turbo Gol</h1>
-    <p id="sub">Futebol de carros. Bata na bola, suba pelas paredes e faça o gol no lado azul.</p>
-    <div id="opcoes">
-      <div class="seg" role="group" aria-label="Modo de jogo"><button data-modo="0">Treino</button><button data-modo="1" class="on">1 contra 1</button><button data-modo="2">2 contra 2</button></div>
-      <div class="seg" role="group" aria-label="Dificuldade"><button data-dif="0" class="on">Fácil</button><button data-dif="1">Médio</button><button data-dif="2">Difícil</button></div>
-    </div>
-    <div id="acoes"><button id="jogar">Jogar</button><button id="sair" hidden>Voltar ao menu</button><button id="som">Som: ligado</button></div>
-    <dl id="teclas">
-      <div><dt>W A S D</dt><dd>dirigir</dd></div><div><dt>Shift</dt><dd>turbo</dd></div><div><dt>Espaço</dt><dd>pular (2x no ar)</dd></div>
-      <div><dt>S no ar</dt><dd>empinar para voar</dd></div><div><dt>C</dt><dd>câmera na bola</dd></div><div><dt>P</dt><dd>pausa</dd></div>
-    </dl>
-    <p id="dicaToque">Alavanca vira o carro. Segure Acelerar ou Turbo. No ar, puxe a alavanca para baixo com o Turbo para voar.</p>
+    <p id="sub"></p>
+
+    <section data-tela="loja" hidden>
+      <div id="abas" role="group" aria-label="Prateleiras da loja"></div>
+      <div id="prateleiras"></div>
+      <div class="acoes"><button id="pronto" class="grande">Pronto</button></div>
+    </section>
+
+    <section data-tela="inicio" hidden>
+      <div id="convite" hidden><p id="conviteTxt"></p><div class="acoes"><button id="junto">Entrar no time dele</button><button id="contra">Entrar contra</button></div></div>
+      <div class="seg" role="group" aria-label="Campo"><button data-mapa="grama">Grama</button><button data-mapa="espaco">Espaço</button><button data-mapa="marte">Marte</button></div>
+      <div class="seg" role="group" aria-label="Tamanho do time"><button data-tam="2">2 contra 2</button><button data-tam="3">3 contra 3</button><button data-tam="4">4 contra 4</button></div>
+      <div class="seg" role="group" aria-label="Dificuldade"><button data-dif="0">Calmo</button><button data-dif="1">Médio</button><button data-dif="2">Difícil</button></div>
+      <div class="acoes"><button id="jogar" class="grande">Jogar</button><button id="treinar">Treinar</button><button id="abrirLoja">Loja</button><button id="som"></button><button id="musica"></button></div>
+      <dl id="teclas">
+        <div><dt>W A S D</dt><dd>dirigir</dd></div><div><dt>Shift</dt><dd>turbo</dd></div><div><dt>Espaço</dt><dd>pular (2x no ar)</dd></div>
+        <div><dt>B</dt><dd>buzina</dd></div><div><dt>C</dt><dd>câmera na bola</dd></div><div><dt>V</dt><dd>ver o céu</dd></div><div><dt>P</dt><dd>pausa</dd></div>
+      </dl>
+      <p id="dicaToque">Alavanca vira o carro. Segure Acelerar ou Turbo.</p>
+    </section>
+
+    <section data-tela="treino" hidden>
+      <div class="acoes coluna"><button id="sozinho">Sem conselhos: só você, o campo e a bola</button><button id="comajuda">Com ajuda: o jogo dá umas dicas</button><button id="voltar">Voltar</button></div>
+    </section>
+
+    <section data-tela="pausa" hidden><div class="acoes"><button id="continuar" class="grande">Continuar</button><button id="sair">Voltar ao menu</button></div></section>
+    <section data-tela="fim" hidden><div class="acoes"><button id="denovo" class="grande">Jogar de novo</button><button id="menuFim">Voltar ao menu</button></div></section>
   </div>
 </main>
-<script src="vendor/three.min.js?v=e8954e6"></script>
-<script src="js/fisica.js?v=e8954e6"></script>
-<script src="js/visual.js?v=e8954e6"></script>
-<script src="js/jogo.js?v=e8954e6"></script>
+<script src="vendor/three.min.js?v=bd8801a"></script>
+<script src="js/fisica.js?v=bd8801a"></script>
+<script src="js/visual.js?v=bd8801a"></script>
+<script src="js/online.js?v=bd8801a"></script>
+<script src="js/jogo.js?v=bd8801a"></script>
 </body>
 </html>

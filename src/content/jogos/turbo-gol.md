@@ -1,6 +1,6 @@
 ---
 titulo: "Turbo Gol"
-descricao: "Futebol de carros em 3D. Acelere, bata na bola gigante, use o turbo com fogo no escapamento, suba nas paredes e até no teto, e pegue cristais de energia para recarregar."
+descricao: "Futebol de carros em 3D em três campos: grama, espaço e Marte. Ganhe moedas de brincadeira para a loja, treine e jogue em times de 2, 3 ou 4 com o computador."
 genero: "futebol de carros em 3D"
 status: jogavel
 autores: [jojo]
