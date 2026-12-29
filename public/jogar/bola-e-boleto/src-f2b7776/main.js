@@ -10,7 +10,7 @@ import { abrirJanela, fecharJanela, recado, passoDe, reais } from './telas/base.
 import { abertura, escolherClube, fichaDoClube, telaTemporada, telaSemClube, confirmar } from './telas/inicio.js';
 import { topo, menu, mesa, dia, janelaTecnicos, janelaComissao, vagaAberta, janelaPatrocinios, janelaMetas } from './telas/mesa.js';
 import { mercado, janelaOferta, janelaNegocio, janelaPedir, janelaClube, FILTRO } from './telas/mercado.js';
-import { elenco, janelaJogador, tabela, dinheiro, clubeTela } from './telas/clube.js';
+import { elenco, janelaJogador, janelaDivida, quantasCabem, tabela, dinheiro, clubeTela } from './telas/clube.js';
 import { janelaObra, janelaPublico, janelaVerba, janelaGaroto, janelaCamisa, janelaRemessa, previsao } from './telas/estrutura.js';
 import { FAIXA_DE_PRECO, PEDIDO_MINIMO, PEDIDO_MAXIMO } from './motor/marca.js';
 import { telaVirou, telaResumo, rodarResumo, telaResultado, plantao } from './telas/jogo.js';
@@ -193,7 +193,10 @@ const ACOES = {
   ...Object.fromEntries(['A', 'B', 'C', 'D', 'copa'].map((d) => ['liga-' + d.toLowerCase(), () => { liga = d === 'D' ? (minhaLiga()[0] === 'D' ? minhaLiga() : 'D1') : d; jogo(false); }])), 'grupo-1': () => { liga = 'D1'; jogo(false); }, 'grupo-2': () => { liga = 'D2'; jogo(false); },
   'ver-clube': async (d) => { const c = await f.clube(d.clube); if (c) abrirJanela(janelaClube(f.v, c), 'alta'); },
   // dinheiro
-  'btn-preco-menos': () => PRECO(-1), 'btn-preco-mais': () => PRECO(1), quitar: (d) => agir({ t: 'quitar', id: d.id }, { ok: 'Empréstimo quitado.' }),
+  'btn-preco-menos': () => PRECO(-1), 'btn-preco-mais': () => PRECO(1),
+  'ver-divida': (d) => { const x = f.v.eu.emprestimos.find((y) => y.id === d.id); if (!x) return; negocio = { que: 'divida', id: x.id, n: Math.max(1, quantasCabem(f.v.eu, x)), max: x.restam }; abrirJanela(janelaDivida(f.v, negocio)); },
+  'divida-quantas': (d) => { negocio.n = Math.min(negocio.max, Math.max(1, negocio.n + +d.d)); abrirJanela(janelaDivida(f.v, negocio)); }, 'divida-tudo': () => { negocio.n = negocio.max; abrirJanela(janelaDivida(f.v, negocio)); },
+  'pagar-divida': () => agir({ t: 'quitar', id: negocio.id, n: negocio.n }, { ok: negocio.n === negocio.max ? 'Empréstimo quitado.' : 'Parcelas pagas.' }),
   ...Object.fromEntries(['giro', 'longo', 'emergencia'].map((id) => ['emprestimo-' + id, () => agir({ t: 'emprestimo', id }, { ok: 'O dinheiro já está no caixa.' })])),
   // clube: obras, base, marca e camisa
   ...Object.fromEntries(['geral', 'estadio', 'ct', 'marca'].map((p) => ['clube-' + p, () => { lado = p; jogo(false); }])),

@@ -1,8 +1,8 @@
 // Bola & Boleto online: o servidor da liga, para o Worker do Fúria (worker-furia/src/bola-e-boleto.js no queres-games).
-// Feito pelo `npm run servidor` do repositório deadnessus/football-simulator. Versão 0042cbde.
+// Feito pelo `npm run servidor` do repositório deadnessus/football-simulator. Versão f839c1ed.
 // Não edite aqui: mude servidor/liga.js ou src/motor/ lá e copie de novo (servidor/LEIA-ME.md).
 // src/motor/regras.js
-var VERSAO = 12;
+var VERSAO = 13;
 var ANO0 = 2012;
 var SEMANAS = 20;
 var AGENDA = 6;
@@ -1913,7 +1913,7 @@ var ASSUNTOS = [
     { t: "Comprar o relatório", ef: { caixa: -9e3, forca: 1.8 } },
     { t: "A comissão resolve", ef: {} }
   ], ignorar: {} },
-  { id: "fornecedor", titulo: "Material esportivo", texto: "Um fornecedor queima estoque com 40% de desconto. Pagamento à vista.", cada: 9, opcoes: [
+  { id: "fornecedor", titulo: "Material esportivo", texto: "Um fornecedor queima estoque com 40% de desconto. Pagamento à vista.", se: (e) => e.joga, cada: 9, opcoes: [
     { t: "Fechar o lote", ef: { caixa: -1e4, moral: 4, forca: 0.6 } },
     { t: "Passar", ef: {} }
   ], ignorar: {} },
@@ -1986,7 +1986,7 @@ var ASSUNTOS = [
     { t: "Versão básica", ef: { caixa: -6e3, semanal: { nome: "Sócio básico", valor: 1300, semanas: 30 } } },
     { t: "Agora não", ef: {} }
   ], ignorar: { torcida: -0.01 } },
-  { id: "lanchonete", titulo: "Concessão dos bares", texto: "A fila passa do intervalo, e quem está na fila não está gastando.", max: 1, se: (e) => !e.nivel.lanchonete, opcoes: [
+  { id: "lanchonete", titulo: "Concessão dos bares", texto: "A fila passa do intervalo, e quem está na fila não está gastando.", max: 1, se: (e) => e.casa && !e.nivel.lanchonete, opcoes: [
     { t: "Abrir mais um ponto próprio", ef: { caixa: -15e3, semanal: { nome: "Bar novo", valor: 2600, semanas: 30 } } },
     { t: "Terceirizar para ambulantes", ef: { caixa: 3e3, torcida: 5e-3 } }
   ], ignorar: { torcida: -0.01 } },
@@ -2029,12 +2029,12 @@ var ASSUNTOS = [
     { t: "Preço normal", ef: {} }
   ], ignorar: {} },
   // ---------- torcida, imprensa e política ----------
-  { id: "radio", titulo: "Entrevista ao vivo", texto: "O programa mais ouvido da cidade quer saber: este ano vai?", cada: 6, opcoes: [
+  { id: "radio", titulo: "Entrevista ao vivo", texto: "O programa mais ouvido da cidade quer saber: este ano vai?", se: (e) => e.joga, cada: 6, opcoes: [
     { t: "Prometer o {sonho}", ef: { torcida: 0.03, moral: 2 }, sorte: [{ p: 0.4, ef: { moral: -4 }, texto: "O elenco não gostou de saber da meta pelo rádio." }, { p: 0.6, ef: { publico: 1.15 }, texto: "A cidade comprou a ideia. A fila começou cedo." }] },
     { t: "Falar em reconstrução", ef: { torcida: 0.01 } },
     { t: "Não atender", ef: { torcida: -5e-3 } }
   ], ignorar: { torcida: -0.01 } },
-  { id: "organizada", titulo: "A organizada pediu uma reunião", texto: "Querem duzentos ingressos por jogo e ônibus para as viagens. Falaram baixo. Vieram em quarenta.", cada: 9, opcoes: [
+  { id: "organizada", titulo: "A organizada pediu uma reunião", texto: "Querem duzentos ingressos por jogo e ônibus para as viagens. Falaram baixo. Vieram em quarenta.", onde: "casa", cada: 9, opcoes: [
     { t: "Ceder", ef: { caixa: -9e3, torcida: 0.015, forca: 0.6 } },
     { t: "Oferecer só desconto", ef: { caixa: -2500, torcida: 3e-3 } },
     { t: "Recusar", adiar: true, ef: { torcida: -0.02 }, sorte: [{ p: 0.35, ef: { moral: -4 }, texto: "O próximo treino teve plateia. E faixa." }, { p: 0.65, ef: { torcida: 0.015 }, texto: "O torcedor comum aplaudiu a decisão." }] }
@@ -2043,7 +2043,7 @@ var ASSUNTOS = [
     { t: "Contratar", ef: { semanal: { nome: "Salário do sobrinho", valor: -1400, semanas: 12 } }, depois: { id: "sobrinho", em: 4 } },
     { t: "Recusar", adiar: true, ef: {}, sorte: [{ p: 0.5, ef: { torcida: -0.02 }, texto: "O conselheiro passou a dar entrevistas. Muitas." }, { p: 0.5, ef: { moral: 2 }, texto: "O conselheiro resmungou e esqueceu. O escritório agradeceu." }] }
   ] },
-  { id: "sobrinho", so: true, titulo: "O sobrinho tem uma campanha", texto: "Ele quer R$ 8 mil para um vídeo. O roteiro envolve o ônibus, um balão e o seu nome.", opcoes: [
+  { id: "sobrinho", so: true, titulo: "O sobrinho tem uma campanha", texto: "Ele quer R$ 8 mil para um vídeo. O roteiro envolve o ônibus, um balão e o seu nome.", se: (e) => e.joga, opcoes: [
     { t: "Aprovar", ef: { caixa: -8e3 }, sorte: [{ p: 0.5, ef: { torcida: 0.06, publico: 1.3 }, texto: "Funcionou. O rapaz é bom, e isso vai ser insuportável no próximo Natal." }, { p: 0.5, ef: { torcida: -0.02, moral: -2 }, texto: "Virou piada nacional. O balão ainda não foi encontrado." }] },
     { t: "Engavetar", ef: {} }
   ], ignorar: {} },
@@ -2070,12 +2070,12 @@ var ASSUNTOS = [
     { t: "Pagar o material", ef: { caixa: -7e3, publico: 1.25, forca: 1, torcida: 0.01 } },
     { t: "Autorizar sem pagar", ef: { publico: 1.08 } }
   ], ignorar: { torcida: -5e-3 } },
-  { id: "cobranca", titulo: "Protesto no portão", texto: "Duas derrotas seguidas. A faixa tem o seu nome, escrito certo desta vez.", cond: (e) => e.forma.endsWith("DD"), cada: 4, opcoes: [
+  { id: "cobranca", titulo: "Protesto no portão", texto: "Duas derrotas seguidas. A faixa tem o seu nome, escrito certo desta vez.", onde: "casa", cond: (e) => e.forma.endsWith("DD"), cada: 4, opcoes: [
     { t: "Descer e conversar", ef: { torcida: 0.015 } },
     { t: "Baixar o ingresso do próximo jogo em casa", ef: { caixa: -5e3, publico: 1.3, torcida: 0.015 } },
     { t: "Sair pelos fundos", ef: { torcida: -0.03, moral: -2 } }
   ], ignorar: { torcida: -0.025 } },
-  { id: "euforia", titulo: "Duas vitórias seguidas", texto: "A cidade já fala em {sonho}. Dentro do clube, a palavra está proibida.", cond: (e) => e.forma.endsWith("VV"), cada: 5, opcoes: [
+  { id: "euforia", titulo: "Duas vitórias seguidas", texto: "A cidade já fala em {sonho}. Dentro do clube, a palavra está proibida.", cond: (e) => e.joga && e.forma.endsWith("VV"), cada: 5, opcoes: [
     { t: "Treino aberto e festa", ef: { torcida: 0.03, energia: -5 } },
     { t: "Sessão de autógrafos na loja", ef: { caixa: 9e3, torcida: 0.01, energia: -2 } },
     { t: "Fechar o treino", ef: { moral: 3, forca: 0.8 } }
@@ -3623,13 +3623,18 @@ function pegarEmprestimo(m, t, id) {
   t.emprestimos.push({ id: l.id, nome: l.nome, parcela: l.parcela, restam: l.semanas });
   return null;
 }
-var paraQuitar = (x) => Math.round(x.parcela * x.restam * (x.id === "longo" ? 0.88 : 0.95) / 10) * 10;
-function quitar(m, t, id) {
+var DESCONTO = { giro: 0.05, longo: 0.12, emergencia: 0.15 };
+var paraAdiantar = (x, n) => Math.round(x.parcela * n * (1 - DESCONTO[x.id]) / 10) * 10;
+var paraQuitar = (x) => paraAdiantar(x, x.restam);
+function quitar(m, t, id, n) {
   const x = t.emprestimos.find((y) => y.id === id);
   if (!x) return "Este empréstimo já acabou.";
-  if (paraQuitar(x) > livreEmCaixa(m, t)) return "O caixa livre não cobre a quitação.";
-  lancar(t, `Quitação: ${x.nome}`, -paraQuitar(x), "banco");
-  t.emprestimos = t.emprestimos.filter((y) => y !== x);
+  n ??= x.restam;
+  if (!Number.isInteger(n) || n < 1 || n > x.restam) return "Quantidade de parcelas inválida.";
+  if (paraAdiantar(x, n) > livreEmCaixa(m, t)) return "O caixa livre não cobre esse pagamento.";
+  lancar(t, `${n === x.restam ? "Quitação" : "Parcelas adiantadas"}: ${x.nome}`, -paraAdiantar(x, n), "banco");
+  x.restam -= n;
+  t.emprestimos = t.emprestimos.filter((y) => y.restam > 0);
   return null;
 }
 var BASE = { fixo: { semana: 22e3, vitoria: 0, acesso: 0 }, vitoria: { semana: 14e3, vitoria: 2e4, acesso: 0 }, acesso: { semana: 15e3, vitoria: 4e3, acesso: 35e4 } };
@@ -4427,7 +4432,7 @@ var ACOES = {
   dispensarComissao: (m, t, a) => dispensar2(m, t, a.papel),
   olheiro: (m, t, a) => pedir(m, t, a),
   emprestimo: (m, t, a) => pegarEmprestimo(m, t, a.id),
-  quitar: (m, t, a) => quitar(m, t, a.id),
+  quitar: (m, t, a) => quitar(m, t, a.id, a.n),
   patrocinio: (m, t, a) => escolherPatrocinio(t, a.id),
   meta: (m, t, a) => escolherMeta(t, inteiroDe(a.n)),
   obra: (m, t, a) => construir(m, t, a.id),
@@ -4988,8 +4993,12 @@ var PASSOS = {
   11(m) {
     for (const t of Object.values(m.times)) publicoDeAntes(m, t);
     m.versao = 12;
-  }
+  },
   // o público de cada jogo em casa
+  12(m) {
+    m.versao = 13;
+  }
+  // pagar parte de um empréstimo: página e servidor precisam ser da mesma versão
 };
 function migrar(m) {
   while (m && Object.hasOwn(PASSOS, m.versao)) PASSOS[m.versao](m);

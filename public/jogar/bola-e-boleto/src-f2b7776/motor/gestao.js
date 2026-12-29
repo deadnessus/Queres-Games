@@ -61,11 +61,15 @@ export function pegarEmprestimo(m, t, id) {
   const l = linhasDoBanco(m, t).find((x) => x.id === id); if (!l) return 'Linha de crédito desconhecida.'; if (l.nao) return l.nao;
   usarAgenda(t, 'banco'); lancar(t, l.nome, l.valor, 'banco'); t.emprestimos.push({ id: l.id, nome: l.nome, parcela: l.parcela, restam: l.semanas }); return null;
 }
-export const paraQuitar = (x) => Math.round((x.parcela * x.restam * (x.id === 'longo' ? 0.88 : 0.95)) / 10) * 10;
-export function quitar(m, t, id) {
+// Pagar antes: o presidente escolhe quantas parcelas, e saem as últimas. O desconto são os juros que o banco deixa de cobrar. Mesmo pegando e pagando na hora, custa mais do que entrou.
+export const DESCONTO = { giro: 0.05, longo: 0.12, emergencia: 0.15 };
+export const paraAdiantar = (x, n) => Math.round((x.parcela * n * (1 - DESCONTO[x.id])) / 10) * 10;
+export const paraQuitar = (x) => paraAdiantar(x, x.restam);
+export function quitar(m, t, id, n) { // sem n, paga tudo
   const x = t.emprestimos.find((y) => y.id === id); if (!x) return 'Este empréstimo já acabou.';
-  if (paraQuitar(x) > livreEmCaixa(m, t)) return 'O caixa livre não cobre a quitação.';
-  lancar(t, `Quitação: ${x.nome}`, -paraQuitar(x), 'banco'); t.emprestimos = t.emprestimos.filter((y) => y !== x); return null;
+  n ??= x.restam; if (!Number.isInteger(n) || n < 1 || n > x.restam) return 'Quantidade de parcelas inválida.';
+  if (paraAdiantar(x, n) > livreEmCaixa(m, t)) return 'O caixa livre não cobre esse pagamento.';
+  lancar(t, `${n === x.restam ? 'Quitação' : 'Parcelas adiantadas'}: ${x.nome}`, -paraAdiantar(x, n), 'banco'); x.restam -= n; t.emprestimos = t.emprestimos.filter((y) => y.restam > 0); return null;
 }
 
 // ---------- patrocínio: três propostas por temporada, uma de cada tipo ----------

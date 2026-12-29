@@ -12,6 +12,7 @@
 // Sem resposta: vale a opção com adiar: true, a de resultado incerto, como se o presidente tivesse escolhido, mas sem usar a agenda.
 //     Todo assunto com sorte tem uma opção assim, menos quando ela gasta dinheiro novo ou é uma declaração pública (camisas, olheiro, sobrinho, radio, perfil). Esses e os que não têm sorte usam ignorar.
 // onde: 'casa' ou 'fora': só chega em semana com jogo em casa (ou fora), passa na frente como quem tem cond, e o cartão diz de qual jogo está falando. Viagem é sempre 'fora'; estádio cheio, portão e tempo, sempre 'casa'.
+//     Pedido de ingresso, protesto com ingresso no meio e fila do bar também são 'casa'. O que mexe no público ou na força do próximo jogo nunca chega em semana sem jogo nenhum.
 // No contexto (e): livre = o estádio não tem jogo nesta semana, quarta = há jogo no meio da semana, joga = há algum jogo.
 // alvo: 'bom', 'jovem', 'cansado' e 'adeus' (elenco), 'comissao', 'garoto' (base) ou 'obra'.
 // depois: { id, em } numa opção, numa sorte ou no `ignorar`: o assunto `id` chega `em` semanas mais tarde. so: true = só chega assim, nunca por sorteio.
@@ -75,7 +76,7 @@ export const ASSUNTOS = [
     { t: 'Contratar nutricionista', ef: { energia: 7, semanal: { nome: 'Nutricionista', valor: -1200, semanas: 10 } } }, { t: 'Melhorar as compras', ef: { caixa: -3500, energia: 3 } }, { t: 'Manter', ef: { energia: -2 } }], ignorar: { energia: -2 } },
   { id: 'video', titulo: 'Análise de desempenho', texto: 'Uma empresa vende o relatório completo do próximo adversário, com bola parada e saída de jogo.', cada: 5, se: (e) => e.joga, opcoes: [
     { t: 'Comprar o relatório', ef: { caixa: -9000, forca: 1.8 } }, { t: 'A comissão resolve', ef: {} }], ignorar: {} },
-  { id: 'fornecedor', titulo: 'Material esportivo', texto: 'Um fornecedor queima estoque com 40% de desconto. Pagamento à vista.', cada: 9, opcoes: [
+  { id: 'fornecedor', titulo: 'Material esportivo', texto: 'Um fornecedor queima estoque com 40% de desconto. Pagamento à vista.', se: (e) => e.joga, cada: 9, opcoes: [
     { t: 'Fechar o lote', ef: { caixa: -10000, moral: 4, forca: 0.6 } }, { t: 'Passar', ef: {} }], ignorar: {} },
   { id: 'planilha', titulo: 'Vazou a folha salarial', texto: 'A planilha do financeiro caiu num grupo de jornalistas. O vestiário leu antes de você.', max: 1, cond: (e) => e.semana >= 4, opcoes: [
     { t: 'Reunir o grupo e abrir os números', ef: { moral: -1, torcida: 0.01 } }, { t: 'Procurar o culpado', ef: { caixa: -2000, moral: -5 } },
@@ -117,7 +118,7 @@ export const ASSUNTOS = [
   // ---------- receita e marca ----------
   { id: 'socio', titulo: 'Programa de sócio-torcedor', texto: 'O retorno vem em meses, o custo vem agora.', max: 1, opcoes: [
     { t: 'Lançar o programa completo', ef: { caixa: -24000, torcida: 0.03, semanal: { nome: 'Sócio-torcedor', valor: 4200, semanas: 30 } } }, { t: 'Versão básica', ef: { caixa: -6000, semanal: { nome: 'Sócio básico', valor: 1300, semanas: 30 } } }, { t: 'Agora não', ef: {} }], ignorar: { torcida: -0.01 } },
-  { id: 'lanchonete', titulo: 'Concessão dos bares', texto: 'A fila passa do intervalo, e quem está na fila não está gastando.', max: 1, se: (e) => !e.nivel.lanchonete, opcoes: [
+  { id: 'lanchonete', titulo: 'Concessão dos bares', texto: 'A fila passa do intervalo, e quem está na fila não está gastando.', max: 1, se: (e) => e.casa && !e.nivel.lanchonete, opcoes: [
     { t: 'Abrir mais um ponto próprio', ef: { caixa: -15000, semanal: { nome: 'Bar novo', valor: 2600, semanas: 30 } } }, { t: 'Terceirizar para ambulantes', ef: { caixa: 3000, torcida: 0.005 } }], ignorar: { torcida: -0.01 } },
   { id: 'camisas', titulo: 'Terceira camisa', texto: 'A fábrica dá preço melhor em pedido grande. O risco do encalhe é todo seu.', cada: 9, se: (e) => e.camisa, opcoes: [
     { t: 'Pedir mil peças', ef: { caixa: -30000 }, sorte: [{ p: 0.55, ef: { caixa: 58000, torcida: 0.01 }, texto: 'Esgotou. Já tem falsificada na feira, o que é um elogio.' }, { p: 0.45, ef: { caixa: 17000 }, texto: 'Encalhou mais da metade. O estoque está no vestiário visitante.' }] }, { t: 'Pedir duzentas', ef: { caixa: -8000 }, sorte: [{ p: 0.8, ef: { caixa: 13500 }, texto: 'As duzentas saíram na primeira semana.' }, { p: 0.2, ef: { caixa: 6000 }, texto: 'Vendeu devagar e ficou um prejuízo pequeno.' }] }, { t: 'Adiar', ef: {} }], ignorar: {} },
@@ -138,13 +139,13 @@ export const ASSUNTOS = [
     { t: 'Meia-entrada para todos', ef: { publico: 1.7, caixa: -11000, torcida: 0.02 } }, { t: 'Só para menores de 16', ef: { publico: 1.15, torcida: 0.01, caixa: -2000 } }, { t: 'Preço normal', ef: {} }], ignorar: {} },
 
   // ---------- torcida, imprensa e política ----------
-  { id: 'radio', titulo: 'Entrevista ao vivo', texto: 'O programa mais ouvido da cidade quer saber: este ano vai?', cada: 6, opcoes: [
+  { id: 'radio', titulo: 'Entrevista ao vivo', texto: 'O programa mais ouvido da cidade quer saber: este ano vai?', se: (e) => e.joga, cada: 6, opcoes: [
     { t: 'Prometer o {sonho}', ef: { torcida: 0.03, moral: 2 }, sorte: [{ p: 0.4, ef: { moral: -4 }, texto: 'O elenco não gostou de saber da meta pelo rádio.' }, { p: 0.6, ef: { publico: 1.15 }, texto: 'A cidade comprou a ideia. A fila começou cedo.' }] }, { t: 'Falar em reconstrução', ef: { torcida: 0.01 } }, { t: 'Não atender', ef: { torcida: -0.005 } }], ignorar: { torcida: -0.01 } },
-  { id: 'organizada', titulo: 'A organizada pediu uma reunião', texto: 'Querem duzentos ingressos por jogo e ônibus para as viagens. Falaram baixo. Vieram em quarenta.', cada: 9, opcoes: [
+  { id: 'organizada', titulo: 'A organizada pediu uma reunião', texto: 'Querem duzentos ingressos por jogo e ônibus para as viagens. Falaram baixo. Vieram em quarenta.', onde: 'casa', cada: 9, opcoes: [
     { t: 'Ceder', ef: { caixa: -9000, torcida: 0.015, forca: 0.6 } }, { t: 'Oferecer só desconto', ef: { caixa: -2500, torcida: 0.003 } }, { t: 'Recusar', adiar: true, ef: { torcida: -0.02 }, sorte: [{ p: 0.35, ef: { moral: -4 }, texto: 'O próximo treino teve plateia. E faixa.' }, { p: 0.65, ef: { torcida: 0.015 }, texto: 'O torcedor comum aplaudiu a decisão.' }] }] },
   { id: 'conselheiro', titulo: 'O sobrinho do conselheiro', texto: 'Um conselheiro influente indica o sobrinho para o marketing. O currículo cabe num guardanapo.', max: 1, cond: (e) => e.semana >= 3, opcoes: [
     { t: 'Contratar', ef: { semanal: { nome: 'Salário do sobrinho', valor: -1400, semanas: 12 } }, depois: { id: 'sobrinho', em: 4 } }, { t: 'Recusar', adiar: true, ef: {}, sorte: [{ p: 0.5, ef: { torcida: -0.02 }, texto: 'O conselheiro passou a dar entrevistas. Muitas.' }, { p: 0.5, ef: { moral: 2 }, texto: 'O conselheiro resmungou e esqueceu. O escritório agradeceu.' }] }] },
-  { id: 'sobrinho', so: true, titulo: 'O sobrinho tem uma campanha', texto: 'Ele quer R$ 8 mil para um vídeo. O roteiro envolve o ônibus, um balão e o seu nome.', opcoes: [
+  { id: 'sobrinho', so: true, titulo: 'O sobrinho tem uma campanha', texto: 'Ele quer R$ 8 mil para um vídeo. O roteiro envolve o ônibus, um balão e o seu nome.', se: (e) => e.joga, opcoes: [
     { t: 'Aprovar', ef: { caixa: -8000 }, sorte: [{ p: 0.5, ef: { torcida: 0.06, publico: 1.3 }, texto: 'Funcionou. O rapaz é bom, e isso vai ser insuportável no próximo Natal.' }, { p: 0.5, ef: { torcida: -0.02, moral: -2 }, texto: 'Virou piada nacional. O balão ainda não foi encontrado.' }] }, { t: 'Engavetar', ef: {} }], ignorar: {} },
   { id: 'ligacao', titulo: 'Uma ligação sem número', texto: 'A voz oferece dinheiro para o clube "facilitar" um resultado. Isso é crime.', max: 1, cond: (e) => e.semana >= 6, opcoes: [
     { t: 'Denunciar à polícia e à federação', ef: { caixa: -3000, torcida: 0.02, moral: 3 } }, { t: 'Desligar e não contar a ninguém', adiar: true, ef: {}, sorte: [{ p: 0.4, ef: { torcida: -0.05, moral: -5 }, texto: 'A investigação achou a ligação. Agora perguntam por que você se calou.' }, { p: 0.6, ef: {}, texto: 'Não ligaram mais.' }] }] },
@@ -156,9 +157,9 @@ export const ASSUNTOS = [
     { t: 'Estrutura completa', ef: { caixa: -13000, torcida: 0.02, vem: 1 } }, { t: 'Seleção reduzida', ef: { caixa: -4000, torcida: 0.01 } }, { t: 'Cancelar', ef: { torcida: -0.01 } }], ignorar: { torcida: -0.01 } },
   { id: 'faixa', titulo: 'Mosaico na arquibancada', texto: 'A torcida quer cobrir o setor inteiro neste jogo e pede ajuda com o material.', onde: 'casa', cada: 6, opcoes: [
     { t: 'Pagar o material', ef: { caixa: -7000, publico: 1.25, forca: 1, torcida: 0.01 } }, { t: 'Autorizar sem pagar', ef: { publico: 1.08 } }], ignorar: { torcida: -0.005 } },
-  { id: 'cobranca', titulo: 'Protesto no portão', texto: 'Duas derrotas seguidas. A faixa tem o seu nome, escrito certo desta vez.', cond: (e) => e.forma.endsWith('DD'), cada: 4, opcoes: [
+  { id: 'cobranca', titulo: 'Protesto no portão', texto: 'Duas derrotas seguidas. A faixa tem o seu nome, escrito certo desta vez.', onde: 'casa', cond: (e) => e.forma.endsWith('DD'), cada: 4, opcoes: [
     { t: 'Descer e conversar', ef: { torcida: 0.015 } }, { t: 'Baixar o ingresso do próximo jogo em casa', ef: { caixa: -5000, publico: 1.3, torcida: 0.015 } }, { t: 'Sair pelos fundos', ef: { torcida: -0.03, moral: -2 } }], ignorar: { torcida: -0.025 } },
-  { id: 'euforia', titulo: 'Duas vitórias seguidas', texto: 'A cidade já fala em {sonho}. Dentro do clube, a palavra está proibida.', cond: (e) => e.forma.endsWith('VV'), cada: 5, opcoes: [
+  { id: 'euforia', titulo: 'Duas vitórias seguidas', texto: 'A cidade já fala em {sonho}. Dentro do clube, a palavra está proibida.', cond: (e) => e.joga && e.forma.endsWith('VV'), cada: 5, opcoes: [
     { t: 'Treino aberto e festa', ef: { torcida: 0.03, energia: -5 } }, { t: 'Sessão de autógrafos na loja', ef: { caixa: 9000, torcida: 0.01, energia: -2 } }, { t: 'Fechar o treino', ef: { moral: 3, forca: 0.8 } }], ignorar: {} },
 
   // ---------- viagem ----------
