@@ -49,5 +49,6 @@ const PASSOS = {
   // Só a regra mudou: o assunto sem resposta segue a alternativa incerta. A versão sobe para a página da liga pedir para recarregar.
   10(m) { m.versao = 11; },
   11(m) { for (const t of Object.values(m.times)) publicoDeAntes(m, t); m.versao = 12; }, // o público de cada jogo em casa
+  12(m) { m.versao = 13; }, // pagar parte de um empréstimo: página e servidor precisam ser da mesma versão
 };
 export function migrar(m) { while (m && Object.hasOwn(PASSOS, m.versao)) PASSOS[m.versao](m); return m; }

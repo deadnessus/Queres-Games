@@ -3,6 +3,7 @@ import { esc, reais, plural, minuscula, forma, sobraOuFalta, etiquetas, etiqueta
 import { escudo, icone } from './desenhos.js';
 import { estadio } from './cenario.js';
 import { meuEstadio, andamento } from './estrutura.js';
+import { quantasCabem } from './clube.js';
 import { info } from '../motor/clubes.js';
 import { disponivel } from '../motor/tecnico.js';
 import { AGENDA, SEMANAS } from '../motor/regras.js';
@@ -67,12 +68,17 @@ function caixaDaSemana(e) {
   const p = e.previsao, x = p.semanas[0], passo = (nome, valor, cor = '') => `<span><small>${nome}</small><strong class="${cor}">${valor}</strong></span>`;
   return `<button type="button" class="fluxo ${p.cor}" id="btn-ver-dinheiro"><b>${sobraOuFalta(x.saldo)}</b><span class="passos">${passo('Caixa hoje', reais(e.caixa), e.caixa < 0 ? 'neg' : '')}${passo('Ainda entra', reais(p.entra))}${passo('Ainda sai', reais(-p.sai))}${passo('Deve fechar', reais(x.caixa), x.caixa < 0 ? 'neg' : '')}</span><span class="porque">${esc(p.frase)}</span><span class="ver">Ver a conta</span></button>`;
 }
+// O empréstimo de emergência é o mais caro: quando o caixa já dá para acabar com ele, a Mesa lembra.
+function daParaQuitar(e) {
+  const x = !e.pronto && e.emprestimos.find((y) => y.id === 'emergencia'); if (!x || quantasCabem(e, x) < x.restam) return '';
+  return `<button type="button" class="alerta amarelo" data-acao="ver-divida" data-id="${x.id}"><b>Já dá para quitar o empréstimo de emergência por ${reais(x.quitar)}.</b><span>Economiza ${reais(x.parcela * x.restam - x.quitar)}. Ver as opções</span></button>`;
+}
 export function mesa(v) {
   const e = v.eu, livre = AGENDA - e.agenda.usadas, junto = v.modo !== 'solo', novos = e.avisos.filter((a) => a.s === v.agora);
   return `${cartaz(v)}
 <div class="agenda" role="status"><span>${livre ? `Agenda: ${plural(livre, 'espaço livre', 'espaços livres')}` : 'Agenda cheia'}</span><span class="vagas" aria-hidden="true">${Array.from({ length: AGENDA }, (_, i) => `<i class="${i < e.agenda.usadas ? 'cheia' : ''}"></i>`).join('')}</span></div>
 ${e.pronto ? `<div class="recado verde"><strong>Semana encerrada</strong><p>${esperando(v)}</p></div>` : ''}${junto ? presentes(v) : ''}
-${caixaDaSemana(e)}
+${caixaDaSemana(e)}${daParaQuitar(e)}
 ${semGoleiro(e)}${faltaNaComissao(v)}${acaso(e.imprevisto)}
 ${comeco(v)}${canteiro(e)}${recadoDoOlheiro(v)}
 ${novos.length ? `<h2>Recados</h2><ul class="avisos">${novos.map(aviso).join('')}</ul>` : ''}

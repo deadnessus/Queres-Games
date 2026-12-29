@@ -1,5 +1,5 @@
 // Elenco, Tabela, Dinheiro e Clube.
-import { esc, num, reais, plural, barra, forma, clube, nomeDe, comNome, idade, teto, setorDe, NOME_SETOR, FASE, baixa, noAno, semanas, jogoDoPais, etiquetasDaComissao, ela, perfil, ESTILO, linhaJogador, sobraOuFalta } from './base.js';
+import { esc, num, reais, plural, barra, forma, clube, nomeDe, comNome, idade, teto, setorDe, NOME_SETOR, FASE, baixa, noAno, semanas, jogoDoPais, etiquetasDaComissao, ela, perfil, ESTILO, linhaJogador, sobraOuFalta, seletor } from './base.js';
 import { escudo } from './desenhos.js';
 import { desenho, abaEstadio, abaCT, abaMarca, cartaoDoPublico } from './estrutura.js';
 import { carreira } from './inicio.js';
@@ -9,6 +9,7 @@ import { classificar, vencedor, ligaDe } from '../motor/liga.js';
 import { lesaoDe } from '../motor/corpo.js';
 import { PAPEIS, membro } from '../dados/comissao.js';
 import { publicoEsperado } from '../motor/financas.js';
+import { paraAdiantar, DESCONTO } from '../motor/gestao.js';
 import { resumo } from '../motor/historico.js';
 import { PRECO_DE_SAIDA, quando } from '../motor/mercado.js';
 import { COPA_FASES, COPA_PREMIO, AGENDA, COPA_SEMANAS, RODADAS, SEMANAS, ANO0, TORCIDA_ESPERADA } from '../motor/regras.js';
@@ -96,14 +97,29 @@ function semanaDoCaixa(v) {
 <p class="nota">${p.preso ? `Você tem ${reais(p.preso)} em ofertas e propostas. Se tudo der certo, a semana fecha perto de ${reais(x.caixa - p.preso)}. ` : ''}Não entram na conta: vendas ainda não fechadas, imprevistos${x.s === SEMANAS ? ', prêmios do fim da temporada' : ''} e assuntos sem resposta na Mesa.</p>
 ${depois.length ? `<h2>As próximas semanas</h2><ul class="extrato proximas">${depois.slice(0, 5).map((y) => `<li class="${y.caixa < 0 ? 'furou' : ''}"><span>Semana ${y.s}<small>${jogo(y)}</small></span><b><span class="${y.saldo < 0 ? 'neg' : 'pos'}">${reais(y.saldo, true)}</span><small>caixa ${reais(y.caixa)}</small></b></li>`).join('')}</ul><p class="nota">Com o elenco e os contratos de hoje. Fase da Copa que o clube ainda não garantiu fica de fora.</p>` : ''}`;
 }
+// Os empréstimos em aberto. Dá para pagar antes, e a janela explica quando o dinheiro não chega.
+const cadaParcela = (x) => `${reais(x.parcela)} por semana, ${x.restam === 1 ? 'última parcela' : `faltam ${x.restam} parcelas`}`;
+const dividas = (e) => (e.emprestimos.length ? `<h2>O que você deve ao banco</h2><ul class="lotes dividas">${e.emprestimos.map((x) => `<li><p><b>${esc(x.nome)}</b></p><p class="situacao">${cadaParcela(x)}: ${reais(x.parcela * x.restam)} no total.</p><button type="button" data-acao="ver-divida" data-id="${x.id}" ${e.pronto ? 'disabled' : ''}>Pagar antes, com desconto</button></li>`).join('')}</ul>` : '');
+// Com quanto a semana fecha se ele pagar n parcelas agora. Quitando tudo, a parcela desta semana também deixa de sair.
+const fechaPagando = (e, x, n) => e.previsao.semanas[0].caixa - e.previsao.preso - paraAdiantar(x, n) + (n === x.restam ? x.parcela : 0);
+// Quantas parcelas cabem sem deixar a semana no vermelho.
+export function quantasCabem(e, x) { let n = x.restam; while (n > 0 && (paraAdiantar(x, n) > e.livre || fechaPagando(e, x, n) < 0)) n--; return n; }
+export function janelaDivida(v, { id, n }) {
+  const e = v.eu, x = e.emprestimos.find((y) => y.id === id); if (!x) return null;
+  const custa = paraAdiantar(x, n), fica = fechaPagando(e, x, n), falta = custa - e.livre, sobram = x.restam - n;
+  return `<h2>Pagar antes</h2><p><b>${esc(x.nome)}:</b> ${cadaParcela(x)}. Pagando antes, o banco tira ${Math.round(DESCONTO[x.id] * 100)}%. Não usa a agenda.</p><h3>Quantas parcelas</h3>${seletor(n, 'divida-quantas', 'a quantidade de parcelas', `${n} de ${x.restam}`)}${n < x.restam ? '<button type="button" data-acao="divida-tudo">Escolher todas</button>' : ''}
+<ul class="numeros"><li><strong>${reais(custa)}</strong><span>paga agora</span></li><li><strong>${reais(x.parcela * n - custa)}</strong><span>economiza</span></li><li><strong>${sobram}</strong><span>${sobram === 1 ? 'ainda falta' : 'ainda faltam'}</span></li></ul>
+${falta > 0 ? `<p class="dica furo">Caixa livre: ${reais(e.livre)}. ${n > 1 ? `Faltam ${reais(falta)} para pagar ${n} parcelas. Escolha menos ou volte quando houver dinheiro.` : `Uma parcela custa ${reais(custa)}. Por enquanto, a dívida segue sendo paga uma parcela por semana.`}</p>` : `<p class="dica ${fica < 0 ? 'furo' : ''}">O caixa fecha esta semana perto de <b>${reais(fica)}</b>.${fica < 0 ? ' No vermelho, o clube paga juros.' : ''}</p>`}
+<button type="button" class="grande" data-acao="pagar-divida" ${falta > 0 ? 'disabled' : ''}>${sobram ? `Pagar ${n === 1 ? '1 parcela' : `${n} parcelas`} por ${reais(custa)}` : `Quitar tudo por ${reais(custa)}`}</button><button type="button" class="texto" id="btn-cancelar">Voltar</button>`;
+}
 export function dinheiro(v) {
   const e = v.eu, f = e.financas, r = f.rotina, h = e.caixas, max = Math.max(1, ...h.map(Math.abs), Math.abs(e.caixa)), k = Math.abs(f.falencia) / 280000, pode = e.agenda.preco && !e.pronto;
   const est = Math.min(f.lugares, publicoEsperado({ torcida: e.torcida, forma: e.forma, preco: e.preco, div: e.div }));
   const linha = (n, x) => `<li><span>${esc(n)}</span><b class="${x < 0 ? 'neg' : 'pos'}">${reais(x, true)}</b></li>`;
   const indicador = (nome, x, cor, txt) => `<li class="${cor}"><span>${nome}</span><strong>${x}</strong><small>${txt}</small></li>`;
-  return `<h1 class="titulo">Dinheiro</h1><div class="recado ${e.previsao.cor}"><strong>${reais(e.caixa)}</strong><p><b>${sobraOuFalta(e.previsao.semanas[0].saldo)}.</b> ${esc(e.previsao.frase)}</p></div>${semanaDoCaixa(v)}
+  return `<h1 class="titulo">Dinheiro</h1><div class="recado ${e.previsao.cor}"><strong>${reais(e.caixa)}</strong><p><b>${sobraOuFalta(e.previsao.semanas[0].saldo)}.</b> ${esc(e.previsao.frase)}</p></div>${dividas(e)}${semanaDoCaixa(v)}
 ${h.length > 1 ? `<h2>O caixa, semana a semana</h2><div class="caixas" role="img" aria-label="Caixa das últimas ${h.length} semanas, de ${reais(h[0])} a ${reais(h.at(-1))}">${h.map((x) => `<span><i class="${x < 0 ? 'neg' : ''}" style="height:${Math.max(3, (Math.abs(x) / max) * 100)}%"></i></span>`).join('')}</div>` : ''}
-<h2>Banco</h2>${e.emprestimos.length ? `<ul class="lotes">${e.emprestimos.map((x) => `<li><p class="situacao"><b>${esc(x.nome)}</b>: ${reais(x.parcela)} por semana, ${x.restam === 1 ? 'última parcela' : `faltam ${x.restam} parcelas`}.</p><button type="button" data-acao="quitar" data-id="${x.id}" ${e.pronto || x.quitar > e.livre ? 'disabled' : ''}>Quitar tudo por ${reais(x.quitar)}</button></li>`).join('')}</ul>` : ''}
+${e.emprestimos.length < e.banco.length ? '<h2>Pegar empréstimo</h2>' : ''}
 ${e.banco.filter((l) => !e.emprestimos.some((x) => x.id === l.id)).map((l) => `<button type="button" class="ficha" data-acao="emprestimo-${l.id}" data-id="${l.id}" ${l.nao || e.pronto ? 'disabled' : ''}><b>${l.nome}: ${reais(l.valor)}</b><span>${l.texto}</span><span class="tags"><span class="tag ruim">${reais(l.parcela)} por semana, ${l.semanas} vezes</span><span class="tag">devolve ${reais(l.total)}</span></span>${l.nao ? `<span class="motivo">${esc(l.nao)}</span>` : ''}</button>`).join('')}
 <h2>Preço do ingresso</h2><div class="preco"><button type="button" id="btn-preco-menos" aria-label="Baixar o ingresso" ${pode ? '' : 'disabled'}>−</button><strong>R$ ${e.preco}</strong><button type="button" id="btn-preco-mais" aria-label="Aumentar o ingresso" ${pode ? '' : 'disabled'}>+</button></div>
 <p class="nota">Com esse preço, espere perto de ${num(est)} pessoas por jogo em casa (cabem ${num(f.lugares)}) e ${reais(est * e.preco)} de bilheteria.${est >= f.lugares ? ' Vai lotar: dá para cobrar um pouco mais ou fazer obra na arquibancada, em Clube.' : ''} O preço comum na Série ${e.div} é R$ ${f.referencia}.</p>${cartaoDoPublico(v)}

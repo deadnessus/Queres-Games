@@ -1,8 +1,8 @@
 // Bola & Boleto online: o servidor da liga, para o Worker do Fúria (worker-furia/src/bola-e-boleto.js no queres-games).
-// Feito pelo `npm run servidor` do repositório deadnessus/football-simulator. Versão 0042cbde.
+// Feito pelo `npm run servidor` do repositório deadnessus/football-simulator. Versão 5aa19434.
 // Não edite aqui: mude servidor/liga.js ou src/motor/ lá e copie de novo (servidor/LEIA-ME.md).
 // src/motor/regras.js
-var VERSAO = 12;
+var VERSAO = 13;
 var ANO0 = 2012;
 var SEMANAS = 20;
 var AGENDA = 6;
@@ -3623,13 +3623,18 @@ function pegarEmprestimo(m, t, id) {
   t.emprestimos.push({ id: l.id, nome: l.nome, parcela: l.parcela, restam: l.semanas });
   return null;
 }
-var paraQuitar = (x) => Math.round(x.parcela * x.restam * (x.id === "longo" ? 0.88 : 0.95) / 10) * 10;
-function quitar(m, t, id) {
+var DESCONTO = { giro: 0.05, longo: 0.12, emergencia: 0.15 };
+var paraAdiantar = (x, n) => Math.round(x.parcela * n * (1 - DESCONTO[x.id]) / 10) * 10;
+var paraQuitar = (x) => paraAdiantar(x, x.restam);
+function quitar(m, t, id, n) {
   const x = t.emprestimos.find((y) => y.id === id);
   if (!x) return "Este empréstimo já acabou.";
-  if (paraQuitar(x) > livreEmCaixa(m, t)) return "O caixa livre não cobre a quitação.";
-  lancar(t, `Quitação: ${x.nome}`, -paraQuitar(x), "banco");
-  t.emprestimos = t.emprestimos.filter((y) => y !== x);
+  n ??= x.restam;
+  if (!Number.isInteger(n) || n < 1 || n > x.restam) return "Quantidade de parcelas inválida.";
+  if (paraAdiantar(x, n) > livreEmCaixa(m, t)) return "O caixa livre não cobre esse pagamento.";
+  lancar(t, `${n === x.restam ? "Quitação" : "Parcelas adiantadas"}: ${x.nome}`, -paraAdiantar(x, n), "banco");
+  x.restam -= n;
+  t.emprestimos = t.emprestimos.filter((y) => y.restam > 0);
   return null;
 }
 var BASE = { fixo: { semana: 22e3, vitoria: 0, acesso: 0 }, vitoria: { semana: 14e3, vitoria: 2e4, acesso: 0 }, acesso: { semana: 15e3, vitoria: 4e3, acesso: 35e4 } };
@@ -4427,7 +4432,7 @@ var ACOES = {
   dispensarComissao: (m, t, a) => dispensar2(m, t, a.papel),
   olheiro: (m, t, a) => pedir(m, t, a),
   emprestimo: (m, t, a) => pegarEmprestimo(m, t, a.id),
-  quitar: (m, t, a) => quitar(m, t, a.id),
+  quitar: (m, t, a) => quitar(m, t, a.id, a.n),
   patrocinio: (m, t, a) => escolherPatrocinio(t, a.id),
   meta: (m, t, a) => escolherMeta(t, inteiroDe(a.n)),
   obra: (m, t, a) => construir(m, t, a.id),
@@ -4988,8 +4993,12 @@ var PASSOS = {
   11(m) {
     for (const t of Object.values(m.times)) publicoDeAntes(m, t);
     m.versao = 12;
-  }
+  },
   // o público de cada jogo em casa
+  12(m) {
+    m.versao = 13;
+  }
+  // pagar parte de um empréstimo: página e servidor precisam ser da mesma versão
 };
 function migrar(m) {
   while (m && Object.hasOwn(PASSOS, m.versao)) PASSOS[m.versao](m);
