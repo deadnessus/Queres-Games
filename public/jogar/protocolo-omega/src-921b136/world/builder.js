@@ -37,7 +37,7 @@ function waveNormalTex() {
   }
   g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.NoColorSpace; return t;
 }
-function waterMat(o) {
+export function waterMat(o) {
   const u = { uTime: { value: 0 }, uAmp: { value: o.amp }, uDeep: { value: new THREE.Color(o.deep) }, uShallow: { value: new THREE.Color(o.shallow) }, uFoamZ: { value: o.foamZ } };
   const m = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: 0.05, metalness: 0, normalMap: o.nrm, normalScale: new THREE.Vector2(o.ns, o.ns), transparent: true, opacity: o.op, envMapIntensity: 1.35, side: THREE.DoubleSide, ior: 1.33, specularIntensity: 1, depthWrite: o.dw !== false });
   m.userData.u = u; m.customProgramCacheKey = () => 'agua' + o.amp + (o.dw === false ? 'p' : 'm');

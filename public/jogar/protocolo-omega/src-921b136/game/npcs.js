@@ -35,19 +35,27 @@ export const NPC_DEF = {
   iara: { name: 'Iara', role: 'comerciante do porto', look: { female: true, shirt: [0.2, 0.5, 0.5], pants: [0.3, 0.25, 0.2], hair: [0.05, 0.04, 0.04], longHair: true, skin: [0.6, 0.42, 0.3] }, foe: 'pistol' },
   zeca: { name: 'Zeca', role: 'pescador', look: { shirt: [0.75, 0.7, 0.55], pants: [0.2, 0.3, 0.4], hair: [0.4, 0.4, 0.4], beard: true, cap: [0.8, 0.75, 0.6], skin: [0.55, 0.38, 0.27] } },
   dante: { name: 'Dante', role: 'estivador', look: { shirt: [0.3, 0.3, 0.32], pants: [0.18, 0.2, 0.25], hair: [0.06, 0.05, 0.05], skin: [0.32, 0.22, 0.16], vest: [0.9, 0.5, 0.1] }, gun: 'shotgun', recruit: true, dmg: 10 },
+  // gente do navio Esperança
+  ze: { name: 'Zé', safe: true, role: 'pescador, irmão do Seu Tonico', look: { shirt: [0.3, 0.45, 0.6], pants: [0.3, 0.28, 0.24], hair: [0.5, 0.5, 0.5], beard: true, cap: [0.75, 0.7, 0.55], skin: [0.45, 0.32, 0.24] } },
+  nando: { name: 'Nando', safe: true, role: 'cozinheiro do navio', look: { shirt: [0.9, 0.9, 0.88], pants: [0.2, 0.22, 0.26], hair: [0.1, 0.07, 0.05], cap: [0.95, 0.95, 0.93], skin: [0.52, 0.36, 0.27] } },
+  yara: { name: 'Dra. Yara', safe: true, role: 'médica de bordo', look: { female: true, shirt: [0.88, 0.9, 0.9], pants: [0.25, 0.4, 0.45], hair: [0.05, 0.04, 0.04], longHair: true, skin: [0.62, 0.43, 0.31] } },
+  sofia: { name: 'Sofia', safe: true, role: 'engenheira da Fênix', look: { female: true, shirt: [0.9, 0.5, 0.12], pants: [0.25, 0.28, 0.33], hair: [0.45, 0.2, 0.1], longHair: true, skin: [0.84, 0.66, 0.54], vest: [0.3, 0.32, 0.35] } },
+  helena: { name: 'Capitã Helena', safe: true, role: 'capitã do Esperança', look: { female: true, shirt: [0.92, 0.92, 0.94], pants: [0.1, 0.12, 0.2], hair: [0.65, 0.65, 0.66], cap: [0.1, 0.12, 0.22], skin: [0.4, 0.27, 0.2] } },
+  // na Terra
+  falcao: { name: 'Diretor Falcão', safe: true, role: 'dono da Corporação Vértice', look: { shirt: [0.12, 0.13, 0.17], pants: [0.1, 0.1, 0.13], hair: [0.7, 0.7, 0.72], skin: [0.86, 0.68, 0.57] } },
   vovo: { name: 'Vó Cida', role: 'contadora de histórias', look: { female: true, shirt: [0.5, 0.35, 0.5], pants: [0.3, 0.3, 0.32], hair: [0.85, 0.85, 0.85], skin: [0.7, 0.52, 0.4] } },
 };
 // arma que cada um usa se ficar contra você (sem arma: briga no soco)
 const FOE = { marta: 'pistol', rafa: 'pistol', tonico: 'shotgun', sobrevivente2: 'pistol', sobrevivente4: 'shotgun', nilza: 'pistol' };
 for (const [k, v] of Object.entries(FOE)) NPC_DEF[k].foe = v;
-const CAMP_SPOTS = [[-8, 14], [10, 12], [-16, -4], [16, 2], [-2, -16], [6, 18], [-12, 20], [20, -12], [0, 10], [-20, 10]];
+const CAMP_SPOTS = [[-8, 14], [10, 12], [-16, -4], [16, 2], [-2, -16], [6, 18], [-12, 20], [20, -12], [0, 10], [-20, 10], [13, 7], [-13, 8], [8, -14], [-9, -13], [18, 12], [-19, 3]];
 
 export class NPCs {
   constructor(scene, world, plan, levels) {
     this.scene = scene; this.world = world; this.list = []; this.party = []; this.rng = new RNG(31);
     const camp = plan.special.camp;
     this.camp = camp;
-    const all = plan.npcs.map((n) => ({ ...n, level: null })).concat(levels.caveNpcs.map((n) => ({ ...n, level: 'metro' })));
+    const all = plan.npcs.map((n) => ({ ...n, level: null })).concat(levels.caveNpcs.map((n) => ({ ...n, level: 'metro' })), levels.extraNpcs || []);
     for (const n of all) {
       const def = NPC_DEF[n.id]; if (!def) continue;
       const h = buildHuman(def.look); if (def.child) h.root.scale.setScalar(0.72);
@@ -68,7 +76,7 @@ export class NPCs {
   // o jogador acertou um refugiado: ele (e quem estiver perto) fica contra você
   provoke(n, dmg, pt, owner) {
     if (owner && owner !== 'player') return;
-    if (n.def.child || n.mode === 'ko' || !n.present) return;
+    if (n.def.child || n.def.safe || n.mode === 'ko' || !n.present) return; // pessoas da história não brigam com você
     if (n.loc === 'party' && !n.hostile) {
       n.ffHits = (n.ffT > 0 ? n.ffHits : 0) + 1; n.ffT = 20;
       if (n.ffHits < 2) { n.talkT = 2; Bus.notify(n.name + ': Ei! Cuidado com esse tiro!', 'bad'); return; }

@@ -1,4 +1,6 @@
 // Protocolo Ômega — inicialização, laço principal, estados, salvar/carregar e transições.
+import { Navio } from './world/navio.js';
+import { TERRA } from './world/terra.js';
 import * as THREE from 'three';
 import { initMem, freeTextures, leanTree, sendNew } from './gfx/mem.js';
 import { CloseUp } from './game/closeup.js';
@@ -71,7 +73,7 @@ let playg, rain, carpet, bushes = [];
 let sunShadow = null, started = false, last = performance.now(), deathShown = false, endT = 0, endKind = null;
 let dynScale = 1, frameAvg = 16, hotData = null;
 const _sunV = new THREE.Vector3(), _sunL = new THREE.Vector3();
-const ending = { boom: 0 };
+const ending = { boom: 0 }; let navio = null;
 
 // ---------- configurações ----------
 // botão no canto da tela para trocar a câmera (1ª / 3ª pessoa); não deixa o clique virar tiro
@@ -149,7 +151,7 @@ async function boot() {
   steps.push(['__world', null]);
   steps.push(['Encostas…', () => { if (q >= 1) { slopeMask(world.M.grass, TEX.concrete); slopeMask(world.M.dirt, TEX.concrete); } }]);
   steps.push(['A nave-mãe…', () => { ship = new Mothership(scene, q, world, fx); }]);
-  steps.push(['Porão e metrô…', () => { levels = new Levels(scene, world); linkLevels(); floors = new Floors(scene, world, levels); }]);
+  steps.push(['Porão e metrô…', () => { levels = new Levels(scene, world); linkLevels(); navio = new Navio(scene, world, levels); levels.extraNpcs = navio.people.map((n) => ({ ...n, level: 'navio' })).concat([{ id: 'falcao', x: TERRA.x + 47.6, y: TERRA.y + TERRA.top, z: TERRA.z, rot: Math.PI / 2, level: 'terra' }]); floors = new Floors(scene, world, levels); }]);
   let i = 0; const T = window.__bootT = []; let t0 = performance.now(); const mark = (n) => { const t = performance.now(); T.push([n, Math.round(t - t0)]); t0 = t; };
   for (const [label, fn] of steps) {
     if (label === '__world') {
@@ -213,6 +215,7 @@ function createGame() {
   for (const s of levels.metroSpawns) aliens.addGroup({ id: 'metro_' + s.x + '_' + s.z, species: s.species, x: s.x, z: s.z, r: 5, level: 'metro', y: s.y, guard: true });
   for (const s of levels.abrigoSpawns || []) aliens.addGroup({ id: 'abr_' + Math.round(s.x) + '_' + Math.round(s.z), species: s.species, x: s.x, z: s.z, r: 4, level: 'abrigo', y: s.y, guard: true });
   for (const s of levels.caveSpawns || []) aliens.addGroup({ id: 'serra_' + Math.round(s.x) + '_' + Math.round(s.z), species: s.species, x: s.x, z: s.z, r: 4, level: 'caverna', y: s.y, guard: true });
+  for (const s of navio.spawns) aliens.addGroup({ id: s.id, species: s.species, x: s.x, z: s.z, r: 4, level: 'navio', y: s.y, guard: true });
   loot = new Loot(scene, world, levels, inv, plan); floors.loot = loot;
   npcs = new NPCs(scene, world, plan, levels); npcs.camera = camera;
   vehicles = new Vehicles(scene, world, plan, world.playerHouse && { x: world.playerHouse.x, z: world.playerHouse.z });
@@ -232,7 +235,7 @@ function createGame() {
   overpasses = new Overpasses(scene, world);
   invasion = new CityInvasion(scene, world, plan, G.settings.quality <= 0 ? 'low' : G.settings.quality === 1 ? 'medium' : 'high');
   ui = new UI({ inv, player: P, combat, loot, world, npcs, plan, onClose: onPanelClose }); ui.closeup = new CloseUp(ui, P);
-  missions = new Missions({ world, ship, levels, inv, npcs, aliens, combat, loot, player: P, fx, plan, ui, scene, fade, setLevel, victory, shipExplosion });
+  missions = new Missions({ world, ship, levels, inv, npcs, aliens, combat, loot, player: P, fx, plan, ui, scene, fade, setLevel, victory, shipExplosion, navio, cinema, showVictory, sky });
   space = new Space({ scene, world, ship, levels, aliens, missions, inv, player: P, camera, fx, setLevel, fade, loot, ui, sky }); missions.c.space = space; ui.c.missions = missions;
   ui.c.missions = missions; loot.missions = missions; missions.c.props = props; props.ui = ui;
   puzzles = new Puzzles({ world, levels, props, ui, player: P, inv, combat }); missions.c.puzzles = puzzles; missions.c.play = playg; window.__g && (window.__g.puzzles = puzzles);
@@ -247,7 +250,7 @@ function createGame() {
   for (const o of [invasion, overpasses, playg]) for (const k of ['group', 'g', 'root']) if (o && o[k] && o[k].isObject3D) leanTree(o[k]);
   freeTextures([scene]);
   warmShaders();
-  window.__g = { coop, Room, CoopUI, playg, rain, carpet, puzzles, props, Input, G, P, inv, combat, aliens, loot, npcs, eggs, floors, space, animals, grass, invasion, overpasses, plan, vehicles, missions, ui, hud, world, levels, ship, sky, camera, usePortal, setLevel, saveGame, fx, scene, THREE, post, renderer };
+  window.__g = { navio, truthSky, coop, Room, CoopUI, playg, rain, carpet, puzzles, props, Input, G, P, inv, combat, aliens, loot, npcs, eggs, floors, space, animals, grass, invasion, overpasses, plan, vehicles, missions, ui, hud, world, levels, ship, sky, camera, usePortal, setLevel, saveGame, fx, scene, THREE, post, renderer };
 }
 function startGame(o) {
   if (started) { store.sset(BOOT_KEY, o.save ? { action: 'load' } : { action: 'new', diff: o.diff }); location.reload(); return; }
@@ -269,18 +272,23 @@ function startGame(o) {
   if (o.intro !== false && !o.save) playIntro(); else afterIntro(!!o.save);
 }
 const INTRO = [
-  'Você é da Unidade de Elite da Base Delta, treinado durante anos para proteger o seu país.',
-  'Há doze dias, uma nave do tamanho de uma montanha parou sobre Porto Aurora. Em uma única noite, o Centro virou uma cratera.',
-  'Os aliens tomaram as ruas. A sua unidade caiu. Você se escondeu no porão da sua casa, ferido, enquanto a cidade queimava.',
-  'Hoje você acordou. Lá em cima, o silêncio. Ainda há sobreviventes… e ainda há uma chance de destruir a nave-mãe.',
+  'Salvar a Terra. É a única coisa que você lembra.',
+  'Você é da Unidade de Elite da Base Delta, treinado a vida inteira para este dia. Pelo menos, é o que está escrito no seu uniforme.',
+  'Há doze dias, uma nave do tamanho de uma montanha apareceu sobre Porto Aurora. Em uma única noite, o Centro virou uma cratera.',
+  'Você acorda no porão da sua casa, com a cabeça doendo e uma ordem que não para de repetir: <b>destrua a nave-mãe</b>.',
 ];
 let introT = null;
-function playIntro() {
-  G.state = 'intro'; $('intro').classList.remove('hidden'); hud.show(false);
-  let k = 0; const show = () => { if (k >= INTRO.length) { endIntro(); return; } $('introText').innerHTML = `<p${k === 0 ? ' class="big"' : ''}>${INTRO[k]}</p>`; const el = $('introText').firstChild; requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on'))); k++; introT = setTimeout(show, 5200); };
+// telas de texto da história (abertura, a verdade, a viagem e o final)
+let cineEnd = null;
+function playTexts(list, after) {
+  G.state = 'intro'; if (P?.vehicle) P.vehicle.exit?.(P); $('intro').classList.remove('hidden'); $('fade').style.opacity = 0; hud.show(false); $('touch').classList.add('hidden'); Input.exitLock?.(); G.timerText = null;
+  let k = 0; const end = () => { clearTimeout(introT); if (cineEnd !== end) return; cineEnd = null; $('intro').classList.add('hidden'); after(); };
+  cineEnd = end; const show = () => { if (cineEnd !== end) return; if (k >= list.length) { end(); return; } $('introText').innerHTML = `<p${k === 0 ? ' class="big"' : ''}>${list[k]}</p>`; const el = $('introText').firstChild; requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on'))); const n = list[k].length; k++; introT = setTimeout(show, clamp(2600 + n * 42, 4200, 8200)); };
   show();
 }
-function endIntro() { clearTimeout(introT); $('intro').classList.add('hidden'); afterIntro(false); }
+function cinema(list, after) { playTexts(list, () => { G.state = 'play'; hud.show(true); $('touch').classList.toggle('hidden', !Input.touchMode); if (!Input.touchMode) Input.requestLock(); after && after(); }); }
+function playIntro() { playTexts(INTRO, () => afterIntro(false)); }
+function endIntro() { cineEnd ? cineEnd() : (clearTimeout(introT), $('intro').classList.add('hidden'), afterIntro(false)); }
 function afterIntro(loaded) {
   G.state = 'play'; hud.show(true); $('touch').classList.toggle('hidden', !Input.touchMode);
   if (!Input.touchMode) Input.requestLock();
@@ -289,16 +297,33 @@ function afterIntro(loaded) {
     setTimeout(() => Bus.hint(Input.touchUI ? 'Chegue perto do armário do porão e toque em Usar para pegar sua pistola. Sem arma, o botão Atirar dá socos.' : 'Abra o armário do porão [E] para pegar sua pistola. Você pode lutar com as mãos [botão esquerdo] e trocar a câmera com [V].', 9), 2600);
   } else Bus.notify('Jogo carregado', 'ok');
 }
+// o céu de verdade de Ômega-7, que aparece depois que a nave cai: um planeta com anéis e a segunda lua
+let truth = null;
+function truthSky(on) {
+  if (!truth) {
+    truth = new THREE.Group(); scene.add(truth); const c = document.createElement('canvas'); c.width = 512; c.height = 256; const x = c.getContext('2d'); let s = 7; const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+    for (let y = 0; y < 256; y++) { const v = 0.5 + 0.5 * Math.sin(y * 0.11 + Math.sin(y * 0.037) * 3), w = 0.5 + 0.5 * Math.sin(y * 0.31); x.fillStyle = `rgb(${190 + v * 50 | 0},${140 + v * 55 + w * 12 | 0},${110 + v * 40 + w * 25 | 0})`; x.fillRect(0, y, 512, 1); } for (let k = 0; k < 90; k++) { x.fillStyle = `rgba(255,235,205,${r() * 0.14})`; x.beginPath(); x.ellipse(r() * 512, r() * 256, 20 + r() * 70, 1 + r() * 4, 0, 0, 7); x.fill(); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; const ball = (R, tex, tint) => new THREE.Mesh(new THREE.SphereGeometry(R, 64, 40), new THREE.ShaderMaterial({ transparent: true, depthWrite: false, fog: false, uniforms: { t: { value: tex }, c: { value: new THREE.Color(...tint) }, l: sky.uniforms.uSunDir, k: { value: 0.6 }, h: sky.uniforms.uHorizon }, vertexShader: 'varying vec2 vU; varying vec3 vN; varying vec3 vV; void main(){ vU = uv; vN = mat3(modelMatrix) * normal; vec4 w = modelMatrix * vec4(position,1.0); vV = normalize(cameraPosition - w.xyz); gl_Position = projectionMatrix * viewMatrix * w; }', fragmentShader: 'uniform sampler2D t; uniform vec3 c; uniform vec3 l; uniform vec3 h; uniform float k; varying vec2 vU; varying vec3 vN; varying vec3 vV; void main(){ vec3 n = normalize(vN); float d = smoothstep(-0.15, 0.7, dot(n, normalize(l + vec3(0.5, 0.35, 0.3)))); vec3 o = texture2D(t, vU).rgb * c * (0.05 + d * 1.1); float e = smoothstep(0.0, 0.12, dot(n, vV)); gl_FragColor = vec4(mix(h, o, 0.93), e * k * (0.35 + 0.65 * d)); }' }));
+    const p = ball(170, t, [1, 1, 1]), m = ball(30, t, [0.72, 0.86, 1.05]); p.position.set(-400, 400, -620); p.rotation.set(0.5, 0.3, 0.35); m.position.set(360, 380, -560); truth.add(p, m);
+    const rc = document.createElement('canvas'); rc.width = 512; rc.height = 4; const q = rc.getContext('2d'); for (let i = 0; i < 512; i++) { const u = i / 512, a = (0.35 + 0.5 * Math.abs(Math.sin(u * 23) * Math.sin(u * 7 + 1))) * Math.min(1, u * 9) * Math.min(1, (1 - u) * 7) * (Math.abs(u - 0.58) < 0.03 ? 0.08 : 1); q.fillStyle = `rgba(${235 - u * 40 | 0},${215 - u * 40 | 0},${185 - u * 30 | 0},${a})`; q.fillRect(i, 0, 1, 4); }
+    const rt = new THREE.CanvasTexture(rc); rt.colorSpace = THREE.SRGBColorSpace; const g = new THREE.RingGeometry(212, 375, 128, 1); const P0 = g.attributes.position, U = g.attributes.uv; for (let i = 0; i < P0.count; i++) U.setXY(i, (Math.hypot(P0.getX(i), P0.getY(i)) - 212) / 163, 0.5);
+    const ring = new THREE.Mesh(g, new THREE.MeshBasicMaterial({ map: rt, transparent: true, side: THREE.DoubleSide, depthWrite: false, fog: false, opacity: 0.7 })); ring.position.copy(p.position); ring.rotation.set(-1.22, 0.32, 0); truth.add(ring); truth.userData = { mats: [p.material, m.material], ring };
+    for (const o of truth.children) { o.renderOrder = -9; o.frustumCulled = false; }
+    p.renderOrder = -8;
+  }
+  truth.visible = on && !(sky.rain > 0.6); if (!on) return; truth.position.copy(camera.position); const k = 0.8 + 0.2 * sky.uniforms.uNight.value; for (const m of truth.userData.mats) m.uniforms.k.value = k; truth.userData.ring.material.opacity = k * 0.75;
+}
+const OPEN_AIR = new Set(['navio', 'terra']); // lugares fora da cidade que têm céu aberto
 function setLevel(level) {
   levels.setLevel(level);
   world.group.visible = !level;
   ship.showInterior(level === 'ship');
-  if (ship.group) ship.group.visible = level !== 'ship';
-  sky.inside = !!level; G.inShip = level === 'ship';
+  if (ship.group) ship.group.visible = level !== 'ship' && !OPEN_AIR.has(level);
+  sky.inside = !!level && !OPEN_AIR.has(level); G.inShip = level === 'ship';
   const sp = level === 'espaco'; ship.hull.visible = sp; for (const k of ['dome', 'beam', 'beamCore']) if (ship[k] && sp) ship[k].visible = false;
   for (const g of ship.gens || []) if (g.mesh) g.mesh.visible = !sp;
   camera.far = sp ? 14000 : 1400; camera.updateProjectionMatrix();
-  if (sky.mesh) sky.mesh.visible = !level || level === 'ship';
+  if (sky.mesh) sky.mesh.visible = !level || level === 'ship' || OPEN_AIR.has(level);
   // quantidade de luzes sempre igual: as do lugar entram e as de reserva (fogo, explosão) saem na mesma conta
   if (fx && fx.lights) { let n = -1; const pool = fx.lights.length - fx.shadowLights; scene.traverseVisible((o) => { if (o.isPointLight && !fx.lights.includes(o)) n++; }); for (let i = 0; i < pool; i++) fx.lights[i].visible = i < pool - Math.max(0, n); }
 }
@@ -317,6 +342,7 @@ function usePortal(p) {
     if (t.level === 'metro') Bus.notify('Metrô da Estação Aurora', 'ok');
     if (t.level === 'caverna') Bus.notify('Caverna da Serra do Vigia', 'ok');
     if (t.level === 'abrigo') Bus.notify('Abrigo Ω-0', 'ok');
+    if (navio) sky.inside = !!P.level && !(OPEN_AIR.has(P.level) && !(P.level === 'navio' && P.p.y < navio.C.y - 3));
     // saiu do porão de casa: salva o jogo
     if (p.id === 'porao_sair') saveGame('porao');
   });
@@ -348,7 +374,7 @@ function shipExplosion() {
   post.grade.uniforms.uFlash.value = 1;
   ship.startFall();
   for (let k = 0; k < 8; k++) setTimeout(() => { const a = Math.random() * 6.28; fx.explosion(new THREE.Vector3(Math.cos(a) * 70, SHIP_Y - k * 8, Math.sin(a) * 70), 30, { scale: 4 }); Audio.play('explosion', { vol: 1.2 }); }, 600 + k * 700);
-  setTimeout(() => showVictory('escape'), 9000);
+  setTimeout(() => { missions.ending = null; ending.boom = 0; G.fxShake = 0; missions.story.afterExplosion(); }, 7000);
 }
 function showVictory(kind) {
   G.state = 'victory'; hud.show(false); $('touch').classList.add('hidden');
@@ -443,7 +469,7 @@ function applySave(s) {
   ship.setState(s.ship);
   if (s.bunkerOpen && world.doors.bunker) world.doors.bunker.unlock();
   missions.load(s.missions);
-  floors.leave(setLevel, true); const p = s.player; if (p.level === 'subsolo') p.level = null; P.place(p.x, p.y, p.z, p.yaw, p.level || null); P.hp = p.hp || 100; setLevel(p.level || null);
+  missions.story.prepare(s.player.level); floors.leave(setLevel, true); const p = s.player; if (p.level === 'subsolo') p.level = null; P.place(p.x, p.y, p.z, p.yaw, p.level || null); P.hp = p.hp || 100; setLevel(p.level || null);
   npcs.teleportParty(P);
   if (s.slot !== undefined) combat.selectSlot(s.slot);
 }
@@ -607,11 +633,11 @@ function playFrame(dt) {
   { const wet = P.level ? 0 : sky.wet || 0; for (const [k, r0, c0] of WETM) { const m = world.M[k]; if (!m) continue; if (m.userData.r0 === undefined) { m.userData.r0 = m.roughness; m.userData.e0 = m.envMapIntensity ?? 1; } m.roughness = lerp(m.userData.r0, r0, wet); m.envMapIntensity = lerp(m.userData.e0, 1.5, wet); m.color.setScalar(lerp(1, c0, wet)); }
     const hideR = !!P.level || P.indoor || camera.position.y < -1.5; rain.update(sdt, camera, P.level ? 0 : sky.rain || 0, st.night, P.baseGround() > 0.5 ? P.baseGround() : 0.17, hideR); carpet.update(camera, !!P.level || P.p.y > 60); }
   if (sunShadow) sunShadow.update(sdt || 0.001, P, _sunL.copy(sky.sun.position).sub(sky.sun.target.position).normalize(), st.night);
-  G.night = P.level ? 0.6 : st.night;
+  G.night = P.level && !OPEN_AIR.has(P.level) ? 0.6 : st.night; if (missions.story && missions.flags.verdade) truthSky(!P.level);
   { // embaixo d'água: tudo fica azul-esverdeado e a névoa fecha
     const camUnder = !P.level && P.mode === 'swim' && camera.position.y < (P.swimY ?? -1.2) - 0.05;
     if (camUnder) { scene.fog.color.setRGB(0.02, 0.13, 0.16).multiplyScalar(1 - G.night * 0.75); scene.fog.density = 0.07; }
-    sky.mesh.visible = !camUnder && (!P.level || P.level === 'ship'); scene.background = camUnder ? scene.fog.color : null; // embaixo d'água não aparece o céu no horizonte
+    sky.mesh.visible = !camUnder && (!P.level || P.level === 'ship' || OPEN_AIR.has(P.level)); scene.background = camUnder ? scene.fog.color : null; // embaixo d'água não aparece o céu no horizonte
     const uw = document.getElementById('underwater'); if (uw && uw.classList.contains('on') !== camUnder) uw.classList.toggle('on', camUnder);
   }
   { const under = !P.level && P.mode === 'swim' && camera.position.y < (P.swimY ?? -1.2) - 0.05;

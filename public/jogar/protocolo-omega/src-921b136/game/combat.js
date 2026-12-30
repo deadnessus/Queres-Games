@@ -1,5 +1,6 @@
 // Combate do jogador: armas, recarga, mira, corpo a corpo, arremessáveis, projéteis, explosões e ácido.
 import * as THREE from 'three';
+import { MAP } from '../world/layout.js';
 import { Input } from '../core/input.js';
 import { Audio } from '../core/audio.js';
 import { clamp, RNG } from '../core/utils.js';
@@ -315,7 +316,7 @@ export class Combat {
         if (step > 1e-4) {
           const dir = t.vel.clone().normalize();
           const h = col.raycast(t.pos, dir, step + 0.07, nrm, 'rail');
-          const lowest = this.player.level ? -1e9 : this.player.p.z > 500.3 ? -6 : 0;
+          const lowest = this.player.level ? -1e9 : this.player.p.z > MAP.COAST + 0.3 ? -6 : 0;
           if (h) {
             t.pos.addScaledVector(dir, Math.max(0, h.dist - 0.07));
             const vn = t.vel.dot(nrm); t.vel.addScaledVector(nrm, -1.5 * vn); t.vel.multiplyScalar(0.55);

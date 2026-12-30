@@ -157,7 +157,7 @@ export class HUD {
     // relógio e distrito
     const hr = G.hour ?? 12; this.el.clock.textContent = String(Math.floor(hr)).padStart(2, '0') + ':' + String(Math.floor((hr % 1) * 60)).padStart(2, '0');
     this.el.sunIcon.textContent = hr >= 6 && hr < 18.5 ? '☀' : '☾';
-    this.el.district.textContent = P.level === 'basement' ? 'Porão de casa' : P.level === 'metro' ? 'Metrô e cavernas' : P.level === 'caverna' ? 'Caverna da Serra do Vigia' : P.level === 'abrigo' ? 'Abrigo Ω-0 (secreto)' : P.level === 'ship' ? 'Nave-mãe' : (P.indoor ? 'Dentro de construção · ' : '') + (P.p.x < -MAP.EDGE ? (Math.hypot(P.p.x - SERRA.top.x, P.p.z) < 110 ? 'Vila do Alto' : 'Serra Azul') : P.p.x > MAP.EDGE ? (P.p.z < -12 ? 'Aeroporto de Porto Aurora' : P.p.z > 14 && P.p.x < 750 ? 'Shopping Horizonte' : 'Zona Leste') : DISTRICTS[districtAt(P.p.x, P.p.z)]?.name || 'Porto Aurora');
+    this.el.district.textContent = P.level === 'basement' ? 'Porão de casa' : P.level === 'metro' ? 'Metrô e cavernas' : P.level === 'caverna' ? 'Caverna da Serra do Vigia' : P.level === 'abrigo' ? 'Abrigo Ω-0 (secreto)' : P.level === 'ship' ? 'Nave-mãe' : P.level === 'navio' ? (P.p.y > 3010 ? 'Ponte de comando' : P.p.y < 2996 ? 'Casa de máquinas' : 'Navio Esperança') : P.level === 'terra' ? (P.p.y > 3440 ? 'Sede da Vértice · andar 40' : 'Terra · Corporação Vértice') : (P.indoor ? 'Dentro de construção · ' : '') + (P.p.x < -MAP.EDGE ? (Math.hypot(P.p.x - SERRA.top.x, P.p.z) < 110 ? 'Vila do Alto' : 'Serra Azul') : P.p.x > MAP.EDGE ? (P.p.z < -12 ? 'Aeroporto de Porto Aurora' : P.p.z > 14 && P.p.x < 750 ? 'Shopping Horizonte' : 'Zona Leste') : DISTRICTS[districtAt(P.p.x, P.p.z)]?.name || 'Porto Aurora');
     // barulho que você faz (passos, tiros, motor, batidas...): mostra o nível e desenha ondas no minimapa
     { const pv = this.c.player; const vv = pv.vehicle && pv.vehicle.cur; const px = vv ? vv.p.x : pv.p.x, pz = vv ? vv.p.z : pv.p.z;
       this.noiseSeen = this.noiseSeen ?? 0; this.noiseLvl = Math.max(0, (this.noiseLvl || 0) - dt * 14); this.noiseRings = this.noiseRings || [];
@@ -175,7 +175,7 @@ export class HUD {
     if (this.trT <= 0) {
       this.trT = 0.4; const tr = this.c.missions.tracked();
       this.el.tracker.classList.toggle('hidden', !tr);
-      if (tr) { this.el.trkTitle.textContent = tr.title; const h = tr.objs.map((o) => `<div class="${o.done ? 'done' : ''}">${esc(o.text)}</div>`).join(''); if (h !== this.trH) { this.trH = h; this.el.trkObj.innerHTML = h; } }
+      if (tr) { this.el.trkTitle.textContent = tr.title; const lastDone = tr.objs.map((o) => o.done).lastIndexOf(true); const h = (tr.objs.length > 4 ? tr.objs.filter((o, i) => !o.done || i === lastDone) : tr.objs).map((o) => `<div class="${o.done ? 'done' : ''}">${esc(o.text)}</div>`).join(''); if (h !== this.trH) { this.trH = h; this.el.trkObj.innerHTML = h; } }
       this.marker = this.c.missions.marker();
     }
     this.updateCompass();
