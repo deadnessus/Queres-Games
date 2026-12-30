@@ -11,9 +11,9 @@ import { WEAPONS, ITEMS, armorMax } from './items.js';
 import { FPMelee, SWING } from './fpmelee.js';
 import { isTool } from './tools.js';
 import { INT_Y } from '../world/mothership.js';
-import { terrainG, seabedY } from '../world/layout.js';
+import { MAP, terrainG, seabedY } from '../world/layout.js';
 
-const WATER_Y = -1.2;
+const WATER_Y = -1.2, SEA_Z = MAP.COAST + 0.3; // onde começa o mar
 // quanto cada arma aproxima ao mirar (menor = mais perto): pistola quase nada, fuzil médio, rifle de precisão muito (com 2 níveis de luneta)
 export const AIM_ZOOM = { pistola: 0.88, silenciada: 0.86, smg: 0.8, ar7: 0.58, espingarda: 0.93, sniper: 0.22, rifle_plasma: 0.66, lancador: 0.74 };
 export const SCOPE_LEVELS = [0.22, 0.1];
@@ -80,14 +80,14 @@ export class Player {
   }
   // superfície da água aqui (mar ou piscina dos clubes), ou null
   waterAt() {
-    if (this.level) return null; if (this.p.z > 500.3) return WATER_Y;
+    if (this.level) return null; if (this.p.z > SEA_Z) return WATER_Y;
     for (const w of this.world.plan?.waters || []) if (this.p.x > w.x0 && this.p.x < w.x1 && this.p.z > w.z0 && this.p.z < w.z1) return w.y;
     return null;
   }
   baseGround() {
     if (this.level === 'ship') return INT_Y - 40;
     if (this.level) return this.p.y - 60;
-    return this.p.z > 500.3 ? seabedY(this.p.x, this.p.z) : terrainG(this.p.x, this.p.z);
+    return this.p.z > SEA_Z ? seabedY(this.p.x, this.p.z) : terrainG(this.p.x, this.p.z);
   }
   // ---- cor da armadura: cada peça com a sua cor; trocar leva 5 segundos: a peça velha sai, aparece o corpo e a nova entra ----
   armorColors() {
@@ -418,7 +418,7 @@ export class Player {
       if (this.onGround && this.edgeCheckT > 0 && this.mode === 'walk') { this.edgeCheckT -= dt; if (this.edgeCheckT <= 0) {
         const dk = this.deathKind, by = this.bodyYaw ?? this.yaw; let dir = dk === 'front' || dk === 'knees' || dk === 'wallFront' ? 1 : dk === 'side' ? 0 : -1;
         let dx = -Math.sin(by) * dir, dz = -Math.cos(by) * dir; if (dk === 'side') { dx = Math.cos(by) * this.deathSide; dz = -Math.sin(by) * this.deathSide; }
-        if (dk !== 'wall' && dk !== 'float') { const tx = this.p.x + dx * 1.3, tz = this.p.z + dz * 1.3; const base = this.p.z > 500.3 ? seabedY(tx, tz) : terrainG(tx, tz); const g2 = this.world.col.groundAt(tx, tz, this.p.y + 0.5, 0.2, 0.9, base);
+        if (dk !== 'wall' && dk !== 'float') { const tx = this.p.x + dx * 1.3, tz = this.p.z + dz * 1.3; const base = this.p.z > SEA_Z ? seabedY(tx, tz) : terrainG(tx, tz); const g2 = this.world.col.groundAt(tx, tz, this.p.y + 0.5, 0.2, 0.9, base);
           if (this.p.y - g2 > 1.6) { this.onGround = false; this.vel.set(dx * 2.6, 0.5, dz * 2.6); this.slipT = 0.6; } } } }
       if (!this.onGround && this.mode === 'walk') { // o corpo não fica flutuando no ar
         this.vel.x *= 0.9; this.vel.z *= 0.9; this.vel.y -= 19 * dt;
@@ -648,7 +648,7 @@ export class Player {
     let on = false;
     if (ok) {
       const col = this.world.col, y = this.p.y + 0.3;
-      const hAt = (x, z) => col.groundAt(x, z, y, 0.15, 1.2, this.level === 'ship' ? INT_Y - 40 : this.level ? this.p.y - 60 : (z > 500.3 ? -6 : terrainG(x, z)));
+      const hAt = (x, z) => col.groundAt(x, z, y, 0.15, 1.2, this.level === 'ship' ? INT_Y - 40 : this.level ? this.p.y - 60 : (z > SEA_Z ? -6 : terrainG(x, z)));
       const e = 0.5, x = this.p.x, z = this.p.z;
       const hx1 = hAt(x + e, z), hx0 = hAt(x - e, z), hz1 = hAt(x, z + e), hz0 = hAt(x, z - e);
       const gx = (hx1 - hx0) / (2 * e), gz = (hz1 - hz0) / (2 * e), sl = Math.hypot(gx, gz);
@@ -783,7 +783,7 @@ export class Player {
       if (sideHit) base.copy(piv).addScaledVector(right, Math.max(0, sideHit.dist - 0.25));
       this.camDist = d < this.camDist ? d : damp(this.camDist, d, 6, dt);
       pos = base.addScaledVector(back, this.camDist);
-      const minY = this.under ? this.baseGround() + 0.4 : (this.level ? this.p.y - 1 : (this.p.z > 500.3 ? WATER_Y : 0)) + 0.25;
+      const minY = this.under ? this.baseGround() + 0.4 : (this.level ? this.p.y - 1 : (this.p.z > SEA_Z ? WATER_Y : 0)) + 0.25;
       if (pos.y < minY) pos.y = minY;
       if (this.mode === 'swim' && !this.under && pos.y < (this.swimY ?? WATER_Y) + 0.3) pos.y = (this.swimY ?? WATER_Y) + 0.3; // não fica na linha da água
       if (this.under && pos.y > (this.swimY ?? WATER_Y) - 0.25) pos.y = (this.swimY ?? WATER_Y) - 0.25;
@@ -791,7 +791,7 @@ export class Player {
     // tremor
     this.shake = Math.max(0, this.shake - dt * 2.5);
     const sk = (this.shake * this.shake * 0.12) + Math.min(1.5, G.fxShake || 0) * 0.08;
-    if (!this.level && pos.z < 500.3) { const th = terrainG(pos.x, pos.z) + 0.35; if (pos.y < th) pos.y = th; } // câmera não entra na montanha
+    if (!this.level && pos.z < SEA_Z) { const th = terrainG(pos.x, pos.z) + 0.35; if (pos.y < th) pos.y = th; } // câmera não entra na montanha
     cam.position.copy(pos);
     cam.rotation.order = 'YXZ'; cam.rotation.y = yaw; cam.rotation.x = pitch + this.anim.recoil * 0.012; cam.rotation.z = 0;
     // o corpo inteiro acompanha o golpe: a câmera avança, gira e inclina com o ombro

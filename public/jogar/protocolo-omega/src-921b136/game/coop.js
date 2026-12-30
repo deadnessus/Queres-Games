@@ -14,7 +14,7 @@ import { attachSkin } from './skin.js';
 import { FPMelee, SWING } from './fpmelee.js';
 import { isTool } from './tools.js';
 
-const LEVELS = [null, 'basement', 'metro', 'caverna', 'abrigo', 'ship', 'espaco', 'naveaberta', 'subsolo'];
+const LEVELS = [null, 'basement', 'metro', 'caverna', 'abrigo', 'ship', 'espaco', 'naveaberta', 'subsolo', 'navio', 'terra'];
 const MODES = ['walk', 'climb', 'hang', 'mantle', 'swim', 'para', 'drive', 'ride'];
 const STATES = ['patrol', 'suspicious', 'search', 'alert'];
 const ACTS = ['bite', 'charge', 'claws', 'dive', 'flame', 'flee', 'fuse', 'gas', 'laser', 'nova', 'retreat', 'slam', 'slash', 'squeeze', 'stab', 'strafe', 'swipe', 'whip'];

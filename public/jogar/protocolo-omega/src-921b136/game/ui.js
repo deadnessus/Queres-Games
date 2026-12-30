@@ -1,4 +1,5 @@
 // Painéis da interface: mochila, saque, diálogo, troca, mapa, missões, pausa, configurações, morte e vitória.
+import { HELPERS } from './story.js';
 import { G, Bus } from './ctx.js';
 import { Input } from '../core/input.js';
 import { Audio } from '../core/audio.js';
@@ -259,7 +260,7 @@ export class UI {
     const d = M.def(id), s = M.st[id];
     const objs = d.objs.map((o) => ({ id: o[0], text: M.objText(id, o), done: !!s.done[o[0]] }));
     const vis = s.status === 'done' ? objs : M.visibleObjs(id, objs);
-    $('jDetails').innerHTML = `<h3>${esc(d.title)}</h3><p>${esc(d.desc)}</p><ul class="objs">${vis.map((o) => `<li class="${o.done ? 'done' : ''}">${o.done ? '✔' : '◇'} ${esc(o.text)}</li>`).join('')}</ul>${s.status === 'active' && id !== M.track ? `<button data-trk="${id}">Rastrear esta missão</button>` : ''}`;
+    $('jDetails').innerHTML = `<h3>${esc(d.title)}</h3><p>${esc(d.desc)}</p><ul class="objs">${vis.map((o) => `<li class="${o.done ? 'done' : ''}">${o.done ? '✔' : '◇'} ${esc(o.text)}</li>`).join('')}</ul>${s.status === 'active' && id !== M.track ? `<button data-trk="${id}">Rastrear esta missão</button>` : ''}${d.helps ? `<p class="jHelp">Ajuda na missão grande: <b>${esc(d.helps)}</b></p>` : ''}${id === 'mn' ? `<div class="jBox"><b>Missões que ajudam</b>${HELPERS.map((h) => `<div>${M.st[h].status === 'done' ? '✔' : M.st[h].status === 'active' ? '◇' : '·'} ${esc(M.def(h).title)}: ${esc(M.def(h).helps)}</div>`).join('')}</div>` : ''}${M.story.clueList().length ? `<div class="jBox"><b>🔎 Pistas do mistério (${M.story.clueList().length}/${M.story.clueTotal()})</b>${M.story.clueList().map((c) => `<div><i>${esc(c[0])}:</i> ${esc(c[1])}</div>`).join('')}</div>` : ''}`;
   }
   // ---------- pausa ----------
   openPause() { this.show('pause'); $('saveMsg').textContent = ''; }
@@ -274,6 +275,7 @@ export class UI {
   hideDeath() { $('death').classList.add('hidden'); }
   showVictory(kind, stats) {
     const T = {
+      fim: ['NÃO FOI SÓ UM PLANETA', 'Você derrubou a Corporação Vértice e devolveu a verdade para a Terra. Mas o Protocolo Ômega não era um planeta. Eram doze. E em cada um deles alguém está acordando agora num porão, com uma missão na cabeça. FIM... por enquanto.'],
       escape: ['VITÓRIA', 'A Ogiva Ômega explodiu no reator e a nave-mãe virou uma bola de fogo lá no espaço, tão forte que deu para ver o clarão do chão. Você voltou na Fênix e pousou na Base Aérea a tempo de ver o céu clarear pela primeira vez em semanas. No acampamento, Marta acende a maior fogueira que a Estação Aurora já viu. A invasão acabou.'],
       sacrifice: ['FIM HEROICO', 'Você não voltou para a Fênix a tempo. A Ogiva Ômega detonou com você ainda a bordo, e a nave-mãe virou uma bola de fogo no espaço. Lá embaixo, os sobreviventes viram o clarão e entenderam: alguém tinha dado tudo por eles. Seu nome será lembrado em cada fogueira de Porto Aurora.'],
     }[kind];

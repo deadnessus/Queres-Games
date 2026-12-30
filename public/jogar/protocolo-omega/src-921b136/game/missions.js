@@ -5,16 +5,17 @@ import { G, Bus } from './ctx.js';
 import { POI } from '../world/layout.js';
 import { INT_Y, SHIP_Y } from '../world/mothership.js';
 import { ITEMS, magSize } from './items.js';
+import { Story, STORY_MISSIONS, HELPERS } from './story.js';
 
 const MISSIONS = {
-  m1: { title: 'Sobrevivente', main: true, desc: 'Você acordou no porão da sua casa. A cidade lá fora foi destruída pela invasão. Pegue seu equipamento e procure outros sobreviventes.', objs: [['equip', 'Pegue seu equipamento no armário do porão'], ['sair', 'Suba as escadas e saia do porão'], ['camp', 'Encontre o acampamento de refugiados na Estação Aurora']] },
+  m1: { title: 'Sobrevivente', main: true, desc: 'Você acordou no porão da sua casa com uma ordem na cabeça: salvar a Terra. A cidade lá fora foi destruída. Pegue seu equipamento e procure outros sobreviventes.', objs: [['equip', 'Pegue seu equipamento no armário do porão'], ['sair', 'Suba as escadas e saia do porão'], ['camp', 'Encontre o acampamento de refugiados na Estação Aurora']] },
   m2: { title: 'Sinais de Vida', main: true, desc: 'O acampamento é liderado por Marta. Talvez eles saibam como reagir.', objs: [['marta', 'Fale com Marta'], ['rafa', 'Fale com Rafa, o técnico de rádio']] },
   m3: { title: 'Ondas de Rádio', main: true, desc: 'Rafa precisa de três peças para consertar o transmissor da Torre de Rádio e chamar o exército.', objs: [['p1', 'Peça de rádio: armário de evidências da Delegacia'], ['p2', 'Peça de rádio: Loja de Eletrônicos no Centro'], ['p3', 'Peça de rádio: helicóptero militar caído'], ['entregar', 'Leve as três peças para Rafa'], ['torre', 'Ative o painel da Torre de Rádio'], ['defender', 'Defenda a torre durante a transmissão']] },
   m4: { title: 'O Cartão do Coronel', main: true, desc: 'A mensagem do Coronel Barros fala do Protocolo Ômega: uma ogiva nuclear guardada no Bunker 7. O cartão de acesso ficou com ele, no Hospital Santa Luz.', objs: [['hosp', 'Vá ao Hospital Santa Luz'], ['vieira', 'Fale com o Cabo Vieira dentro do hospital'], ['cartao', 'Pegue o cartão com o corpo do Coronel Barros']] },
   m5: { title: 'Bunker 7', main: true, desc: 'Use o cartão do coronel para abrir o Bunker 7, no Distrito Industrial, e recuperar a Ogiva Ômega.', objs: [['porta', 'Abra a porta do Bunker 7 com o cartão'], ['ogiva', 'Pegue a Ogiva Ômega'], ['fuga', 'Fuja do bunker: os aliens ouviram o alarme'], ['voltar', 'Volte ao acampamento e fale com Marta']] },
   m6: { title: 'Derrubar o Escudo', main: true, desc: 'A nave-mãe está em órbita, no espaço, protegida por um escudo. O feixe do escudo sobe da cratera e é alimentado por três geradores ao redor dela. Destrua os três.', objs: [['bruno', 'Pegue as cargas de demolição com Bruno'], ['g1', 'Destrua o gerador norte'], ['g2', 'Destrua o gerador oeste'], ['g3', 'Destrua o gerador leste']] },
   m7: { title: 'A Nave Fênix', main: true, desc: 'O escudo caiu, mas a nave-mãe está no espaço. O único jeito de chegar lá é a Fênix, uma nave alienígena de ataque que a Força Aérea capturou e adaptou. Ela caiu na Base Aérea no começo da invasão. Ela está quebrada: ache as três peças que faltam, conserte e decole.', objs: [['achar', 'Encontre a nave Fênix na Base Aérea'], ['motor', 'Peça: motor de propulsão (caverna da Serra do Vigia)'], ['nav', 'Peça: computador de navegação (nave alienígena caída)'], ['comb', 'Peça: célula de combustível (pico da Serra do Vigia)'], ['consertar', 'Conserte a Fênix'], ['decolar', 'Decole rumo à nave-mãe no espaço']] },
-  m8: { title: 'Protocolo Ômega', main: true, desc: 'Você atracou a Fênix no hangar da nave-mãe. Plante a ogiva no reator e fuja na Fênix antes da explosão.', objs: [['plantar', 'Plante a ogiva no reator da nave'], ['fugir', 'Volte para a Fênix no hangar e fuja'], ['pousar', 'Volte para a Terra']] },
+  m8: { title: 'Protocolo Ômega', main: true, desc: 'Você atracou a Fênix no hangar da nave-mãe. Plante a ogiva no reator e fuja na Fênix antes da explosão.', objs: [['plantar', 'Plante a ogiva no reator da nave'], ['fugir', 'Volte para a Fênix no hangar e fuja'], ['pousar', 'Volte para a cidade']] },
   s1: { title: 'Remédios', desc: 'O Dr. Caio está sem remédios para os feridos do acampamento.', objs: [['farm', 'Pegue o estoque de remédios na Farmácia Popular'], ['caio', 'Entregue os remédios ao Dr. Caio']] },
   s2: { title: 'Onde está Lia?', desc: 'Joana perdeu a filha, Lia, quando os aliens atacaram a escola.', objs: [['lia', 'Encontre Lia na Escola Municipal'], ['joana', 'Conte a novidade para Joana']] },
   s3: { title: 'Caçador', desc: 'Bruno quer saber se você aguenta o tranco.', objs: [['k15', 'Abata 15 aliens'], ['col', 'Derrube um Colosso'], ['bruno', 'Fale com Bruno']] },
@@ -26,13 +27,15 @@ const MISSIONS = {
   s10: { title: 'Peixe para Todos', desc: 'A comida do acampamento está acabando. Marta pediu peixes frescos dos pontos de pesca da orla.', objs: [['pescar', 'Pesque 4 peixes num ponto de pesca'], ['marta', 'Leve os peixes para Marta']] },
   s11: { title: 'Mergulhador', desc: 'Bruno quer saber se os aliens estão usando os navios afundados como ninho. Mergulhe e confira cada um.', objs: [['w1', 'Mergulhe até o naufrágio a oeste'], ['w2', 'Mergulhe até o naufrágio do meio'], ['w3', 'Mergulhe até o naufrágio a leste'], ['bruno', 'Conte ao Bruno o que viu']] },
   s7: { title: 'Os Túneis', desc: 'Rafa captou vozes vindas dos túneis do metrô, embaixo do acampamento.', objs: [['metro', 'Desça ao metrô pela entrada da Estação Aurora'], ['caverna', 'Encontre os sobreviventes na caverna no fim do túnel']] },
+  ...STORY_MISSIONS,
 };
+const CHAIN = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'mn', 'm7', 'm8', 'm9', 'm10'];
 
 export class Missions {
   constructor(ctx) {
     this.c = ctx; // { world, ship, levels, inv, npcs, aliens, combat, loot, player, fx, plan, ui }
     this.st = {}; this.track = 'm1'; this.timer = null; this.charges = []; this.defense = null; this.ending = null; this.flags = {};
-    this.cocoons = [];
+    this.cocoons = []; this.story = new Story(this);
     this.reset();
   }
   reset() {
@@ -58,11 +61,13 @@ export class Missions {
   finish(id) {
     const s = this.st[id]; s.status = 'done';
     Bus.banner(MISSIONS[id].title, 'Missão concluída'); Audio.play('mission');
-    const next = { m1: 'm2', m2: 'm3', m3: 'm4', m4: 'm5', m5: 'm6', m6: 'm7', m7: 'm8' }[id];
-    if (this.track === id) this.track = null;
+    let next = { m1: 'm2', m2: 'm3', m3: 'm4', m4: 'm5', m5: 'm6', m6: 'mn', mn: 'm7', m7: 'm8', m9: 'm10' }[id]; if (next && this.st[next].status !== 'locked') next = null;
+    if (this.track === id) this.track = null; const had = this.track;
+    if (HELPERS.includes(id)) setTimeout(() => Bus.notify('Isso ajuda na missão grande: ' + MISSIONS[id].helps, 'ok'), 1600);
     if (next) { this.start(next, true); this.track = next; setTimeout(() => { Bus.banner(MISSIONS[next].title, 'Nova missão principal'); Audio.play('mission'); }, 2800); }
-    if (id === 'm2') this.start('s6', true);
-    if (next === 'm7') setTimeout(() => { Bus.radio('Rafa', 'O escudo caiu! Mas a nave-mãe está lá em cima, no espaço. A única coisa que voa até lá é a Fênix: uma nave alienígena que a Força Aérea capturou. Ela caiu na Base Aérea. Os aliens não vão desconfiar de uma nave deles!', 8); setTimeout(() => Bus.radio('Rafa', 'Ela está quebrada. Falta o motor, o computador de navegação e a célula de combustível. Ache as peças e conserte!', 6), 7500); }, 3500);
+    void had; if (id === 'm2') this.start('s6', true);
+    if (next === 'mn') setTimeout(() => { Bus.radio('Rafa', 'O escudo caiu! Espera... tem um pedido de socorro vindo do MAR! É de um navio gigante. Vem falar comigo no acampamento, rápido!', 8); }, 3500);
+    if (next === 'm7') setTimeout(() => { Bus.radio('Rafa', 'Todo mundo a salvo! Agora, a nave-mãe: ela está lá em cima, no espaço. A única coisa que voa até lá é a Fênix: uma nave alienígena que a Força Aérea capturou. Ela caiu na Base Aérea. Os aliens não vão desconfiar de uma nave deles!', 8); setTimeout(() => Bus.radio('Rafa', 'Ela está quebrada. Falta o motor, o computador de navegação e a célula de combustível. Ache as peças e conserte!', 6), 7500); }, 3500);
     if (!this.track) this.track = Object.keys(this.st).find((k) => this.st[k].status === 'active') || null;
     G.save?.('auto');
   }
@@ -81,7 +86,7 @@ export class Missions {
   give(id, n = 1, r) { const e = { id, n }; if (r !== undefined) e.r = r; if (magSize({ id, r })) e.mag = magSize({ id, r }); const left = this.c.inv.add(e); if (left) this.c.loot.dropItems(this.c.player.p.clone(), [{ ...e, n: left }], this.c.player.level); Bus.notify('Recebeu: ' + (ITEMS[id]?.name || id) + (n > 1 ? ' ×' + n : ''), 'item', r); }
   // ---------- eventos ----------
   onEvent(type, d) {
-    const S = this.st;
+    const S = this.st; this.story.onEvent(type, d);
     if (type === 'open') {
       if (d.id === 'inicio') this.complete('m1', 'equip');
       if (d.id === 'peca1') this.complete('m3', 'p1'); if (d.id === 'peca2') this.complete('m3', 'p2'); if (d.id === 'peca3') this.complete('m3', 'p3');
@@ -134,10 +139,11 @@ export class Missions {
       if (d.wave <= 0 && d.t > 8) { d.wave = 11; const a = Math.random() * 6.28; const sp = [['rastejador', 'rastejador', 'rastejador'], ['sentinela', 'sentinela'], ['cuspidor', 'rastejador', 'rastejador'], ['espectro', 'rastejador']][d.n++ % 4]; this.c.aliens.wave(sp, d.x + Math.cos(a) * 55, d.z + Math.sin(a) * 55); }
       if (d.t <= 0) {
         this.defense = null; G.timerText = null; this.complete('m3', 'defender');
-        const msg = [['Coronel Barros (gravação)', 'Aqui é o Coronel Barros, Base Delta. Se alguém ouvir isto... ativamos o Protocolo Ômega.', 6], ['Coronel Barros (gravação)', 'Uma ogiva nuclear tática está guardada no Bunker 7, no Distrito Industrial. Meu cartão de acesso abre a porta.', 7], ['Coronel Barros (gravação)', 'Estou levando os feridos para o Hospital Santa Luz. Se eu não sair de lá... o cartão estará comigo. Destruam aquela nave.', 7]];
+        const msg = [['Coronel Barros (gravação)', 'Aqui é o Coronel Barros, Base Delta. Se alguém ouvir isto... ativamos o Protocolo Ômega.', 6], ['Coronel Barros (gravação)', 'Uma ogiva nuclear tática está guardada no Bunker 7, no Distrito Industrial. Meu cartão de acesso abre a porta.', 7], ['Coronel Barros (gravação)', 'Estou levando os feridos para o Hospital Santa Luz. Se eu não sair de lá... o cartão estará comigo.', 7], ['Coronel Barros (gravação)', 'E mais uma coisa, muito importante: a ogiva... a nave não é o que... (chiado)', 5]];
         let t = 0; for (const m of msg) { setTimeout(() => Bus.radio(m[0], m[1], m[2]), t * 1000); t += m[2]; }
       }
     }
+    this.story.update(dt);
     // fim de jogo: cronômetro da ogiva
     if (this.ending) this.updateEnding(dt);
   }
@@ -147,6 +153,7 @@ export class Missions {
     if (this.c.props) out.push(...this.c.props.interactables(P));
     if (this.c.puzzles) out.push(...this.c.puzzles.interactables(P));
     if (this.c.play) out.push(...this.c.play.interactables(P));
+    out.push(...this.story.interactables(P));
     const stash = { id: 'stash', r: 2.4, label: 'Abrir o baú (guardar itens)', action: () => this.c.ui.openStash() };
     if (P.level === 'basement' && this.c.levels?.stashPoint) out.push({ ...stash, ...this.c.levels.stashPoint });
     if (!P.level) for (const st of (sp.stashes || [sp.stash])) if (st) out.push({ ...stash, x: st.x, z: st.z });
@@ -220,7 +227,7 @@ export class Missions {
   jump() {
     const P = this.c.player; this.complete('m8', 'fugir');
     this.ending.phase = 'flight'; G.timerText = null;
-    Bus.banner('Fuga', 'A Fênix se solta do hangar e mergulha de volta para a Terra');
+    Bus.banner('Fuga', 'A Fênix se solta do hangar e mergulha de volta para a cidade');
     this.c.fade(() => {
       this.c.setLevel(null); const f = this.c.plan.special.fenix || { x: 30, z: 120 };
       P.place(f.x + 6, this.c.world.groundBase(f.x + 6, f.z + 6), f.z + 6, Math.PI, null);
@@ -231,7 +238,7 @@ export class Missions {
     const e = this.ending, P = this.c.player;
     if (e.phase === 'run') {
       e.t -= dt; G.timerText = 'Detonação: ' + Math.max(0, Math.ceil(e.t)) + ' s';
-      if (e.t <= 0) { e.phase = 'boom'; G.timerText = null; this.c.victory('sacrifice'); }
+      if (e.t <= 0) { Bus.radio('Sofia', 'Segura firme! Eu piloto a Fênix daqui de baixo e vou te buscar!', 5); this.jump(); } // ninguém fica para trás
     } else if (e.phase === 'fall') {
       e.t -= dt; G.timerText = 'Detonação: ' + Math.max(0, Math.ceil(e.t)) + ' s';
       if (P.mode !== 'para' && !P.onGround && P.heightAbove() < 28 && P.vel.y < -8) { P.mode = 'para'; P.chute = true; P.chuteMesh.visible = true; Bus.hint('Paraquedas aberto automaticamente.', 3); }
@@ -246,13 +253,13 @@ export class Missions {
   }
   visibleObjs(id, objs) {
     // objetivos sequenciais: mostra os concluídos + o próximo (peças e geradores aparecem juntos)
-    const grp = { m3: ['p1', 'p2', 'p3'], m6: ['g1', 'g2', 'g3'], m7: ['motor', 'nav', 'comb'], s5: ['c1', 'c2', 'c3'], s9: ['t1', 't2', 't3'], s11: ['w1', 'w2', 'w3'] }[id] || [];
+    const grp = { m3: ['p1', 'p2', 'p3'], m6: ['g1', 'g2', 'g3'], m7: ['motor', 'nav', 'comb'], s5: ['c1', 'c2', 'c3'], s9: ['t1', 't2', 't3'], s11: ['w1', 'w2', 'w3'], mn: ['ze', 'coz', 'gerador'], m10: ['sv1', 'sv2', 'sv3'] }[id] || [];
     const out = []; let open = false;
     for (const o of objs) { if (o.done) { out.push(o); continue; } if (!open || grp.includes(o.id) && out.some((x) => grp.includes(x.id) && !x.done)) { out.push(o); open = true; } }
     return out;
   }
   objText(id, o) {
-    const s = this.st[id];
+    const s = this.st[id]; const st = this.story.objText(id, o[0], o[1]); if (st) return st;
     if (id === 's3' && o[0] === 'k15') return o[1] + ' (' + Math.min(15, s.n.kills || 0) + '/15)';
     if (id === 's10' && o[0] === 'pescar') return o[1] + ' (' + Math.min(4, this.fishCount()) + '/4)';
     if (id === 's9' && o[0] === 'rafa') return o[1] + ' (' + this.c.inv.count('cofre') + '/3)';
@@ -278,7 +285,7 @@ export class Missions {
       s8: { barco: sp.estrela, tonico: npc('tonico') }, s9: { t1: cont('tesouro1'), t2: cont('tesouro2'), t3: cont('tesouro3'), rafa: npc('rafa') },
       s10: { pescar: this.nearestFishSpot(), marta: npc('marta') }, s11: { w1: this.c.plan.wrecks?.[0], w2: this.c.plan.wrecks?.[1], w3: this.c.plan.wrecks?.[2], bruno: npc('bruno') },
       s6: { sv: this.nearestSurvivor(), marta: npc('marta') }, s7: { metro: this.c.levels.portals.find((p) => p.id === 'metro_entrar'), caverna: npc('tuca') },
-    }[t.id]?.[obj.id];
+    }[t.id]?.[obj.id] || this.story.marker(t.id, obj.id);
     if (!m) return null;
     return { x: m.x, z: m.z, y: m.y, level: m.level ?? null, label: obj.text };
   }
@@ -311,6 +318,7 @@ export class Missions {
     const bye = { t: 'Até mais.' };
     const recruit = (n2) => n2.def.recruit && n2.loc !== 'party' ? { t: 'Venha comigo. Preciso de ajuda lá fora.', act: () => { if (!npcs.canRecruit()) return say('Seu grupo já está cheio (máximo de 4 aliados). Dispense alguém primeiro.', [bye]); npcs.setLoc(n2.id, 'party'); Bus.notify(n2.name + ' entrou no seu grupo', 'ok'); return say(n2.id === 'nilza' ? 'Vou cuidar de você quando se ferir. Vamos.' : n2.id === 'tuca' ? 'Faz tempo que eu quero acertar uns desses bichos. Vamos.' : 'Estou com você. Eu cubro sua retaguarda.', [bye]); } } : null;
     const dismiss = (n2) => n2.loc === 'party' ? { t: 'Volte para o acampamento e descanse.', act: () => { npcs.setLoc(n2.id, 'camp'); Bus.notify(n2.name + ' saiu do grupo e foi para o acampamento', 'ok'); return say('Certo. Me chame se precisar.', [bye]); } } : null;
+    if (!this._st) { const r = this.story.dialogue(n, P); if (r && r.text) return r; if (r && r.extra) { this._st = 1; try { const base = this.dialogue(n, P); return { ...base, opts: [...r.extra, ...base.opts] }; } finally { this._st = 0; } } }
     switch (n.id) {
       case 'marta': {
         if (S.m2.status === 'active' && !S.m2.done.marta) return say('Você... é da Base Delta? Achei que não tinha sobrado ninguém. Eu sou Marta. A gente segura este acampamento desde a queda.', [
@@ -455,11 +463,14 @@ export class Missions {
     if (S.m4.status === 'active') return 'O Hospital Santa Luz fica no Centro, a leste da cratera. Um Colosso ronda por lá.';
     if (S.m5.status === 'active') return 'O Bunker 7 fica no Distrito Industrial, no nordeste. Volte inteiro.';
     if (S.m6.status === 'active') return 'Os geradores do escudo ficam em volta da cratera. Que Deus te acompanhe.';
+    if (S.mn.status === 'active') return 'Tem gente presa naquele navio, no mar. Traga todos para cá, soldado.';
     if (S.m7.status === 'active') return 'O escudo caiu, mas a nave-mãe está no espaço. Conserte a Fênix e vá até lá, soldado.';
     if (S.m8.status === 'active') return 'Você voltou?! A nave-mãe ainda está lá em cima. Termine isso, soldado.';
     return 'Bom te ver inteiro, soldado.';
   }
   costText(c) { return Object.entries(c).map(([k, v]) => k === 'sucata' ? v + ' sucata' : v + ' ' + (ITEMS[k]?.name || k).toLowerCase()).join(', '); }
+  saveSoon() { setTimeout(() => G.save?.('auto'), 900); }
+  startNext(id) { if (this.st[id].status !== 'locked') return; this.start(id); this.track = id; }
   save() { return { st: this.st, track: this.track, flags: this.flags, cocoons: this.cocoons.map((c) => c.alive), defense: !!this.defense }; }
   load(s) {
     if (!s) return; this.st = { ...this.st, ...s.st }; this.track = s.track; this.flags = s.flags || {};
@@ -467,8 +478,11 @@ export class Missions {
     if (this.flags.vieiraHealed) { const v = this.c.npcs.get('vieira'); if (v) { v.sitting = false; v.home.sitting = false; } }
     if (this.st.m3.done.torre && !this.st.m3.done.defender) { this.st.m3.done.torre = false; }
     if (this.st.m8 && this.st.m8.status === 'active' && !this.st.m8.done.pousar) { this.st.m8.done = {}; }
-    const chain = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8'];
+    for (const k in MISSIONS) this.st[k] ||= { status: 'locked', done: {}, n: {} };
+    if (this.st.m9.status === 'locked' && this.st.m8.status === 'done') this.start('m9', true);
+    const chain = CHAIN;
     if (!chain.some((k) => this.st[k].status === 'active')) { const nx = chain.find((k) => this.st[k].status === 'locked'); if (nx && chain.indexOf(nx) > 0 && this.st[chain[chain.indexOf(nx) - 1]].status === 'done') this.start(nx, true); }
     if (!this.st[this.track] || this.st[this.track].status !== 'active') this.track = chain.find((k) => this.st[k].status === 'active') || Object.keys(this.st).find((k) => this.st[k].status === 'active') || null;
+    this.story.load();
   }
 }

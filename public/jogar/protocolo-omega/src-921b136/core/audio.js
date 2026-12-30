@@ -154,7 +154,7 @@ const S = {
     for (let k = 0; k < 5; k++) { const d = 0.05 + Math.random() * 0.25; const n3 = noise(t + d, 0.03); const f3 = filt('bandpass', 1800 + Math.random() * 2600, 4); const g4 = gainEnv(t + d, 0.001, 0.22, 0.03); n3.connect(f3); f3.connect(g4); g4.connect(dst); }
   },
   alienVoice(o) { // o.kind
-    const VMAP = { peconhento: 'cuspidor', retalhador: 'espectro', ferrao: 'rastejador', incendiario: 'colosso', criogenico: 'vigia', estrangulador: 'cuspidor', bombardeiro: 'rastejador', ceifador: 'colosso' };
+    const VMAP = { robo: 'vigia', drone: 'vigia', tita: 'colosso', peconhento: 'cuspidor', retalhador: 'espectro', ferrao: 'rastejador', incendiario: 'colosso', criogenico: 'vigia', estrangulador: 'cuspidor', bombardeiro: 'rastejador', ceifador: 'colosso' };
     const t = now(); const k = VMAP[o.kind] || o.kind; const dst = out(o.pos, o.vol ?? 0.7, k === 'colosso' ? 18 : 8, 120, sfxBus, 1.3); if (!dst) return;
     if (k === 'rastejador') {
       for (let i = 0; i < 6; i++) { const tt = t + i * 0.045; const s = osc('square', 900 + Math.random() * 900, tt, 0.03); const g = gainEnv(tt, 0.001, 0.15, 0.03); const f = filt('bandpass', 2200, 4); s.connect(f); f.connect(g); g.connect(dst); }

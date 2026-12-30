@@ -67,7 +67,7 @@ export class Loot {
     const score = (x, z, d) => { const dx = x - P.p.x, dz = z - P.p.z; const L = Math.hypot(dx, dz) || 1; return d - (dx * fx + dz * fz) / L * 0.6; };
     if (this.npcs) { const n = this.npcs.nearest(P, 2.8); if (n) cands.push({ kind: 'npc', npc: n, label: 'Falar com ' + n.name, s: score(n.p.x, n.p.z, n.p.distanceTo(P.p)) - 1 }); }
     if (this.vehicles && (P.mode === 'walk' || P.mode === 'swim')) { const v = this.vehicles.nearest(P, 3.2); if (v) cands.push({ kind: 'vehicle', v, label: v.broken ? v.name + ' (quebrado)' : 'Dirigir ' + v.name, s: score(v.p.x, v.p.z, v.p.distanceTo(P.p)) + 0.3, disabled: v.broken }); }
-    if (this.missions) for (const m of this.missions.interactables(P)) { const d = Math.hypot(m.x - P.p.x, m.z - P.p.z); if (d < (m.r || 2.2) && Math.abs((m.y ?? P.p.y) - P.p.y) < 2.5) cands.push({ kind: 'mission', m, label: m.label, hold: m.hold || 0, s: score(m.x, m.z, d) - 0.5, disabled: m.disabled }); }
+    if (this.missions) for (const m of this.missions.interactables(P)) { const d = Math.hypot(m.x - P.p.x, m.z - P.p.z); if (d < (m.r || 2.2) && Math.abs((m.y ?? P.p.y) - P.p.y) < 2.5) cands.push({ kind: 'mission', m, label: m.label, hold: m.hold || 0, s: score(m.x, m.z, d) - 0.5 - (m.pri || 0), disabled: m.disabled }); }
     if (P.mode === 'walk' || P.mode === 'swim') {
       for (const c of this.containers) {
         if ((c.level || null) !== P.level) continue;

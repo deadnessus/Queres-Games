@@ -98,6 +98,10 @@ export const ITEMS = {
   cofre: { name: 'Cofre selado', type: 'quest', icon: '▣', stack: 5, desc: 'Um cofre de naufrágio para o Rafa abrir.' },
   carga: { name: 'Carga de suprimentos', type: 'quest', icon: '▦', desc: 'Suprimentos perdidos do porto.' },
   carga_demolicao: { name: 'Carga de demolição', type: 'quest', icon: '✹', desc: 'Explosivo para os geradores do escudo. Segure [E] perto de um gerador para plantar.' },
+  chave_arsenal: { name: 'Chave do arsenal', type: 'quest', icon: '⚷', desc: 'Abre o arsenal na ponte do navio Esperança.' },
+  isca_som: { name: 'Isca de som', type: 'quest', icon: '◉', desc: 'Faz um barulhão. Ligue na ponta do píer do meio para tirar aliens do navio.' },
+  mala_medica: { name: 'Mala médica', type: 'quest', icon: '✚', desc: 'Remédios para a enfermaria do navio Esperança.' },
+  sinalizador: { name: 'Sinalizador', type: 'quest', icon: '✦', desc: 'Chama o tiro de morteiro do Dante. Use no convés do navio, na luta contra o chefe.' },
   amostra: { name: 'Amostra de casulo', type: 'quest', icon: '⬮', desc: 'Restos de um casulo alienígena para o Bruno.' },
 };
 
@@ -208,6 +212,7 @@ export function rollGroundItem(seed, tier) {
 // Saque dos aliens abatidos
 export function rollAlienDrop(species, rng) {
   const out = [];
+  if (species === 'robo' || species === 'drone' || species === 'tita') { if (rng.chance(0.6)) out.push({ id: rng.pick(['fuzil', 'leve', 'cartucho']), n: rng.int(10, 22) }); if (rng.chance(0.4)) out.push({ id: 'eletronicos', n: rng.int(1, 2) }); if (rng.chance(0.3)) out.push({ id: rng.pick(['kit', 'bandagem', 'granada']), n: 1 }); return out; }
   if (rng.chance(species === 'colosso' || species === 'ceifador' ? 1 : 0.35)) out.push({ id: 'cristal', n: species === 'colosso' || species === 'ceifador' ? rng.int(2, 4) : 1 });
   if (species === 'sentinela' && rng.chance(0.45)) out.push({ id: 'plasma', n: rng.int(8, 20) });
   if (species === 'sentinela' && rng.chance(0.06)) { const r = rollRarity(rng, 2); out.push({ id: 'rifle_plasma', r, mag: magSize({ id: 'rifle_plasma', r }), n: 1 }); }
