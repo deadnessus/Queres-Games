@@ -4,6 +4,7 @@ import { collectParts, partLod } from '../gfx/partlod.js';
 import { TEX } from '../gfx/textures.js';
 import { lean } from '../gfx/mem.js';
 import { buildRobot, robotMat } from './robots.js';
+import { loft, limb, claw, rib } from './alienbody.js';
 import { box as gbox, cyl as gcyl, sphere as gsphere, cone as gcone, merge, prep, xform } from '../world/geom.js';
 
 // Formas orgânicas: mais segmentos e caixas com cantos arredondados (nada de bloco quadrado)
@@ -23,6 +24,9 @@ function box(w, h, d, x, y, z, ry = 0, color = [1, 1, 1], uvm = 0.25, o = {}) {
 function scyl(rt, rb, h, sg, color, uvm = 1) { // cilindro aberto com vários anéis (para poder deformar)
   const g = new THREE.CylinderGeometry(rt, rb, h, sg, Math.max(4, Math.round(h / 0.08)), true);
   const uv = g.attributes.uv; const circ = Math.PI * 2 * Math.max(rt, rb); for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * circ * uvm, uv.getY(i) * h * uvm);
+  if (h > Math.max(rt, rb) * 3.2) { // músculo: incha no meio e afina perto das juntas
+    const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const t = p.getY(i) / h + 0.5, k = 1 + 0.26 * Math.exp(-(((t - 0.64) / 0.2) ** 2)) - 0.13 * Math.exp(-(((t - 0.16) / 0.14) ** 2)); p.setX(i, p.getX(i) * k); p.setZ(i, p.getZ(i) * k * 1.04); } g.computeVertexNormals();
+  }
   g.translate(0, h / 2, 0); return prep(g, color);
 }
 function cyl(rt, rb, h, seg, x, y, z, color, uvm, o = {}) {
@@ -31,8 +35,8 @@ function cyl(rt, rb, h, seg, x, y, z, color, uvm, o = {}) {
   const parts = [scyl(rt, rb, h, sg, color, uvm), gsphere(rb, 0, 0, 0, color, { ws: sg, hs: 10 }), gsphere(rt, 0, h, 0, color, { ws: sg, hs: 10 })];
   return xform(merge(parts), x, y, z, o.rx || 0, o.ry || 0, o.rz || 0);
 }
-const cone = (r, h, seg, x, y, z, color, o) => gcone(r, h, Math.max(seg, 12), x, y, z, color, o);
-const sphere = (r, x, y, z, color, o = {}) => o.ico ? gsphere(r, x, y, z, color, o) : gsphere(r, x, y, z, color, { ...o, ws: Math.max(o.ws || 10, 22), hs: Math.max(o.hs || 7, 15) });
+const cone = (r, h, seg, x, y, z, color, o) => gcone(r, h, r < 0.04 ? 7 : Math.max(seg, 12), x, y, z, color, o);
+const sphere = (r, x, y, z, color, o = {}) => o.ico ? gsphere(r, x, y, z, color, o) : gsphere(r, x, y, z, color, { ...o, ws: r < 0.075 ? 11 : Math.max(o.ws || 10, 22), hs: r < 0.075 ? 8 : Math.max(o.hs || 7, 15) }); // bolinhas pequenas gastam menos
 // Pele: manchas, veias escuras e sombra nas partes de baixo (oclusão falsa)
 function skinify(g) {
   if (!g || !g.attributes || !g.attributes.color) return g;
@@ -147,7 +151,7 @@ function skinFX(m, rim, shell) {
   m.onBeforeCompile = (sh) => {
     sh.uniforms.uAT = ALIEN_T; if (rim) sh.uniforms.rimCol = m.userData.rim;
     sh.vertexShader = 'varying vec3 vAO;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  vAO = position;');
-    sh.fragmentShader = 'varying vec3 vAO;\nuniform float uAT;\n' + (rim ? 'uniform vec3 rimCol;\n' : '')
+    sh.fragmentShader = 'varying vec3 vAO;\nuniform float uAT;\n' + (rim ? 'uniform vec3 rimCol;\n' : '') + 'float gCell = 1.0;\n'
       + 'float ah(vec3 p){ return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }\n'
       + 'float an(vec3 p){ vec3 i = floor(p), f = fract(p); f = f*f*(3.0-2.0*f); return mix(mix(mix(ah(i), ah(i+vec3(1,0,0)), f.x), mix(ah(i+vec3(0,1,0)), ah(i+vec3(1,1,0)), f.x), f.y), mix(mix(ah(i+vec3(0,0,1)), ah(i+vec3(1,0,1)), f.x), mix(ah(i+vec3(0,1,1)), ah(i+vec3(1,1,1)), f.x), f.y), f.z); }\n'
       + 'float acell(vec3 p){ vec3 i = floor(p), f = fract(p); float d = 1.0; for (int x = -1; x <= 1; x++) for (int y = -1; y <= 1; y++) for (int z = -1; z <= 1; z++) { vec3 o = vec3(x, y, z); vec3 r = o + vec3(ah(i + o), ah(i + o + 7.1), ah(i + o + 3.3)) - f; d = min(d, dot(r, r)); } return sqrt(d); }\n'
@@ -157,13 +161,15 @@ function skinFX(m, rim, shell) {
     roughnessFactor = clamp(roughnessFactor - w * 0.2, 0.08, 1.0); }`)
         .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   { float fd = clamp(1.0 - length(fwidth(vAO * 9.0)) * 3.5, 0.0, 1.0);
-    float b = (${shell ? '1.0 - smoothstep(0.0, 0.5, acell(vAO * 6.0))' : 'smoothstep(0.05, 0.6, acell(vAO * 9.0))'}) * fd;   // ${shell ? 'placas' : 'escamas e poros'}
+    gCell = acell(vAO * ${shell ? '6.0' : '9.0'}); float b = (${shell ? '1.0 - smoothstep(0.0, 0.5, gCell)' : 'smoothstep(0.05, 0.6, gCell)'}) * fd;   // ${shell ? 'placas' : 'escamas e poros'}
     vec3 dpx = dFdx(-vViewPosition), dpy = dFdy(-vViewPosition); float bx = dFdx(b), by = dFdy(b);
     vec3 r1 = cross(dpy, normal), r2 = cross(normal, dpx); float det = dot(dpx, r1);
     normal = normalize(abs(det) * normal - sign(det) * (bx * r1 + by * r2) * ${shell ? '0.14' : '0.09'}); }`)
         .replace('#include <lights_physical_fragment>', `{ float cv = clamp(length(fwidth(normalize(vNormal))) * 2.2 - 0.1, 0.0, 1.0);   // dobras e junções mais escuras
-    float sc = ${shell ? 'mix(0.8, 1.0, smoothstep(0.0, 0.15, acell(vAO * 6.0)))' : 'mix(0.9, 1.0, smoothstep(0.0, 0.3, acell(vAO * 9.0)))'};
-    diffuseColor.rgb *= mix(1.0, 0.7, cv * 0.5) * sc; }
+    float sc = ${shell ? 'mix(0.8, 1.0, smoothstep(0.0, 0.15, gCell))' : 'mix(0.82, 1.05, smoothstep(0.0, 0.45, gCell))'};
+    float pt = smoothstep(0.36, 0.66, an(vAO * vec3(3.1, 3.1, 4.6) + 3.7)), pf = an(vAO * 17.0);   // manchas de bicho: pele escura e clara, com pintinhas
+    diffuseColor.rgb *= mix(1.0, 0.7, cv * 0.5) * sc * mix(0.5, 1.12, pt) * mix(0.82, 1.12, pf);
+    diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.28, 0.92, 0.74), (1.0 - pt) * 0.55); }
 #include <lights_physical_fragment>`)
         .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   { float beat = pow(max(0.0, sin(uAT * 5.2 + vAO.y * 3.0)), 6.0) + 0.6 * pow(max(0.0, sin(uAT * 5.2 + 0.9 + vAO.y * 3.0)), 8.0);
@@ -178,9 +184,9 @@ function skinFX(m, rim, shell) {
 function addRim(m, col, k = 1) { return skinFX(m, new THREE.Color(col[0], col[1], col[2]).multiplyScalar(k), false); }
 function baseMat(sp) {
   // pele/carapaça orgânica, úmida, com relevo; as rachaduras brilham de leve na cor da espécie
-  const m = new THREE.MeshPhysicalMaterial({ map: grayTex(TEX.flesh), normalMap: TEX.fleshN, normalScale: new THREE.Vector2(0.75, 0.75), emissiveMap: TEX.fleshE, emissive: new THREE.Color(sp.glow[0] / 9, sp.glow[1] / 9, sp.glow[2] / 9), emissiveIntensity: 1.0, vertexColors: true, roughness: 0.4, metalness: 0.04, clearcoat: 0.85, clearcoatRoughness: 0.16, sheen: 0.6, sheenRoughness: 0.45, sheenColor: new THREE.Color(0.25, 0.75, 0.8), iridescence: 0.75, iridescenceIOR: 1.35, iridescenceThicknessRange: [180, 560] });
+  const m = new THREE.MeshPhysicalMaterial({ map: grayTex(TEX.flesh), normalMap: TEX.fleshN, normalScale: new THREE.Vector2(0.75, 0.75), emissiveMap: TEX.fleshE, emissive: new THREE.Color(sp.glow[0] / 9, sp.glow[1] / 9, sp.glow[2] / 9), emissiveIntensity: 1.0, vertexColors: true, roughness: 0.5, metalness: 0.03, clearcoat: 0.5, clearcoatRoughness: 0.24, sheen: 0.3, sheenRoughness: 0.5, sheenColor: new THREE.Color(0.2, 0.45, 0.5), iridescence: 0.35, iridescenceIOR: 1.35, iridescenceThicknessRange: [180, 560] });
   const g = sp.glow, gm = Math.max(g[0], g[1], g[2]) || 1;
-  addRim(m, [g[0] / gm, g[1] / gm, g[2] / gm], 0.45);
+  addRim(m, [g[0] / gm, g[1] / gm, g[2] / gm], 0.2);
   return m;
 }
 function chitinMat(emi = [0.05, 0.02, 0], o = {}) {
@@ -204,59 +210,80 @@ function buildModel(species) {
       B.shield = new THREE.Mesh(SHIELD_GEO, B.shieldMat); B.shield.position.y = 1.1; B.shield.scale.set(0.7, 0.95, 0.7); root.add(B.shield);
     }
   } else if (species === 'rastejador') {
-    mk(geo('r_body', () => merge([sphere(0.35, 0, 0.55, 0.05, C, { sx: 1, sy: 0.62, sz: 1.5, ws: 12, hs: 8 }), sphere(0.34, 0, 0.62, -0.6, D, { sx: 1.1, sy: 0.85, sz: 1.35, ws: 12, hs: 8 }), box(0.5, 0.06, 0.9, 0, 0.78, -0.3, 0, D, 1, { rx: 0.1 })])), mat, body);
-    mk(geo('r_glow', () => merge([box(0.05, 0.03, 0.7, -0.12, 0.86, -0.4, 0, GL, 1), box(0.05, 0.03, 0.7, 0.12, 0.86, -0.4, 0, GL, 1), sphere(0.035, -0.08, 0.66, 0.78, GL, {}), sphere(0.035, 0.08, 0.66, 0.78, GL, {}), sphere(0.025, -0.13, 0.6, 0.74, GL, {}), sphere(0.025, 0.13, 0.6, 0.74, GL, {})])), glowMat, body);
-    const head = grp(body, 0, 0.55, 0.62); B.head = head; mk(geo('r_head', () => sphere(0.21, 0, 0, 0.05, C, { sx: 1.1, sy: 0.8, sz: 1.1, ws: 10, hs: 8 })), mat, head);
+    const BK = C.map((v) => v * 0.38), BY = [0.5, 0.44, 0.36], CL = [0.09, 0.08, 0.09];
+    mk(geo('r_body', () => merge([
+      loft([[0, 0.6, -1.3, 0.06, 0.05], [0, 0.66, -1.05, 0.26, 0.2], [0, 0.7, -0.7, 0.4, 0.3], [0, 0.66, -0.35, 0.33, 0.24], [0, 0.6, -0.1, 0.2, 0.17], [0, 0.6, 0.12, 0.29, 0.22], [0, 0.6, 0.36, 0.3, 0.2], [0, 0.57, 0.6, 0.17, 0.14]], C, { back: BK, belly: BY, plates: 9, keel: 0.12, seg: 60, rad: 22 }),
+      ...Array.from({ length: 6 }, (_, i) => { const s = i % 2 ? -1 : 1, z = [0.36, 0.02, -0.4][i >> 1]; return sphere(0.1, s * 0.22, 0.57, z, BK, { sx: 1.2, sy: 1.1 }); })])), mat, body);
+    mk(geo('r_glow', () => merge(Array.from({ length: 5 }, (_, i) => [-1, 1].map((s) => sphere(0.026 - i * 0.002, s * (0.3 - Math.abs(i - 1.5) * 0.03), 0.8 - Math.abs(i - 1.2) * 0.03, -0.42 - i * 0.14, GL, { sx: 1.7, sy: 0.6 }))).flat())), glowMat, body);
+    const head = grp(body, 0, 0.55, 0.62); B.head = head;
+    mk(geo('r_head', () => merge([
+      loft([[0, 0.03, -0.12, 0.13, 0.11], [0, 0.05, 0.02, 0.23, 0.15], [0, 0.04, 0.16, 0.21, 0.13], [0, 0.0, 0.31, 0.12, 0.085], [0, -0.02, 0.4, 0.05, 0.04]], C, { back: BK, belly: BY, keel: 0.2, seg: 26, rad: 20 }),
+      loft([[-0.2, 0.09, 0.05, 0.03, 0.03], [-0.13, 0.15, 0.2, 0.05, 0.035], [-0.03, 0.09, 0.33, 0.02, 0.02]], BK, { rad: 9, seg: 10 }), loft([[0.2, 0.09, 0.05, 0.03, 0.03], [0.13, 0.15, 0.2, 0.05, 0.035], [0.03, 0.09, 0.33, 0.02, 0.02]], BK, { rad: 9, seg: 10 }),
+      loft([[0, -0.08, 0.02, 0.13, 0.05], [0, -0.12, 0.18, 0.11, 0.04], [0, -0.1, 0.32, 0.04, 0.025]], BK, { rad: 12, seg: 10 })])), mat, head);
     B.mand = [];
-    for (const s of [-1, 1]) { const m = grp(head, s * 0.1, -0.05, 0.18); mk(geo('r_mand', () => cone(0.05, 0.3, 6, 0, 0, 0, [0.2, 0.18, 0.16], { rx: Math.PI / 2 })), mat, m); m.rotation.y = -s * 0.3; B.mand.push(m); }
+    for (const s of [-1, 1]) { const m = grp(head, s * 0.12, -0.05, 0.2); mk(geo('r_mand' + s, () => loft([[0, 0, 0, 0.045, 0.045], [s * 0.1, -0.02, 0.13, 0.04, 0.045], [s * 0.09, -0.04, 0.27, 0.025, 0.03], [-s * 0.02, -0.05, 0.37, 0.004, 0.004]], CL, { rad: 9, seg: 14 })), mat, m); m.rotation.y = -s * 0.3; B.mand.push(m); }
     B.legs = [];
-    for (let i = 0; i < 6; i++) { const s = i < 3 ? 1 : -1; const z = [0.35, 0.0, -0.4][i % 3]; const g = grp(body, s * 0.24, 0.55, z); const gg = geo('r_leg' + s, () => merge([cyl(0.04, 0.05, 0.5, 6, 0, 0, 0, D, 1, { rz: -s * 1.05 }), cyl(0.02, 0.04, 0.75, 6, s * 0.45, 0.24, 0, D, 1, { rz: s * 2.55 })])); mk(gg, mat, g); g.userData.s = s; B.legs.push(g); }
+    for (let i = 0; i < 6; i++) { const s = i < 3 ? 1 : -1; const z = [0.35, 0.0, -0.4][i % 3]; const g = grp(body, s * 0.24, 0.55, z); const gg = geo('r_leg' + s, () => merge([
+      loft([[0, 0, 0, 0.05, 0.05], [s * 0.16, 0.12, 0, 0.075, 0.085], [s * 0.34, 0.23, 0, 0.055, 0.06], [s * 0.46, 0.25, 0, 0.05, 0.052]], C, { side: [0, 0, 1], back: BK, belly: BY, rad: 11, seg: 14 }),
+      loft([[s * 0.44, 0.27, 0, 0.045, 0.05], [s * 0.53, 0.12, 0, 0.058, 0.062], [s * 0.64, -0.14, 0, 0.034, 0.036], [s * 0.74, -0.38, 0, 0.022, 0.022], [s * 0.8, -0.54, 0.01, 0.004, 0.004]], BK, { side: [0, 0, 1], rad: 10, seg: 18, belly: C }),
+      cone(0.022, 0.13, 6, s * 0.48, 0.27, 0, CL, { rz: -s * 0.7 }), cone(0.014, 0.08, 6, s * 0.61, 0.0, 0, CL, { rz: -s * 1.2 }), cone(0.012, 0.07, 6, s * 0.67, -0.16, 0, CL, { rz: -s * 1.25 })])); mk(gg, mat, g); g.userData.s = s; B.legs.push(g); }
   } else if (species === 'sentinela') {
+    const BK = C.map((v) => v * 0.4), BY = [0.55, 0.5, 0.5], AR = [0.12, 0.12, 0.15], CL = [0.08, 0.08, 0.09];
     const hips = grp(body, 0, 1.15, 0); B.hips = hips;
-    mk(geo('s_pelvis', () => merge([box(0.36, 0.2, 0.24, 0, -0.1, 0, 0, D, 1)])), mat, hips);
+    mk(geo('s_pelvis', () => merge([loft([[0, -0.2, 0, 0.1, 0.09], [0, -0.1, 0, 0.19, 0.13], [0, 0.02, 0, 0.15, 0.1], [0, 0.12, 0, 0.11, 0.085]], C, { back: BK, belly: BY, seg: 18 }), ...[-1, 1].map((s) => loft([[s * 0.08, 0.06, 0.1, 0.03, 0.02], [s * 0.16, -0.06, 0.11, 0.07, 0.025], [s * 0.17, -0.2, 0.08, 0.04, 0.02], [s * 0.16, -0.27, 0.06, 0.01, 0.01]], AR, { seg: 12, rad: 10 }))])), mat, hips);
     const torso = grp(hips, 0, 0.05, 0); B.torso = torso;
-    mk(geo('s_torso', () => merge([box(0.3, 0.35, 0.2, 0, 0, 0, 0, C, 1), box(0.5, 0.36, 0.3, 0, 0.32, 0.02, 0, C, 1, { rx: 0.1 }), sphere(0.16, -0.32, 0.62, 0, D, { half: true, ws: 10, hs: 5, sx: 1.2 }), sphere(0.16, 0.32, 0.62, 0, D, { half: true, ws: 10, hs: 5, sx: 1.2 }), box(0.12, 0.2, 0.1, 0, 0.68, -0.06, 0, D, 1)])), mat, torso);
-    mk(geo('s_tglow', () => merge([box(0.18, 0.04, 0.02, 0, 0.45, 0.18, 0, GL, 1), box(0.03, 0.25, 0.02, 0, 0.2, 0.11, 0, GL, 1)])), glowMat, torso);
+    mk(geo('s_torso', () => merge([
+      loft([[0, -0.03, 0, 0.1, 0.08], [0, 0.1, 0.01, 0.12, 0.095], [0, 0.26, 0.0, 0.19, 0.13], [0, 0.44, -0.01, 0.27, 0.165], [0, 0.58, -0.02, 0.25, 0.14], [0, 0.69, -0.02, 0.12, 0.09], [0, 0.82, 0.02, 0.07, 0.075]], C, { back: BK, belly: BY, ribs: 5, seg: 40, rad: 20 }),
+      // couraça do peito em duas placas, coluna saliente e ombreiras
+      ...[-1, 1].map((s) => loft([[s * 0.05, 0.6, 0.09, 0.05, 0.03], [s * 0.13, 0.5, 0.14, 0.11, 0.035], [s * 0.1, 0.36, 0.13, 0.08, 0.03], [s * 0.05, 0.24, 0.1, 0.03, 0.02]], AR, { seg: 14, rad: 12, belly: C })),
+      ...Array.from({ length: 7 }, (_, i) => cone(0.03, 0.09 + Math.sin(i / 6 * 3.1) * 0.07, 6, 0, 0.08 + i * 0.09, -0.09 - Math.sin(i / 6 * 3.1) * 0.06, CL, { rx: -1.9 })),
+      ...[-1, 1].flatMap((s) => [loft([[s * 0.2, 0.68, 0, 0.09, 0.05], [s * 0.34, 0.68, 0, 0.13, 0.075], [s * 0.45, 0.56, 0, 0.1, 0.05], [s * 0.49, 0.44, 0, 0.02, 0.015]], AR, { side: [0, 0, 1], seg: 14, rad: 14, belly: C }), cone(0.028, 0.2, 7, s * 0.4, 0.7, -0.02, CL, { rz: -s * 0.7, rx: -0.3 })])])), mat, torso);
+    mk(geo('s_tglow', () => merge([sphere(0.035, 0, 0.43, 0.165, GL, { sx: 0.8, sy: 1.6, sz: 0.5 }), ...[-1, 1].flatMap((s) => [0, 1, 2].map((i) => sphere(0.014, s * (0.1 + i * 0.03), 0.3 - i * 0.055, 0.125 - i * 0.012, GL, { sx: 1.8, sz: 0.6 })))])), glowMat, torso);
     const head = grp(torso, 0, 0.82, 0.05); B.head = head;
-    mk(geo('s_head', () => merge([sphere(0.15, 0, 0.12, 0.05, C, { sx: 0.8, sy: 1.0, sz: 1.6, ws: 12, hs: 8 }), box(0.06, 0.1, 0.3, 0, 0.28, -0.08, 0, D, 1, { rx: -0.5 })])), mat, head);
-    mk(geo('s_visor', () => box(0.22, 0.04, 0.08, 0, 0.14, 0.24, 0, GL, 1)), glowMat, head);
+    mk(geo('s_head', () => merge([
+      loft([[0, 0.2, -0.32, 0.03, 0.03], [0, 0.22, -0.2, 0.09, 0.075], [0, 0.18, -0.05, 0.125, 0.12], [0, 0.13, 0.08, 0.115, 0.115], [0, 0.08, 0.18, 0.08, 0.075], [0, 0.04, 0.24, 0.03, 0.03]], C, { back: BK, belly: BY, keel: 0.22, plates: 5, seg: 34, rad: 20 }),
+      ...[-1, 1].map((s) => loft([[s * 0.03, 0.17, 0.19, 0.016, 0.014], [s * 0.09, 0.18, 0.14, 0.03, 0.018], [s * 0.14, 0.2, 0.0, 0.015, 0.012]], AR, { rad: 8, seg: 9 })),
+      ...[-1, 1].map((s) => claw(s * 0.05, 0.03, 0.17, 0.13, 0.018, CL, { sx: -s * 0.4, bend: 0.5 }))])), mat, head);
+    mk(geo('s_visor', () => merge([-1, 1].map((s) => sphere(0.022, s * 0.062, 0.135, 0.185, GL, { sx: 1.7, sy: 0.6, sz: 0.7 })))), glowMat, head);
     B.arms = [];
     for (const s of [1, -1]) {
-      const sh = grp(torso, s * 0.33, 0.55, 0); mk(geo('s_up', () => box(0.1, 0.44, 0.11, 0, -0.44, 0, 0, C, 1)), mat, sh);
-      const el = grp(sh, 0, -0.44, 0); mk(geo(s < 0 ? 's_cannon' : 's_fore', () => s < 0 ? merge([box(0.12, 0.38, 0.12, 0, -0.38, 0, 0, D, 1), cyl(0.07, 0.06, 0.32, 8, 0, -0.42, 0.0, C, 1, { rx: Math.PI })]) : merge([box(0.09, 0.4, 0.1, 0, -0.4, 0, 0, C, 1), cone(0.03, 0.14, 5, 0.03, -0.42, 0, D, { rx: Math.PI }), cone(0.03, 0.14, 5, -0.03, -0.42, 0, D, { rx: Math.PI })])), mat, el);
-      if (s < 0) { mk(geo('s_cglow', () => sphere(0.05, 0, -0.75, 0, GL, {})), glowMat, el); B.muzzle = grp(el, 0, -0.78, 0); }
+      const sh = grp(torso, s * 0.33, 0.55, 0); mk(geo('s_up', () => limb(0.44, 0.066, 0.045, C, { back: BK, belly: BY })), mat, sh);
+      const el = grp(sh, 0, -0.44, 0); mk(geo(s < 0 ? 's_cannon' : 's_fore', () => s < 0
+        ? merge([loft([[0, 0.02, 0, 0.05, 0.05], [0, -0.12, 0, 0.1, 0.11], [0, -0.34, 0, 0.105, 0.115], [0, -0.52, 0, 0.075, 0.08], [0, -0.68, 0, 0.06, 0.06], [0, -0.76, 0, 0.045, 0.045]], AR, { plates: 5, seg: 30, rad: 16, belly: C }), ...[0, 1, 2, 3].map((k) => { const an = k * Math.PI / 2 + 0.78; return claw(Math.cos(an) * 0.05, -0.6, Math.sin(an) * 0.05, 0.24, 0.018, CL, { bend: 0.05 }); })])
+        : merge([limb(0.38, 0.055, 0.032, C, { back: BK, belly: BY }), loft([[0, -0.36, 0, 0.03, 0.03], [0, -0.43, 0.01, 0.055, 0.03], [0, -0.5, 0.01, 0.045, 0.022]], BK, { seg: 8, rad: 10 }), ...[-0.04, 0, 0.04].map((x) => claw(x, -0.47, 0.01, 0.2, 0.015, CL, { bend: 0.3 })), claw(0.05, -0.42, 0.02, 0.12, 0.014, CL, { bend: 0.6 }), cone(0.022, 0.16, 6, 0, -0.08, -0.04, CL, { rx: -2.3 })])), mat, el);
+      if (s < 0) { mk(geo('s_cglow', () => merge([sphere(0.042, 0, -0.77, 0, GL, {}), ...[0, 1, 2].map((i) => sphere(0.014, 0, -0.2 - i * 0.13, 0.112 - i * 0.012, GL, { sx: 2, sz: 0.5 }))])), glowMat, el); B.muzzle = grp(el, 0, -0.78, 0); }
       B.arms.push({ sh, el, s });
     }
     B.legs = [];
-    for (const s of [1, -1]) { const th = grp(hips, s * 0.13, -0.1, 0); mk(geo('s_th', () => box(0.13, 0.55, 0.15, 0, -0.55, 0, 0, C, 1)), mat, th); const kn = grp(th, 0, -0.55, 0); mk(geo('s_sh', () => merge([box(0.1, 0.55, 0.11, 0, -0.52, 0, 0, D, 1), box(0.16, 0.06, 0.3, 0, -0.55, 0.06, 0, D, 1)])), mat, kn); B.legs.push({ th, kn, s }); }
+    for (const s of [1, -1]) { const th = grp(hips, s * 0.13, -0.1, 0); mk(geo('s_th', () => merge([limb(0.55, 0.095, 0.055, C, { back: BK, belly: BY, bow: 0.035 }), loft([[0, -0.06, 0.085, 0.04, 0.02], [0, -0.24, 0.125, 0.065, 0.025], [0, -0.44, 0.08, 0.03, 0.018]], AR, { seg: 10, rad: 10 })])), mat, th); const kn = grp(th, 0, -0.55, 0); mk(geo('s_sh', () => merge([limb(0.5, 0.062, 0.034, BK, { belly: C, bow: -0.035 }), loft([[0, 0.05, 0.05, 0.03, 0.02], [0, -0.04, 0.075, 0.055, 0.03], [0, -0.22, 0.05, 0.03, 0.018]], AR, { seg: 10, rad: 10 }), loft([[0, -0.44, -0.05, 0.04, 0.045], [0, -0.5, 0.03, 0.055, 0.045], [0, -0.535, 0.13, 0.05, 0.022]], BK, { seg: 10, rad: 10 }), ...[-0.035, 0.035].map((x) => loft([[x, -0.52, 0.12, 0.022, 0.024], [x * 1.4, -0.525, 0.2, 0.016, 0.018], [x * 1.5, -0.545, 0.27, 0.003, 0.003]], CL, { seg: 8, rad: 7 })), claw(0, -0.36, -0.03, 0.12, 0.016, CL, { bend: -0.6 })])), mat, kn); B.legs.push({ th, kn, s }); }
     if (!SHIELD_GEO) SHIELD_GEO = new THREE.SphereGeometry(1.35, 20, 14);
     B.shieldMat = new THREE.MeshBasicMaterial({ color: new THREE.Color(0.4, 1.6, 2.2), transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false });
     B.shield = new THREE.Mesh(SHIELD_GEO, B.shieldMat); B.shield.position.y = 1.3; B.shield.scale.set(0.8, 1.1, 0.8); root.add(B.shield);
   } else if (species === 'colosso') {
     const torso = grp(body, 0, 2.4, 0); B.torso = torso;
-    mk(geo('c_torso', () => merge([sphere(1.05, 0, 0.2, 0, C, { sx: 1.25, sy: 1.0, sz: 1.05, ws: 16, hs: 12, jitter: 0.05, seed: 3 }), sphere(0.8, 0, -0.6, -0.2, D, { sx: 1.1, sy: 0.9, sz: 1.0, ws: 12, hs: 8 })])), mat, torso);
-    mk(geo('c_armor', () => merge([box(1.6, 0.9, 0.3, 0, 0.0, 0.95, 0, [0.22, 0.2, 0.2], 0.5, { rx: -0.2 }), box(1.4, 0.3, 1.2, 0, 1.05, 0.2, 0, [0.22, 0.2, 0.2], 0.5, { rx: 0.15 }), box(0.5, 0.5, 0.25, -0.9, 0.7, 0.6, 0.4, [0.2, 0.18, 0.18], 0.5), box(0.5, 0.5, 0.25, 0.9, 0.7, 0.6, -0.4, [0.2, 0.18, 0.18], 0.5)])), mat, torso);
+    mk(geo('c_torso', () => merge([loft([[0, -1.05, -0.35, 0.45, 0.4], [0, -0.6, -0.3, 0.85, 0.72], [0, -0.05, -0.08, 1.12, 0.95], [0, 0.42, 0.1, 1.28, 1.0], [0, 0.62, 0.45, 1.0, 0.8], [0, 0.42, 0.85, 0.52, 0.48], [0, 0.2, 1.12, 0.32, 0.28]], C, { back: D.map((v) => v * 0.7), belly: [0.5, 0.42, 0.34], seg: 54, rad: 26, mod: (t, a, up) => 1 + 0.045 * Math.sin(a * 5) * (up < 0.2 ? 1 : 0.3) + 0.03 * Math.sin(t * 40) * (up < -0.2 ? 1 : 0) }), ...[-1, 1].flatMap((s) => [sphere(0.5, s * 0.62, 0.42, 0.62, C, { sx: 1.1, sy: 0.85, sz: 0.55 }), loft([[s * 0.3, 0.75, 0.75, 0.16, 0.14], [s * 0.7, 0.95, 0.45, 0.3, 0.25], [s * 1.1, 0.75, 0.3, 0.32, 0.3]], C, { seg: 12, side: [0, 0, 1] })])])), mat, torso);
+    mk(geo('c_armor', () => merge([loft([[0, -0.85, -0.85, 0.25, 0.08], [0, -0.35, -1.0, 0.72, 0.2], [0, 0.3, -0.92, 1.05, 0.28], [0, 0.95, -0.55, 1.12, 0.3], [0, 1.25, 0.05, 0.95, 0.26], [0, 1.12, 0.6, 0.55, 0.16], [0, 0.9, 0.85, 0.2, 0.06]], [0.17, 0.16, 0.17], { plates: 7, keel: 0.5, seg: 60, rad: 26, belly: [0.1, 0.09, 0.1] }), ...[-1, 1].flatMap((s) => [loft([[s * 0.12, 0.35, 1.12, 0.1, 0.05], [s * 0.45, 0.15, 1.02, 0.34, 0.09], [s * 0.42, -0.3, 0.9, 0.28, 0.08], [s * 0.2, -0.62, 0.7, 0.08, 0.04]], [0.17, 0.16, 0.17], { seg: 16, belly: C }), loft([[s * 0.8, 1.05, 0.35, 0.3, 0.12], [s * 1.25, 1.02, 0.3, 0.5, 0.2], [s * 1.6, 0.62, 0.3, 0.42, 0.14], [s * 1.68, 0.2, 0.3, 0.1, 0.05]], [0.17, 0.16, 0.17], { side: [0, 0, 1], plates: 3, seg: 20, belly: C }), cone(0.12, 0.7, 9, s * 1.2, 1.12, 0.1, [0.62, 0.58, 0.46], { rz: -s * 0.55, rx: -0.4 }), cone(0.09, 0.48, 9, s * 1.45, 0.92, 0.35, [0.62, 0.58, 0.46], { rz: -s * 0.95 })])])), mat, torso);
     B.weak = mk(geo('c_weak', () => sphere(0.5, 0, 0.75, -1.0, GL, { ws: 12, hs: 8 })), glowMat, torso);
     const head = grp(torso, 0, 0.1, 1.05); B.head = head;
-    mk(geo('c_head', () => merge([sphere(0.36, 0, 0, 0.05, C, { sx: 1.2, sy: 0.85, sz: 1.0, ws: 10, hs: 8 }), box(0.6, 0.12, 0.3, 0, -0.22, 0.2, 0, D, 1)])), mat, head);
-    mk(geo('c_eyes', () => merge([sphere(0.06, -0.15, 0.06, 0.36, GL, {}), sphere(0.06, 0.15, 0.06, 0.36, GL, {})])), glowMat, head);
+    mk(geo('c_head', () => merge([loft([[0, 0.1, -0.25, 0.32, 0.3], [0, 0.1, 0.0, 0.42, 0.33], [0, 0.04, 0.22, 0.36, 0.26], [0, -0.06, 0.42, 0.24, 0.16], [0, -0.1, 0.54, 0.12, 0.08]], C, { back: D.map((v) => v * 0.6), belly: [0.5, 0.42, 0.34], keel: 0.18, seg: 26, rad: 20 }), loft([[-0.36, 0.14, 0.12, 0.06, 0.06], [-0.2, 0.2, 0.36, 0.1, 0.07], [0, 0.16, 0.42, 0.09, 0.07], [0.2, 0.2, 0.36, 0.1, 0.07], [0.36, 0.14, 0.12, 0.06, 0.06]], [0.17, 0.16, 0.17], { side: [0, 0, 1], seg: 20, rad: 10 }), loft([[0, -0.18, 0.0, 0.3, 0.12], [0, -0.27, 0.26, 0.3, 0.1], [0, -0.24, 0.5, 0.18, 0.07]], D, { seg: 14 }), ...[-1, 1].flatMap((s) => [loft([[s * 0.2, -0.22, 0.42, 0.07, 0.07], [s * 0.34, -0.14, 0.58, 0.06, 0.06], [s * 0.34, 0.1, 0.72, 0.035, 0.035], [s * 0.28, 0.26, 0.76, 0.005, 0.005]], [0.62, 0.58, 0.46], { seg: 14, rad: 9 }), loft([[s * 0.32, 0.18, -0.05, 0.09, 0.09], [s * 0.56, 0.32, -0.12, 0.07, 0.07], [s * 0.7, 0.58, 0.05, 0.035, 0.035], [s * 0.66, 0.78, 0.22, 0.005, 0.005]], [0.62, 0.58, 0.46], { seg: 16, rad: 10, side: [0, 0, 1] })])])), mat, head);
+    mk(geo('c_eyes', () => merge([-1, 1].flatMap((s) => [sphere(0.045, s * 0.17, 0.1, 0.44, GL, { sx: 1.4, sy: 0.7 }), sphere(0.026, s * 0.28, 0.12, 0.34, GL, {})]))), glowMat, head);
     B.arms = [];
     for (const s of [1, -1]) {
-      const sh = grp(torso, s * 1.15, 0.55, 0.3); mk(geo('c_up', () => merge([sphere(0.42, 0, -0.1, 0, C, { ws: 10, hs: 8 }), cyl(0.32, 0.26, 1.2, 10, 0, -1.25, 0, C, 0.5)])), mat, sh);
-      const el = grp(sh, 0, -1.25, 0); mk(geo('c_fore', () => merge([cyl(0.36, 0.28, 1.25, 10, 0, -1.25, 0, D, 0.5), box(0.62, 0.45, 0.62, 0, -1.6, 0.05, 0, [0.22, 0.2, 0.2], 0.5)])), mat, el);
+      const sh = grp(torso, s * 1.15, 0.55, 0.3); mk(geo('c_up', () => merge([sphere(0.46, 0, -0.1, 0, C, { sx: 1.0, sy: 1.1 }), limb(1.25, 0.36, 0.25, C, { fat: 1.25, rad: 18, back: D.map((v) => v * 0.7), belly: [0.46, 0.39, 0.32] })])), mat, sh);
+      const el = grp(sh, 0, -1.25, 0); mk(geo('c_fore', () => merge([loft([[0, 0.06, 0, 0.26, 0.26], [0, -0.25, 0.02, 0.4, 0.42], [0, -0.7, 0.03, 0.42, 0.44], [0, -1.12, 0.02, 0.3, 0.3], [0, -1.3, 0.04, 0.38, 0.36], [0, -1.52, 0.06, 0.4, 0.36], [0, -1.64, 0.06, 0.2, 0.2]], C, { back: [0.17, 0.16, 0.17], belly: C, plates: 6, seg: 44, rad: 20 }), ...[-0.27, -0.09, 0.09, 0.27].map((x) => loft([[x, -1.38, 0.22, 0.1, 0.1], [x, -1.5, 0.4, 0.1, 0.11], [x, -1.66, 0.36, 0.09, 0.09], [x, -1.7, 0.2, 0.05, 0.05]], D, { seg: 12, rad: 9 })), ...[-0.27, -0.09, 0.09, 0.27].map((x) => cone(0.05, 0.22, 8, x, -1.47, 0.46, [0.62, 0.58, 0.46], { rx: 1.3 }))])), mat, el);
       B.arms.push({ sh, el, s });
     }
     B.legs = [];
-    for (const s of [1, -1]) { const th = grp(body, s * 0.55, 1.6, -0.3); mk(geo('c_th', () => cyl(0.36, 0.3, 0.85, 10, 0, -0.85, 0, C, 0.5)), mat, th); const kn = grp(th, 0, -0.85, 0); mk(geo('c_sh', () => merge([cyl(0.3, 0.34, 0.75, 10, 0, -0.75, 0, D, 0.5), box(0.6, 0.18, 0.75, 0, -0.75, 0.12, 0, D, 0.5)])), mat, kn); B.legs.push({ th, kn, s }); }
+    for (const s of [1, -1]) { const th = grp(body, s * 0.55, 1.6, -0.3); mk(geo('c_th', () => limb(0.85, 0.42, 0.3, C, { fat: 1.12, rad: 18, back: D.map((v) => v * 0.7) })), mat, th); const kn = grp(th, 0, -0.85, 0); mk(geo('c_sh', () => merge([limb(0.7, 0.32, 0.27, C, { rad: 16, back: [0.17, 0.16, 0.17] }), loft([[0, -0.6, -0.2, 0.26, 0.2], [0, -0.66, 0.1, 0.34, 0.16], [0, -0.7, 0.36, 0.3, 0.1]], D, { seg: 12 }), ...[-0.2, 0, 0.2].map((x) => loft([[x, -0.68, 0.34, 0.1, 0.09], [x * 1.15, -0.7, 0.5, 0.07, 0.065], [x * 1.2, -0.76, 0.66, 0.006, 0.006]], [0.62, 0.58, 0.46], { seg: 9, rad: 8 })), box(0.6, 0.18, 0.75, 0, -0.75, 0.12, 0, D, 0.5)])), mat, kn); B.legs.push({ th, kn, s }); }
   } else if (species === 'espectro') {
     mat.transparent = true; mat.opacity = 0.15; mat.depthWrite = false;
     const torso = grp(body, 0, 1.3, 0); B.torso = torso;
-    mk(geo('e_torso', () => merge([box(0.3, 0.75, 0.2, 0, 0, 0, 0, C, 1), box(0.5, 0.18, 0.22, 0, 0.7, 0, 0, C, 1), cone(0.16, 1.2, 6, 0, 0.02, 0, D, { rx: Math.PI })])), mat, torso);
+    mk(geo('e_torso', () => merge([loft([[0, -1.15, -0.3, 0.02, 0.02], [0, -0.75, -0.16, 0.09, 0.08], [0, -0.3, -0.04, 0.14, 0.11], [0, 0.05, 0, 0.11, 0.09], [0, 0.35, 0, 0.19, 0.13], [0, 0.62, -0.01, 0.26, 0.14], [0, 0.76, -0.01, 0.16, 0.1], [0, 0.92, 0.02, 0.06, 0.065]], C, { back: D, ribs: 9, seg: 50, rad: 18 }), ...[0, 1, 2, 3, 4].map((i) => loft([[(i - 2) * 0.06, -0.25, -0.04, 0.04, 0.012], [(i - 2) * 0.1, -0.7, -0.14 - (i % 2) * 0.08, 0.05, 0.01], [(i - 2) * 0.12, -1.2 + (i % 2) * 0.15, -0.34, 0.004, 0.003]], D, { seg: 12, rad: 8 }))])), mat, torso);
     const head = grp(torso, 0, 0.88, 0.02); B.head = head;
-    mk(geo('e_head', () => sphere(0.16, 0, 0.18, 0, C, { sx: 0.7, sy: 1.5, sz: 0.9, ws: 10, hs: 8 })), mat, head);
+    mk(geo('e_head', () => loft([[0, 0.46, -0.3, 0.02, 0.02], [0, 0.4, -0.18, 0.07, 0.07], [0, 0.28, -0.03, 0.11, 0.115], [0, 0.17, 0.06, 0.1, 0.1], [0, 0.04, 0.1, 0.05, 0.05]], C, { back: D, keel: 0.2, seg: 28, rad: 16 })), mat, head);
     mk(geo('e_eyes', () => merge([sphere(0.03, 0, 0.32, 0.12, GL, {}), sphere(0.025, -0.05, 0.22, 0.12, GL, {}), sphere(0.025, 0.05, 0.22, 0.12, GL, {})])), glowMat, head);
     B.arms = [];
-    for (const s of [1, -1]) { const sh = grp(torso, s * 0.27, 0.7, 0); mk(geo('e_up', () => box(0.07, 0.5, 0.07, 0, -0.5, 0, 0, C, 1)), mat, sh); const el = grp(sh, 0, -0.5, 0); mk(geo('e_blade', () => merge([box(0.06, 0.45, 0.06, 0, -0.45, 0, 0, C, 1), cone(0.05, 0.9, 4, 0, -0.45, 0, [0.85, 0.8, 1.0], { rx: Math.PI, sz: 0.3 })])), mat, el); B.arms.push({ sh, el, s }); }
+    for (const s of [1, -1]) { const sh = grp(torso, s * 0.27, 0.7, 0); mk(geo('e_up', () => limb(0.5, 0.045, 0.03, C, { back: D })), mat, sh); const el = grp(sh, 0, -0.5, 0); mk(geo('e_blade', () => merge([box(0.06, 0.45, 0.06, 0, -0.45, 0, 0, C, 1), cone(0.05, 0.9, 4, 0, -0.45, 0, [0.85, 0.8, 1.0], { rx: Math.PI, sz: 0.3 })])), mat, el); B.arms.push({ sh, el, s }); }
   } else if (species === 'vigia') {
     const core = grp(body, 0, 0, 0); B.torso = core;
     mk(geo('v_shell', () => merge([sphere(0.55, 0, 0, 0, C, { ws: 16, hs: 12 }), cyl(0.7, 0.7, 0.12, 20, 0, -0.06, 0, D, 1), box(0.1, 0.1, 0.5, 0.45, 0.2, -0.2, 0.3, D, 1), box(0.1, 0.1, 0.5, -0.45, 0.2, -0.2, -0.3, D, 1)])), mat, core);
@@ -325,30 +352,24 @@ function buildModel(species) {
     for (let i = 0; i < 4; i++) { const s = i % 2 ? -1 : 1; const z = i < 2 ? 0.55 : -0.55; const g = grp(body, s * 0.45, 0.65, z); mk(geo('pz_leg' + s, () => merge([cyl(0.09, 0.12, 0.55, 8, 0, 0, 0, C, 1, { rz: -s * 1.2 }), cyl(0.06, 0.09, 0.7, 8, s * 0.5, 0.2, 0, DK, 1, { rz: s * 2.75 }), sphere(0.1, s * 0.62, -0.42, 0.05, DK, { sz: 1.6 })])), cm, g); g.userData.s = s; g.userData.i = i; B.legs.push(g); }
   } else if (species === 'retalhador') {
     const cm = chitinMat([0.12, 0.02, 0.01]); mat.dispose(); B.mat = cm; const sc = (c, k) => c.map((v) => v * k); const DK = sc(C, 0.45);
-    const hips = grp(body, 0, 1.05, 0); B.hips = hips; mk(geo('rt_pelvis', () => sphere(0.22, 0, 0, -0.05, C, { sx: 1.3, sy: 0.8, sz: 1, ws: 12, hs: 8 })), cm, hips);
+    const hips = grp(body, 0, 1.05, 0); B.hips = hips; mk(geo('rt_pelvis', () => loft([[0, -0.16, -0.02, 0.12, 0.1], [0, -0.05, -0.04, 0.24, 0.17], [0, 0.08, 0, 0.17, 0.12], [0, 0.2, 0.05, 0.11, 0.09]], C, { back: DK, belly: [0.5, 0.42, 0.36], seg: 18 })), cm, hips);
     const torso = grp(hips, 0, 0.1, 0.05); B.torso = torso; torso.rotation.x = 0.55;
-    mk(geo('rt_torso', () => merge([sphere(0.28, 0, 0.42, 0, C, { sx: 1.1, sy: 1.5, sz: 0.85, ws: 14, hs: 10 }), sphere(0.22, 0, 0.85, 0.05, C, { sx: 1.5, sy: 0.9, sz: 0.9, ws: 12, hs: 8 })].concat(Array.from({ length: 5 }, (_, i) => cone(0.05, 0.28, 4, 0, 0.3 + i * 0.16, -0.22, DK, { rx: -1.9 }))))), cm, torso);
+    mk(geo('rt_torso', () => merge([loft([[0, -0.02, 0, 0.11, 0.09], [0, 0.14, 0.02, 0.12, 0.1], [0, 0.34, 0.0, 0.2, 0.15], [0, 0.58, -0.02, 0.26, 0.18], [0, 0.78, -0.03, 0.28, 0.17], [0, 0.92, 0.0, 0.2, 0.13], [0, 1.02, 0.08, 0.1, 0.1], [0, 1.1, 0.2, 0.08, 0.09]], C, { back: DK, belly: [0.52, 0.43, 0.37], stripes: 5, seg: 48, rad: 20 }), ...Array.from({ length: 9 }, (_, i) => cone(0.028, 0.12 + 0.2 * Math.sin(i / 8 * 3.1), 8, 0, 0.1 + i * 0.105, -0.1 - 0.1 * Math.sin(i / 8 * 3.1), DK, { rx: -1.9 }))])), cm, torso);
     // costelas, coluna, ombros musculosos
-    mk(geo('rt_anat', () => merge([
-      ...Array.from({ length: 5 }, (_, i) => { const y = 0.25 + i * 0.12, w = 0.27 - Math.abs(i - 1.5) * 0.02; return cyl(0.022, 0.022, w * 2, 8, -w, y, 0.17 - i * 0.01, sc(C, 0.8), 1, { rz: -Math.PI / 2 }); }),
-      sphere(0.14, -0.3, 0.86, 0, C, { sx: 1.1, sy: 0.9, sz: 1.0 }), sphere(0.14, 0.3, 0.86, 0, C, { sx: 1.1, sy: 0.9, sz: 1.0 }),
-      sphere(0.1, 0, 1.0, -0.02, C, { sx: 1.3, sy: 0.9, sz: 1.0 }),
-      ...Array.from({ length: 8 }, (_, i) => sphere(0.05, 0, 0.12 + i * 0.12, -0.2, DK, { sx: 1.2, sy: 0.7, sz: 0.8 }))])), cm, torso);
+    mk(geo('rt_anat', () => merge([...Array.from({ length: 5 }, (_, i) => rib(0.32 + i * 0.105, 0.2 + i * 0.018, 0.16 + i * 0.008, 0.0, 0.016, sc(C, 1.05))), ...[-1, 1].flatMap((s) => [sphere(0.13, s * 0.3, 0.86, 0, C, { sx: 1.1, sy: 0.95 }), loft([[s * 0.04, 0.95, 0.08, 0.03, 0.03], [s * 0.18, 0.93, 0.1, 0.045, 0.04], [s * 0.32, 0.9, 0.04, 0.03, 0.03]], C, { side: [0, 0, 1], seg: 10, rad: 9 }), loft([[s * 0.12, 0.98, -0.06, 0.05, 0.05], [s * 0.24, 0.94, -0.06, 0.07, 0.07], [s * 0.34, 0.86, -0.03, 0.05, 0.05]], DK, { side: [0, 0, 1], seg: 10, rad: 9 })])])), cm, torso);
     const head = grp(torso, 0, 1.05, 0.2); B.head = head;
     // crânio alongado, arcada, mandíbula com fileira de dentes
-    mk(geo('rt_skull', () => merge([sphere(0.13, 0, 0.1, -0.05, sc(C, 0.85), { sx: 1.0, sy: 0.9, sz: 1.6 }), sphere(0.06, -0.09, 0.1, 0.27, DK, { sx: 1.3, sy: 0.6, sz: 1 }), sphere(0.06, 0.09, 0.1, 0.27, DK, { sx: 1.3, sy: 0.6, sz: 1 }),
-      sphere(0.1, 0, -0.1, 0.2, sc(C, 0.75), { sx: 0.9, sy: 0.45, sz: 1.5 }),
-      ...Array.from({ length: 10 }, (_, i) => { const t = (i / 9 - 0.5) * 2.2; return cone(0.014, 0.06, 6, Math.sin(t) * 0.1, -0.06, 0.2 + Math.cos(t) * 0.14, [0.78, 0.74, 0.6], { rx: Math.PI }); })])), cm, head);
-    mk(geo('rt_head', () => merge([sphere(0.17, 0, 0.02, 0.12, C, { sx: 0.85, sy: 0.8, sz: 1.7, ws: 12, hs: 8 }), cone(0.035, 0.16, 4, -0.07, -0.1, 0.36, [0.9, 0.88, 0.82], { rx: Math.PI }), cone(0.035, 0.16, 4, 0.07, -0.1, 0.36, [0.9, 0.88, 0.82], { rx: Math.PI })])), cm, head);
+    mk(geo('rt_skull', () => merge([loft([[0, -0.02, 0.04, 0.09, 0.05], [0, -0.09, 0.2, 0.085, 0.035], [0, -0.09, 0.38, 0.045, 0.02]], DK, { seg: 14, rad: 12 }), ...[-1, 1].flatMap((s) => Array.from({ length: 6 }, (_, i) => cone(0.011, 0.055 + (i === 0 ? 0.05 : 0), 6, s * (0.045 + i * 0.008), -0.02, 0.38 - i * 0.045, [0.8, 0.76, 0.6], { rx: Math.PI }))), ...[-1, 1].map((s) => loft([[s * 0.1, 0.1, -0.02, 0.03, 0.03], [s * 0.17, 0.16, -0.18, 0.025, 0.025], [s * 0.15, 0.2, -0.36, 0.003, 0.003]], DK, { seg: 10, rad: 8 }))])), cm, head);
+    mk(geo('rt_head', () => loft([[0, 0.1, -0.3, 0.04, 0.04], [0, 0.1, -0.16, 0.11, 0.1], [0, 0.07, 0.02, 0.135, 0.125], [0, 0.04, 0.16, 0.115, 0.095], [0, 0.0, 0.3, 0.075, 0.055], [0, -0.01, 0.42, 0.035, 0.028]], C, { back: DK, belly: [0.52, 0.43, 0.37], keel: 0.25, stripes: 4, seg: 34, rad: 18 })), cm, head);
     mk(geo('rt_eyes', () => merge([sphere(0.03, -0.08, 0.07, 0.34, GL, {}), sphere(0.03, 0.08, 0.07, 0.34, GL, {}), sphere(0.02, -0.11, 0.04, 0.28, GL, {}), sphere(0.02, 0.11, 0.04, 0.28, GL, {})])), glowMat, head);
     B.arms = [];
     for (const s of [1, -1]) {
-      const sh = grp(torso, s * 0.32, 0.85, 0); mk(geo('rt_up', () => merge([cyl(0.06, 0.08, 0.62, 8, 0, -0.62, 0, C, 1), sphere(0.085, 0, -0.25, 0.02, C, { sx: 1, sy: 2.2, sz: 1.1 })])), cm, sh);
-      const el = grp(sh, 0, -0.62, 0); mk(geo('rt_fore', () => merge([cyl(0.04, 0.06, 0.6, 8, 0, -0.6, 0, DK, 1)].concat([-0.06, 0, 0.06].map((x, k) => cone(0.035, 0.75 - k * 0.08, 4, x, -0.6, 0.02, [0.82, 0.8, 0.74], { rx: Math.PI + 0.25, sz: 0.4 }))))), cm, el);
+      const sh = grp(torso, s * 0.32, 0.85, 0); mk(geo('rt_up', () => limb(0.62, 0.078, 0.05, C, { back: DK, belly: [0.5, 0.42, 0.36], fat: 1.25 })), cm, sh);
+      const el = grp(sh, 0, -0.62, 0); mk(geo('rt_fore', () => merge([limb(0.55, 0.064, 0.036, C, { back: DK }), loft([[0, -0.52, 0, 0.035, 0.035], [0, -0.6, 0.01, 0.07, 0.035], [0, -0.67, 0.02, 0.055, 0.025]], DK, { seg: 9, rad: 10 }), ...[-0.055, 0, 0.055].map((x, k) => loft([[x, -0.62, 0.02, 0.02, 0.026], [x * 1.3, -0.82, 0.12, 0.018, 0.032], [x * 1.4, -1.08 + k * 0.04, 0.14, 0.012, 0.026], [x * 1.2, -1.34 + k * 0.06, 0.02, 0.002, 0.003]], [0.72, 0.68, 0.58], { seg: 18, rad: 8, back: [0.3, 0.24, 0.2] })), cone(0.024, 0.2, 7, 0, -0.06, -0.05, DK, { rx: -2.4 })])), cm, el);
       B.arms.push({ sh, el, s });
     }
     B.legs = [];
-    for (const s of [1, -1]) { const th = grp(hips, s * 0.16, -0.05, 0); mk(geo('rt_th', () => merge([cyl(0.08, 0.11, 0.55, 8, 0, -0.55, 0, C, 1), sphere(0.12, 0, -0.2, 0.03, C, { sx: 1, sy: 2, sz: 1.1 })])), cm, th); const kn = grp(th, 0, -0.55, 0); mk(geo('rt_sh', () => merge([cyl(0.05, 0.08, 0.55, 8, 0, -0.55, 0, DK, 1), sphere(0.08, 0, -0.18, -0.04, DK, { sx: 1, sy: 2, sz: 1 }), cone(0.03, 0.18, 6, 0, -0.08, -0.08, [0.7, 0.66, 0.55], { rx: -2.4 })])), cm, kn); const an = grp(kn, 0, -0.55, 0); mk(geo('rt_ft', () => merge([box(0.1, 0.06, 0.3, 0, -0.03, 0.1, 0, DK, 1), cone(0.03, 0.12, 4, 0, -0.03, 0.25, [0.85, 0.82, 0.76], { rx: Math.PI / 2 })])), cm, an); B.legs.push({ th, kn, an, s }); }
+    for (const s of [1, -1]) { const th = grp(hips, s * 0.16, -0.05, 0); mk(geo('rt_th', () => limb(0.55, 0.125, 0.06, C, { back: DK, belly: [0.5, 0.42, 0.36], bow: 0.04, fat: 1.2 })), cm, th); const kn = grp(th, 0, -0.55, 0); mk(geo('rt_sh', () => merge([cyl(0.05, 0.08, 0.55, 8, 0, -0.55, 0, DK, 1), sphere(0.08, 0, -0.18, -0.04, DK, { sx: 1, sy: 2, sz: 1 }), cone(0.03, 0.18, 6, 0, -0.08, -0.08, [0.7, 0.66, 0.55], { rx: -2.4 })])), cm, kn); const an = grp(kn, 0, -0.55, 0); mk(geo('rt_ft', () => merge([box(0.1, 0.06, 0.3, 0, -0.03, 0.1, 0, DK, 1), cone(0.03, 0.12, 4, 0, -0.03, 0.25, [0.85, 0.82, 0.76], { rx: Math.PI / 2 })])), cm, an); B.legs.push({ th, kn, an, s }); }
   } else if (species === 'ferrao') {
     const cm = chitinMat([0.1, 0.07, 0.0], { cc: 0.8, rough: 0.35, shell: true }); mat.dispose(); B.mat = cm;
     const core = grp(body, 0, 0, 0); B.torso = core;
@@ -361,18 +382,16 @@ function buildModel(species) {
     B.legs = []; for (let i = 0; i < 6; i++) { const s = i % 2 ? -1 : 1; const g = grp(core, s * 0.1, -0.12, 0.25 - Math.floor(i / 2) * 0.14); mk(geo('fw_leg', () => cyl(0.012, 0.02, 0.4, 4, 0, -0.4, 0, [0.12, 0.1, 0.06], 1)), cm, g); g.rotation.z = s * 0.4; g.rotation.x = 0.4; B.legs.push(g); }
   } else if (species === 'incendiario') {
     const cm = chitinMat([0.15, 0.05, 0.0]); mat.dispose(); B.mat = cm; const sc = (c, k) => c.map((v) => v * k); const DK = sc(C, 0.45);
-    const hips = grp(body, 0, 1.0, 0); B.hips = hips; mk(geo('in_pelvis', () => sphere(0.38, 0, 0, 0, C, { sx: 1.2, sy: 0.7, sz: 0.9, ws: 12, hs: 8 })), cm, hips);
+    const hips = grp(body, 0, 1.0, 0); B.hips = hips; mk(geo('in_pelvis', () => loft([[0, -0.25, 0, 0.26, 0.2], [0, -0.08, 0, 0.46, 0.34], [0, 0.12, 0.02, 0.48, 0.38], [0, 0.26, 0.04, 0.4, 0.32]], C, { back: DK, belly: [0.46, 0.33, 0.24], seg: 18, rad: 20 })), cm, hips);
     const torso = grp(hips, 0, 0.15, 0); B.torso = torso; torso.rotation.x = 0.3;
-    mk(geo('in_torso', () => merge([sphere(0.62, 0, 0.6, 0, C, { sx: 1.15, sy: 1.0, sz: 0.9, ws: 18, hs: 12 }), sphere(0.3, 0, 1.0, 0.45, DK, { sx: 1.4, sy: 0.6, sz: 0.7, ws: 12, hs: 8 })])), cm, torso);
+    mk(geo('in_torso', () => loft([[0, -0.02, 0.02, 0.4, 0.34], [0, 0.2, 0.08, 0.56, 0.48], [0, 0.48, 0.06, 0.64, 0.54], [0, 0.8, 0.0, 0.72, 0.5], [0, 1.02, 0.02, 0.6, 0.4], [0, 1.16, 0.14, 0.32, 0.26], [0, 1.24, 0.3, 0.2, 0.18]], C, { back: DK, belly: [0.5, 0.34, 0.24], seg: 50, rad: 24, mod: (t, a, up) => 1 + 0.035 * Math.sin(t * 46) * (up < 0 ? 1 : 0.2) + 0.03 * Math.sin(a * 6) })), cm, torso);
     // tanques nas costas (ponto fraco) e mangueira até o braço
     const tm = new THREE.MeshPhysicalMaterial({ color: 0x3a2c22, map: TEX.chitin, normalMap: TEX.fleshN, emissive: 0xff5a10, emissiveMap: TEX.chitinE, emissiveIntensity: 0.4, roughness: 0.35, clearcoat: 0.8, metalness: 0.1 }); B.tankMat = tm;
     mk(geo('in_tanks', () => merge([cyl(0.22, 0.22, 0.9, 14, -0.26, 0.35, -0.62, [1, 1, 1], 1), cyl(0.22, 0.22, 0.9, 14, 0.26, 0.35, -0.62, [1, 1, 1], 1), sphere(0.22, -0.26, 1.25, -0.62, [1, 1, 1], { ws: 12, hs: 8 }), sphere(0.22, 0.26, 1.25, -0.62, [1, 1, 1], { ws: 12, hs: 8 })])), tm, torso);
     mk(geo('in_hose', () => new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(0.26, 1.1, -0.45), new THREE.Vector3(0.7, 1.3, -0.1), new THREE.Vector3(0.85, 0.9, 0.2)]), 12, 0.06, 6)), cm, torso);
-    const head = grp(torso, 0, 1.25, 0.35); B.head = head; mk(geo('in_head', () => merge([sphere(0.22, 0, 0, 0.1, C, { sx: 1.1, sy: 0.8, sz: 1.2 }), sphere(0.12, 0, 0.1, 0.25, DK, { sx: 2.0, sy: 0.5, sz: 0.8 }),
-      ...[1, -1].map((s) => cone(0.05, 0.28, 8, s * 0.12, -0.12, 0.25, [0.25, 0.2, 0.16], { rx: Math.PI / 2 + 0.5, rz: s * 0.35 })), sphere(0.1, 0, -0.14, 0.18, [0.1, 0.03, 0.02], { sx: 1.3, sy: 0.4, sz: 0.8 })])), cm, head);
+    const head = grp(torso, 0, 1.25, 0.35); B.head = head; mk(geo('in_head', () => merge([loft([[0, 0.0, -0.14, 0.2, 0.17], [0, 0.03, 0.04, 0.27, 0.2], [0, 0.0, 0.2, 0.22, 0.15], [0, -0.05, 0.34, 0.13, 0.09]], C, { back: DK, belly: [0.5, 0.34, 0.24], keel: 0.15, seg: 24, rad: 18 }), loft([[-0.24, 0.07, 0.08, 0.05, 0.05], [-0.12, 0.13, 0.27, 0.07, 0.05], [0, 0.1, 0.32, 0.05, 0.04], [0.12, 0.13, 0.27, 0.07, 0.05], [0.24, 0.07, 0.08, 0.05, 0.05]], DK, { side: [0, 0, 1], seg: 18, rad: 9 }), loft([[0, -0.12, 0.02, 0.18, 0.07], [0, -0.17, 0.2, 0.17, 0.06], [0, -0.15, 0.34, 0.09, 0.035]], DK, { seg: 12 }), ...[1, -1].map((s) => loft([[s * 0.13, -0.12, 0.26, 0.045, 0.045], [s * 0.22, -0.08, 0.38, 0.035, 0.035], [s * 0.2, 0.08, 0.47, 0.004, 0.004]], [0.5, 0.44, 0.34], { seg: 12, rad: 8 }))])), cm, head);
     // placas de couro grosso nos ombros e dobras na barriga
-    mk(geo('in_anat', () => merge([...[1, -1].map((s) => sphere(0.3, s * 0.62, 1.05, 0.02, sc(C, 0.8), { sx: 1.0, sy: 0.7, sz: 1.0 })), ...[0, 1, 2].map((i) => cyl(0.5 - i * 0.05, 0.5 - i * 0.05, 0.05, 20, 0, 0.12 + i * 0.16, 0.02, DK, 1, { open: true })),
-      ...Array.from({ length: 7 }, (_, i) => sphere(0.09, Math.sin(i * 2.3) * 0.35, 0.4 + (i % 4) * 0.2, 0.5, sc(C, 0.7), { sx: 1, sy: 0.8, sz: 0.6 }))])), cm, torso);
+    mk(geo('in_anat', () => merge([...[1, -1].flatMap((s) => [loft([[s * 0.36, 1.12, 0, 0.2, 0.1], [s * 0.62, 1.16, 0, 0.3, 0.14], [s * 0.86, 1.0, 0.02, 0.26, 0.1], [s * 0.94, 0.78, 0.03, 0.05, 0.03]], DK, { side: [0, 0, 1], plates: 3, seg: 18, rad: 16, belly: C }), cone(0.05, 0.26, 8, s * 0.7, 1.24, -0.05, [0.5, 0.44, 0.34], { rz: -s * 0.6, rx: -0.3 })]), ...[0, 1, 2, 3].map((i) => loft([[-0.42 + i * 0.04, 0.12 + i * 0.17, 0.3, 0.03, 0.05], [-0.2, 0.1 + i * 0.17, 0.52 + (i === 1 ? 0.03 : 0), 0.035, 0.07], [0.2, 0.1 + i * 0.17, 0.52 + (i === 1 ? 0.03 : 0), 0.035, 0.07], [0.42 - i * 0.04, 0.12 + i * 0.17, 0.3, 0.03, 0.05]], DK, { side: [0, 0, 1], seg: 16, rad: 9, belly: C }))])), cm, torso);
     mk(geo('in_eyes', () => merge([sphere(0.04, -0.09, 0.03, 0.34, GL, {}), sphere(0.04, 0.09, 0.03, 0.34, GL, {})])), glowMat, head);
     B.arms = [];
     for (const s of [1, -1]) { const sh = grp(torso, s * 0.72, 1.0, 0.05); mk(geo('in_up', () => merge([cyl(0.14, 0.17, 0.65, 10, 0, -0.65, 0, C, 1), sphere(0.2, 0, -0.25, 0, C, { sx: 1, sy: 1.6, sz: 1 })])), cm, sh); const el = grp(sh, 0, -0.65, 0); mk(geo(s > 0 ? 'in_nozzle' : 'in_fore', () => s > 0 ? merge([cyl(0.12, 0.15, 0.6, 10, 0, -0.6, 0, DK, 1), cyl(0.08, 0.13, 0.35, 10, 0, -0.95, 0, [0.12, 0.1, 0.08], 1)]) : merge([cyl(0.11, 0.14, 0.6, 10, 0, -0.6, 0, DK, 1), cone(0.06, 0.25, 4, 0, -0.62, 0, DK, { rx: Math.PI })])), cm, el); if (s > 0) { B.muzzle = grp(el, 0, -1.0, 0); mk(geo('in_pilot', () => sphere(0.05, 0, 0, 0, [3, 1.4, 0.3], {})), glowMat, B.muzzle); } B.arms.push({ sh, el, s }); }
@@ -381,21 +400,19 @@ function buildModel(species) {
   } else if (species === 'criogenico') {
     const cm = chitinMat([0.02, 0.06, 0.12], { cc: 0.9, rough: 0.3 }); mat.dispose(); B.mat = cm; const sc = (c, k) => c.map((v) => v * k); const DK = sc(C, 0.5);
     const ice = new THREE.MeshPhysicalMaterial({ color: 0xbfe9ff, emissive: 0x3aa8ff, emissiveIntensity: 0.6, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.78, clearcoat: 1, ior: 1.31, vertexColors: true }); B.iceMat = ice;
-    const hips = grp(body, 0, 1.15, 0); B.hips = hips; mk(geo('cr_pelvis', () => sphere(0.2, 0, 0, 0, C, { sx: 1.3, sy: 0.8, ws: 12, hs: 8 })), cm, hips);
+    const hips = grp(body, 0, 1.15, 0); B.hips = hips; mk(geo('cr_pelvis', () => loft([[0, -0.2, 0, 0.1, 0.09], [0, -0.08, 0, 0.2, 0.14], [0, 0.06, 0, 0.14, 0.1], [0, 0.16, 0, 0.1, 0.08]], C, { back: DK, belly: [0.7, 0.8, 0.84], seg: 18 })), cm, hips);
     const torso = grp(hips, 0, 0.05, 0); B.torso = torso;
-    mk(geo('cr_torso', () => merge([sphere(0.24, 0, 0.35, 0, C, { sx: 1.0, sy: 1.6, sz: 0.75, ws: 14, hs: 10 }), sphere(0.2, 0, 0.75, 0, C, { sx: 1.7, sy: 0.7, sz: 0.8, ws: 12, hs: 8 })])), cm, torso);
+    mk(geo('cr_torso', () => loft([[0, -0.04, 0, 0.1, 0.08], [0, 0.12, 0.0, 0.11, 0.09], [0, 0.34, 0.0, 0.2, 0.14], [0, 0.58, -0.01, 0.27, 0.16], [0, 0.76, -0.02, 0.3, 0.14], [0, 0.86, -0.01, 0.14, 0.1], [0, 0.98, 0.02, 0.07, 0.075]], C, { back: DK, belly: [0.72, 0.82, 0.86], stripes: 5, seg: 46, rad: 20 })), cm, torso);
     mk(geo('cr_shards', () => { const rr = new RNG(41); const pts = []; for (let i = 0; i < 16; i++) { const a = rr.range(-1.3, 1.3), y = rr.range(0.3, 0.95); pts.push(cone(rr.range(0.05, 0.11), rr.range(0.35, 0.9), 5, Math.sin(a) * 0.2, y, -0.12 - Math.cos(a) * 0.05, [1, 1, 1], { rx: -1.1 + rr.range(-0.3, 0.3), rz: -a * 0.9 })); } return merge(pts); }), ice, torso);
     const head = grp(torso, 0, 0.95, 0.03); B.head = head;
-    mk(geo('cr_head', () => merge([sphere(0.15, 0, 0.12, 0.04, C, { sx: 0.8, sy: 1.3, sz: 1.0 }), sphere(0.1, 0, 0.2, -0.1, C, { sx: 0.9, sy: 1.2, sz: 1.6 }), sphere(0.07, 0, 0.02, 0.12, DK, { sx: 1.2, sy: 0.7, sz: 0.9 }),
-      ...[1, -1].map((s) => sphere(0.05, s * 0.08, 0.06, 0.1, sc(C, 0.9), { sx: 0.8, sy: 1.4, sz: 0.9 }))])), cm, head);
-    mk(geo('cr_anat', () => merge([...Array.from({ length: 4 }, (_, i) => cyl(0.018, 0.018, 0.4 - i * 0.03, 8, -(0.2 - i * 0.015), 0.28 + i * 0.12, 0.15, sc(C, 0.85), 1, { rz: -Math.PI / 2 })),
-      ...[1, -1].map((s) => sphere(0.11, s * 0.3, 0.76, 0, C, { sx: 1.1, sy: 0.8, sz: 1 })), sphere(0.08, 0, 0.88, 0, C, { sx: 1.6, sy: 0.8, sz: 1 })])), cm, torso);
+    mk(geo('cr_head', () => merge([loft([[0, 0.3, -0.34, 0.03, 0.03], [0, 0.28, -0.22, 0.09, 0.09], [0, 0.2, -0.05, 0.13, 0.13], [0, 0.12, 0.07, 0.115, 0.115], [0, 0.03, 0.14, 0.075, 0.07], [0, -0.03, 0.17, 0.03, 0.03]], C, { back: DK, belly: [0.72, 0.82, 0.86], keel: 0.15, seg: 32, rad: 18 }), ...[1, -1].map((s) => loft([[s * 0.03, 0.17, 0.16, 0.014, 0.014], [s * 0.09, 0.19, 0.12, 0.026, 0.018], [s * 0.13, 0.22, 0.0, 0.012, 0.012]], DK, { seg: 9, rad: 8 }))])), cm, head);
+    mk(geo('cr_anat', () => merge([...Array.from({ length: 4 }, (_, i) => rib(0.36 + i * 0.1, 0.205 + i * 0.017, 0.15 + i * 0.006, 0.0, 0.014, sc(C, 1.1))), ...[1, -1].flatMap((s) => [sphere(0.105, s * 0.31, 0.76, 0, C, { sx: 1.1, sy: 0.9 }), loft([[s * 0.03, 0.86, 0.07, 0.025, 0.025], [s * 0.16, 0.86, 0.09, 0.04, 0.035], [s * 0.3, 0.82, 0.03, 0.03, 0.03]], C, { side: [0, 0, 1], seg: 10, rad: 9 })])])), cm, torso);
     mk(geo('cr_crown', () => merge([0, 1, 2, 3, 4].map((i) => cone(0.035, 0.3 + (i === 2 ? 0.15 : 0), 4, (i - 2) * 0.06, 0.26, -0.03, [1, 1, 1], { rz: (2 - i) * 0.3 })))), ice, head);
     mk(geo('cr_eyes', () => merge([sphere(0.03, -0.06, 0.14, 0.17, GL, {}), sphere(0.03, 0.06, 0.14, 0.17, GL, {})])), glowMat, head);
     B.arms = [];
-    for (const s of [1, -1]) { const sh = grp(torso, s * 0.33, 0.75, 0); mk(geo('cr_up', () => merge([cyl(0.05, 0.07, 0.5, 8, 0, -0.5, 0, C, 1), sphere(0.07, 0, -0.2, 0.01, C, { sy: 2.2 })])), cm, sh); const el = grp(sh, 0, -0.5, 0); mk(geo('cr_fore', () => cyl(0.04, 0.05, 0.48, 8, 0, -0.48, 0, DK, 1)), cm, el); const hand = grp(el, 0, -0.5, 0); mk(geo('cr_hand', () => cone(0.07, 0.4, 5, 0, 0, 0, [1, 1, 1], { rx: Math.PI })), ice, hand); B.arms.push({ sh, el, s }); if (s > 0) B.muzzle = hand; }
+    for (const s of [1, -1]) { const sh = grp(torso, s * 0.33, 0.75, 0); mk(geo('cr_up', () => limb(0.5, 0.07, 0.044, C, { back: DK, belly: [0.7, 0.8, 0.84] })), cm, sh); const el = grp(sh, 0, -0.5, 0); mk(geo('cr_fore', () => limb(0.48, 0.055, 0.032, C, { back: DK })), cm, el); const hand = grp(el, 0, -0.5, 0); mk(geo('cr_hand', () => cone(0.07, 0.4, 5, 0, 0, 0, [1, 1, 1], { rx: Math.PI })), ice, hand); B.arms.push({ sh, el, s }); if (s > 0) B.muzzle = hand; }
     B.legs = [];
-    for (const s of [1, -1]) { const th = grp(hips, s * 0.13, -0.08, 0); mk(geo('cr_th', () => merge([cyl(0.06, 0.08, 0.56, 8, 0, -0.56, 0, C, 1), sphere(0.09, 0, -0.2, 0.02, C, { sy: 2.0 })])), cm, th); const kn = grp(th, 0, -0.56, 0); mk(geo('cr_sh', () => merge([cyl(0.04, 0.06, 0.52, 8, 0, -0.52, 0, DK, 1), cone(0.06, 0.18, 4, 0, -0.52, 0.05, DK, { rx: Math.PI / 2 })])), cm, kn); B.legs.push({ th, kn, s }); }
+    for (const s of [1, -1]) { const th = grp(hips, s * 0.13, -0.08, 0); mk(geo('cr_th', () => limb(0.56, 0.095, 0.05, C, { back: DK, belly: [0.7, 0.8, 0.84], bow: 0.03 })), cm, th); const kn = grp(th, 0, -0.56, 0); mk(geo('cr_sh', () => merge([cyl(0.04, 0.06, 0.52, 8, 0, -0.52, 0, DK, 1), cone(0.06, 0.18, 4, 0, -0.52, 0.05, DK, { rx: Math.PI / 2 })])), cm, kn); B.legs.push({ th, kn, s }); }
   } else if (species === 'estrangulador') {
     const cm = chitinMat([0.08, 0.02, 0.1], { cc: 1.0, rough: 0.3 }); mat.dispose(); B.mat = cm; const sc = (c, k) => c.map((v) => v * k); const DK = sc(C, 0.5);
     const core = grp(body, 0, 0, 0); B.torso = core;
@@ -409,17 +426,29 @@ function buildModel(species) {
     const cm = chitinMat([0.1, 0.04, 0.0], { shell: true }); mat.dispose(); B.mat = cm; const sc = (c, k) => c.map((v) => v * k); const DK = sc(C, 0.45);
     B.sacMat = new THREE.MeshPhysicalMaterial({ map: TEX.sac, emissiveMap: TEX.sacE, color: 0xffb070, emissive: new THREE.Color(1.0, 0.45, 0.05), emissiveIntensity: 0.8, roughness: 0.15, clearcoat: 1 });
     B.weak = mk(geo('bb_sac', () => sphere(0.62, 0, 0, 0, [1, 1, 1], { sx: 1.0, sy: 0.9, sz: 1.15, ws: 22, hs: 16 })), B.sacMat, body); B.weak.position.set(0, 0.95, -0.1);
-    mk(geo('bb_frame', () => merge([sphere(0.3, 0, 0.75, 0.5, C, { sx: 1.1, sy: 0.8, sz: 1.0, ws: 12, hs: 8 }), box(0.08, 0.08, 1.2, 0.35, 1.45, -0.1, 0, DK, 1), box(0.08, 0.08, 1.2, -0.35, 1.45, -0.1, 0, DK, 1)])), cm, body);
-    const head = grp(body, 0, 0.75, 0.72); B.head = head; mk(geo('bb_head', () => sphere(0.17, 0, 0, 0.05, C, { sx: 1, sy: 0.8, sz: 1.2, ws: 10, hs: 8 })), cm, head);
+    mk(geo('bb_frame', () => merge([loft([[0, 0.55, -0.75, 0.08, 0.07], [0, 0.6, -0.5, 0.3, 0.16], [0, 0.62, -0.1, 0.42, 0.18], [0, 0.68, 0.3, 0.36, 0.22], [0, 0.74, 0.62, 0.2, 0.16]], C, { back: DK, belly: [0.5, 0.36, 0.26], plates: 6, seg: 40, rad: 20 }), ...[-1, 1].flatMap((s) => [0, 1, 2, 3].map((i) => loft([[s * 0.36, 0.7, -0.6 + i * 0.27, 0.05, 0.05], [s * 0.64, 0.95, -0.6 + i * 0.27, 0.045, 0.05], [s * 0.52, 1.36, -0.55 + i * 0.25, 0.035, 0.04], [s * 0.2, 1.58, -0.48 + i * 0.22, 0.02, 0.022], [s * 0.05, 1.6, -0.46 + i * 0.21, 0.004, 0.004]], DK, { side: [0, 0, 1], seg: 20, rad: 9 })))])), cm, body);
+    const head = grp(body, 0, 0.75, 0.72); B.head = head; mk(geo('bb_head', () => merge([loft([[0, 0.0, -0.1, 0.13, 0.11], [0, 0.03, 0.05, 0.19, 0.14], [0, 0.0, 0.17, 0.14, 0.1], [0, -0.03, 0.27, 0.06, 0.045]], C, { back: DK, belly: [0.5, 0.36, 0.26], keel: 0.2, seg: 22, rad: 16 }), ...[-1, 1].map((s) => loft([[s * 0.09, -0.05, 0.16, 0.03, 0.03], [s * 0.17, -0.06, 0.28, 0.026, 0.026], [s * 0.05, -0.09, 0.4, 0.003, 0.003]], [0.1, 0.09, 0.09], { seg: 12, rad: 8 }))])), cm, head);
     mk(geo('bb_eyes', () => merge([sphere(0.03, -0.07, 0.05, 0.22, GL, {}), sphere(0.03, 0.07, 0.05, 0.22, GL, {})])), glowMat, head);
     B.legs = [];
-    for (let i = 0; i < 4; i++) { const s = i % 2 ? -1 : 1; const z = i < 2 ? 0.35 : -0.45; const g = grp(body, s * 0.38, 0.75, z); mk(geo('bb_leg' + s, () => merge([cyl(0.04, 0.06, 0.45, 6, 0, 0, 0, DK, 1, { rz: -s * 1.0 }), cyl(0.03, 0.04, 0.85, 6, s * 0.38, 0.24, 0, DK, 1, { rz: s * 2.8 })])), cm, g); g.userData.s = s; g.userData.i = i; B.legs.push(g); }
+    for (let i = 0; i < 4; i++) { const s = i % 2 ? -1 : 1; const z = i < 2 ? 0.35 : -0.45; const g = grp(body, s * 0.38, 0.75, z); mk(geo('bb_leg' + s, () => merge([loft([[0, 0, 0, 0.06, 0.06], [s * 0.15, 0.12, 0, 0.085, 0.09], [s * 0.3, 0.22, 0, 0.06, 0.06], [s * 0.4, 0.25, 0, 0.05, 0.05]], C, { side: [0, 0, 1], back: DK, seg: 13, rad: 11 }), loft([[s * 0.38, 0.27, 0, 0.045, 0.045], [s * 0.45, 0.08, 0, 0.06, 0.062], [s * 0.54, -0.26, 0, 0.034, 0.034], [s * 0.62, -0.58, 0, 0.02, 0.02], [s * 0.65, -0.74, 0.01, 0.004, 0.004]], DK, { side: [0, 0, 1], belly: C, seg: 18, rad: 10 }), cone(0.024, 0.14, 7, s * 0.4, 0.27, 0, [0.1, 0.09, 0.09], { rz: -s * 0.6 })])), cm, g); g.userData.s = s; g.userData.i = i; B.legs.push(g); }
   } else if (species === 'cuspidor') {
-    mk(geo('k_body', () => merge([sphere(0.55, 0, 1.0, 0, C, { sx: 1, sy: 0.72, sz: 1.3, ws: 14, hs: 10 }), box(0.5, 0.25, 0.42, 0, 0.82, 0.72, 0, D, 1)])), mat, body);
-    B.sac = mk(geo('k_sac', () => sphere(0.46, 0, 0, 0, GL, { ws: 12, hs: 10 })), glowMat, body); B.sac.position.set(0, 1.5, -0.22);
-    const head = grp(body, 0, 0.95, 0.78); B.head = head; mk(geo('k_mouth', () => merge([cyl(0.14, 0.18, 0.12, 10, 0, 0, 0.1, GL.map((c) => c * 0.6), 1, { rx: Math.PI / 2 })])), glowMat, head);
+    const BK = C.map((v) => v * 0.38), BY = [0.52, 0.5, 0.34], CL = [0.1, 0.09, 0.07];
+    mk(geo('k_body', () => merge([loft([[0, 0.85, -0.85, 0.1, 0.09], [0, 0.95, -0.6, 0.38, 0.3], [0, 1.0, -0.2, 0.54, 0.38], [0, 1.0, 0.2, 0.5, 0.36], [0, 0.95, 0.55, 0.34, 0.28], [0, 0.93, 0.8, 0.2, 0.19]], C, { back: BK, belly: BY, stripes: 4, seg: 44, rad: 22, mod: (t, a, up) => 1 + 0.05 * Math.sin(a * 6 + t * 9) * Math.max(0, 0.6 - up) }),
+      // berço de costelas que segura a bolsa
+      ...[-1, 1].flatMap((s) => [0, 1, 2].map((i) => loft([[s * 0.4, 1.12, -0.5 + i * 0.28, 0.05, 0.05], [s * 0.54, 1.36, -0.5 + i * 0.28, 0.04, 0.045], [s * 0.46, 1.66, -0.46 + i * 0.25, 0.025, 0.03], [s * 0.3, 1.84, -0.42 + i * 0.22, 0.004, 0.004]], BK, { side: [0, 0, 1], seg: 14, rad: 8 }))),
+      ...[-1, 1].map((s) => sphere(0.17, s * 0.4, 0.95, 0.5, C, { sx: 0.9, sy: 1.1 })), ...[-1, 1].map((s) => sphere(0.17, s * 0.4, 0.95, -0.48, C, { sx: 0.9, sy: 1.1 }))])), mat, body);
+    for (const t of [TEX.sac, TEX.sacE, TEX.sacN]) t.repeat.set(3, 2);
+    B.sac = mk(geo('k_sac', () => { const g = sphere(0.44, 0, 0, 0, [1, 1, 1], { ws: 26, hs: 18, sy: 0.95, sz: 1.15 }); const p = g.attributes.position; for (let i = 0; i < p.count; i++) { const x = p.getX(i), y = p.getY(i), z = p.getZ(i), k = 1 + 0.07 * Math.sin(x * 11 + 1) * Math.sin(y * 9) + 0.05 * Math.sin(z * 13 + y * 7); p.setXYZ(i, x * k, y * k, z * k); } g.computeVertexNormals(); return g; }), new THREE.MeshPhysicalMaterial({ map: TEX.sac, emissiveMap: TEX.sacE, emissive: new THREE.Color(0.35, 0.8, 0.12), emissiveIntensity: 0.55, normalMap: TEX.sacN, roughness: 0.18, clearcoat: 1, clearcoatRoughness: 0.08 }), body); B.sac.position.set(0, 1.46, -0.22);
+    const head = grp(body, 0, 0.95, 0.78); B.head = head;
+    mk(geo('k_head', () => merge([loft([[0, 0.02, -0.12, 0.16, 0.15], [0, 0.04, 0.04, 0.24, 0.2], [0, 0.02, 0.2, 0.2, 0.16], [0, -0.01, 0.33, 0.13, 0.11], [0, -0.02, 0.4, 0.1, 0.085]], C, { back: BK, belly: BY, keel: 0.12, seg: 26, rad: 20 }),
+      ...[-1, 1].flatMap((s) => [loft([[s * 0.09, -0.02, 0.34, 0.035, 0.035], [s * 0.17, -0.06, 0.45, 0.03, 0.03], [s * 0.1, -0.1, 0.58, 0.004, 0.004]], CL, { seg: 10, rad: 8 }), loft([[s * 0.06, -0.09, 0.32, 0.025, 0.025], [s * 0.1, -0.16, 0.4, 0.02, 0.02], [s * 0.04, -0.2, 0.5, 0.003, 0.003]], CL, { seg: 10, rad: 7 })]),
+      sphere(0.08, 0, -0.02, 0.385, [0.05, 0.02, 0.03], { sz: 0.35 })])), mat, head);
+    mk(geo('k_mouth', () => sphere(0.045, 0, -0.03, 0.4, GL, { sz: 0.4 })), glowMat, head);
     B.legs = [];
-    for (let i = 0; i < 4; i++) { const s = i % 2 ? -1 : 1; const z = i < 2 ? 0.55 : -0.5; const g = grp(body, s * 0.4, 0.95, z); mk(geo('k_leg' + s, () => merge([cyl(0.08, 0.09, 0.55, 6, 0, 0, 0, D, 1, { rz: -s * 0.9 }), cyl(0.05, 0.08, 0.95, 6, s * 0.44, 0.3, 0, D, 1, { rz: s * 2.75 })])), mat, g); g.userData.s = s; g.userData.i = i; B.legs.push(g); }
+    for (let i = 0; i < 4; i++) { const s = i % 2 ? -1 : 1; const z = i < 2 ? 0.55 : -0.5; const g = grp(body, s * 0.4, 0.95, z); mk(geo('k_leg' + s, () => merge([
+      loft([[0, 0, 0, 0.09, 0.09], [s * 0.18, 0.14, 0, 0.125, 0.13], [s * 0.36, 0.28, 0, 0.09, 0.09], [s * 0.47, 0.32, 0, 0.075, 0.075]], C, { side: [0, 0, 1], back: BK, belly: BY, seg: 14, rad: 12 }),
+      loft([[s * 0.45, 0.34, 0, 0.07, 0.07], [s * 0.54, 0.12, 0, 0.09, 0.095], [s * 0.66, -0.28, 0, 0.05, 0.052], [s * 0.75, -0.66, 0, 0.036, 0.036], [s * 0.8, -0.93, 0.02, 0.05, 0.03]], BK, { side: [0, 0, 1], belly: C, seg: 22, rad: 12 }),
+      cone(0.035, 0.2, 7, s * 0.48, 0.34, 0, CL, { rz: -s * 0.6 }), ...[-0.5, 0, 0.5].map((q) => loft([[s * 0.79, -0.9, 0.02, 0.025, 0.02], [s * (0.86 + 0.02 * (1 - Math.abs(q))), -0.915, q * 0.16 + 0.02, 0.018, 0.015], [s * 0.94, -0.945, q * 0.26 + 0.02, 0.003, 0.003]], CL, { seg: 8, rad: 7 }))])), mat, g); g.userData.s = s; g.userData.i = i; B.legs.push(g); }
   }
   if (!sp.robot) decorate(species, B, mat, glowMat, C, D);
   // pivô da cabeça (para ela seguir o alvo) e grupo do corpo (para recuar quando leva tiro)
@@ -453,7 +482,7 @@ function decorate(species, B, mat, glowMat, C, D) {
     const sz = hb.getSize(new THREE.Vector3()); const hs = Math.max(sz.x, sz.y, sz.z);
     const fz = hb.max.z - sz.z * 0.12, ey = hb.min.y + sz.y * 0.62, ex = sz.x * 0.24;
     // olhos laranja que brilham
-    mk(geo('x_eye' + species, () => merge([sphere(hs * 0.085, -ex, ey, fz, EYE, { sx: 1.25, sy: 0.8 }), sphere(hs * 0.085, ex, ey, fz, EYE, { sx: 1.25, sy: 0.8 })])), glowMat, head);
+    mk(geo('x_eye' + species, () => merge([-1, 1].flatMap((s) => [sphere(hs * 0.055, s * ex, ey, fz, EYE, { sx: 1.3, sy: 0.75 }), sphere(hs * 0.026, s * ex * 1.5, ey + hs * 0.05, fz - hs * 0.07, EYE, {}), sphere(hs * 0.022, s * ex * 0.55, ey + hs * 0.075, fz - hs * 0.02, EYE, {})]))), glowMat, head);
     // antenas finas com pontinha brilhando
     if (species !== 'ceifador' && species !== 'vigia') {
       const L = hs * 1.25, top = hb.max.y - sz.y * 0.08, zt = hb.min.z + sz.z * 0.55;
@@ -461,7 +490,7 @@ function decorate(species, B, mat, glowMat, C, D) {
       for (const s of [-1, 1]) {
         const x0 = s * sz.x * 0.18;
         parts.push(tubeG([[x0, top, zt], [x0 + s * L * 0.18, top + L * 0.55, zt - L * 0.25], [x0 + s * L * 0.3, top + L * 0.95, zt + L * 0.05], [x0 + s * L * 0.34, top + L * 1.02, zt + L * 0.25]], hs * 0.035, hs * 0.012, D));
-        bulbs.push(sphere(hs * 0.06, x0 + s * L * 0.34, top + L * 1.02, zt + L * 0.27, BULB, {}));
+        bulbs.push(sphere(hs * 0.034, x0 + s * L * 0.34, top + L * 1.02, zt + L * 0.27, BULB, {}));
       }
       B.antenna = mk(geo('x_ant' + species, () => merge(parts)), mat, head);
       mk(geo('x_bulb' + species, () => merge(bulbs)), glowMat, head);
@@ -507,6 +536,7 @@ function decorate(species, B, mat, glowMat, C, D) {
   }
 }
 
+const COWARDLESS = new Set(['colosso', 'ceifador', 'estrangulador', 'bombardeiro', 'incendiario']); // estes nunca fogem
 // ---------- Sistema ----------
 const MAX_ACTIVE = 26;
 export class Aliens {
@@ -520,7 +550,7 @@ export class Aliens {
   addGroup(g) { const grp = { members: g.species.map(() => ({ alive: true })), active: false, nid: g.temp ? 0 : (this.nidN = (this.nidN || 0) + 1), ...g }; grp.members.forEach((m, i) => { if (this.dead.has(grp.id + ':' + i)) m.alive = false; }); this.groups.push(grp); return grp; }
   markDead(ids) { for (const id of ids) this.dead.add(id); for (const g of this.groups) g.members.forEach((m, i) => { if (this.dead.has(g.id + ':' + i)) m.alive = false; }); }
   // onda de ataque de missão (aliens já alertados)
-  wave(species, x, z, opts = {}) { const g = this.addGroup({ id: 'w' + Math.random().toString(36).slice(2, 7), species, x, z, r: 6, temp: true, level: opts.level ?? null, y: opts.y, hunt: true }); this.activate(g, true); return g; }
+  wave(species, x, z, opts = {}) { const g = this.addGroup({ id: 'w' + Math.random().toString(36).slice(2, 7), species, x, z, r: 6, temp: true, level: opts.level ?? null, y: opts.y, hunt: !opts.raid && opts.hunt !== false, raid: opts.raid || null, prey: opts.prey || null, boss: opts.boss || null, roamTo: opts.roamTo || null, hpk: opts.hpk || 1, blind: !!opts.blind, noLoot: !!opts.noLoot, story: !!opts.story }); this.activate(g, true); return g; }
   activate(g, force = false) {
     if (g.active) return; g.active = true;
     g.members.forEach((m, i) => {
@@ -528,8 +558,29 @@ export class Aliens {
       let x = g.x, z = g.z;
       for (let k = 0; k < 8; k++) { const a = this.rng.range(0, 6.28), r = this.rng.range(0, g.r * 0.5); const px = g.x + Math.cos(a) * r, pz = g.z + Math.sin(a) * r; if (g.level || this.world.nav.isFree(px, pz)) { x = px; z = pz; break; } }
       const a = this.spawn(g.species[i], x, z, g, i);
-      if (g.hunt) this.setAlert(a, this.player.p, false);
+      if (g.boss && i === 0) this.makeBoss(a, g.boss); if (g.hpk !== 1) { a.hp *= g.hpk; a.maxHp *= g.hpk; } a.blind = g.blind;
+      if (g.prey) this.setPrey(a, g.prey); else if (g.hunt) this.setAlert(a, this.player.p, false);
     });
+  }
+  // alien com nome próprio: maior, mais forte e com outra cor de brilho
+  makeBoss(a, o) {
+    const k = o.scale || 1.4, d = a.def; a.legend = o.name; a.def = { ...d, name: o.name, who: o.name, boss: true, radius: d.radius * Math.min(k, 1.5), height: d.height * k, eye: d.eye * k, reach: d.reach && d.reach * (1 + (k - 1) * 0.6), run: d.run * (o.run || 1), dmg: d.dmg * (o.dmg || 1.25), hits: d.hits.map((h) => [h[0] * k, h[1] * k, h[2] * k, h[3] * k, h[4]]) };
+    a.hp = a.maxHp = (o.hp || d.hp * 4) * DIFF[G.diff].alienHp; if (d.shield) a.shield = d.shield * 2; a.bossK = k; a.B.root.scale.multiplyScalar(k);
+    if (o.glow && a.B.glowMat) a.B.glowMat.color.setRGB(...o.glow); if (o.tint && a.B.mat && a.B.mat.color) a.B.mat.color.setRGB(...o.tint);
+  }
+  // ---------- caça aos refugiados ----------
+  okPrey(v, a) { return !!v && (v.post ? v.hp > 0 && (v.level || null) === (a.level || null) : v.present && v.level === a.level && !v.hostile && v.loc !== 'party' && v.mode !== 'hurt' && v.mode !== 'ko' && (a.group.raid || a.level || !this.inCamp(v.p.x, v.p.z))); }
+  setPrey(a, v) { if (!a.alive || a.net) return; a.prey = v; if (a.state !== 'alert') { a.state = 'alert'; a.aw = 1; a.seenT = 99; a.path = null; a.pop = 0.4; Audio.play('alienVoice', { kind: a.species, pos: a.p }); } if (a.seenT > 2) a.lastSeen.copy(v.p); }
+  findPrey(a) {
+    const L = this.companions && this.companions.victims; if (!L || !L.length || a.aggro > 0) return null;
+    const R = a.group.raid ? 75 : a.state === 'alert' ? 26 : a.def.view * 0.62; let b = null, bd = R;
+    for (const v of L) {
+      if (!this.okPrey(v, a)) continue; let d = Math.hypot(v.p.x - a.p.x, v.p.z - a.p.z); if (d > R) continue;
+      d *= v.post ? (a.idx % 2 ? 0.45 : 1.6) : v.cower ? 1.35 : 1; if (d >= bd) continue; // escondido chama menos atenção
+      if (!a.group.raid && d > 7 && !this.world.col.segmentClear({ x: a.p.x, y: a.p.y + Math.min(2, a.def.eye || 1), z: a.p.z }, { x: v.p.x, y: v.p.y + 1.2, z: v.p.z })) continue;
+      bd = d; b = v;
+    }
+    return b;
   }
   deactivate(g) { g.active = false; for (const a of this.list) if (a.group === g && a.alive) { a.remove = true; } }
   spawn(species, x, z, g, idx) {
@@ -632,7 +683,7 @@ export class Aliens {
   stun(a, t, emp) { if (a.net) this.coop.sendStun(a, t, emp); a.stun = Math.max(a.stun, t); if (emp) { a.shield = 0; a.shieldT = 8; } a.act = null; this.setAlertQuiet(a); }
   setAlertQuiet(a) { if (a.state !== 'alert' && !a.net) { a.state = 'alert'; a.aw = 1; a.lastSeen.copy(this.player.p); a.seenT = 0; } }
   reveal(t) { this.revealT = t; for (const a of this.list) if (a.alive && a.p.distanceTo(this.player.p) < 90) a.reveal = t; }
-  alertLevel() { let lv = 0; for (const a of this.list) { if (!a.alive) continue; if (a.state === 'alert') return 2; if (a.state === 'suspicious' || a.state === 'search') lv = 1; } return lv; }
+  alertLevel() { let lv = 0; for (const a of this.list) { if (!a.alive || a.onPrey) continue; if (a.state === 'alert') return 2; if (a.state === 'suspicious' || a.state === 'search') lv = 1; } return lv; }
   damage(a, dmg, o = {}) {
     if (!a.alive || o.by === 'mate' || (a.net && o.by === 'alien')) return null; // esse dano já é contado no aparelho de quem atirou (ou de quem controla o alien)
     let mult = 1, crit = false;
@@ -647,7 +698,7 @@ export class Aliens {
     { const src = o.from || o.point; if (src) { const dx = src.x - a.p.x, dz = src.z - a.p.z, L = Math.hypot(dx, dz) || 1, ry = a.yaw + Math.PI, c = Math.cos(ry), sn = Math.sin(ry); a.flF = (dx * sn + dz * c) >= 0 ? 1 : -1; a.flS = -(dx * c - dz * sn) / L; }
       a.fl = Math.min(1, (a.fl || 0) + Math.min(0.7, d / 30) + 0.3); this.bleed(a, o.point, Math.min(10, 3 + d / 6)); }
     if (o.knock && a.kind !== 'colosso' && o.from) { const dx = a.p.x - o.from.x, dz = a.p.z - o.from.z; const L = Math.hypot(dx, dz) || 1; a.vel.x += dx / L * o.knock; a.vel.z += dz / L * o.knock; }
-    const big = dmg * mult >= 45 || o.heavy; if (!o.mate) Bus.dmgNum(o.point || a.p.clone().setY(a.p.y + a.def.height), dmg * mult, crit, big ? 'heavy' : undefined);
+    const big = dmg * mult >= 45 || o.heavy; if (!o.mate && !o.npc) Bus.dmgNum(o.point || a.p.clone().setY(a.p.y + a.def.height), dmg * mult, crit, big ? 'heavy' : undefined);
     if (a.net) { this.coop.sendHit(a, dmg, o); if (o.part === 'weak' && /cuspidor|incendiario|bombardeiro/.test(a.species)) a.hp = 0; return { kill: a.hp <= 0, crit }; }
     // golpe muito forte: o alien dobra o corpo inteiro e fica zonzo um instante
     if (big && a.hp > 0) { a.fl = Math.min(1.5, a.fl + 0.45); if (a.kind !== 'colosso' && (a.stgT || 0) < G.time) { a.stgT = G.time + 2.5; a.stun = Math.max(a.stun || 0, o.kind === 'melee' ? 0.4 : 0.2); } }
@@ -655,7 +706,7 @@ export class Aliens {
     if (a.kind === 'estrangulador' && a.act === 'squeeze') { a.grabDmg = (a.grabDmg || 0) + d; if (a.grabDmg > 45 || o.part === 'weak') { this.releaseGrab(a); a.stun = 0.8; Bus.hint('Ele te soltou!', 1.5); } }
     if (a.hp <= 0) { this.kill(a, o); return { kill: true, crit }; }
     // reação: fica alerta e sabe de onde veio
-    if (o.mate) { this.setAlert(a, o.mate.p, true); a.seeR = o.mate; a.seeRT = 0; } else if (o.kind !== 'explosion' || a.p.distanceTo(this.player.p) < 60) this.setAlert(a, this.player.p, true);
+    if (o.npc) { if (!a.prey || this.rng.chance(0.35)) this.setPrey(a, o.npc); } else if (o.mate) { this.setAlert(a, o.mate.p, true); a.seeR = o.mate; a.seeRT = 0; } else if (o.kind !== 'explosion' || a.p.distanceTo(this.player.p) < 60) { a.blind = false; if (!o.by || o.by === 'player') a.aggro = 3 + this.rng.range(0, 3); this.setAlert(a, this.player.p, true); }
     if (Math.random() < 0.3) Audio.play('alienVoice', { kind: a.species, pos: a.p, vol: 0.5 });
     return { kill: false, crit };
   }
@@ -663,13 +714,13 @@ export class Aliens {
     if (this.coop && !a.net) this.coop.sendKill(a, o);
     a.alive = false; a.state = 'dead'; a.deadT = 0; a.act = null;
     a.group.members[a.idx].alive = false; if (!a.group.temp) this.dead.add(a.group.id + ':' + a.idx);
-    G.stats.kills++; Bus.event('kill', { species: a.species, silent: !!o.silent, x: a.p.x, z: a.p.z });
+    G.stats.kills++; Bus.event('kill', { species: a.species, silent: !!o.silent, x: a.p.x, z: a.p.z, npc: !!o.npc, head: o.part === 'head', weak: o.part === 'weak', legend: a.legend || null, melee: o.kind === 'melee' });
     Audio.play('alienDeath', { pos: a.p, big: a.kind === 'colosso' });
     if (a.kind === 'estrangulador') this.releaseGrab(a);
     if ((a.kind === 'incendiario' || a.kind === 'bombardeiro') && this.combat && !(o.silent && a.kind === 'bombardeiro')) { const pos = a.p.clone().setY(a.p.y + 1.1); const big = a.kind === 'incendiario'; setTimeout(() => this.combat.explode(pos, big ? 6 : 5.5, big ? 80 : a.def.dmg, 'alien', a.def.who), a.boom ? 0 : 140); if (big) this.fx.addFire?.(a.p.x, a.p.y + 0.2, a.p.z, 1.2, true); }
     if (a.kind === 'cuspidor' && this.combat) this.combat.spawnAcid(a.p.clone().setY(a.p.y + 0.3), { dmg: 10, dps: 8, who: 'o ácido de um Cuspidor' });
     if (a.B.cone) a.B.cone.visible = false; if (a.B.shield) a.B.shield.visible = false;
-    if (this.loot) { const drops = rollAlienDrop(a.species, this.rng); if (drops.length) this.loot.dropItems(a.p.clone(), drops, a.level); }
+    if (this.loot && !a.group.noLoot) { const drops = rollAlienDrop(a.species, this.rng); if (drops.length) this.loot.dropItems(a.p.clone(), drops, a.level); }
   }
 
   releaseGrab(a) { const P = this.player; if (P && P.fxs && P.fxs.grab && P.fxs.grab.src === a) P.fxs.grab = null; if (a.act === 'squeeze') { a.act = null; a.cd = 5; } a.grabDmg = 0; }
@@ -688,7 +739,7 @@ export class Aliens {
     }
   }
   perceive(a, dt, P = this.player) {
-    if (P.dead || P.away) return false;
+    if (P.dead || P.away || a.blind) return false;
     const def = a.def; const night = G.night || 0;
     const nightMul = lerp(1, def.night, night);
     const view = def.view * nightMul * (P.indoor && !a.level ? 0.75 : 1);
@@ -773,6 +824,7 @@ export class Aliens {
     a.t += dt; a.cd -= dt; a.hitT = Math.max(0, a.hitT - dt); a.pop = Math.max(0, a.pop - dt); a.reveal = Math.max(0, a.reveal - dt);
     if (a.shieldT > 0) { a.shieldT -= dt; if (a.shieldT <= 0 && def.shield) a.shield = Math.min(def.shield, a.shield + def.shield); }
     if (a.B.shieldMat) a.B.shieldMat.opacity = Math.max(0, a.B.shieldMat.opacity - dt * 1.5);
+    if (a.hold > 0) { a.hold -= dt; a.vel.multiplyScalar(0.85); this.move(a, 0, 0, dt); a.yaw = dampAngle(a.yaw, Math.atan2(-(P.p.x - a.p.x), -(P.p.z - a.p.z)), 5, dt); return; } // apresentação do chefe
     if (a.stun > 0) {
       a.stun -= dt; a.vel.multiplyScalar(0.9);
       if (def.fly) a.p.y = Math.max(this.groundY(a) + 0.6, a.p.y - dt * 6);
@@ -798,9 +850,19 @@ export class Aliens {
       // aliados humanos também chamam atenção
       if (!s && a.state !== 'alert' && this.companions) for (const c of this.companions.active()) { if (!c.remote && c.p.distanceTo(a.p) < 14 && this.world.col.segmentClear({ x: a.p.x, y: a.p.y + 1.2, z: a.p.z }, { x: c.p.x, y: c.p.y + 1.4, z: c.p.z })) { this.setAlert(a, c.p, false); break; } }
     }
+    // presa: um refugiado por perto (ou o aparelho que ele veio destruir)
+    if (a.aggro > 0) a.aggro -= dt; a.preyT = (a.preyT ?? this.rng.range(0, 0.5)) - dt;
+    if (a.preyT <= 0) {
+      a.preyT = 0.45 + this.rng.range(0, 0.2); if (a.prey && !this.okPrey(a.prey, a)) a.prey = null;
+      const v = a.blind || a.kind === 'vigia' && !a.group.raid ? null : this.findPrey(a);
+      if (v && (!a.prey || v !== a.prey && a.p.distanceTo(v.p) < a.p.distanceTo(a.prey.p) * 0.7)) this.setPrey(a, v); else if (!v && !(a.group.prey && a.prey)) a.prey = null;
+    }
     if (!a.sees) { a.seenT += dt; if (a.state === 'patrol') a.aw = Math.max(0, a.aw - dt * 0.12); }
     if (a.state === 'alert') {
-      if (a.seenT > 7) { a.state = 'search'; a.searchT = 12; a.path = null; a.aw = 0.8; }
+      // muito ferido: foge mancando, toma fôlego e volta com raiva (só uma vez)
+      if (!a.fled && a.hp > 0 && a.hp < a.maxHp * 0.3 && !a.def.fly && !a.def.robot && !a.bossK && !a.leap && !a.level && !COWARDLESS.has(a.kind) && !a.act) { a.fled = true; if (this.rng.chance(0.6)) { a.fleeT = 2.8; a.act = null; Audio.play('alienVoice', { kind: a.kind, pos: a.p }); } }
+      if (a.fleeT > 0) { a.fleeT -= dt; const q = a.prey ? a.prey.p : a.lastSeen, ex = a.p.x - q.x, ez = a.p.z - q.z, m = Math.hypot(ex, ez) || 1; if (a.fleeT <= 0) { a.rage = Math.max(a.rage || 0, 3); a.seenT = 0; } this.goTo(a, a.p.x + ex / m * 7, a.p.z + ez / m * 7, a.def.run * 0.85, dt); return; }
+      if (a.seenT > 7 && !a.prey) { a.onPrey = false; a.state = 'search'; a.searchT = 12; a.path = null; a.aw = 0.8; }
       this.combat_(a, dt);
     } else if (a.state === 'suspicious' || a.state === 'search') {
       // vai até o ponto e olha em volta
@@ -827,7 +889,7 @@ export class Aliens {
     if (!a.wp) {
       a.idle -= dt; this.move(a, 0, 0, dt);
       if (a.idle <= 0) {
-        for (let k = 0; k < 6; k++) { const ang = this.rng.range(0, 6.28), r = this.rng.range(2, g.r); const x = g.x + Math.cos(ang) * r, z = g.z + Math.sin(ang) * r; if (a.level || (this.world.nav.isFree(x, z) && !this.inCamp(x, z))) { a.wp = { x, z }; break; } }
+        for (let k = 0; k < 6; k++) { const ang = this.rng.range(0, 6.28), r = this.rng.range(2, g.r); const x = g.x + Math.cos(ang) * r, z = g.z + Math.sin(ang) * r; if (a.level || (this.world.nav.isFree(x, z) && (g.raid || !this.inCamp(x, z)))) { a.wp = { x, z }; break; } }
         a.idle = this.rng.range(2, 6);
       }
       a.yaw += Math.sin(a.t * 0.7) * dt * 0.4;
@@ -839,26 +901,43 @@ export class Aliens {
   }
   // segue um caminho (A*) quando não há linha reta
   goTo(a, x, z, speed, dt) {
-    if (this.inCamp(x, z) && !a.level) { const rf = this.nearRefuge(x, z); const ang = Math.atan2(z - rf.z, x - rf.x); x = rf.x + Math.cos(ang) * 44; z = rf.z + Math.sin(ang) * 44; }
+    if (!a.group.raid && this.inCamp(x, z) && !a.level) { const rf = this.nearRefuge(x, z); const ang = Math.atan2(z - rf.z, x - rf.x); x = rf.x + Math.cos(ang) * 44; z = rf.z + Math.sin(ang) * 44; }
     const ov = this.world.overpasses;
     if (ov && !a.level && !a.def.fly) { // viadutos: subir (ou descer) pela rampa de laje caída
       const ty = Math.hypot(x - this.player.p.x, z - this.player.p.z) < 4 ? this.player.p.y : this.world.groundBase(x, z);
       const w = ov.waypoint(a.p, x, z, ty); if (w) { x = w[0]; z = w[1]; a.ovT = 0.6; }
     }
+    // em bando eles cercam: cada um chega por um lado
+    if (a.state === 'alert' && !a.level && !(a.fleeT > 0) && speed > a.def.walk * 1.2) {
+      const ex = x - a.p.x, ez = z - a.p.z, m = Math.hypot(ex, ez); a.side ??= ((this._side = (this._side || 0) + 1) % 3) - 1;
+      if (m > 6 && m < 26 && a.side) { const o = Math.min(6, m * 0.34) * a.side, nx = x - ez / m * o, nz = z + ex / m * o; if (this.world.nav.isFree(nx, nz)) { x = nx; z = nz; } }
+    }
     let tx = x, tz = z;
     if (!a.level && !a.def.fly) {
       a.pathT -= dt;
-      const direct = this.world.nav.lineFree(a.p.x, a.p.z, x, z);
+      const direct = this.world.nav.lineFree(a.p.x, a.p.z, x, z); a.hop = false;
       if (direct) a.path = null;
+      else if (a.state === 'alert' && this.fenceOnly(a, x, z, dt)) { a.path = null; a.hop = true; } // só tem cerca no meio: pula ou derruba
       else {
         if ((!a.path || a.pathT <= 0 || !a.pathGoal || Math.hypot(a.pathGoal.x - x, a.pathGoal.z - z) > 4) && this.paths < 3) { this.paths++; a.path = this.world.nav.findPath(a.p.x, a.p.z, x, z, 5000); a.pathT = 1.2; a.pathGoal = { x, z }; }
         if (a.path && a.path.length) { const w = a.path[0]; if (Math.hypot(w.x - a.p.x, w.z - a.p.z) < 0.9) a.path.shift(); if (a.path.length) { tx = a.path[0].x; tz = a.path[0].z; } }
       }
     }
+    // preso atrás de alguma coisa: contorna por um lado e, se não der, passa por cima
+    if (!a.level && speed > 0.8) {
+      a.stk = (a.stk || 0) + dt; if (a.stk > 0.9) { a.stk = 0; const q = a.stkP; if (q && Math.hypot(q.x - a.p.x, q.z - a.p.z) < 0.35) { a.stkN = (a.stkN || 0) + 1; const s = a.stkN % 2 ? 1 : -1, ex = tx - a.p.x, ez = tz - a.p.z, m = Math.hypot(ex, ez) || 1; a.det = { x: a.p.x + (ez * s - ex * 0.3) / m * 3.2, z: a.p.z + (-ex * s - ez * 0.3) / m * 3.2, t: 0.9 }; if (a.stkN > 2) { const f = this.world.nav.nearestFree(a.p.x + ex / m * 2.6, a.p.z + ez / m * 2.6, 2.5); if (f) { a.p.x = f.x; a.p.z = f.z; a.stkN = 0; a.det = null; } } } else a.stkN = 0; a.stkP = { x: a.p.x, z: a.p.z }; }
+      if (a.det) { tx = a.det.x; tz = a.det.z; if ((a.det.t -= dt) <= 0) a.det = null; }
+    }
     const dx = tx - a.p.x, dz = tz - a.p.z; const L = Math.hypot(dx, dz);
     if (L < 0.05) { this.move(a, 0, 0, dt); return; }
     a.yaw = dampAngle(a.yaw, Math.atan2(-dx, -dz), 7, dt);
     this.move(a, dx / L * speed, dz / L * speed, dt);
+  }
+  // entre o alien e o alvo só tem cerca de arame? (confere duas vezes por segundo)
+  fenceOnly(a, x, z, dt) {
+    if ((a.fcT = (a.fcT || 0) - dt) > 0) return a.fcOk; a.fcT = 0.5; a.fcOk = false; const dx = x - a.p.x, dz = z - a.p.z, L = Math.hypot(dx, dz); if (L > 45) return false; const N = this.world.nav, C = this.world.col; let f = false;
+    for (let s = 0.5; s < L; s += 0.8) { const px = a.p.x + dx * s / L, pz = a.p.z + dz * s / L; if (N.isFree(px, pz)) continue; for (const b of C.query(px - 0.7, pz - 0.7, px + 0.7, pz + 0.7)) { if (b.y1 - this.world.groundBase(px, pz) < 0.65 || b.y0 > 3 || b.kind === 'ceil') continue; if (Math.abs((px - b.x) * b.c - (pz - b.z) * b.s) > b.hx + 0.7 || Math.abs((px - b.x) * b.s + (pz - b.z) * b.c) > b.hz + 0.7) continue; if (!b.fence) return false; f = true; } }
+    return a.fcOk = f;
   }
   move(a, vx, vz, dt) {
     if (a.rage > 0) { vx *= 1.3; vz *= 1.3; }
@@ -867,16 +946,22 @@ export class Aliens {
     a.speedNow = Math.hypot(a.vel.x, a.vel.z);
     if (a.def.fly) { const gy = a.flyY ?? (this.groundY(a) + a.def.fly + Math.sin(a.t * 1.4) * 0.3); if (a.stun <= 0) a.p.y = damp(a.p.y, gy, a.flyY != null ? 7 : 2, dt); return; }
     const base = a.level ? a.p.y - 30 : 0;
-    const gnd = this.world.col.resolve(a.p, a.def.radius, a.def.height, 0.6, base);
+    const big = a.def.radius > 0.95 || a.legend, C = this.world.col;
+    if ((a.hop || a.act === 'charge') && !a.level && a.speedNow > 1 && !(a.over > 0)) { const r = a.def.radius + 0.35, kx = a.vel.x / a.speedNow, kz = a.vel.z / a.speedNow; for (const b of C.query(a.p.x + kx * r - 0.3, a.p.z + kz * r - 0.3, a.p.x + kx * r + 0.3, a.p.z + kz * r + 0.3)) if (b.fence && Math.abs((a.p.x + kx * r - b.x) * b.c - (a.p.z + kz * r - b.z) * b.s) < 0.6) { a.over = big ? 1.4 : 0.75; Audio.play('metal', { pos: a.p, vol: big ? 1 : 0.6 }); if (big) this.fx.dustBurst(a.p.clone(), 2.2); break; } }
+    // os gigantes não entram dentro do jogador
+    if (a.def.radius > 1 && !a.leap && this.player.level === a.level && !this.player.dead) { const Q = this.player.p, ex = a.p.x - Q.x, ez = a.p.z - Q.z, m = Math.hypot(ex, ez) || 0.01, R = a.def.radius * 0.8 + 0.5; if (m < R && Math.abs(a.p.y - Q.y) < 2.5) { const k = (R - m) * Math.min(1, dt * 10) / m; a.p.x += ex * k; a.p.z += ez * k; if (a.vel.x * ex + a.vel.z * ez < 0) { a.vel.x *= 0.5; a.vel.z *= 0.5; } } }
+    if (a.over > 0) a.over -= dt; C.trample = a.over > 0 && big; const gnd = C.resolve(a.p, a.def.radius, a.def.height, a.over > 0 && !big ? 2.7 : 0.6, base); C.trample = false;
     if (a.leap) { a.leap.t += dt; a.p.y = Math.max(gnd, a.leap.y0 + Math.sin(Math.min(1, a.leap.t / a.leap.dur) * Math.PI) * (a.leap.h || 1.4)); if (a.leap.t >= a.leap.dur) { if (a.leap.land) a.landNow = true; a.leap = null; } }
     else a.p.y = damp(a.p.y, gnd, 14, dt);
     if (!a.level) { a.p.x = clamp(a.p.x, -MAP.HALF + 8, MAP.HALF - 8); a.p.z = clamp(a.p.z, -MAP.HALF + 8, MAP.HALF - 8); }
   }
   pickTarget(a) {
-    const P = this.player; let t = P, best = a.p.distanceTo(P.p);
-    if (P.dead || P.away) best = 1e9, t = null;
+    const P = this.player; let t = P, best = a.p.distanceTo(P.p); a.onPrey = false;
+    if (P.dead || P.away || a.blind) best = 1e9, t = null;
     if (a.seeR) { a.seeRT = (a.seeRT || 0) + 0.016; if (a.seeR.gone || a.seeR.dead || a.seeR.away || a.seeR.level !== a.level || a.seeRT > 6) a.seeR = null; else if (!a.sees && a.seenT < 6) { best = Math.min(best, a.p.distanceTo(a.seeR.p)); t = a.seeR; } } // só viu o amigo: vai atrás dele
     if (this.companions) for (const c of this.companions.active()) { if (c.remote && (c.dead || c.away || (c !== a.seeR && a.p.distanceTo(c.p) > 16))) continue; const d = a.p.distanceTo(c.p); if (d < best * (c === t ? 1 : 0.7)) { best = d; t = c; } }
+    // refugiado: vale mais se o alien não está te vendo ou se ele está bem mais perto
+    if (a.prey && !(a.aggro > 0) && this.okPrey(a.prey, a)) { const d = a.p.distanceTo(a.prey.p), me = a.sees || a.seenT < 2; if (!t || !me || d < best * 0.75) { t = a.prey; a.onPrey = !a.sees; } }
     return t;
   }
   // ---------- combate por espécie ----------
@@ -887,7 +972,7 @@ export class Aliens {
     const dx = tp.x - a.p.x, dz = tp.z - a.p.z; const d = Math.hypot(dx, dz) + Math.max(0, Math.abs(tp.y - a.p.y) - 2.5) * 4; const face = Math.atan2(-dx, -dz);
     const sees = a.sees || !isP;
     const hurt = (amt, who, o = {}) => tgt.damage(amt * DIFF[G.diff].alienDmg, { from: a.p, who, direct: true, sp: a.species, ...o });
-    const inCampT = this.inCamp(tp.x, tp.z);
+    const inCampT = !a.group.raid && this.inCamp(tp.x, tp.z);
     if (this.extra(a, dt, tgt, tp, d, dx, dz, face, sees, hurt, inCampT, isP)) return;
     switch (a.kind) {
       case 'rastejador': {
@@ -1094,7 +1179,7 @@ export class Aliens {
       }
       case 'bombardeiro': {
         if (a.act === 'fuse') { a.actT -= dt; this.move(a, dx / (d || 1) * 2, dz / (d || 1) * 2, dt); if (a.actT <= 0) { a.boom = true; a.hp = 0; this.kill(a, {}); } break; }
-        if (d < def.reach && (isP || tgt.remote)) { a.act = 'fuse'; a.actT = 0.65; Audio.play('beep', { pos: a.p, vol: 1 }); Audio.play('alienVoice', { kind: 'rastejador', pos: a.p }); break; }
+        if (d < def.reach && (isP || tgt.remote || tgt === a.prey)) { a.act = 'fuse'; a.actT = 0.65; Audio.play('beep', { pos: a.p, vol: 1 }); Audio.play('alienVoice', { kind: 'rastejador', pos: a.p }); break; }
         if (inCampT) { this.move(a, 0, 0, dt); break; }
         this.goTo(a, tp.x, tp.z, def.run, dt); break;
       }

@@ -1,0 +1,30 @@
+// A guerra continua longe daqui: clarões no horizonte, destroços da nave caindo em chamas e cinza no ar.
+import * as THREE from 'three';
+import { Audio } from '../core/audio.js';
+const _v = new THREE.Vector3();
+function glowTex() { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.35, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t; }
+export class WarSky {
+  constructor(scene, quality) {
+    this.g = new THREE.Group(); this.g.name = 'guerra'; scene.add(this.g); const map = glowTex(), sp = (color) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color, transparent: true, opacity: 0, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); s.visible = false; this.g.add(s); return s; };
+    this.fl = [0xffb878, 0xffd9b0, 0x9fc8ff].map((c) => ({ s: sp(c), t: 0, d: 1 })); this.nF = 4; this.nM = 25;
+    // destroço: cabeça brilhante + rastro (faixa que afina)
+    this.m = { t: -1, T: 4.5, a: new THREE.Vector3(), b: new THREE.Vector3(), head: sp(0xffc890) }; const N = 24, geo = new THREE.BufferGeometry(); this.mp = new Float32Array(N * 6); const col = new Float32Array(N * 8), idx = []; for (let i = 0; i < N; i++) { const k = 1 - i / (N - 1); for (const s of [0, 1]) col.set([1.0 * k + 0.25, 0.55 * k * k + 0.16, 0.2 * k * k * k + 0.12, k * 0.75], (i * 2 + s) * 4); if (i) { const q = i * 2; idx.push(q - 2, q - 1, q, q - 1, q + 1, q); } }
+    geo.setAttribute('position', new THREE.BufferAttribute(this.mp, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 4)); geo.setIndex(idx); this.trail = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide })); this.trail.frustumCulled = false; this.trail.visible = false; this.g.add(this.trail); this.N = N;
+    // cinza flutuando em volta da câmera
+    const n = quality <= 0 ? 0 : quality === 1 ? 120 : 220; if (n) { const p = new Float32Array(n * 3), r = new Float32Array(n); for (let i = 0; i < n; i++) { p[i * 3] = Math.random() * 40; p[i * 3 + 1] = Math.random() * 18; p[i * 3 + 2] = Math.random() * 40; r[i] = Math.random(); } const ag = new THREE.BufferGeometry(); ag.setAttribute('position', new THREE.BufferAttribute(p, 3)); ag.setAttribute('aR', new THREE.BufferAttribute(r, 1));
+      this.ash = new THREE.Points(ag, new THREE.ShaderMaterial({ transparent: true, depthWrite: false, uniforms: { uT: { value: 0 }, uC: { value: new THREE.Vector3() }, uL: { value: new THREE.Color() }, uK: { value: 1 }, uH: { value: 700 } },
+        vertexShader: 'attribute float aR; uniform float uT, uH; uniform vec3 uC; varying float vA; void main(){ vec3 q = position + vec3(uT*(.35+aR*.5) + sin(uT*.7+aR*40.)*.6, -uT*(.18+aR*.22), sin(uT*.5+aR*70.)*.8); vec3 B = vec3(40.,18.,40.); vec3 w = mod(q - uC, B) - B*.5 + uC; vec4 m = viewMatrix*vec4(w,1.); gl_Position = projectionMatrix*m; float d = -m.z; vA = smoothstep(.6,2.5,d)*(1.-smoothstep(13.,20.,d)); gl_PointSize = clamp((.018+.03*aR)*uH/max(d,.5),1.,9.); }',
+        fragmentShader: 'uniform vec3 uL; uniform float uK; varying float vA; void main(){ vec2 c = gl_PointCoord-.5; float a = smoothstep(.5,.2,length(c*vec2(1.,1.5))); gl_FragColor = vec4(uL, a*vA*.55*uK); }' })); this.ash.frustumCulled = false; this.g.add(this.ash); }
+  }
+  // out: só ao ar livre na cidade. calm: 0 a 1 (depois da vitória a guerra acalma)
+  update(dt, cam, night, out, light, calm) {
+    this.g.visible = out; if (!out) return; const c = cam.position;
+    if (!calm && (this.nF -= dt) <= 0) { const f = this.fl.find((q) => q.t <= 0); this.nF = Math.random() < 0.45 ? 0.15 + Math.random() * 0.5 : 5 + Math.random() * 14; if (f) { const a = -Math.PI * (0.15 + Math.random() * 0.7) , R = 760; f.s.position.set(c.x + Math.cos(a) * R, 12 + Math.random() * 50, c.z + Math.sin(a) * R); f.d = f.t = 0.25 + Math.random() * 0.5; const s = 150 + Math.random() * 190; f.s.scale.set(s * 1.5, s, 1); f.s.visible = true; if (Audio && Math.random() < 0.4) Audio.play('boomFar', { vol: 0.12 }); } }
+    for (const f of this.fl) if (f.t > 0) { f.t -= dt; const k = Math.max(0, f.t / f.d); f.s.material.opacity = k * (0.55 + 0.45 * Math.sin(f.t * 60)) * (0.12 + night * 0.6); if (f.t <= 0) f.s.visible = false; }
+    const m = this.m; if (m.t < 0) { if (!calm && (this.nM -= dt) <= 0) { this.nM = 28 + Math.random() * 45; const a = -Math.random() * Math.PI, R = 640, s = Math.random() < 0.5 ? -1 : 1; m.a.set(c.x + Math.cos(a) * R + s * 260, 380, c.z + Math.sin(a) * R); m.b.set(c.x + Math.cos(a) * R - s * 160, 5, c.z + Math.sin(a) * R); m.t = 0; m.T = 4.5; } }
+    else { m.t += dt; const u = Math.min(1, m.t / m.T), at = (q, o) => o.lerpVectors(m.a, m.b, q).setY(m.a.y + (m.b.y - m.a.y) * q * q); at(u, m.head.position); const fade = Math.min(1, m.t * 2) * (u >= 1 ? Math.max(0, 1 - (m.t - m.T) / 2.5) : 1), fl = 0.8 + Math.random() * 0.2; m.head.visible = u < 1; m.head.scale.setScalar(26 * fl); m.head.material.opacity = 0.9 * fade * (0.5 + night * 0.5);
+      for (let i = 0; i < this.N; i++) { at(Math.max(0, u - i * 0.018), _v); const w = 3.4 * (1 - i / this.N) + i * 0.16; this.mp.set([_v.x, _v.y + w, _v.z, _v.x, _v.y - w, _v.z], i * 6); } this.trail.geometry.attributes.position.needsUpdate = true; this.trail.visible = true; this.trail.material.opacity = fade * (0.42 + night * 0.4);
+      if (u >= 1 && !m.hit) { m.hit = true; const f = this.fl[0]; f.s.position.copy(m.b).setY(20); f.d = f.t = 1.1; f.s.scale.set(330, 220, 1); f.s.visible = true; if (Audio) Audio.play('boomFar', { vol: 0.22 }); } if (m.t > m.T + 2.5) { m.t = -1; m.hit = false; m.head.visible = this.trail.visible = false; } }
+    if (this.ash) { const U = this.ash.material.uniforms; U.uT.value += dt; U.uC.value.copy(c); U.uL.value.copy(light); U.uK.value = calm ? 0.35 : 1; }
+  }
+}

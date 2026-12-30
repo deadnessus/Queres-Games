@@ -27,6 +27,7 @@ const PISTAS = {
   horas: ['O dia comprido', 'O relógio de corda da Vó Cida atrasa todo dia. Ela contou: o dia aqui tem 26 horas.'],
   carimbo: ['O carimbo', 'As cargas do navio têm um carimbo: "VÉRTICE — COLÔNIA ÔMEGA-7". Que colônia?'],
   rota: ['Rota 7', 'O mapa da Capitã Helena não é de mar. Ele diz: "Rota 7 — Terra para Ômega-7".'],
+  parque: ['Unidade 4 de 12', 'Debaixo da ferrugem da roda-gigante tem uma plaquinha: "PARQUE ALEGRIA — montado pela Vértice. Unidade 4 de 12." Quem monta doze parques iguais? E onde?'],
   barros: ['A gravação cortada', 'A gravação do Coronel Barros acaba num chiado: "...a nave não é o que..."'],
 };
 

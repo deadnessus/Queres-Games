@@ -362,7 +362,7 @@ export class Combat {
     const pd = this.player.p.distanceTo(pos);
     if (owner === 'mate') { if (this.vehicles) this.vehicles.explosion(pos, R, dmg); return; } // granada de amigo não machuca você nem os aliados
     if (pd < R) this.player.damage(dmg * 0.55 * Math.pow(1 - pd / R, 0.8), { from: pos, explosion: true, who });
-    if (this.companions) this.companions.explosion(pos, R, dmg);
+    if (this.companions) this.companions.explosion(pos, R, dmg, owner);
     if (this.ship) for (const g of this.ship.gens) { if (!g.alive) continue; const d = Math.hypot(g.x - pos.x, g.z - pos.z) - 3.5; if (d < R) { this.ship.damageGenerator(g.k, dmg * 2.6 * (1 - Math.max(0, d) / R)); Bus.dmgNum(new THREE.Vector3(g.x, 8, g.z), dmg * 2.6, true); } }
     for (const t of this.targets) if (t.alive && t.pos.distanceTo(pos) < R + t.r) t.hit(dmg * (t.npc ? 0.6 : 1) * (1 - t.pos.distanceTo(pos) / (R + t.r)), t.pos, owner);
     if (this.vehicles) this.vehicles.explosion(pos, R, dmg);
@@ -423,7 +423,7 @@ export class Combat {
       for (const yy of [y0 + 0.4, (y0 + y1) / 2, y1 - 0.3]) { const h = raySphere(o, dir, _n.set(x, yy, z), r); if (h !== null && h <= maxD && (!best || h < best.dist)) best = { dist: h, actor }; }
     };
     const P = this.player; if (!P.dead) { const y0 = P.mode === 'swim' ? -2.4 : P.p.y; test(P, P.p.x, y0, y0 + (P.crouch ? 1.2 : 1.8), P.p.z, 0.45); }
-    if (this.companions) for (const c of this.companions.active()) test(c, c.p.x, c.p.y, c.p.y + 1.8, c.p.z, 0.45);
+    if (this.companions) for (const c of this.companions.hittable()) test(c, c.p.x, c.p.y, c.p.y + 1.8, c.p.z, 0.45);
     if (this.vehicles) { const v = this.vehicles.driven(); if (v) test({ damage: (d, o2) => v.damage(d, o2) }, v.p.x, v.p.y, v.p.y + 1.6, v.p.z, 1.4); }
     return best;
   }
@@ -434,7 +434,7 @@ export class Combat {
     this.acid.push({ pos: pos.clone(), r: p.r || 2.2, t: 0, life: p.life2 || 5, dps: p.dps || 10, who: p.who, effect: p.effect, gas: p.gas });
     // dano direto se caiu perto
     const P = this.player; if (P.p.distanceTo(pos) < 1.8) P.damage(p.dmg, { from: pos, who: p.who });
-    if (this.companions) for (const c of this.companions.active()) if (c.p.distanceTo(pos) < 1.8) c.damage(p.dmg * 0.6, { from: pos });
+    if (this.companions) for (const c of this.companions.hittable()) if (c.p.distanceTo(pos) < 1.8) c.damage(p.dmg * 0.6, { from: pos });
   }
   updateAcid(dt) {
     const P = this.player;

@@ -859,6 +859,13 @@ export function generatePlan(seed = 1337) {
     for (let j = r2.int(1, 4); j > 0; j--) P.aplants.push({ x: x + r2.range(-2.5, 2.5), z: z + r2.range(-2.5, 2.5), k: r2.chance(0.7) ? k : r2.int(0, 2), s: r2.range(0.7, 1.6), rot: r2.range(0, 6.28), c: r2.chance(0.8) ? c : r2.int(0, 4) });
   }
 
+  // ---------- Parque Alegria (parque de diversões abandonado): códigos próprios, a cidade antiga não muda ----------
+  { const lot = lotOf(4, 1), f = P.funfair = { x: lot.cx, z: lot.cz, r: 30 }, out = (o) => Math.abs(o.x - f.x) > 31 || Math.abs(o.z - f.z) > 31, keep = P.playgrounds; clearLot(lot, 1); P.playgrounds = keep;
+    P.eggs = P.eggs.filter(out); P.goo = P.goo.filter(out); P.aplants = P.aplants.filter(out); const r = new RNG(seed + 909), c0 = cid, p0 = pre; cid = 0; pre = 'p';
+    C('caixa_militar', f.x - 18, f.z + 16, 0.4, { tier: 2, name: 'Baú do mágico' }); C('armario', f.x + 6 + 1.6, f.z + 12.9, Math.PI, { tier: 2, name: 'Armário de prêmios' }); C('mochila', f.x - 2, f.z - 8, r.range(0, 6), { tier: 1 }); C('mochila', f.x + 19, f.z + 3, r.range(0, 6), { tier: 1 }); C('caixa', f.x + 21, f.z - 20, 0.3, { tier: 2 }); cid = c0; pre = p0;
+    for (const [x, z] of [[-24, 22], [24.5, 25], [-25, 3], [1, -19], [19, -15]]) prop(r.chance(0.6) ? 'tree' : 'bush', f.x + x, f.z + z, r.range(0, 6), { s: r.range(0.8, 1.1) });
+    for (let n = 0; n < 16; n++) prop(r.chance(0.55) ? 'litter' : 'weeds', f.x + r.range(-26, 26), f.z + r.range(-24, 26), r.range(0, 6), { s: r.range(0.8, 1.4) }); prop('bones', f.x - 9, f.z + 9, 1, { scatter: true }); }
+
   // ---------- Anel de fora: Mata da Neblina, Sítios da Boa Terra e as pontas do porto e da indústria ----------
   // (sorteio e códigos próprios: a cidade de dentro fica igualzinha)
   { rng = new RNG(seed + 1201); pre = 'n'; cid = sid = bid = gid = 0; const n0 = P.blocks.length;

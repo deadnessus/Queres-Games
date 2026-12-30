@@ -26,6 +26,8 @@ import { Carpet } from './world/carpet.js';
 import { Grass } from './world/grass.js';
 import { CityInvasion } from './world/vines.js';
 import { Overpasses } from './world/overpass.js';
+import { Funfair } from './world/funfair.js';
+import { WarSky } from './gfx/warsky.js';
 import { Mothership, SHIP_Y } from './world/mothership.js';
 import { Levels } from './world/levels.js';
 import { Floors } from './world/floors.js';
@@ -46,6 +48,8 @@ import { PhysProps } from './game/physprops.js';
 import { Animals } from './game/animals.js';
 import { Vehicles } from './game/vehicles.js';
 import { Missions } from './game/missions.js';
+import { War } from './game/war.js';
+import { Quests } from './game/quests.js';
 import { HUD } from './game/hud.js';
 import { UI } from './game/ui.js';
 import { Coop } from './game/coop.js';
@@ -69,12 +73,12 @@ addEventListener('unhandledrejection', (e) => window.__err.push(String(e.reason 
 
 let renderer, scene, camera, sky, post, fx, plan, world, ship, levels;
 let props, gpuP, smoke, feel, puzzles;
-let inv, P, combat, aliens, loot, npcs, vehicles, missions, hud, ui, eggs, floors, space, animals, grass, invasion, overpasses;
-let playg, rain, carpet, bushes = [];
+let war, inv, P, combat, aliens, loot, npcs, vehicles, missions, hud, ui, eggs, floors, space, animals, grass, invasion, overpasses;
+let playg, rain, carpet, fair, warsky, bushes = [];
 let sunShadow = null, started = false, last = performance.now(), deathShown = false, endT = 0, endKind = null;
 let adaptK = 1;
 let dynScale = 1, frameAvg = 16, hotData = null;
-const _sunV = new THREE.Vector3(), _sunL = new THREE.Vector3();
+const _sunV = new THREE.Vector3(), _sunL = new THREE.Vector3(), _warL = new THREE.Color();
 const ending = { boom: 0 }; let navio = null;
 
 // ---------- configurações ----------
@@ -233,7 +237,7 @@ function createGame() {
     smoke = new SmokeVolumes(scene, q, sp); }
   animals = new Animals(scene, world, plan);
   bushes = plan.props.filter((p) => p.type === 'bush' || p.type === 'weeds');
-  playg = new Playgrounds(scene, world, plan); P.play = playg; rain = new Rain(scene, G.settings.quality); carpet = new Carpet(scene, world, plan, G.settings.quality);
+  fair = new Funfair(scene, world, plan); warsky = new WarSky(scene, G.settings.quality); playg = new Playgrounds(scene, world, plan); P.play = playg; rain = new Rain(scene, G.settings.quality); carpet = new Carpet(scene, world, plan, G.settings.quality);
   grass = new Grass(scene, world, plan, G.settings.quality <= 0 ? 'low' : G.settings.quality === 1 ? 'medium' : 'high');
   overpasses = new Overpasses(scene, world);
   invasion = new CityInvasion(scene, world, plan, G.settings.quality <= 0 ? 'low' : G.settings.quality === 1 ? 'medium' : 'high');
@@ -241,19 +245,20 @@ function createGame() {
   missions = new Missions({ world, ship, levels, inv, npcs, aliens, combat, loot, player: P, fx, plan, ui, scene, fade, setLevel, victory, shipExplosion, navio, cinema, flyby, vehicles, showVictory, sky });
   space = new Space({ scene, world, ship, levels, aliens, missions, inv, player: P, camera, fx, setLevel, fade, loot, ui, sky }); missions.c.space = space; ui.c.missions = missions;
   ui.c.missions = missions; loot.missions = missions; missions.c.props = props; props.ui = ui;
-  puzzles = new Puzzles({ world, levels, props, ui, player: P, inv, combat }); missions.c.puzzles = puzzles; missions.c.play = playg; window.__g && (window.__g.puzzles = puzzles);
+  puzzles = new Puzzles({ world, levels, props, ui, player: P, inv, combat }); missions.c.puzzles = puzzles; missions.c.play = playg; missions.c.fair = fair; fair.M = missions; window.__g && (window.__g.puzzles = puzzles);
   loot.npcs = npcs; loot.vehicles = vehicles;
   loot.onPortal = (p) => usePortal(p);
   loot.onRest = () => rest();
   hud = new HUD({ camera, player: P, combat, inv, aliens, npcs, missions, loot, world, sky, levels });
-  Bus.event = (type, d) => { missions.onEvent(type, d); if (type === 'kill') G.stats.kills++; };
+  Bus.event = (type, d) => { missions.onEvent(type, d); };
+  war = new War({ npcs, aliens, fx, world, combat, player: P, scene, missions, inv, loot, plan }); missions.c.war = war; hud.c.war = war; missions.quests = new Quests(missions);
   missions.buildCocoons();
   coop = new Coop({ scene, camera, player: P, aliens, combat, loot, hud, ui, npcs, ship, sky, fx, vehicles, plan, world, src: mateSrc, fade, respawn }, Room); missions.c.coop = coop; if (space) space.c.coop = coop;
   G.save = (kind) => saveGame(kind);
-  for (const o of [invasion, overpasses, playg]) for (const k of ['group', 'g', 'root']) if (o && o[k] && o[k].isObject3D) leanTree(o[k]);
+  for (const o of [invasion, overpasses, playg, fair]) for (const k of ['group', 'g', 'root']) if (o && o[k] && o[k].isObject3D) leanTree(o[k]);
   freeTextures([scene]);
   warmShaders();
-  window.__g = { LOOK, navio, truthSky, coop, Room, CoopUI, playg, rain, carpet, puzzles, props, Input, G, P, inv, combat, aliens, loot, npcs, eggs, floors, space, animals, grass, invasion, overpasses, plan, vehicles, missions, ui, hud, world, levels, ship, sky, camera, usePortal, setLevel, saveGame, fx, scene, THREE, post, renderer };
+  window.__g = { war, fair, warsky, Bus, LOOK, navio, truthSky, coop, Room, CoopUI, playg, rain, carpet, puzzles, props, Input, G, P, inv, combat, aliens, loot, npcs, eggs, floors, space, animals, grass, invasion, overpasses, plan, vehicles, missions, ui, hud, world, levels, ship, sky, camera, usePortal, setLevel, saveGame, fx, scene, THREE, post, renderer };
 }
 function startGame(o) {
   if (started) { store.sset(BOOT_KEY, o.save ? { action: 'load' } : { action: 'new', diff: o.diff }); location.reload(); return; }
@@ -489,7 +494,7 @@ function applySave(s) {
   loot.load(s.loot, plan); aliens.load(s.aliens); npcs.load(s.npcs); vehicles.load(s.vehicles); eggs.load(s.eggs); props.load(s.props); combat.breach && combat.breach.load(s.breach); world.windows.load(s.windows); puzzles && puzzles.load(s.puzzles);
   ship.setState(s.ship);
   if (s.bunkerOpen && world.doors.bunker) world.doors.bunker.unlock();
-  missions.load(s.missions);
+  missions.load(s.missions); war.sync();
   missions.story.prepare(s.player.level); floors.leave(setLevel, true); const p = s.player; if (p.level === 'subsolo') p.level = null; P.place(p.x, p.y, p.z, p.yaw, p.level || null); P.hp = p.hp || 100; setLevel(p.level || null);
   npcs.teleportParty(P);
   if (s.slot !== undefined) combat.selectSlot(s.slot);
@@ -654,6 +659,7 @@ function playFrame(dt) {
   fx.rain = sky.rain || 0;
   { const wet = P.level ? 0 : sky.wet || 0; for (const [k, r0, c0] of WETM) { const m = world.M[k]; if (!m) continue; if (m.userData.r0 === undefined) { m.userData.r0 = m.roughness; m.userData.e0 = m.envMapIntensity ?? 1; } m.roughness = lerp(m.userData.r0, r0, wet); m.envMapIntensity = lerp(m.userData.e0, 1.5, wet); m.color.setScalar(lerp(1, c0, wet)); }
     const hideR = !!P.level || P.indoor || camera.position.y < -1.5; rain.update(sdt, camera, P.level ? 0 : sky.rain || 0, st.night, P.baseGround() > 0.5 ? P.baseGround() : 0.17, hideR); carpet.update(camera, !!P.level || P.p.y > 60); }
+  warsky.update(sdt, camera, st.night, !P.level, _warL.copy(scene.fog.color).multiplyScalar(0.55).addScalar(0.02), missions.story && missions.flags.verdade ? 1 : 0);
   if (sunShadow) sunShadow.update(sdt || 0.001, P, _sunL.copy(sky.sun.position).sub(sky.sun.target.position).normalize(), st.night);
   G.night = P.level && !OPEN_AIR.has(P.level) ? 0.6 : st.night; if (missions.story && missions.flags.verdade) truthSky(!P.level);
   { // embaixo d'água: tudo fica azul-esverdeado e a névoa fecha
@@ -674,9 +680,9 @@ function playFrame(dt) {
       vehicles.update(sdt, P, inp);
     }
     coop && coop.update(sdt); aliens.update(sdt, P);
-    npcs.update(sdt, P); floors.update(P, setLevel);
+    npcs.update(sdt, P); war.update(sdt); floors.update(P, setLevel);
     eggs.update(sdt, P); props.update(sdt, P); combat.breach && combat.breach.update(sdt); world.windows.group.visible = !P.level; world.windows.update(sdt); world.windows.show(camera.position); puzzles && puzzles.update(sdt, P);
-    animals.update(sdt, P); grass.update(sdt); playg.update(sdt, P); rustle(sdt);
+    animals.update(sdt, P); grass.update(sdt); playg.update(sdt, P); fair.update(sdt, P, G.night); rustle(sdt);
     { // vento: quem passa pelas plantas empurra elas (você, o carro e os aliens mais perto)
       const pu = windPush; pu.length = 0;
       const v = vehicles.driven(); if (v) pu.push({ x: v.p.x, y: v.p.y, z: v.p.z, r: v.type === 'moto' ? 1.3 : 2.6 }); else pu.push({ x: P.p.x, y: P.p.y, z: P.p.z, r: P.mode === 'swim' ? 0 : 0.95 });
