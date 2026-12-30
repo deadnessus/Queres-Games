@@ -5,6 +5,7 @@ import { box, cyl, sphere, merge } from './geom.js';
 import { buildProp } from './props.js';
 import { label } from './navio.js';
 import { RNG } from '../core/utils.js';
+import { Cidade } from './cidade.js';
 
 export const TERRA = { x: 0, y: 3400, z: 0, top: 70 };
 const W = [0.88, 0.89, 0.9], G1 = [0.42, 0.45, 0.48], DK = [0.13, 0.14, 0.16], OR = [0.95, 0.42, 0.08], WOOD = [0.46, 0.33, 0.22];
@@ -48,7 +49,7 @@ export class Terra {
     this.clear = new THREE.MeshPhysicalMaterial({ color: 0xcfe6f2, roughness: 0.05, metalness: 0, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false, envMapIntensity: 1.6 });
     this.M.tile = new THREE.MeshStandardMaterial({ map: marbleTex(), color: 0xc4c4c6, roughness: 0.16, metalness: 0.05, vertexColors: true, envMapIntensity: 1.2 });
     this.M.paint = new THREE.MeshStandardMaterial({ color: 0xbfc0c4, roughness: 0.55, vertexColors: true }); this.M.metal = new THREE.MeshStandardMaterial({ roughness: 0.4, metalness: 0.35, vertexColors: true });
-    this.L = { a: {}, b: {} }; this.buildPlaza(); this.buildLobby(); this.buildTop(); this.flush(); this.buildPeople(); this.links();
+    this.L = { a: {}, b: {} }; this.buildPlaza(); this.buildLobby(); this.buildTop(); this.flush(); this.buildPeople(); this.links(); this.city = new Cidade(this); this.buildField();
   }
   add(p, m, ...q) { (this.L[p][m] ||= []).push(...q); }
   flush() { for (const p of ['a', 'b']) for (const [k0, l] of Object.entries(this.L[p])) { const k = k0.replace('_T', ''); const mat = k === 'glassb' ? this.glass : k === 'clear' ? this.clear : this.M[k] || this.M.plain; const m = new THREE.Mesh(merge(l), mat); m.castShadow = k !== 'glow' && k !== 'clear' && k !== 'far'; m.receiveShadow = k !== 'glow'; m.position.set(this.C.x, this.C.y, this.C.z); if (k === 'clear') m.renderOrder = 3; this.parts[p].add(m); if (k0 !== k) (this.tower ||= []).push(m); } }
@@ -56,8 +57,8 @@ export class Terra {
   // ---------- praça ----------
   buildPlaza() {
     const A = (m, ...q) => this.add('a', m, ...q), r = new RNG(99);
-    A('grass', box(420, 0.3, 420, 0, -0.42, 0, 0, [0.5, 0.72, 0.42], 0.25)); A('plaza', box(30, 0.3, 66, 0, -0.3, 40, 0, [0.95, 0.95, 0.95], 0.4), box(100, 0.3, 10, 0, -0.29, 14, 0, [0.95, 0.95, 0.95], 0.4), box(14, 0.3, 14, 15, -0.285, 58, 0, [0.7, 0.72, 0.74], 0.4));
-    A('concrete', box(420, 0.3, 16, 0, -0.36, 92, 0, [0.4, 0.41, 0.43], 0.2)); for (let x = -200; x < 200; x += 9) A('plain', box(4, 0.02, 0.2, x, -0.05, 92, 0, W, 1));
+    A('grass', box(820, 0.3, 820, 0, -0.42, 0, 0, [0.5, 0.72, 0.42], 0.25)); A('plaza', box(30, 0.3, 66, 0, -0.3, 40, 0, [0.95, 0.95, 0.95], 0.4), box(100, 0.3, 10, 0, -0.29, 14, 0, [0.95, 0.95, 0.95], 0.4), box(14, 0.3, 14, 15, -0.285, 58, 0, [0.7, 0.72, 0.74], 0.4));
+    A('plaza', box(14, 0.3, 7, 0, -0.29, 75, 0, [0.95, 0.95, 0.95], 0.4));
     this.box(0, 40, 60, 60, -3, 0, 'ground');
     // fonte com água
     A('concrete', cyl(6, 6.3, 0.7, 40, 0, 0, 36, [0.85, 0.85, 0.83], 0.4), cyl(1.1, 1.5, 1.8, 24, 0, 0, 36, [0.9, 0.9, 0.88], 0.4), cyl(2.3, 1.2, 0.35, 28, 0, 1.8, 36, [0.9, 0.9, 0.88], 0.4)); A('chrome', cyl(5.6, 5.6, 0.03, 40, 0, 0.62, 36, [0.25, 0.5, 0.6], 1)); this.box(0, 36, 5.2, 5.2, 0, 0.75, 'furn'); this.box(0, 36, 1.2, 1.2, 0, 3, 'wall');
@@ -71,11 +72,11 @@ export class Terra {
     for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { const z = 26 + k * 10; A('wood', box(0.5, 0.08, 2.2, s * 12.6, 0.42, z, 0, WOOD, 0.6), box(0.07, 0.45, 2.2, s * 12.9, 0.5, z, 0, WOOD, 0.6)); A('metal', box(0.4, 0.42, 0.1, s * 12.6, 0, z - 0.8, 0, DK, 1), box(0.4, 0.42, 0.1, s * 12.6, 0, z + 0.8, 0, DK, 1)); this.box(s * 12.65, z, 0.3, 1.1, 0, 0.5, 'furn'); A('metal', cyl(0.06, 0.1, 5, 10, s * 14.3, 0, z + 4, G1, 1)); A('glow', sphere(0.28, s * 14.3, 5.1, z + 4, [1.7, 1.6, 1.4], { ws: 14, hs: 10 })); }
     for (const x of [-9, -6, 6, 9]) { A('chrome', cyl(0.05, 0.07, 8, 10, x, 0, 17, W, 1)); A('fabric', box(1.4, 3.4, 0.03, x + 0.75, 4.3, 17, 0, OR, 1)); this.sign('a', 'VÉRTICE', 1.3, 0.3, null, '#ffffff', x + 0.76, 6.6, 17.04); }
     // cerca viva em volta (limite do lugar)
-    for (const [x, z, w, d] of [[-51, 40, 2, 64], [51, 40, 2, 64], [0, 72, 104, 2], [-37, 8.6, 28, 2], [37, 8.6, 28, 2]]) { A('leaf', box(w, 1.7, d, x, 0, z, 0, [0.4, 0.62, 0.34], 0.6)); this.box(x, z, w / 2, d / 2, -1, 40, 'wall', { noRay: true, walk: false }); }
+    for (const [x, z, w, d] of [[-51, 40, 2, 64], [51, 40, 2, 64], [-29.5, 72, 45, 2], [29.5, 72, 45, 2], [-37, 8.6, 28, 2], [37, 8.6, 28, 2]]) { A('leaf', box(w, 1.7, d, x, 0, z, 0, [0.4, 0.62, 0.34], 0.6)); this.box(x, z, w / 2, d / 2, -1, 40, 'wall', { noRay: true, walk: false }); }
     // cidade moderna no horizonte
-    const sk = new RNG(4242); const ring = (n, r0, r1, h0, h1) => { for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + sk.range(-0.05, 0.05), R = sk.range(r0, r1), w = sk.range(16, 30), d = sk.range(16, 30), h = sk.range(h0, h1), x = Math.cos(a) * R, z = Math.sin(a) * R; if (Math.abs(x) < 60 && z > -40 && z < 100) continue; const c = sk.range(0.75, 1.1), t = [c * sk.range(0.85, 1), c, c * sk.range(1, 1.12)];
+    const sk = new RNG(4242); const ring = (n, r0, r1, h0, h1) => { for (let k = 0; k < n; k++) { const a = k / n * Math.PI * 2 + sk.range(-0.05, 0.05), R = sk.range(r0, r1), w = sk.range(16, 30), d = sk.range(16, 30), h = sk.range(h0, h1), x = Math.cos(a) * R, z = Math.sin(a) * R; if (Math.abs(x) < 60 && z > -40 && z < 100) continue; if (Math.abs(x) < 158 && z > 40 && z < 292) continue; const c = sk.range(0.75, 1.1), t = [c * sk.range(0.85, 1), c, c * sk.range(1, 1.12)];
       if (sk.chance(0.3)) A('glassb', cyl(w * 0.5, w * 0.55, h, 24, x, 0, z, t, 0.12)); else A('glassb', box(w, h, d, x, 0, z, sk.range(0, 1.5), t, 0.05)); A('concrete', box(w * 0.6, sk.range(3, 9), d * 0.6, x, h, z, 0, [0.8, 0.8, 0.8], 0.2)); if (sk.chance(0.4)) A('metal', cyl(0.2, 0.5, sk.range(10, 22), 8, x, h, z, G1, 1)); } };
-    ring(26, 125, 170, 34, 88); ring(30, 185, 240, 60, 150);
+    ring(26, 125, 170, 34, 88); ring(30, 185, 240, 60, 150); ring(40, 320, 390, 50, 150);
     // foguete da empresa ao longe, na plataforma
     { const x = -96, z = -70; A('paint', cyl(5, 5, 60, 28, x, 6, z, W, 0.3), cyl(0.4, 5, 15, 28, x, 66, z, OR, 0.3)); for (let k = 0; k < 4; k++) A('paint', box(0.6, 12, 7, x + Math.cos(k * 1.571) * 6.5, 2, z + Math.sin(k * 1.571) * 6.5, -k * 1.571 + 1.571, OR, 0.3)); A('metal', box(4, 74, 4, x + 13, 0, z, 0, [0.7, 0.3, 0.2], 0.2)); for (let k = 0; k < 5; k++) A('metal', box(9, 1, 1.6, x + 8, 14 + k * 12, z, 0, G1, 1)); }
     this.pad = { x: this.X(15), y: this.Y(), z: this.Z(58) };
@@ -101,7 +102,7 @@ export class Terra {
     A('concrete', cyl(1.6, 1.8, 0.9, 32, -14, 0, -7, W, 0.4)); this.box(-14, -7, 1.5, 1.5, 0, 1, 'furn'); this.holo = new THREE.Mesh(new THREE.SphereGeometry(1.2, 24, 16), new THREE.MeshBasicMaterial({ color: 0xff8a3a, wireframe: true, transparent: true, opacity: 0.55 })); this.holo.position.set(this.X(-14), this.Y(2.7), this.Z(-7)); this.parts.a.add(this.holo); this.sign('a', 'ÔMEGA-7', 1.6, 0.36, null, '#ffb070', -14, 4.2, -7, 0, { glow: true });
     this.sign('a', 'Novos mundos.\nNovas chances.', 11, 2.6, null, '#33414c', 0, 5.0, -19.75); this.sign('a', 'ANDAR 40', 1.5, 0.3, '#22303a', '#ffb070', 9, 2.95, -19.72);
     A('chrome', box(2.2, 2.6, 0.1, 9, 0, -19.75, 0, [0.7, 0.72, 0.74], 1), box(0.05, 2.5, 0.12, 9, 0, -19.74, 0, DK, 1)); this.elev = { x: this.X(9), y: this.Y(), z: this.Z(-18.6) };
-    for (const [x, z] of [[-10, -2], [10, -2], [0, -14]]) A('glow', box(5, 0.05, 0.4, x, H - 0.03, z, 0, [2, 2, 1.95], 1)); this.light('a', 0xfff2e0, 26, 34, 0, 6.6, -5);
+    for (const [x, z] of [[-10, -2], [10, -2], [0, -14]]) A('glow', box(5, 0.05, 0.4, x, H - 0.03, z, 0, [2, 2, 1.95], 1)); this.lobbyLight = this.light('a', 0xfff2e0, 26, 34, 0, 6.6, -5);
   }
   light(p, c, i, d, x, y, z) { const l = new THREE.PointLight(c, i, d, 1.4); l.position.set(this.X(x), this.Y(y), this.Z(z)); this.parts[p].add(l); return l; }
   // ---------- andar secreto ----------
@@ -144,16 +145,23 @@ export class Terra {
       P(cyl(0.19, 0.155, 0.6 * k, 18, x, y + 0.8 * k, z, c, 1)); P(sphere(0.2, x, y + 1.38 * k, z, c, { sy: 0.5, sz: 0.7, sx: 1.1, ws: 16, hs: 10 })); P(cyl(0.05, 0.06, 0.12, 12, x, y + 1.42 * k, z, s, 1)); P(sphere(0.115, x, y + 1.64 * k, z, s, { sy: 1.22, ws: 18, hs: 14 })); P(sphere(0.122, x, y + 1.68 * k, z - f * 0.02, h, { sy: 1.12, ws: 18, hs: 12 })); P(sphere(0.02, x, y + 1.62 * k, z + f * 0.115, s, { sy: 1.4, ws: 8, hs: 6 })); void ry; }
     const m = new THREE.Mesh(merge(q), this.M.plain); m.position.set(this.C.x, this.C.y, this.C.z); this.parts.b.add(m);
   }
+  // barreira de energia na porta da sede: some quando os três prédios da empresa caem
+  buildField() {
+    const m = new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 0.55, 0.12), transparent: true, opacity: 0.34, side: THREE.DoubleSide, depthWrite: false }); this.field = new THREE.Group(); const p = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 3.5), m); p.position.y = 1.75; this.field.add(p); for (let k = 0; k < 6; k++) { const b = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.03, 0.05), new THREE.MeshBasicMaterial({ color: new THREE.Color(3, 1.1, 0.25) })); b.position.y = 0.3 + k * 0.58; this.field.add(b); }
+    this.field.position.set(this.X(0), this.Y(), this.Z(10)); this.parts.a.add(this.field); this.fieldBox = this.box(0, 10, 3.2, 0.25, -1, 3.6);
+  }
+  openField() { if (!this.fieldBox) return; this.col.remove(this.fieldBox); this.fieldBox = null; this.field.visible = false; }
   links() {
     const P = (id, p, r, lb, to, locked) => this.levels.portals.push({ id, level: 'terra', x: p.x, y: p.y, z: p.z, r, label: lb, to, locked }); const T = this.C.top;
     P('terra_subir', this.elev, 1.9, 'Subir para o andar 40', { level: 'terra', x: this.elev2.x + 1.4, y: this.Y(T), z: this.elev2.z, yaw: -Math.PI / 2 }, () => !this.lift);
     P('terra_descer', this.elev2, 1.7, 'Descer para o saguão', { level: 'terra', x: this.elev.x, y: this.Y(), z: this.elev.z + 1.6, yaw: Math.PI });
-    this.spawn = { x: this.X(4), y: this.Y(), z: this.Z(56), yaw: 0 }; this.director = { x: this.X(47.6), y: this.Y(T), z: this.Z(0), rot: Math.PI / 2 };
+    this.spawn = { x: this.X(-107), y: this.Y(0.14), z: this.Z(125.6), yaw: -Math.PI / 2 }; this.director = { x: this.X(47.6), y: this.Y(T), z: this.Z(0), rot: Math.PI / 2 };
   }
   openOffice(now = false) { if (this.officeOpen) return; this.officeOpen = now ? 1 : 0.001; this.col.remove(this.doorBox); }
   serverOff(k) { const s = this.servers[k]; if (!s || s.off) return; s.off = true; s.led.color.setRGB(0.12, 0.12, 0.13); }
   showMap() { this.screen.material.color.setRGB(1.35, 1.35, 1.35); }
-  update(dt, P) {
+  update(dt, P, fx, on) {
+    if (P.p.y < this.C.y + 40) this.city.update(dt, P, fx, on); if (this.fieldBox) this.field.children[0].material.opacity = 0.3 + Math.sin((this.ft = (this.ft || 0) + dt) * 5) * 0.08;
     const up = P.p.y > this.C.y + 40; this.parts.a.visible = true; this.parts.b.visible = up;
     // lá em cima, a torre e o saguão somem para não tampar a vista
     if (this.up !== up) { this.up = up; for (const m of this.tower) m.visible = !up; this.bigSign.visible = !up; for (const o of this.parts.a.children) if (o.isPointLight) o.visible = !up; for (const o of this.parts.b.children) if (o.isPointLight) o.visible = up; }

@@ -101,6 +101,7 @@ export const ITEMS = {
   chave_arsenal: { name: 'Chave do arsenal', type: 'quest', icon: '⚷', desc: 'Abre o arsenal na ponte do navio Esperança.' },
   isca_som: { name: 'Isca de som', type: 'quest', icon: '◉', desc: 'Faz um barulhão. Ligue na ponta do píer do meio para tirar aliens do navio.' },
   mala_medica: { name: 'Mala médica', type: 'quest', icon: '✚', desc: 'Remédios para a enfermaria do navio Esperança.' },
+  carga_vertice: { name: 'Carga de implosão', type: 'quest', icon: '✹', desc: 'O Guarda Otávio deu para você. Derruba um prédio da Vértice de uma vez só: plante no lugar marcado e saia correndo.' },
   sinalizador: { name: 'Sinalizador', type: 'quest', icon: '✦', desc: 'Chama o tiro de morteiro do Dante. Use no convés do navio, na luta contra o chefe.' },
   amostra: { name: 'Amostra de casulo', type: 'quest', icon: '⬮', desc: 'Restos de um casulo alienígena para o Bruno.' },
 };

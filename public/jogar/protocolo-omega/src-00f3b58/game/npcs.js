@@ -42,6 +42,11 @@ export const NPC_DEF = {
   sofia: { name: 'Sofia', safe: true, role: 'engenheira da Fênix', look: { female: true, shirt: [0.9, 0.5, 0.12], pants: [0.25, 0.28, 0.33], hair: [0.45, 0.2, 0.1], longHair: true, skin: [0.84, 0.66, 0.54], vest: [0.3, 0.32, 0.35] } },
   helena: { name: 'Capitã Helena', safe: true, role: 'capitã do Esperança', look: { female: true, shirt: [0.92, 0.92, 0.94], pants: [0.1, 0.12, 0.2], hair: [0.65, 0.65, 0.66], cap: [0.1, 0.12, 0.22], skin: [0.4, 0.27, 0.2] } },
   // na Terra
+  nina: { name: 'Nina', safe: true, role: 'dona do Café Bom Dia', look: { female: true, shirt: [0.75, 0.38, 0.25], pants: [0.2, 0.2, 0.24], hair: [0.1, 0.06, 0.05], longHair: true, skin: [0.5, 0.34, 0.25] } },
+  otavio: { name: 'Guarda Otávio', safe: true, role: 'guarda municipal', look: { shirt: [0.2, 0.3, 0.48], pants: [0.12, 0.15, 0.24], cap: [0.12, 0.17, 0.3], hair: [0.3, 0.3, 0.3], skin: [0.62, 0.45, 0.34], vest: [0.14, 0.18, 0.28] } },
+  bia: { name: 'Bia', safe: true, role: 'jornalista', look: { female: true, shirt: [0.85, 0.78, 0.45], pants: [0.2, 0.25, 0.38], hair: [0.5, 0.24, 0.12], longHair: true, skin: [0.88, 0.7, 0.58] } },
+  waldir: { name: 'Seu Waldir', safe: true, role: 'dono do mercado', look: { shirt: [0.3, 0.46, 0.34], pants: [0.26, 0.24, 0.22], hair: [0.72, 0.72, 0.72], beard: true, skin: [0.4, 0.27, 0.2] } },
+  vera: { name: 'Vera', safe: true, role: 'mãe do Davi', look: { female: true, shirt: [0.42, 0.34, 0.56], pants: [0.22, 0.2, 0.26], hair: [0.35, 0.33, 0.33], longHair: true, skin: [0.58, 0.41, 0.3] } },
   falcao: { name: 'Diretor Falcão', safe: true, role: 'dono da Corporação Vértice', look: { shirt: [0.12, 0.13, 0.17], pants: [0.1, 0.1, 0.13], hair: [0.7, 0.7, 0.72], skin: [0.86, 0.68, 0.57] } },
   vovo: { name: 'Vó Cida', role: 'contadora de histórias', look: { female: true, shirt: [0.5, 0.35, 0.5], pants: [0.3, 0.3, 0.32], hair: [0.85, 0.85, 0.85], skin: [0.7, 0.52, 0.4] } },
 };
@@ -57,24 +62,28 @@ export class NPCs {
     this.camp = camp;
     const all = plan.npcs.map((n) => ({ ...n, level: null })).concat(levels.caveNpcs.map((n) => ({ ...n, level: 'metro' })), levels.extraNpcs || []);
     for (const n of all) {
-      const def = NPC_DEF[n.id]; if (!def) continue;
-      const h = buildHuman(def.look); if (def.child) h.root.scale.setScalar(0.72);
+      const def = NPC_DEF[n.id]; if (!def) continue; this.make(n, def);
+    }
+    for (const n of this.list) n.refuge = all.find((a) => a.id === n.id)?.refuge || (n.level ? null : 'aurora');
+    this.aliens = null; this.combat = null; this.player = null; this._tgtOn = false; this._msgT = 0;
+  }
+  // cria uma pessoa (modelo, arma e alvo) e põe na lista
+  make(n, def) {
+      const { scene, world } = this; const h = buildHuman(def.look); if (def.child) h.root.scale.setScalar(0.72);
       h.root.visible = false; scene.add(h.root);
       const wk = def.gun || def.foe; let gun = null; if (wk) { gun = buildGun(wk === 'shotgun' ? 'shotgun' : wk === 'pistol' ? 'pistol' : 'rifle'); h.gunMount.add(gun); gun.visible = false; }
       const y = n.level ? n.y : world.groundBase(n.x, n.z);
-      this.list.push({ id: n.id, def, name: def.name, h, gun, p: new THREE.Vector3(n.x, y, n.z), yaw: n.rot || 0, home: { x: n.x, y, z: n.z, yaw: n.rot || 0, level: n.level, sitting: n.sitting }, level: n.level, sitting: !!n.sitting, present: !n.hidden || true, mode: 'idle', hp: 100, downT: 0, talkT: 0, cd: 0, path: null, pathT: 0, vel: new THREE.Vector3(), speed: 0, loc: 'home' });
-    }
-    for (const n of this.list) {
-      n.refuge = all.find((a) => a.id === n.id)?.refuge || (n.level ? null : 'aurora');
-      n.hp = n.hp ?? 100;
+      const q = { id: n.id, def, name: def.name, h, gun, p: new THREE.Vector3(n.x, y, n.z), yaw: n.rot || 0, home: { x: n.x, y, z: n.z, yaw: n.rot || 0, level: n.level, sitting: n.sitting }, level: n.level, sitting: !!n.sitting, present: !n.hidden || true, mode: 'idle', hp: 100, downT: 0, talkT: 0, cd: 0, path: null, pathT: 0, vel: new THREE.Vector3(), speed: 0, loc: 'home' };
       // alvo para os tiros, socos e explosões do jogador
-      n.tgt = { alive: false, pos: new THREE.Vector3(), r: n.def.child ? 0.35 : 0.5, npc: n, hit: (d, pt, owner) => this.provoke(n, d, pt, owner) };
-    }
-    this.aliens = null; this.combat = null; this.player = null; this._tgtOn = false; this._msgT = 0;
+      q.tgt = { alive: false, pos: new THREE.Vector3(), r: def.child ? 0.35 : 0.5, npc: q, hit: (d, pt, owner) => this.provoke(q, d, pt, owner) };
+      this.list.push(q); if (this._tgtOn) this.combat.targets.push(q.tgt); return q;
   }
+  // tira de vez uma pessoa criada por make()
+  drop(n) { this.list = this.list.filter((x) => x !== n); n.tgt.alive = false; if (this.combat) this.combat.targets = this.combat.targets.filter((t) => t !== n.tgt); this.scene.remove(n.h.root); n.h.root.traverse((o) => { if (o.isMesh) o.geometry.dispose(); }); }
   weapon(n) { return n.def.gun || n.def.foe || null; }
   // o jogador acertou um refugiado: ele (e quem estiver perto) fica contra você
   provoke(n, dmg, pt, owner) {
+    if (n.spec) { if (!owner || owner === 'player' || owner === 'ally') this.gente.hit(n, dmg, pt, owner); return; }
     if (owner && owner !== 'player') return;
     if (n.def.child || n.def.safe || n.mode === 'ko' || !n.present) return; // pessoas da história não brigam com você
     if (n.loc === 'party' && !n.hostile) {
@@ -121,7 +130,7 @@ export class NPCs {
           if (!n.path || n.pathT <= 0) { n.path = this.world.nav.findPath(n.p.x, n.p.z, gx, gz, 3000); n.pathT = 1; }
           if (n.path && n.path.length) { if (Math.hypot(n.path[0].x - n.p.x, n.path[0].z - n.p.z) < 1.2) n.path.shift(); if (n.path.length) { tx = n.path[0].x; tz = n.path[0].z; } }
         } else n.path = null;
-      }
+      } else if (this.guide && n.hostile && !n.los) { const q = this.guide.step(n.p); if (q) { tx = q.x; tz = q.z; } }
       const dx = tx - n.p.x, dz = tz - n.p.z; const L = Math.hypot(dx, dz) || 1;
       if (face) n.yaw = dampAngle(n.yaw, Math.atan2(-dx, -dz), 8, dt);
       n.vel.x = damp(n.vel.x, dx / L * speed, 8, dt); n.vel.z = damp(n.vel.z, dz / L * speed, 8, dt);
@@ -133,7 +142,7 @@ export class NPCs {
   }
   updateHostile(n, dt, P) {
     const w = this.weapon(n); const d = n.p.distanceTo(P.p);
-    if (P.dead || d > 110) { n.farT += dt; if (P.dead || n.farT > 6) { this.calm(n); return; } } else n.farT = 0;
+    if (n.spec ? P.dead : P.dead || d > 110) { n.farT += dt; if (P.dead || n.farT > 6) { this.calm(n); return; } } else n.farT = 0;
     const eye = { x: n.p.x, y: n.p.y + 1.5, z: n.p.z }, pe = { x: P.p.x, y: P.p.y + 1.3, z: P.p.z };
     n.losT = (n.losT || 0) - dt; if (n.losT <= 0) { n.losT = 0.25; n.los = this.world.col.segmentClear(eye, pe); }
     const range = !w ? 1.2 : w === 'shotgun' ? 6 : w === 'rifle' ? 15 : 9;
@@ -145,6 +154,7 @@ export class NPCs {
     else this.moveTo(n, P.p.x, P.p.z, speed, dt, true);
     n.cd -= dt;
     if (n.cd > 0 || P.dead) return;
+    if (n.spec && w) { if (!n.aiming || G.time - (this.volleyT || 0) < 0.3) return; this.volleyT = G.time; } // não atiram todos ao mesmo tempo
     if (!w) {
       if (d < 1.7 && Math.abs(P.p.y - n.p.y) < 1.4) {
         n.cd = 0.95 + this.rng.range(0, 0.4); n.punch = 0.01; n.punchSide = this.rng.chance(0.5) ? 1 : -1;
@@ -186,7 +196,7 @@ export class NPCs {
   active() { return this.party.filter((n) => n.mode !== 'down' && n.level === this.player?.level); }
   nearest(P, R) {
     let best = null, bd = R;
-    for (const n of this.list) { if (!n.present || n.level !== P.level || n.hostile || n.mode === 'ko') continue; const d = n.p.distanceTo(P.p); if (d < bd) { bd = d; best = n; } }
+    for (const n of this.list) { if (!n.present || n.level !== P.level || n.hostile || n.foe || n.mode === 'ko') continue; const d = n.p.distanceTo(P.p); if (d < bd) { bd = d; best = n; } }
     return best;
   }
   explosion(pos, R, dmg) { for (const n of this.active()) { const d = n.p.distanceTo(pos); if (d < R) n.damage(dmg * 0.3 * (1 - d / R)); } }
@@ -202,11 +212,12 @@ export class NPCs {
       n.h.root.visible = n.present && near && !(P.mode === 'drive' && n.loc === 'party');
       n.ffT = Math.max(0, (n.ffT || 0) - dt); n.hitT = Math.max(0, (n.hitT || 0) - dt);
       if (n.punch > 0) { n.punch += dt; if (n.punch > 0.8) n.punch = 0; }
-      if (n.hostile) this.updateHostile(n, dt, P);
-      else if (n.mode === 'ko') { n.koT -= dt; n.koAnim += dt; if (n.koT <= 0) { n.mode = 'idle'; n.hp = 100; if (near) Bus.notify(n.name + ' acordou e não quer mais brigar.', 'ok'); } }
+      if (n.spec && n.mode !== 'ko') this.gente.think(n, dt, P);
+      else if (n.hostile) this.updateHostile(n, dt, P);
+      else if (n.mode === 'ko') { n.koT -= dt; n.koAnim += dt; if (n.koT <= 0 && n.spec) this.gente.wake(n); else if (n.koT <= 0) { n.mode = 'idle'; n.hp = 100; if (near) Bus.notify(n.name + ' acordou e não quer mais brigar.', 'ok'); } }
       else if (n.loc === 'party') this.updateCompanion(n, dt, P);
       // longe do jogador: quem brigou volta para o seu lugar
-      if (n.stray && !n.hostile && n.mode !== 'ko' && n.p.distanceTo(P.p) > 95) {
+      if (n.stray && !n.spec && !n.hostile && n.mode !== 'ko' && n.p.distanceTo(P.p) > 95) {
         n.stray = false;
         if (n.wasParty) { n.wasParty = false; this.setLoc(n.id, 'camp'); }
         else if (n.base) { n.p.set(n.base.x, n.base.y, n.base.z); n.yaw = n.base.yaw; n.level = n.base.level; n.sitting = !!n.base.sitting; }
@@ -218,7 +229,7 @@ export class NPCs {
       if (this.camera && (n.lodT = (n.lodT || 0) - 1) <= 0) { n.lodT = 7; if (!n.parts || n.partsN !== n.h.root.children.length) { n.parts = collectParts(n.h.root); n.partsN = n.h.root.children.length; } partLod(n.parts, this.camera.position.distanceTo(n.p) / Math.max(1, 60 / this.camera.fov)); }
       // virar para o jogador quando perto
       const d = n.p.distanceTo(P.p);
-      if (n.mode === 'idle' && !n.stray) {
+      if (n.mode === 'idle' && !n.stray && !n.spec) {
         if (d < 5) n.yaw = dampAngle(n.yaw, Math.atan2(-(P.p.x - n.p.x), -(P.p.z - n.p.z)), 3, dt);
         else n.yaw = dampAngle(n.yaw, n.home.yaw, 1, dt);
       }
@@ -229,7 +240,7 @@ export class NPCs {
       const armed = (n.hostile || (n.loc === 'party' && n.mode !== 'down' && n.armedT > 0)) && n.gun;
       if (n.gun) n.gun.visible = !!armed;
       const wk = this.weapon(n);
-      animateHuman(n.h, { speed: n.speed, sit: (n.sitting || n.mode === 'down') && n.mode !== 'ko', dead: n.mode === 'ko', deadT: n.koAnim || 0, punch: n.punch || 0, punchSide: n.punchSide || 1, hit: n.hitT > 0 ? n.hitT / 0.35 : 0, gun: armed ? (wk === 'pistol' ? 'pistol' : 'rifle') : null, aim: n.aiming ? 1 : 0, talk: n.talkT > 0 ? 'speak' : n.listen ? 'listen' : false, wave: d < 14 && d > 6 && n.mode === 'idle' && !n.sitting && Math.sin(G.time * 0.5 + n.p.x) > 0.6, recoil: n.recoil || 0, crouch: n.loc === 'party' && P.crouch, pitch: 0 }, dt);
+      animateHuman(n.h, { speed: n.speed, sit: (n.sitting || n.mode === 'down') && n.mode !== 'ko', dead: n.mode === 'ko', deadT: n.koAnim || 0, punch: n.punch || 0, punchSide: n.punchSide || 1, hit: n.hitT > 0 ? n.hitT / 0.35 : 0, gun: armed ? (wk === 'pistol' ? 'pistol' : 'rifle') : null, aim: n.aiming ? 1 : 0, talk: n.talkT > 0 ? 'speak' : n.listen ? 'listen' : false, wave: d < 14 && d > 6 && !n.foe && n.mode === 'idle' && !n.sitting && Math.sin(G.time * 0.5 + n.p.x) > 0.6, recoil: n.recoil || 0, crouch: n.loc === 'party' && P.crouch, pitch: 0 }, dt);
       n.recoil = Math.max(0, (n.recoil || 0) - dt * 6);
     }
   }
@@ -246,6 +257,7 @@ export class NPCs {
     n.cd -= dt; n.aiming = false;
     let tgt = null, td = 30;
     if (this.aliens) for (const a of this.aliens.list) { if (!a.alive || a.level !== n.level) continue; if (a.state !== 'alert' && !(P.anim && this.combat?.firing)) continue; const ad = a.p.distanceTo(n.p); if (ad < td) { td = ad; tgt = a; } }
+    if (this.gente && n.level === 'terra') for (const a of this.gente.list) if (a.foe && a.alive && a.team === 'vertice' && a.state === 'alert') { const ad = a.p.distanceTo(n.p); if (ad < td) { td = ad; tgt = a; } }
     let speed = 0;
     if (tgt && this.world.col.segmentClear({ x: n.p.x, y: n.p.y + 1.5, z: n.p.z }, { x: tgt.p.x, y: tgt.p.y + tgt.def.height * 0.6, z: tgt.p.z })) {
       n.aiming = true; n.yaw = dampAngle(n.yaw, Math.atan2(-(tgt.p.x - n.p.x), -(tgt.p.z - n.p.z)), 8, dt);
@@ -256,7 +268,7 @@ export class NPCs {
         const to = tgt.p.clone().setY(tgt.p.y + tgt.def.height * 0.6); if (!hit) to.add(new THREE.Vector3(this.rng.range(-2, 2), this.rng.range(-1, 1.5), this.rng.range(-2, 2)));
         this.combat.fx.tracer(from, to, 0xffd890, 0.035, 0.07, 0); this.combat.fx.muzzle(from, to.clone().sub(from).normalize(), 0xffc070, 0.7);
         Audio.play(n.def.gun === 'shotgun' ? 'shotgun' : n.def.gun === 'pistol' ? 'pistol' : 'rifle', { pos: from, vol: 0.6 });
-        if (hit) this.aliens.damage(tgt, n.def.dmg * (n.def.gun === 'shotgun' ? 2.5 : 1), { part: 'body', from: n.p, kind: 'bullet', point: to });
+        if (hit && tgt.spec) this.gente.hit(tgt, n.def.dmg * (n.def.gun === 'shotgun' ? 2.5 : 1), to, 'ally'); else if (hit) this.aliens.damage(tgt, n.def.dmg * (n.def.gun === 'shotgun' ? 2.5 : 1), { part: 'body', from: n.p, kind: 'bullet', point: to });
         n.recoil = 1;
       }
       if (d > 8) speed = 3.5;
@@ -280,6 +292,6 @@ export class NPCs {
     if (P.mode === 'swim' && !n.level) { n.p.z = Math.min(n.p.z, MAP.COAST - 1); }
     n.speed = Math.hypot(n.vel.x, n.vel.z);
   }
-  save() { return this.list.map((n) => ({ id: n.id, loc: n.loc, present: n.present })); }
+  save() { return this.list.filter((n) => !n.spec).map((n) => ({ id: n.id, loc: n.loc, present: n.present })); }
   load(s) { if (!s) return; for (const d of s) { const n = this.get(d.id); if (!n) continue; n.present = d.present; this.setLoc(d.id, d.loc); } }
 }

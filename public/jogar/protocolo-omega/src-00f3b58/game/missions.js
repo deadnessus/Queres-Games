@@ -29,7 +29,7 @@ const MISSIONS = {
   s7: { title: 'Os Túneis', desc: 'Rafa captou vozes vindas dos túneis do metrô, embaixo do acampamento.', objs: [['metro', 'Desça ao metrô pela entrada da Estação Aurora'], ['caverna', 'Encontre os sobreviventes na caverna no fim do túnel']] },
   ...STORY_MISSIONS,
 };
-const CHAIN = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'mn', 'm7', 'm8', 'm9', 'm10'];
+const CHAIN = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'mn', 'm7', 'm8', 'm9', 'mt', 'm10'];
 
 export class Missions {
   constructor(ctx) {
@@ -61,7 +61,7 @@ export class Missions {
   finish(id) {
     const s = this.st[id]; s.status = 'done';
     Bus.banner(MISSIONS[id].title, 'Missão concluída'); Audio.play('mission');
-    let next = { m1: 'm2', m2: 'm3', m3: 'm4', m4: 'm5', m5: 'm6', m6: 'mn', mn: 'm7', m7: 'm8', m9: 'm10' }[id]; if (next && this.st[next].status !== 'locked') next = null;
+    let next = { m1: 'm2', m2: 'm3', m3: 'm4', m4: 'm5', m5: 'm6', m6: 'mn', mn: 'm7', m7: 'm8', m9: 'mt', mt: 'm10' }[id]; if (next && this.st[next].status !== 'locked') next = null;
     if (this.track === id) this.track = null; const had = this.track;
     if (HELPERS.includes(id)) setTimeout(() => Bus.notify('Isso ajuda na missão grande: ' + MISSIONS[id].helps, 'ok'), 1600);
     if (next) { this.start(next, true); this.track = next; setTimeout(() => { Bus.banner(MISSIONS[next].title, 'Nova missão principal'); Audio.play('mission'); }, 2800); }
@@ -253,7 +253,7 @@ export class Missions {
   }
   visibleObjs(id, objs) {
     // objetivos sequenciais: mostra os concluídos + o próximo (peças e geradores aparecem juntos)
-    const grp = { m3: ['p1', 'p2', 'p3'], m6: ['g1', 'g2', 'g3'], m7: ['motor', 'nav', 'comb'], s5: ['c1', 'c2', 'c3'], s9: ['t1', 't2', 't3'], s11: ['w1', 'w2', 'w3'], mn: ['ze', 'coz', 'gerador'], m10: ['sv1', 'sv2', 'sv3'] }[id] || [];
+    const grp = { m3: ['p1', 'p2', 'p3'], m6: ['g1', 'g2', 'g3'], m7: ['motor', 'nav', 'comb'], s5: ['c1', 'c2', 'c3'], s9: ['t1', 't2', 't3'], s11: ['w1', 'w2', 'w3'], mn: ['ze', 'coz', 'gerador'], m10: ['sv1', 'sv2', 'sv3'], mt: ['mem', 'otavio', 'bia', 'waldir', 'vera'] }[id] || [];
     const out = []; let open = false;
     for (const o of objs) { if (o.done) { out.push(o); continue; } if (!open || grp.includes(o.id) && out.some((x) => grp.includes(x.id) && !x.done)) { out.push(o); open = true; } }
     return out;
