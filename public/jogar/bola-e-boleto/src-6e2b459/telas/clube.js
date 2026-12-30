@@ -2,6 +2,7 @@
 import { esc, num, reais, plural, barra, forma, clube, nomeDe, comNome, idade, teto, setorDe, NOME_SETOR, FASE, baixa, noAno, semanas, jogoDoPais, etiquetasDaComissao, ela, perfil, ESTILO, linhaJogador, sobraOuFalta, seletor } from './base.js';
 import { escudo } from './desenhos.js';
 import { desenho, abaEstadio, abaCT, abaMarca, cartaoDoPublico } from './estrutura.js';
+import { listaDeSaidas } from './saidas.js';
 import { carreira } from './inicio.js';
 import { deOnde } from './mercado.js';
 import { noJogador } from './olheiro.js';
@@ -26,7 +27,7 @@ export function elenco(v, ordem = 'posicao') {
 <p class="nota">${esc(e.tecnico.nome)} deve ir de ${e.formacao}. A escalação é decisão ${ela(e) ? 'dela' : 'dele'}. A faixa laranja marca os prováveis titulares. Toque em um jogador para ver a história dele no clube, renovar, vender ou alugar.${p && t?.carga ? ` Treino desta semana: carga ${t.carga}, por conta de ${esc(p.nome)}.` : ''}</p>
 ${fora.length ? `<p class="dica">Fora do próximo jogo: ${fora.map((j) => `${esc(j.nome)} (${esc(baixa(j))})`).join('; ')}.</p>` : ''}
 ${vencem ? `<p class="dica">${vencem === 1 ? 'Um contrato acaba' : `${vencem} contratos acabam`} no fim desta temporada. Quem não renovar sai de graça.</p>` : ''}
-<div class="chips tres" role="group" aria-label="Ordenar o elenco">${Object.entries(ORDENS).map(([k, [t]]) => `<button type="button" id="ordem-${k}" ${k === ordem ? 'aria-current="true"' : ''}>${t}</button>`).join('')}</div>
+${listaDeSaidas(v)}${e.saidas.length ? '<h2>Todo o elenco</h2>' : ''}<div class="chips tres" role="group" aria-label="Ordenar o elenco">${Object.entries(ORDENS).map(([k, [t]]) => `<button type="button" id="ordem-${k}" ${k === ordem ? 'aria-current="true"' : ''}>${t}</button>`).join('')}</div>
 ${f ? `<ul class="lista toque">${[...e.elenco].sort(f).map(linha).join('')}</ul>` : ['GOL', 'DEF', 'MEI', 'ATA'].map((s) => `<h2>${NOME_SETOR[s]}</h2><ul class="lista toque">${e.elenco.filter((j) => setorDe(j) === s).sort((a, b) => b.forca - a.forca).map(linha).join('')}</ul>`).join('')}
 ${e.cedidos.length ? `<h2>Emprestados a outros clubes</h2><ul class="extrato">${e.cedidos.map((c) => `<li><span>${esc(c.nome)}, ${c.pos}, força ${c.forca}<small>${[noAno(c), baixa(c)].filter(Boolean).join('. ') || 'ainda não jogou'}</small></span><b>${nomeDe(c.para)}</b></li>`).join('')}</ul><p class="nota">Voltam no fim da temporada.</p>` : ''}`;
 }
@@ -59,7 +60,7 @@ export function janelaJogador(v, j) {
     if (r) partes.push(`<h3>Renovar até ${r.fim}</h3><p>Ele pede ${reais(r.salario)} por semana e ${reais(r.luvas)} de luvas.</p>${r.nao ? `<p class="dica">${esc(r.nao)}</p>` : `<button type="button" class="grande" data-acao="renovar" data-jog="${j.id}">Renovar contrato</button>`}`);
     if (j.naoVende) partes.push(`<p class="dica">Não dá para negociar. ${esc(j.naoVende)}</p>${j.naoSai ? '' : `<button type="button" class="perigo" data-acao="dispensar" data-jog="${j.id}">Dispensar: ${reais(j.rescisao)}</button>`}`);
     else partes.push(`<h3>Pôr em leilão</h3><p>Escolha o preço de saída. Barato atrai mais clubes.</p><div class="acao tripla">${Object.entries(PRECO_DE_SAIDA).map(([k, f]) => `<button type="button" data-acao="anunciar-${k}" data-jog="${j.id}" data-fator="${f}" ${cheia ? 'disabled' : ''}><b>${{ barato: 'Barato', justo: 'Justo', caro: 'Caro' }[k]}</b><small>${preco(f)}</small>${olho.chance(k)}</button>`).join('')}</div>
-<h3>Outras saídas</h3><div class="acao dupla"><button type="button" data-acao="oferecer-aluguel" data-jog="${j.id}">${j.vitrine ? 'Não alugar mais' : 'Oferecer para aluguel'}</button><button type="button" class="perigo" data-acao="dispensar" data-jog="${j.id}">Dispensar: ${reais(j.rescisao)}</button></div>`);
+<h3>Outras saídas</h3>${j.vitrine ? '' : '<p>Oferecido para aluguel, ele pode sair já na virada da semana, até o fim da temporada. Quem recebe paga o salário.</p>'}<div class="acao dupla"><button type="button" data-acao="oferecer-aluguel" data-jog="${j.id}">${j.vitrine ? 'Não alugar mais' : 'Oferecer para aluguel'}</button><button type="button" class="perigo" data-acao="dispensar" data-jog="${j.id}">Dispensar: ${reais(j.rescisao)}</button></div>`);
   }
   return partes.join('') + '<button type="button" class="texto" id="btn-cancelar">Voltar</button>';
 }

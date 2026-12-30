@@ -1,8 +1,8 @@
 // Bola & Boleto online: o servidor da liga, para o Worker do Fúria (worker-furia/src/bola-e-boleto.js no queres-games).
-// Feito pelo `npm run servidor` do repositório deadnessus/football-simulator. Versão d195f10e.
+// Feito pelo `npm run servidor` do repositório deadnessus/football-simulator. Versão 6e471d87.
 // Não edite aqui: mude servidor/liga.js ou src/motor/ lá e copie de novo (servidor/LEIA-ME.md).
 // src/motor/regras.js
-var VERSAO = 14;
+var VERSAO = 15;
 var ANO0 = 2012;
 var SEMANAS = 20;
 var AGENDA = 6;
@@ -2278,6 +2278,20 @@ function avisar(m, id, bom, txt) {
 function noticia(m, txt, clubes = []) {
   m.noticias = [{ s: agora(m), txt, c: clubes }, ...m.noticias].slice(0, 40);
 }
+var LEMBRAR = 3;
+var SEM_ALUGUEL = SEMANAS - 6;
+var anotarSaida = (m, t, j, x) => {
+  esquecerSaida(t, j.id);
+  t.saidas.unshift({ jog: j.id, nome: j.nome, s: agora(m), ...x });
+};
+var esquecerSaida = (t, jog) => {
+  t.saidas = t.saidas.filter((x) => x.jog !== jog);
+};
+var fecharSaida = (m, clube, jog, como, mais = {}) => {
+  const x = m.times[clube]?.saidas.find((y) => y.jog === jog && !y.fim);
+  if (x) Object.assign(x, { fim: agora(m), como, ...mais });
+};
+var verSaidas = (m, t) => t.saidas.filter((x) => (!x.fim || agora(m) - x.fim <= LEMBRAR) && (["vendido", "emprestado"].includes(x.como) || t.elenco.some((j) => j.id === x.jog))).sort((a, b) => !!a.fim - !!b.fim || (a.fim ? b.fim - a.fim : (b.tipo === "venda") - (a.tipo === "venda") || b.s - a.s));
 var reservado = (m, t) => m.mercado.lotes.reduce((s2, l) => s2 + (l.ofertas[t.id] ?? 0), 0) + m.mercado.propostas.reduce((s2, p) => s2 + (p.de === t.id ? p.valor : 0), 0);
 var livreEmCaixa = (m, t) => t.caixa - reservado(m, t);
 var vagas = (m, t) => ELENCO_MAX - t.elenco.length - m.mercado.lotes.filter((l) => l.ofertas[t.id]).length - m.mercado.propostas.filter((p) => p.de === t.id).length;
@@ -2343,6 +2357,7 @@ function negociar(m, { jog, de, para, valor, luvas = false }) {
   if (!j) return null;
   if (compra) lancar(compra, `${luvas ? "Luvas" : "Compra"}: ${j.nome}`, -valor, "mercado");
   if (vende) lancar(vende, `Venda: ${j.nome}`, valor, "mercado");
+  fecharSaida(m, de, jog, "vendido", { para, valor });
   entrar(m, para, j, { h: chegada(m, j, luvas ? "luvas" : "compra", { de, pago: valor, sal: pedidaSalarial(j) }) });
   avisar(m, para, true, `${j.nome} é seu${de ? `, vindo ${com("do", de)}` : ""}, por ${dinheiro(valor)}.`);
   avisar(m, de, true, `${j.nome} vendido ${com("ao", para)} por ${dinheiro(valor)}.`);
@@ -2386,6 +2401,7 @@ function anunciar(m, t, jog, fator) {
   if (!usarAgenda(t, "anuncio")) return "Agenda cheia nesta semana.";
   const min = redondo(valorDe(j, m.temporada) * limitar(fator, 0.5, 1.5));
   m.mercado.lotes.push({ id: m.mercado.seq++, jog, de: t.id, livre: null, min, ofertas: {}, ate: m.semana < SEMANAS && outros(m, t.id) ? agora(m) + 1 : agora(m) });
+  anotarSaida(m, t, j, { tipo: "venda", min });
   j.vitrine = false;
   noticia(m, `${nome(t.id)} põe ${j.nome} em leilão a partir de ${dinheiro(min)}.`, [t.id]);
   return null;
@@ -2395,6 +2411,7 @@ function retirarAnuncio(m, t, id) {
   if (!l) return "Este leilão acabou.";
   if (Object.keys(l.ofertas).length) return "Já tem oferta: agora vale até o fim.";
   m.mercado.lotes = m.mercado.lotes.filter((x) => x !== l);
+  esquecerSaida(t, l.jog);
   return null;
 }
 var PARA2 = "Avisou que para de jogar no fim do ano.";
@@ -2444,6 +2461,7 @@ function abrirEnvelopes(m) {
     if (l.livre) m.livres.push(l.livre);
     if (dono && ofertas.length && (dono.elenco.length <= ELENCO_MIN || !podeSair(dono.elenco, j))) {
       for (const c of [l.de, ...minhas.map((x) => x[0])]) avisar(m, c, false, `A venda de ${j.nome} foi cancelada: faltaria gente no elenco ${com("do", l.de)}.`);
+      fecharSaida(m, l.de, l.jog, "cancelado");
       continue;
     }
     for (const [c, valor2] of ofertas) {
@@ -2458,6 +2476,7 @@ function abrirEnvelopes(m) {
     }
     if (!venceu) {
       avisar(m, l.de, false, `Ninguém fez oferta por ${j.nome}. Ele continua no clube.`);
+      fecharSaida(m, l.de, l.jog, "nada");
       continue;
     }
     const [quem, valor] = venceu;
@@ -2654,6 +2673,7 @@ function assediar(m) {
 function emprestar(m, jog, de, para, taxa) {
   const dono = m.times[de], recebe = m.times[para], j = sair(m, de, jog);
   if (!j) return;
+  fecharSaida(m, de, jog, "emprestado", { para });
   if (dono) saiuEmprestado(m, dono, j);
   if (dono) lancar(dono, `Aluguel: ${j.nome}`, taxa, "mercado");
   if (recebe) {
@@ -2675,10 +2695,12 @@ function vitrine(m, t, jog) {
     if (nao2) return nao2;
   }
   j.vitrine = !j.vitrine;
+  if (j.vitrine) anotarSaida(m, t, j, { tipo: "aluguel" });
+  else esquecerSaida(t, j.id);
   return null;
 }
 function alugarDaVitrine(m) {
-  if (m.semana > SEMANAS - 6) return;
+  if (m.semana > SEM_ALUGUEL) return;
   for (const t of lista2(m)) for (const j of t.elenco.filter((x) => x.vitrine)) {
     if (porQueNaoVende(m, t, j) || !chance(m, 0.5 + faro(t, "venda"))) continue;
     const c = clubeInteressado(m, { ...j, forca: j.forca + 2 }, t.id);
@@ -2743,6 +2765,7 @@ function dispensar(m, t, jog) {
   if (custoDispensa(m, j) > livreEmCaixa(m, t)) return "O caixa livre não cobre a rescisão.";
   if (!usarAgenda(t, "contratos")) return "Agenda cheia nesta semana.";
   lancar(t, "Rescisões", -custoDispensa(m, j), "mercado");
+  esquecerSaida(t, jog);
   sair(m, t.id, jog);
   m.livres.push(curta(j));
   return null;
@@ -2842,6 +2865,10 @@ function tirarQuemPara(m) {
     if (l.livre) m.livres.push(l.livre);
     for (const c of [...Object.keys(l.ofertas), l.de]) avisar(m, c, false, `O leilão de ${j.nome} foi cancelado: ele vai parar de jogar no fim do ano.`);
   }
+  for (const t of lista2(m)) for (const j of t.elenco) if (avisouQuePara(m, j)) {
+    j.vitrine = false;
+    fecharSaida(m, t.id, j.id, "para");
+  }
   m.mercado.propostas = m.mercado.propostas.filter((p) => {
     const a = achar(m, p.jog);
     if (a && !avisouQuePara(m, a.j)) return true;
@@ -2850,6 +2877,7 @@ function tirarQuemPara(m) {
   });
 }
 function virarMercado(m) {
+  for (const t of lista2(m)) t.saidas = verSaidas(m, t);
   abrirEnvelopes(m);
   respostasDaMaquina(m);
   alugarDaVitrine(m);
@@ -2863,7 +2891,11 @@ function fecharMercado(m) {
   for (const l of m.mercado.lotes) if (l.livre) m.livres.push(l.livre);
   m.mercado.lotes = [];
   m.mercado.propostas = [];
-  for (const t of lista2(m)) for (const j of t.elenco) j.vitrine = false;
+  for (const t of lista2(m)) {
+    for (const j of t.elenco) j.vitrine = false;
+    for (const x of t.saidas) if (!x.fim) fecharSaida(m, t.id, x.jog, "ano");
+    t.saidas = verSaidas(m, t);
+  }
 }
 function sairDoMercado(m, clube) {
   m.mercado.lotes = m.mercado.lotes.filter((l) => l.de !== clube);
@@ -4358,6 +4390,7 @@ function assumirClube(m, pid, id, elenco) {
     historico: [],
     plateia: [],
     cedidos: [],
+    saidas: [],
     memoria: {},
     forma: m.ligas[ligaDe(m, id)]?.tab[id].forma ?? "",
     pronto: false,
@@ -4909,6 +4942,7 @@ function visao(m, pid) {
     historico: t.historico,
     plateia: t.plateia,
     elenco: t.elenco.map((j) => ({ ...j, origem: origemDe(j), valor: valorDe(j, m.temporada), renova: j.fim === m.temporada && !j.emp ? { ...proposta(t, j, m.temporada), nao: porQueNaoRenova(m, t, j) } : null, lote: lotes.get(j.id) ?? null, naoVende: porQueNaoVende(m, t, j), chances: chances(m, t, j), naoSai: porQueNaoSai(m, t, j), rescisao: custoDispensa(m, j), para: avisouQuePara(m, j), risco: chanceDeParar(j) })),
+    saidas: verSaidas(m, t),
     cedidos: t.cedidos.map((c) => {
       const l = m.clubes[c.para]?.el.find((x) => x[0] === c.id), j = l && ficha(l);
       return j && { nome: j.nome, pos: j.pos, forca: j.forca, para: c.para, jogos: j.jogos, gols: j.gols, lesao: j.lesao, tipo: j.tipo };
@@ -5018,8 +5052,15 @@ var PASSOS = {
   // pagar parte de um empréstimo: página e servidor precisam ser da mesma versão
   13(m) {
     m.versao = 14;
-  }
+  },
   // diminuir a parcela de um empréstimo
+  14(m) {
+    for (const t of Object.values(m.times)) t.saidas = t.elenco.flatMap((j) => {
+      const l = m.mercado.lotes.find((x2) => x2.de === t.id && x2.jog === j.id), x = { jog: j.id, nome: j.nome, s: null };
+      return l ? [{ ...x, tipo: "venda", min: l.min }] : j.vitrine ? [{ ...x, tipo: "aluguel" }] : [];
+    });
+    m.versao = 15;
+  }
 };
 function migrar(m) {
   while (m && Object.hasOwn(PASSOS, m.versao)) PASSOS[m.versao](m);

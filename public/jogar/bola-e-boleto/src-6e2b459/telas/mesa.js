@@ -12,6 +12,7 @@ import { PAPEIS, COMISSAO, membro, papel } from '../dados/comissao.js';
 import { obra } from '../dados/estrutura.js';
 import { modelo } from '../motor/marca.js';
 import { recadoDoOlheiro } from './olheiro.js';
+import { recadoDasSaidas } from './saidas.js';
 
 export const lugar = (v, id) => { const k = ligaDe(v, id), { tab } = v.ligas[k]; return { k, pos: classificar(tab).indexOf(id) + 1, t: tab[id] }; };
 export const pendentes = (v) => (v.propostas ?? []).filter((p) => (p.minha ? p.estado === 'contra' : p.estado === 'aberta')).length;
@@ -81,7 +82,7 @@ export function mesa(v) {
 ${e.pronto ? `<div class="recado verde"><strong>Semana encerrada</strong><p>${esperando(v)}</p></div>` : ''}${junto ? presentes(v) : ''}
 ${caixaDaSemana(e)}${daParaQuitar(e)}
 ${semGoleiro(e)}${faltaNaComissao(v)}${acaso(e.imprevisto)}
-${comeco(v)}${canteiro(e)}${recadoDoOlheiro(v)}
+${comeco(v)}${canteiro(e)}${recadoDasSaidas(v)}${recadoDoOlheiro(v)}
 ${novos.length ? `<h2>Recados</h2><ul class="avisos">${novos.map(aviso).join('')}</ul>` : ''}
 ${e.assuntos.length ? `<h2>Na sua mesa</h2>${e.assuntos.map((x, i) => boleto(e, x, i, livre)).join('')}` : ''}
 <h2>Iniciativas</h2><div class="iniciativas">${e.iniciativas.map((i) => `<button type="button" class="opcao" data-acao="iniciativa-${i.id}" data-id="${i.id}" ${i.feita || !livre || e.pronto ? 'disabled' : ''}><b>${i.nome}${i.feita ? ' ✓' : ''}</b>${sobreOJogo(i.jogo)}<span>${i.texto}</span><span class="tags">${etiquetas(i)}</span></button>`).join('')}</div>

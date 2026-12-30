@@ -17,6 +17,15 @@ const dinheiro = (v) => 'R$ ' + (v >= 1e6 ? (v / 1e6).toLocaleString('pt-BR', { 
 export function avisar(m, id, bom, txt) { const t = m.times[id]; if (t) t.avisos = [{ s: agora(m), bom, txt }, ...t.avisos].slice(0, 24); }
 export function noticia(m, txt, clubes = []) { m.noticias = [{ s: agora(m), txt, c: clubes }, ...m.noticias].slice(0, 40); }
 
+// ---------- quem o presidente pôs à venda ou para alugar ----------
+// Uma anotação por jogador, para lembrar nas semanas seguintes. Sem `fim`, ainda está de pé; com `fim`, `como` diz no que deu.
+const LEMBRAR = 3; // semanas em que o desfecho continua na lista
+export const SEM_ALUGUEL = SEMANAS - 6; // depois desta semana, os clubes da máquina não pegam mais ninguém emprestado
+export const anotarSaida = (m, t, j, x) => { esquecerSaida(t, j.id); t.saidas.unshift({ jog: j.id, nome: j.nome, s: agora(m), ...x }); };
+export const esquecerSaida = (t, jog) => { t.saidas = t.saidas.filter((x) => x.jog !== jog); };
+const fecharSaida = (m, clube, jog, como, mais = {}) => { const x = m.times[clube]?.saidas.find((y) => y.jog === jog && !y.fim); if (x) Object.assign(x, { fim: agora(m), como, ...mais }); };
+export const verSaidas = (m, t) => t.saidas.filter((x) => (!x.fim || agora(m) - x.fim <= LEMBRAR) && (['vendido', 'emprestado'].includes(x.como) || t.elenco.some((j) => j.id === x.jog))).sort((a, b) => !!a.fim - !!b.fim || (a.fim ? b.fim - a.fim : (b.tipo === 'venda') - (a.tipo === 'venda') || b.s - a.s)); // primeiro o que está de pé, e os leilões antes
+
 // ---------- contas e limites ----------
 export const reservado = (m, t) => m.mercado.lotes.reduce((s, l) => s + (l.ofertas[t.id] ?? 0), 0) + m.mercado.propostas.reduce((s, p) => s + (p.de === t.id ? p.valor : 0), 0);
 export const livreEmCaixa = (m, t) => t.caixa - reservado(m, t);
@@ -55,6 +64,7 @@ function negociar(m, { jog, de, para, valor, luvas = false }) {
   const vende = m.times[de], compra = m.times[para], j = sair(m, de, jog); if (!j) return null;
   if (compra) lancar(compra, `${luvas ? 'Luvas' : 'Compra'}: ${j.nome}`, -valor, 'mercado');
   if (vende) lancar(vende, `Venda: ${j.nome}`, valor, 'mercado');
+  fecharSaida(m, de, jog, 'vendido', { para, valor });
   entrar(m, para, j, { h: chegada(m, j, luvas ? 'luvas' : 'compra', { de, pago: valor, sal: pedidaSalarial(j) }) });
   avisar(m, para, true, `${j.nome} é seu${de ? `, vindo ${com('do', de)}` : ''}, por ${dinheiro(valor)}.`); avisar(m, de, true, `${j.nome} vendido ${com('ao', para)} por ${dinheiro(valor)}.`);
   if (compra || vende) noticia(m, `${nome(para)} contrata ${j.nome}${de ? `, ex-${nome(de)}` : ', que estava sem clube'}, por ${dinheiro(valor)}.`, [para, de].filter(Boolean));
@@ -88,9 +98,9 @@ export function anunciar(m, t, jog, fator) {
   const min = redondo(valorDe(j, m.temporada) * limitar(fator, 0.5, 1.5));
   // com outros presidentes, o anúncio fica uma rodada inteira à vista antes de fechar
   m.mercado.lotes.push({ id: m.mercado.seq++, jog, de: t.id, livre: null, min, ofertas: {}, ate: m.semana < SEMANAS && outros(m, t.id) ? agora(m) + 1 : agora(m) });
-  j.vitrine = false; noticia(m, `${nome(t.id)} põe ${j.nome} em leilão a partir de ${dinheiro(min)}.`, [t.id]); return null;
+  anotarSaida(m, t, j, { tipo: 'venda', min }); j.vitrine = false; noticia(m, `${nome(t.id)} põe ${j.nome} em leilão a partir de ${dinheiro(min)}.`, [t.id]); return null;
 }
-export function retirarAnuncio(m, t, id) { const l = m.mercado.lotes.find((x) => x.id === id && x.de === t.id); if (!l) return 'Este leilão acabou.'; if (Object.keys(l.ofertas).length) return 'Já tem oferta: agora vale até o fim.'; m.mercado.lotes = m.mercado.lotes.filter((x) => x !== l); return null; }
+export function retirarAnuncio(m, t, id) { const l = m.mercado.lotes.find((x) => x.id === id && x.de === t.id); if (!l) return 'Este leilão acabou.'; if (Object.keys(l.ofertas).length) return 'Já tem oferta: agora vale até o fim.'; m.mercado.lotes = m.mercado.lotes.filter((x) => x !== l); esquecerSaida(t, l.jog); return null; }
 const PARA = 'Avisou que para de jogar no fim do ano.';
 // Quem chegou há menos de um ano ainda não pode ser vendido nem emprestado. Não vale para quem já estava no clube, subiu da base ou voltou de empréstimo.
 export const quando = (s) => `semana ${((s - 1) % SEMANAS) + 1} de ${ANO0 + Math.floor((s - 1) / SEMANAS)}`;
@@ -125,12 +135,12 @@ function abrirEnvelopes(m) {
     const j = jogadorDoLote(m, l); if (!j) continue;
     const dono = m.times[l.de], minhas = Object.entries(l.ofertas), ofertas = [...minhas, ...ofertasDaMaquina(m, l, j)].sort((a, b) => b[1] - a[1]); let venceu = null; // na mesma quantia, vale a ordem de chegada
     if (l.livre) m.livres.push(l.livre); // passa pela lista de livres só para sair dela
-    if (dono && ofertas.length && (dono.elenco.length <= ELENCO_MIN || !podeSair(dono.elenco, j))) { for (const c of [l.de, ...minhas.map((x) => x[0])]) avisar(m, c, false, `A venda de ${j.nome} foi cancelada: faltaria gente no elenco ${com('do', l.de)}.`); continue; }
+    if (dono && ofertas.length && (dono.elenco.length <= ELENCO_MIN || !podeSair(dono.elenco, j))) { for (const c of [l.de, ...minhas.map((x) => x[0])]) avisar(m, c, false, `A venda de ${j.nome} foi cancelada: faltaria gente no elenco ${com('do', l.de)}.`); fecharSaida(m, l.de, l.jog, 'cancelado'); continue; }
     for (const [c, valor] of ofertas) {
       const t = m.times[c]; if (!t || t.caixa >= valor) { venceu = [c, valor]; break; }
       t.conselho = limitar(t.conselho - 6, 1, 100); avisar(m, c, false, `Faltou dinheiro para pagar a oferta por ${j.nome}. O conselho não gostou.`); noticia(m, `${nome(c)} faz a maior oferta por ${j.nome}, mas não paga.`, [c]);
     }
-    if (!venceu) { avisar(m, l.de, false, `Ninguém fez oferta por ${j.nome}. Ele continua no clube.`); continue; }
+    if (!venceu) { avisar(m, l.de, false, `Ninguém fez oferta por ${j.nome}. Ele continua no clube.`); fecharSaida(m, l.de, l.jog, 'nada'); continue; }
     const [quem, valor] = venceu; negociar(m, { jog: l.jog, de: l.de, para: quem, valor, luvas: !l.de });
     for (const [c, meu] of minhas) if (c !== quem && meu <= valor) avisar(m, c, false, meu === valor ? `${j.nome} vai para ${com('o', quem)}: as ofertas empataram em ${dinheiro(valor)}, e a de lá chegou antes.` : `${j.nome} vai para ${com('o', quem)} por ${dinheiro(valor)}. A sua oferta era de ${dinheiro(meu)}.`);
   }
@@ -251,7 +261,7 @@ function assediar(m) { // clubes da máquina querem os jogadores dos presidentes
 // Quando quem recebe é da máquina, o dono guarda em `cedidos` com quem ele está e o salário.
 function emprestar(m, jog, de, para, taxa) {
   const dono = m.times[de], recebe = m.times[para], j = sair(m, de, jog); if (!j) return;
-  if (dono) saiuEmprestado(m, dono, j);
+  fecharSaida(m, de, jog, 'emprestado', { para }); if (dono) saiuEmprestado(m, dono, j);
   if (dono) lancar(dono, `Aluguel: ${j.nome}`, taxa, 'mercado');
   if (recebe) { lancar(recebe, `Aluguel: ${j.nome}`, -taxa, 'mercado'); recebe.elenco.push(comHistoria(m, doPresidente({ ...ficha(curta(j)), fase: j.fase ?? 0 }, { salario: j.salario ?? pedidaSalarial(j), emp: de }), 'aluguel', { de, pago: taxa })); }
   else { dono.cedidos.push({ id: j.id, nome: j.nome, para, salario: j.salario }); receber(m, m.clubes[para], curta(j)); }
@@ -261,10 +271,10 @@ function emprestar(m, jog, de, para, taxa) {
 export function vitrine(m, t, jog) { // oferecer para aluguel: a máquina ou outro presidente pode levar
   const j = t.elenco.find((x) => x.id === jog); if (!j) return 'Jogador não encontrado.';
   if (!j.vitrine) { const nao = porQueNaoVende(m, t, j); if (nao) return nao; }
-  j.vitrine = !j.vitrine; return null;
+  j.vitrine = !j.vitrine; if (j.vitrine) anotarSaida(m, t, j, { tipo: 'aluguel' }); else esquecerSaida(t, j.id); return null;
 }
 function alugarDaVitrine(m) {
-  if (m.semana > SEMANAS - 6) return;
+  if (m.semana > SEM_ALUGUEL) return;
   for (const t of lista(m)) for (const j of t.elenco.filter((x) => x.vitrine)) {
     if (porQueNaoVende(m, t, j) || !chance(m, 0.5 + faro(t, 'venda'))) continue;
     const c = clubeInteressado(m, { ...j, forca: j.forca + 2 }, t.id); if (c) emprestar(m, j.id, t.id, c, taxaDeAluguel(j, m.temporada));
@@ -308,7 +318,7 @@ export function dispensar(m, t, jog) {
   const nao = porQueNaoSai(m, t, j); if (nao) return nao;
   if (custoDispensa(m, j) > livreEmCaixa(m, t)) return 'O caixa livre não cobre a rescisão.';
   if (!usarAgenda(t, 'contratos')) return 'Agenda cheia nesta semana.';
-  lancar(t, 'Rescisões', -custoDispensa(m, j), 'mercado'); sair(m, t.id, jog); m.livres.push(curta(j)); return null;
+  lancar(t, 'Rescisões', -custoDispensa(m, j), 'mercado'); esquecerSaida(t, jog); sair(m, t.id, jog); m.livres.push(curta(j)); return null;
 }
 // Quem está sem clube sabe quanto vale: pede metade do valor que vai ter com o contrato novo, e nunca menos do que cinco semanas de salário.
 export const luvasDe = (j, ano) => Math.max(pedidaSalarial(j) * 5, redondo(valorDe({ ...j, fim: contratoNovo(j, ano) }, ano) * LUVAS));
@@ -379,13 +389,14 @@ export function negociarEntreSi(m, fatos) {
 // Quem avisou que vai parar sai do mercado na hora.
 export function tirarQuemPara(m) {
   for (const l of [...m.mercado.lotes]) { const j = jogadorDoLote(m, l); if (!j || !avisouQuePara(m, j)) continue; m.mercado.lotes = m.mercado.lotes.filter((x) => x !== l); if (l.livre) m.livres.push(l.livre); for (const c of [...Object.keys(l.ofertas), l.de]) avisar(m, c, false, `O leilão de ${j.nome} foi cancelado: ele vai parar de jogar no fim do ano.`); }
+  for (const t of lista(m)) for (const j of t.elenco) if (avisouQuePara(m, j)) { j.vitrine = false; fecharSaida(m, t.id, j.id, 'para'); }
   m.mercado.propostas = m.mercado.propostas.filter((p) => { const a = achar(m, p.jog); if (a && !avisouQuePara(m, a.j)) return true; if (a) for (const c of [p.de, p.para]) avisar(m, c, false, `O negócio por ${a.j.nome} caiu: ele vai parar de jogar no fim do ano.`); return false; });
 }
 
 // ---------- a virada da semana ----------
-export function virarMercado(m) { abrirEnvelopes(m); respostasDaMaquina(m); alugarDaVitrine(m); }
+export function virarMercado(m) { for (const t of lista(m)) t.saidas = verSaidas(m, t); abrirEnvelopes(m); respostasDaMaquina(m); alugarDaVitrine(m); }
 export function abrirMercado(m) { renovarLivres(m); assediar(m); abrirLotes(m); }
-export function fecharMercado(m) { for (const l of m.mercado.lotes) if (l.livre) m.livres.push(l.livre); m.mercado.lotes = []; m.mercado.propostas = []; for (const t of lista(m)) for (const j of t.elenco) j.vitrine = false; }
+export function fecharMercado(m) { for (const l of m.mercado.lotes) if (l.livre) m.livres.push(l.livre); m.mercado.lotes = []; m.mercado.propostas = []; for (const t of lista(m)) { for (const j of t.elenco) j.vitrine = false; for (const x of t.saidas) if (!x.fim) fecharSaida(m, t.id, x.jog, 'ano'); t.saidas = verSaidas(m, t); } }
 export function sairDoMercado(m, clube) { // o clube deixou de ter presidente
   m.mercado.lotes = m.mercado.lotes.filter((l) => l.de !== clube); for (const l of m.mercado.lotes) delete l.ofertas[clube];
   m.mercado.propostas = m.mercado.propostas.filter((p) => p.de !== clube && p.para !== clube);

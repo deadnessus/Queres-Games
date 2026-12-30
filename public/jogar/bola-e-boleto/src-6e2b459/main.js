@@ -176,6 +176,7 @@ const ACOES = {
   'fazer-oferta': (d) => fazerOferta(+d.id), 'oferta-minima': valorPronto, 'oferta-mercado': valorPronto, 'oferta-alta': valorPronto, 'confirmar-oferta': () => agir({ t: 'oferta', id: negocio.id, v: negocio.valor }, { ok: 'Oferta enviada.' }),
   'retirar-anuncio': (d) => agir({ t: 'retirar', id: +d.id }), valor: (d) => mudarValor(+d.d),
   ...Object.fromEntries([['todos', null], ['gol', 'GOL'], ['def', 'DEF'], ['mei', 'MEI'], ['ata', 'ATA']].map(([k, s]) => ['filtro-' + k, () => { filtro.setor = s; achados = null; jogo(false); }])),
+  'btn-ver-saidas': () => { aba = 'elenco'; jogo(); },
   'btn-ver-olheiro': () => { aba = 'mercado'; parte = 'olheiro'; jogo(); },
   ...Object.fromEntries(['time', 'promessa', 'barato'].map((k) => ['olheiro-' + k, () => agir({ t: 'olheiro', foco: k, setor: f.v.eu.olheiro.setor })])),
   ...Object.fromEntries([['todos', null], ['gol', 'GOL'], ['def', 'DEF'], ['mei', 'MEI'], ['ata', 'ATA']].map(([k, setor]) => ['olheiro-setor-' + k, () => agir({ t: 'olheiro', foco: f.v.eu.olheiro.foco, setor })])),
