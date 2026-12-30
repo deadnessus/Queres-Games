@@ -645,6 +645,12 @@ export function animateHuman(h, s, dt) {
     const p = h.t + h.phase; sLx = -0.06; sRx = -0.08; sLz = 0.08; sRz = -0.08; eL = -0.3; eR = -0.35;
     hX = 0.03 + Math.pow(Math.max(0, Math.sin(p * 1.25)), 6) * 0.16; hY = Math.sin(p * 0.35) * 0.08; tZ = Math.sin(p * 0.4) * 0.03; tgL = tgR = null; ik = 0; h.gesture = 0;
   } else h.gesture = 0;
+  // encolhido de medo: agachado, mãos na cabeça e tremendo
+  const cw2 = d(h, 'cower', s.cower ? 1 : 0, 7, dt); if (cw2 > 0.01 && !s.dead) { const tr = Math.sin(h.t * 31) * 0.012; hipY -= 0.2 * cw2; tX += (0.62 + tr) * cw2; hX += (0.5 - tr) * cw2; sLx += (-2.45 - sLx) * cw2; sRx += (-2.45 - sRx) * cw2; sLz += (-0.32 - sLz) * cw2; sRz += (0.32 - sRz) * cw2; eL += (-2.1 - eL) * cw2; eR += (-2.1 - eR) * cw2; thL -= 0.5 * cw2; thR -= 0.5 * cw2; knL += 0.6 * cw2; knR += 0.6 * cw2; tgL = tgR = null; ik = 0; }
+  // ferido no chão: segura a perna com uma mão e acena com a outra
+  const hu = d(h, 'hurtp', s.hurt ? 1 : 0, 6, dt); if (hu > 0.01 && !s.dead) { hipY += (0.17 - hipY) * hu; thL += (-1.5 - thL) * hu; thR += (-1.05 - thR) * hu; knL += (0.12 - knL) * hu; knR += (1.35 - knR) * hu; tX += (-0.34 + Math.sin(h.t * 2.1) * 0.05 - tX) * hu; hX += 0.22 * hu; const wv = Math.pow(Math.max(0, Math.sin(h.t * 0.9 + h.phase)), 2); sLx += (-0.7 - sLx) * hu; eL += (-0.5 - eL) * hu; sLz += (0.12 - sLz) * hu; sRx += (0.65 - 3.2 * wv - sRx) * hu; sRz += (-0.35 + Math.sin(h.t * 7) * 0.3 * wv - sRz) * hu; eR += (-0.25 - eR) * hu; tgL = tgR = null; ik = 0; }
+  // comemorando: braços para cima e pulinhos
+  const ch2 = d(h, 'cheer', s.cheer && !s.gun ? 1 : 0, 8, dt); if (ch2 > 0.01 && !s.dead) { const b = Math.abs(Math.sin(h.t * 6.5 + h.phase)); hipY += (b * 0.1 - 0.02) * ch2; sLx += (-2.75 + b * 0.35 - sLx) * ch2; sRx += (-2.6 + b * 0.45 - sRx) * ch2; sLz += (0.3 - sLz) * ch2; sRz += (-0.3 - sRz) * ch2; eL += (-0.5 - eL) * ch2; eR += (-0.45 - eR) * ch2; knL += (1 - b) * 0.25 * ch2; knR += (1 - b) * 0.25 * ch2; hX -= 0.15 * ch2; tgL = tgR = null; ik = 0; }
   if (s.wave) { sLx = -2.7; sLz = 0.35 + Math.sin(h.t * 7) * 0.35; eL = -0.5; tgL = null; }
   if (s.lookYaw !== undefined) hY += Math.max(-1, Math.min(1, s.lookYaw));
   // aplica com suavização

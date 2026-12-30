@@ -24,6 +24,7 @@ function buildMask(world, plan) {
   } }
   const wipe = (x0, z0, x1, z1) => { for (let j = Math.max(0, Math.floor(z0 + H)); j <= Math.min(N - 1, z1 + H); j++) for (let i = Math.max(0, Math.floor(x0 + H)); i <= Math.min(N - 1, x1 + H); i++) d[(j * N + i) * 4] = 0; };
   for (const p of PG) { const r = Math.abs(Math.sin(p.rot || 0)) > 0.5; wipe(p.x - (r ? 8.5 : 11.5), p.z - (r ? 11.5 : 8.5), p.x + (r ? 8.5 : 11.5), p.z + (r ? 11.5 : 8.5)); }
+  if (plan.funfair) { const { x, z } = plan.funfair; for (const [a, b, r] of [[-15, 12, 8.2], [13, -8, 7.2], [6, 12, 2.6], [24, 13, 3.4]]) wipe(x + a - r, z + b - r, x + a + r, z + b + r); wipe(x - 2.6, z - 4, x + 2.6, z + 30); }
   for (const b of plan.buildings || []) if (!b.removed && b.w) wipe(b.x - b.w / 2 - 0.4, b.z - b.d / 2 - 0.4, b.x + b.w / 2 - 0.4, b.z + b.d / 2 - 0.4); // dentro dos prédios não nasce
   for (const w of W) wipe(w.x0 - 1, w.z0 - 1, w.x1 + 1, w.z1 + 1); for (const h of HOLES) wipe(h.x0 - 1, h.z0 - 1, h.x1 + 1, h.z1 + 1);
   const t = new THREE.DataTexture(d, N, N, THREE.RGBAFormat); t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearFilter; t.needsUpdate = true; return t;

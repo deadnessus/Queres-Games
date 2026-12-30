@@ -502,4 +502,33 @@ body.pad .panel{max-height:calc(100dvh - 72px);top:calc(50% - 18px)}
 /* cena curta: só a imagem, as faixas pretas e a legenda do rádio */
 body.cut #hud>*:not(#radio),body.cut #touch,body.cut #lockHint{visibility:hidden}
 body.cut::before,body.cut::after{content:'';position:fixed;left:0;right:0;height:11vh;background:#000;z-index:4;pointer-events:none}
-body.cut::before{top:0}body.cut::after{bottom:0}body.cut #radio{z-index:6;bottom:2.4vh;background:none;border:0}
+body.cut #ui{z-index:5}body.cut::before{top:0}body.cut::after{bottom:0}body.cut #radio{z-index:6;bottom:2.4vh;background:none;border:0}
+
+/* pedidos de ajuda e falas na tela */
+.hm{position:absolute;left:0;top:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-weight:800;text-shadow:0 1px 3px #000;pointer-events:none}
+.hm b{min-width:26px;height:26px;padding:0 6px;border-radius:13px;display:flex;align-items:center;justify-content:center;font-size:13px;color:#fff;background:#c8322bdd;border:2px solid #fff;animation:mkp 1.1s ease-in-out infinite}
+.hm i{font-style:normal;font-size:11px;color:#fff}
+.hm.sos b{background:#e8791edd}.hm.raid b{background:#b3201edd;font-size:16px}.hm.crate b{background:#2e7d4fdd}
+@keyframes mkp{50%{transform:scale(1.16)}}
+.nt.say{background:rgba(12,14,16,.78);color:#fff;padding:5px 10px;border-radius:12px;max-width:240px;white-space:normal;text-align:center;font-size:13px;line-height:1.25}
+/* cartão de resultado das missões */
+#mcard{position:absolute;top:13%;left:50%;width:min(420px,86vw);transform:translate(-50%,-18px) scale(.94);opacity:0;pointer-events:none;padding:16px 22px 14px;text-align:center;background:linear-gradient(180deg,rgba(16,20,24,.93),rgba(8,10,12,.88));border:1px solid rgba(255,210,63,.5);border-top:3px solid var(--warn);border-radius:12px;box-shadow:0 14px 44px rgba(0,0,0,.6);transition:opacity .35s ease,transform .35s cubic-bezier(.2,1.4,.4,1)}
+#mcard.on{opacity:1;transform:translate(-50%,0) scale(1)}
+#mcard small{display:block;font:700 12px var(--ui);letter-spacing:.16em;text-transform:uppercase;color:var(--warn)}
+#mcard h2{margin:4px 0 6px;font:400 clamp(22px,3.6vw,34px)/1.05 var(--title);color:#fff}
+#mcard .st{display:flex;justify-content:center;gap:10px;margin:2px 0 8px}
+#mcard .st i{font-style:normal;font-size:38px;line-height:1;color:rgba(255,255,255,.16);transform:scale(0);animation:stp .5s cubic-bezier(.2,1.8,.4,1) forwards}
+#mcard .st i.y{color:#ffd23f;text-shadow:0 0 18px rgba(255,190,40,.75)}
+#mcard .ln{display:flex;justify-content:space-between;gap:16px;padding:4px 0;border-top:1px solid rgba(255,255,255,.09);font:500 14px var(--ui);color:#cfd6da;text-align:left}
+#mcard .ln b{color:#fff;text-align:right}
+@keyframes stp{0%{transform:scale(0) rotate(-40deg)}100%{transform:scale(1) rotate(0)}}
+#trkBonus{margin-top:3px;font:500 13px/1.3 var(--ui);color:#e9cf7a}#trkBonus.ok{color:#8fe08a}#trkBonus:empty{display:none}@media(max-height:480px){body.touch #trkBonus{display:none}}
+.jst{color:#ffd23f;letter-spacing:1px}
+.jDiary{margin:8px 0 12px;padding:12px 14px;border-radius:4px;background:#e9e0c6;color:#2b2620;font-style:italic;line-height:1.5;box-shadow:0 3px 10px rgba(0,0,0,.35)}
+.jDiary b{font-style:normal;font-size:12px;letter-spacing:.05em;color:#7a4a1c}.jDiary p{margin:4px 0 0;color:#2b2620}
+@media(max-height:480px){#mcard{top:4%;padding:8px 16px}#mcard .st i{font-size:26px}#mcard .ln{font-size:12px;padding:2px 0}}
+#timer{white-space:nowrap;max-width:94vw}#timer.long{top:78px;padding:5px 14px;border-radius:16px;background:rgba(20,8,8,.62);border:1px solid rgba(255,90,70,.5);font-size:17px;color:#ffd9d2;text-shadow:0 1px 2px #000}
+@media(max-width:700px){#timer.long{font-size:13px;white-space:normal;text-align:center;width:max-content;max-width:62vw}}
+/* legenda do rádio sem cobrir a vida nem os botões */
+@media(max-width:1100px){body:not(.touch) #radio{bottom:104px}}
+@media(max-height:500px){body.touch #radio{max-width:min(480px,calc(100vw - 390px));bottom:6%;font-size:14px;padding:7px 12px}body.touch #timer:not(.long){font-size:26px}}

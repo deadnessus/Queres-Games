@@ -381,8 +381,8 @@ function brick() {
   ctx.fillStyle = '#8a8378'; ctx.fillRect(0, 0, n, n); hx.fillStyle = '#000'; hx.fillRect(0, 0, n, n);
   for (let r = 0; r < n / bh; r++) for (let k = -1; k < n / bw + 1; k++) {
     const ox = (r % 2) * bw / 2, x = k * bw + ox + 2, y = r * bh + 2, w = bw - 4, h = bh - 4;
-    const t = rng.range(0, 1); const base = t < 0.15 ? [120, 58, 40] : t < 0.3 ? [150, 85, 60] : t < 0.4 ? [95, 50, 38] : [138, 70, 48];
-    const v = rng.range(0.85, 1.12);
+    const t = rng.range(0, 1); const base = t < 0.12 ? [92, 62, 52] : t < 0.3 ? [146, 98, 76] : t < 0.4 ? [78, 56, 49] : t < 0.52 ? [132, 104, 86] : [124, 78, 61];
+    const v = rng.range(0.78, 1.15);
     ctx.fillStyle = `rgb(${base[0] * v | 0},${base[1] * v | 0},${base[2] * v | 0})`; ctx.fillRect(x, y, w, h);
     for (let i = 0; i < 18; i++) { ctx.fillStyle = `rgba(${rng.chance(0.5) ? '40,20,12' : '190,130,100'},${rng.range(0.08, 0.22)})`; ctx.fillRect(x + rng.range(0, w), y + rng.range(0, h), rng.range(1, 6), rng.range(1, 3)); }
     if (rng.chance(0.18)) { ctx.fillStyle = 'rgba(70,64,58,.85)'; ctx.beginPath(); const cx = x + rng.range(0, w), cy = y + rng.range(0, h); ctx.arc(cx, cy, rng.range(3, 8), 0, 6.28); ctx.fill(); }

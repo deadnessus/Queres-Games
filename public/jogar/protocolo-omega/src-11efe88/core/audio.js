@@ -198,6 +198,19 @@ const S = {
     const t = now(); const dst = out(o.pos, o.vol ?? 0.5, 6, 60, sfxBus, 0.1); if (!dst) return;
     const s = osc('sine', 600 + Math.random() * 200, t, 0.06); const g = gainEnv(t, 0.001, 0.4, 0.06); s.connect(g); g.connect(dst);
   },
+  siren(o) { // sirene de manivela do refúgio: sobe, segura e desce
+    const t = now(); const dst = out(o.pos, o.vol ?? 1.1, 40, 420, sfxBus, 4.6); if (!dst) return;
+    for (const [k, v] of [[1, 0.3], [1.5, 0.12], [2.01, 0.06]]) { const s = osc('sawtooth', 150 * k, t, 4.4); s.frequency.setValueAtTime(150 * k, t); s.frequency.exponentialRampToValueAtTime(520 * k, t + 1.5); s.frequency.setValueAtTime(520 * k, t + 2.6); s.frequency.exponentialRampToValueAtTime(170 * k, t + 4.3); const f = filt('lowpass', 1500, 0.8), g = gainEnv(t, 0.4, v, 3.9); s.connect(f); f.connect(g); g.connect(dst); }
+  },
+  podFall(o) { // cápsula rasgando o ar
+    const t = now(); const dst = out(o.pos, o.vol ?? 1, 30, 300, sfxBus, 2); if (!dst) return;
+    const s = osc('sine', 1500, t, 1.8); s.frequency.exponentialRampToValueAtTime(260, t + 1.7); const g = gainEnv(t, 0.5, 0.16, 1.2); s.connect(g); g.connect(dst);
+    const n = noise(t, 1.8), f = filt('bandpass', 900, 0.9); f.frequency.exponentialRampToValueAtTime(260, t + 1.7); const g2 = gainEnv(t, 1.2, 0.7, 0.5); n.connect(f); f.connect(g2); g2.connect(dst);
+  },
+  cry(o) { // alguém gritando por ajuda, ao longe
+    const t = now(); const dst = out(o.pos, o.vol ?? 0.8, 18, 150, sfxBus, 1.4); if (!dst) return;
+    for (const [a, f0, f1, d] of [[0, 420, 610, 0.32], [0.42, 470, 660, 0.55]]) { const s = osc('sawtooth', f0, t + a, d + 0.1); s.frequency.linearRampToValueAtTime(f1, t + a + d * 0.45); s.frequency.linearRampToValueAtTime(f0 * 0.9, t + a + d); const f = filt('bandpass', 1050, 3), f2 = filt('lowpass', 2600), g = gainEnv(t + a, 0.05, 0.5, d); s.connect(f); f.connect(f2); f2.connect(g); g.connect(dst); }
+  },
   beep(o) {
     const t = now(); const dst = out(o.pos, o.vol ?? 0.5, 8, 80, sfxBus, 0.15); if (!dst) return;
     const s = osc('square', o.f || 2100, t, 0.08); const f = filt('lowpass', 5000); const g = gainEnv(t, 0.002, 0.25, 0.07); s.connect(f); f.connect(g); g.connect(dst);
@@ -237,6 +250,14 @@ const S = {
     const t = now(); const dst = out(o.pos, o.vol ?? 0.4, 3, 30, sfxBus, 0.35); if (!dst) return;
     const n = noise(t, 0.3); const f = filt('bandpass', 600, 1.5); f.frequency.exponentialRampToValueAtTime(2000, t + 0.25);
     const g = gainEnv(t, 0.05, 0.4, 0.25); n.connect(f); f.connect(g); g.connect(dst);
+  },
+  boomFar(o) { // explosão bem longe: só o grave
+    const t = now(), dst = out(null, o.vol ?? 0.2, 1, 1, sfxBus, 2.6); if (!dst) return; const n = noise(t, 2.4), f = filt('lowpass', 160, 0.7); f.frequency.exponentialRampToValueAtTime(50, t + 2.2); const g = gainEnv(t, 0.12, 1.4, 2.2); n.connect(f); f.connect(g); g.connect(dst);
+  },
+  musicBox(o) { // valsinha de carrossel, meio desafinada
+    const t = now(), dst = out(o.pos, o.vol ?? 0.5, 9, 75, sfxBus, 9.4); if (!dst) return; const B = 0.39, mel = [[0, 67], [1, 71], [2, 74], [3, 76], [4, 74], [5, 71], [6, 72], [7, 76], [8, 79], [9, 77], [11, 74], [12, 71], [13, 74], [14, 72], [15, 69], [16, 66], [17, 69], [18, 67], [20, 71], [21, 67]], bas = [43, 48, 48, 43, 43, 50, 50, 43];
+    const nt = (m, a, d, v, ty) => { const s = osc(ty, 440 * 2 ** ((m - 69) / 12) * (1 + (Math.random() - 0.5) * 0.007), a, d), g = gainEnv(a, 0.008, v, d); s.connect(g); g.connect(dst); };
+    for (const [k, m] of mel) { nt(m + 12, t + k * B, 0.7, 0.2, 'triangle'); nt(m + 24, t + k * B, 0.4, 0.06, 'sine'); } bas.forEach((m, i) => { nt(m, t + i * 3 * B, 0.35, 0.16, 'triangle'); for (const k of [1, 2]) for (const q of [12, 16, 19]) nt(m + q, t + (i * 3 + k) * B, 0.16, 0.035, 'square'); });
   },
   explosion(o) {
     const t = now(); const big = o.big ? 1.6 : 1; const dst = out(o.pos, (o.vol ?? 1.2) * big, 30, 600, sfxBus, 2.6); if (!dst) return;

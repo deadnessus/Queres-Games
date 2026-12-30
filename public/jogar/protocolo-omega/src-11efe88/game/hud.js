@@ -154,7 +154,7 @@ export class HUD {
     if (this.hintT > 0 && (this.hintT -= dt) <= 0) this.el.hint.classList.add('hidden');
     if (this.radioT > 0) { if ((this.radioT -= dt) <= 0) this.el.radio.classList.add('hidden'); }
     else if (this.radioQ.length) { const r = this.radioQ.shift(); this.el.radioWho.textContent = r.who; this.el.radioText.textContent = r.txt; this.el.radio.classList.remove('hidden'); this.radioT = r.dur; }
-    this.el.timer.classList.toggle('hidden', !G.timerText); if (G.timerText) this.el.timer.textContent = G.timerText;
+    this.el.timer.classList.toggle('hidden', !G.timerText); if (G.timerText && this._tt !== G.timerText) { this._tt = G.timerText; this.el.timer.textContent = G.timerText; this.el.timer.classList.toggle('long', G.timerText.length > 22); }
     // relógio e distrito
     const hr = G.hour ?? 12; this.el.clock.textContent = String(Math.floor(hr)).padStart(2, '0') + ':' + String(Math.floor((hr % 1) * 60)).padStart(2, '0');
     this.el.sunIcon.textContent = hr >= 6 && hr < 18.5 ? '☀' : '☾';
@@ -176,7 +176,8 @@ export class HUD {
     if (this.trT <= 0) {
       this.trT = 0.4; const tr = this.c.missions.tracked();
       this.el.tracker.classList.toggle('hidden', !tr);
-      if (tr) { this.el.trkTitle.textContent = tr.title; const lastDone = tr.objs.map((o) => o.done).lastIndexOf(true); const h = (tr.objs.length > 4 ? tr.objs.filter((o, i) => !o.done || i === lastDone) : tr.objs).map((o) => `<div class="${o.done ? 'done' : ''}">${esc(o.text)}</div>`).join(''); if (h !== this.trH) { this.trH = h; this.el.trkObj.innerHTML = h; } }
+      if (tr) { this.el.trkTitle.textContent = tr.title; const lastDone = tr.objs.map((o) => o.done).lastIndexOf(true); const h = (tr.objs.length > 4 ? tr.objs.filter((o, i) => !o.done || i === lastDone) : tr.objs).map((o) => `<div class="${o.done ? 'done' : ''}">${esc(o.text)}</div>`).join(''); if (h !== this.trH) { this.trH = h; this.el.trkObj.innerHTML = h; }
+        if (!this.trB) { this.trB = document.createElement('div'); this.trB.id = 'trkBonus'; this.el.tracker.appendChild(this.trB); } const bt = tr.bonus ? '★ Bônus: ' + tr.bonus.text : ''; if (this.trB.textContent !== bt) this.trB.textContent = bt; this.trB.classList.toggle('ok', !!tr.bonus?.ok); }
       this.marker = this.c.missions.marker();
     }
     this.updateCompass();
@@ -223,6 +224,16 @@ export class HUD {
       } else e.d.style.display = 'none';
     }
     for (const [a, e] of this.inds) if (!seen.has(a)) { e.d.remove(); this.inds.delete(a); }
+    // pedidos de ajuda: refugiado caído, SOS na rua, ataque a um refúgio, caixa que caiu do céu
+    this.helps = this.helps || new Map(); const hseen = new Set();
+    if (this.c.war) for (const m of this.c.war.marks(P)) {
+      hseen.add(m.k); let e = this.helps.get(m.k); if (!e) { const q = document.createElement('div'); q.innerHTML = '<b></b><i></i>'; this.el.indicators.appendChild(q); e = { d: q }; this.helps.set(m.k, e); }
+      const key = m.c + m.i + (m.t || ''); if (e.key !== key) { e.key = key; e.d.className = 'hm ' + m.c; e.d.firstChild.textContent = m.i; e.d.lastChild.textContent = m.t || ''; }
+      _v.set(m.x, m.y, m.z); const s = this.project(_v, W, H); let x = s.x, y = s.y; const pad = Math.min(W, H) * 0.09;
+      if (s.behind || x < pad || x > W - pad || y < pad || y > H - pad) { const ang = Math.atan2(m.x - P.p.x, -(m.z - P.p.z)) + P.yaw, r = Math.min(W, H) * 0.39; x = W / 2 + Math.sin(ang) * r; y = H / 2 - Math.cos(ang) * r; }
+      e.d.style.transform = `translate(${x}px,${y}px) translate(-50%,-50%)`;
+    }
+    for (const [k, e] of this.helps) if (!hseen.has(k)) { e.d.remove(); this.helps.delete(k); }
     // nomes de NPCs próximos
     const tseen = new Set();
     for (const n of N.list) {
@@ -231,7 +242,8 @@ export class HUD {
       _v.set(n.p.x, n.p.y + (n.sitting ? 1.5 : 2.1), n.p.z); const s = this.project(_v, W, H); if (s.behind) continue;
       let e = this.tags.get(n); if (!e) { const d0 = document.createElement('div'); d0.className = 'nt'; this.el.indicators.appendChild(d0); e = { d: d0 }; this.tags.set(n, e); }
       tseen.add(n);
-      const txt = n.name + (n.loc === 'party' ? ' · aliado' : n.def.role ? ' · ' + n.def.role : '') + (n.mode === 'down' ? ' (caído)' : '');
+      const saying = n.sayT > 0; if (saying !== e.say) { e.say = saying; e.d.classList.toggle('say', saying); }
+      const txt = saying ? '“' + n.say + '”' : n.name + (n.mode === 'hurt' ? ' (caído)' : n.loc === 'party' ? ' · aliado' : n.def.role ? ' · ' + n.def.role : '') + (n.mode === 'down' ? ' (caído)' : '');
       if (e.txt !== txt) { e.txt = txt; e.d.textContent = txt; e.d.classList.toggle('ally', n.loc === 'party'); }
       e.d.style.transform = `translate(${s.x}px,${s.y}px) translate(-50%,-100%)`; e.d.style.opacity = clamp((18 - d) / 6, 0, 1);
     }
