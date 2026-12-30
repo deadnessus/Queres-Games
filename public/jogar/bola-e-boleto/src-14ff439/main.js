@@ -10,7 +10,7 @@ import { abrirJanela, fecharJanela, recado, passoDe, reais } from './telas/base.
 import { abertura, escolherClube, fichaDoClube, telaTemporada, telaSemClube, confirmar } from './telas/inicio.js';
 import { topo, menu, mesa, dia, janelaTecnicos, janelaComissao, vagaAberta, janelaPatrocinios, janelaMetas } from './telas/mesa.js';
 import { mercado, janelaOferta, janelaNegocio, janelaPedir, janelaClube, FILTRO } from './telas/mercado.js';
-import { elenco, janelaJogador, janelaDivida, quantasCabem, tabela, dinheiro, clubeTela } from './telas/clube.js';
+import { elenco, janelaJogador, janelaDivida, janelaAlongar, quantasCabem, tabela, dinheiro, clubeTela } from './telas/clube.js';
 import { janelaObra, janelaPublico, janelaVerba, janelaGaroto, janelaCamisa, janelaRemessa, previsao } from './telas/estrutura.js';
 import { FAIXA_DE_PRECO, PEDIDO_MINIMO, PEDIDO_MAXIMO } from './motor/marca.js';
 import { telaVirou, telaResumo, rodarResumo, telaResultado, plantao } from './telas/jogo.js';
@@ -196,6 +196,7 @@ const ACOES = {
   'btn-preco-menos': () => PRECO(-1), 'btn-preco-mais': () => PRECO(1),
   'ver-divida': (d) => { const x = f.v.eu.emprestimos.find((y) => y.id === d.id); if (!x) return; negocio = { que: 'divida', id: x.id, n: Math.max(1, quantasCabem(f.v.eu, x)), max: x.restam }; abrirJanela(janelaDivida(f.v, negocio)); },
   'divida-quantas': (d) => { negocio.n = Math.min(negocio.max, Math.max(1, negocio.n + +d.d)); abrirJanela(janelaDivida(f.v, negocio)); }, 'divida-tudo': () => { negocio.n = negocio.max; abrirJanela(janelaDivida(f.v, negocio)); },
+  'ver-alongar': (d) => { const h = janelaAlongar(f.v, d.id); if (h) abrirJanela(h); }, 'alongar-divida': (d) => agir({ t: 'alongar', id: d.id }, { ok: 'A parcela diminuiu.' }),
   'pagar-divida': () => agir({ t: 'quitar', id: negocio.id, n: negocio.n }, { ok: negocio.n === negocio.max ? 'Empréstimo quitado.' : 'Parcelas pagas.' }),
   ...Object.fromEntries(['giro', 'longo', 'emergencia'].map((id) => ['emprestimo-' + id, () => agir({ t: 'emprestimo', id }, { ok: 'O dinheiro já está no caixa.' })])),
   // clube: obras, base, marca e camisa

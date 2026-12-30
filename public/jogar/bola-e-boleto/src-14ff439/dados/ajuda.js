@@ -21,7 +21,7 @@ export const COMO = [
 ];
 
 export const DUVIDAS = [
-  ['Como pago um empréstimo?', 'Uma parcela sai sozinha toda semana. Para acabar antes, abra Dinheiro e toque em Pagar antes. Dá para quitar tudo ou escolher quantas parcelas pagar.'],
+  ['Como pago um empréstimo?', 'Uma parcela sai sozinha toda semana. Para acabar antes, abra Dinheiro e toque em Pagar antes. Dá para quitar tudo ou escolher quantas parcelas pagar. Se o dinheiro não chega, toque em Diminuir a parcela.'],
   ['Por que o meu reforço não joga?', 'Quem escala é o técnico. Ele pode estar vendo errado, o jogador pode estar cansado ou machucado, ou o setor já tem gente melhor. No Elenco, a faixa laranja marca os prováveis titulares.'],
   ['Por que um jogador não quer vir?', `Quem é bom demais para a sua divisão recusa a conversa. Subir de série abre o mercado. Confira também o caixa livre, a agenda da semana e o tamanho do elenco, que vai até ${ELENCO_MAX}.`],
   ['Por que não consigo vender um jogador?', 'Quem foi contratado há menos de um ano ainda não pode sair. Também ficam o emprestado, quem avisou que vai parar e quem deixaria o setor sem gente. A ficha dele diz o motivo.'],
@@ -85,6 +85,7 @@ export const GLOSSARIO = [
     ['Parcelas assumidas', 'O que ainda vai sair em empréstimos, obras e acordos já fechados.'],
     ['Empréstimo', 'O capital de giro é pequeno e barato. O financiamento longo é maior, avança pela temporada seguinte e precisa do conselho. O de emergência só sai com pouco dinheiro em caixa, e cobra caro.'],
     ['Pagar antes', 'Em Dinheiro, dá para pagar um empréstimo antes do prazo: tudo de uma vez ou só algumas parcelas. O banco tira parte dos juros, e não usa a agenda. No de emergência o desconto é o maior, 15%.'],
+    ['Diminuir a parcela', 'Em Dinheiro, para quem não consegue pagar o empréstimo antes. O que falta é dividido em mais semanas: a parcela cai para menos da metade, e o total sobe 10%. Vale uma vez por empréstimo.'],
     ['Juros', 'Com o caixa negativo, o banco cobra 3% por semana sobre o que falta.'],
     ['Limite da dívida', `O fundo do poço: ${dinheiro(ECON.D.falencia)} negativos na Série D, ${dinheiro(ECON.C.falencia)} na C, ${dinheiro(ECON.B.falencia)} na B e ${dinheiro(ECON.A.falencia)} na A.`],
     ['Falência', 'O que acontece abaixo do limite da dívida. O clube vai para uma junta, e você perde o cargo.'],

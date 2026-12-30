@@ -68,9 +68,10 @@ function caixaDaSemana(e) {
   const p = e.previsao, x = p.semanas[0], passo = (nome, valor, cor = '') => `<span><small>${nome}</small><strong class="${cor}">${valor}</strong></span>`;
   return `<button type="button" class="fluxo ${p.cor}" id="btn-ver-dinheiro"><b>${sobraOuFalta(x.saldo)}</b><span class="passos">${passo('Caixa hoje', reais(e.caixa), e.caixa < 0 ? 'neg' : '')}${passo('Ainda entra', reais(p.entra))}${passo('Ainda sai', reais(-p.sai))}${passo('Deve fechar', reais(x.caixa), x.caixa < 0 ? 'neg' : '')}</span><span class="porque">${esc(p.frase)}</span><span class="ver">Ver a conta</span></button>`;
 }
-// O empréstimo de emergência é o mais caro: quando o caixa já dá para acabar com ele, a Mesa lembra.
+// O empréstimo de emergência é o mais caro: quando o caixa já dá para acabar com ele, a Mesa lembra. Se falta dinheiro, ela mostra como diminuir a parcela.
 function daParaQuitar(e) {
-  const x = !e.pronto && e.emprestimos.find((y) => y.id === 'emergencia'); if (!x || quantasCabem(e, x) < x.restam) return '';
+  const x = !e.pronto && e.emprestimos.find((y) => y.id === 'emergencia'); if (!x) return '';
+  if (quantasCabem(e, x) < x.restam) return x.alongado && e.previsao.cor === 'vermelho' ? `<button type="button" class="alerta amarelo" data-acao="ver-alongar" data-id="${x.id}"><b>O empréstimo de emergência está apertando o caixa.</b><span>Dá para diminuir a parcela de ${reais(x.parcela)} para ${reais(x.alongado.parcela)}</span></button>` : '';
   return `<button type="button" class="alerta amarelo" data-acao="ver-divida" data-id="${x.id}"><b>Já dá para quitar o empréstimo de emergência por ${reais(x.quitar)}.</b><span>Economiza ${reais(x.parcela * x.restam - x.quitar)}. Ver as opções</span></button>`;
 }
 export function mesa(v) {
