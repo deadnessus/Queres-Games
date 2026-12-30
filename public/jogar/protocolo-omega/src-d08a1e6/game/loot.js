@@ -87,6 +87,7 @@ export class Loot {
         if (Math.abs(bx - P.p.x) < 1.4 && Math.abs(bz - P.p.z) < 1.4 && P.p.y < 1.2) cands.push({ kind: 'ladder', l, top: false, label: 'Subir a escada', s: score(bx, bz, Math.hypot(bx - P.p.x, bz - P.p.z)) });
         if (Math.abs(P.p.y - l.top) < 0.6 && Math.hypot(l.rx - P.p.x, l.rz - P.p.z) < 1.5) cands.push({ kind: 'ladder', l, top: true, label: 'Descer a escada', s: 0 });
       }
+      if (P.mode === 'walk' && P.onGround && !P.level && this.windows) { const w = this.windows.reach(P, 1.35); if (w) cands.push({ kind: 'window', w, label: w.o.broken ? 'Pular a janela' : 'Pular quebrando o vidro', s: w.dist + 0.55 }); }
       for (const p of this.levels.portals) { if (p.level !== P.level || (p.locked && p.locked())) continue; const d = Math.hypot(p.x - P.p.x, p.z - P.p.z); if (d < p.r && Math.abs(p.y - P.p.y) < 2.2) cands.push({ kind: 'portal', p, label: p.label, s: score(p.x, p.z, d) - 0.4 }); }
       if (this.camp && !P.level) for (const rf of this.refuges) { const fxp = rf.fire.x, fzp = rf.fire.z; const d = Math.hypot(fxp - P.p.x, fzp - P.p.z); if (d < 3.2) cands.push({ kind: 'rest', label: 'Descansar na fogueira (recupera e salva)', hold: 0.6, s: score(fxp, fzp, d) }); }
     }
@@ -121,6 +122,7 @@ export class Loot {
       case 'npc': ui.openDialogue(t.npc); break;
       case 'mate': this.coop.revive(t.mate); break;
       case 'ladder': P.startClimb(t.l, t.top); break;
+      case 'window': P.startVault(t.w); break;
       case 'portal': if (this.onPortal) this.onPortal(t.p); break;
       case 'vehicle': this.vehicles.enter(t.v, P); break;
       case 'exitVehicle': this.vehicles.exit(P); break;

@@ -4,7 +4,7 @@ import { TERRA } from './world/terra.js';
 import * as THREE from 'three';
 import { initMem, freeTextures, leanTree, sendNew } from './gfx/mem.js';
 import { CloseUp } from './game/closeup.js';
-import { G, Bus } from './game/ctx.js';
+import { G, Bus, noise } from './game/ctx.js';
 import { Input } from './core/input.js';
 import { Audio } from './core/audio.js';
 import { clamp, lerp } from './core/utils.js';
@@ -15,6 +15,7 @@ import { Puzzles } from './game/puzzles.js';
 import { updateWind } from './gfx/wind.js';
 const windPush = [];
 import { SkySystem } from './gfx/sky.js';
+import { LOOK } from './gfx/look.js';
 import { createPost } from './gfx/post.js';
 import { Effects } from './gfx/effects.js';
 import { generatePlan, POI, REFUGES } from './world/layout.js';
@@ -71,6 +72,7 @@ let props, gpuP, smoke, feel, puzzles;
 let inv, P, combat, aliens, loot, npcs, vehicles, missions, hud, ui, eggs, floors, space, animals, grass, invasion, overpasses;
 let playg, rain, carpet, bushes = [];
 let sunShadow = null, started = false, last = performance.now(), deathShown = false, endT = 0, endKind = null;
+let adaptK = 1;
 let dynScale = 1, frameAvg = 16, hotData = null;
 const _sunV = new THREE.Vector3(), _sunL = new THREE.Vector3();
 const ending = { boom: 0 }; let navio = null;
@@ -209,14 +211,15 @@ function createGame() {
   mateSrc = soldier ? { scene: cloneSkinned(soldier.scene), animations: soldier.animations } : null; // cópia limpa do soldado, para os amigos da sala online
   if (soldier) P.useSkin(soldier);
   combat = new Combat(scene, camera, P, inv, world, fx);
-  combat.breach = new Breach(world, scene); sunShadow = new SunShadow(scene, world);
+  combat.breach = new Breach(world, scene); combat.windows = world.windows; world.windows.finish(scene);
+  world.windows.onBreak = (o) => { const at = new THREE.Vector3(o.x, o.cy, o.z); Audio.play('glass', { pos: at, vol: Math.min(1, 0.6 + o.w * 0.15) }); noise(o.x, o.cy, o.z, 24, 'vidro'); }; sunShadow = new SunShadow(scene, world);
   feel = new HitFeel(scene, fx); combat.feel = feel; P.feel = feel;
   aliens = new Aliens(scene, world, fx, plan); aliens.camera = camera;
   for (const s of levels.metroSpawns) aliens.addGroup({ id: 'metro_' + s.x + '_' + s.z, species: s.species, x: s.x, z: s.z, r: 5, level: 'metro', y: s.y, guard: true });
   for (const s of levels.abrigoSpawns || []) aliens.addGroup({ id: 'abr_' + Math.round(s.x) + '_' + Math.round(s.z), species: s.species, x: s.x, z: s.z, r: 4, level: 'abrigo', y: s.y, guard: true });
   for (const s of levels.caveSpawns || []) aliens.addGroup({ id: 'serra_' + Math.round(s.x) + '_' + Math.round(s.z), species: s.species, x: s.x, z: s.z, r: 4, level: 'caverna', y: s.y, guard: true });
   for (const s of navio.spawns) aliens.addGroup({ id: s.id, species: s.species, x: s.x, z: s.z, r: 4, level: 'navio', y: s.y, guard: true });
-  loot = new Loot(scene, world, levels, inv, plan); floors.loot = loot;
+  loot = new Loot(scene, world, levels, inv, plan); floors.loot = loot; loot.windows = world.windows;
   npcs = new NPCs(scene, world, plan, levels); npcs.camera = camera;
   vehicles = new Vehicles(scene, world, plan, world.playerHouse && { x: world.playerHouse.x, z: world.playerHouse.z });
   aliens.player = P; aliens.combat = combat; aliens.companions = npcs; aliens.loot = loot;
@@ -235,7 +238,7 @@ function createGame() {
   overpasses = new Overpasses(scene, world);
   invasion = new CityInvasion(scene, world, plan, G.settings.quality <= 0 ? 'low' : G.settings.quality === 1 ? 'medium' : 'high');
   ui = new UI({ inv, player: P, combat, loot, world, npcs, plan, onClose: onPanelClose }); ui.closeup = new CloseUp(ui, P);
-  missions = new Missions({ world, ship, levels, inv, npcs, aliens, combat, loot, player: P, fx, plan, ui, scene, fade, setLevel, victory, shipExplosion, navio, cinema, showVictory, sky });
+  missions = new Missions({ world, ship, levels, inv, npcs, aliens, combat, loot, player: P, fx, plan, ui, scene, fade, setLevel, victory, shipExplosion, navio, cinema, flyby, vehicles, showVictory, sky });
   space = new Space({ scene, world, ship, levels, aliens, missions, inv, player: P, camera, fx, setLevel, fade, loot, ui, sky }); missions.c.space = space; ui.c.missions = missions;
   ui.c.missions = missions; loot.missions = missions; missions.c.props = props; props.ui = ui;
   puzzles = new Puzzles({ world, levels, props, ui, player: P, inv, combat }); missions.c.puzzles = puzzles; missions.c.play = playg; window.__g && (window.__g.puzzles = puzzles);
@@ -250,7 +253,7 @@ function createGame() {
   for (const o of [invasion, overpasses, playg]) for (const k of ['group', 'g', 'root']) if (o && o[k] && o[k].isObject3D) leanTree(o[k]);
   freeTextures([scene]);
   warmShaders();
-  window.__g = { navio, truthSky, coop, Room, CoopUI, playg, rain, carpet, puzzles, props, Input, G, P, inv, combat, aliens, loot, npcs, eggs, floors, space, animals, grass, invasion, overpasses, plan, vehicles, missions, ui, hud, world, levels, ship, sky, camera, usePortal, setLevel, saveGame, fx, scene, THREE, post, renderer };
+  window.__g = { LOOK, navio, truthSky, coop, Room, CoopUI, playg, rain, carpet, puzzles, props, Input, G, P, inv, combat, aliens, loot, npcs, eggs, floors, space, animals, grass, invasion, overpasses, plan, vehicles, missions, ui, hud, world, levels, ship, sky, camera, usePortal, setLevel, saveGame, fx, scene, THREE, post, renderer };
 }
 function startGame(o) {
   if (started) { store.sset(BOOT_KEY, o.save ? { action: 'load' } : { action: 'new', diff: o.diff }); location.reload(); return; }
@@ -285,6 +288,16 @@ function playTexts(list, after) {
   let k = 0; const end = () => { clearTimeout(introT); if (cineEnd !== end) return; cineEnd = null; $('intro').classList.add('hidden'); after(); };
   cineEnd = end; const show = () => { if (cineEnd !== end) return; if (k >= list.length) { end(); return; } $('introText').innerHTML = `<p${k === 0 ? ' class="big"' : ''}>${list[k]}</p>`; const el = $('introText').firstChild; requestAnimationFrame(() => requestAnimationFrame(() => el.classList.add('on'))); const n = list[k].length; k++; introT = setTimeout(show, clamp(2600 + n * 42, 4200, 8200)); };
   show();
+}
+// cena curta: a câmera passeia pelo mundo sozinha e depois volta para o soldado (qualquer botão ou toque pula)
+let cut = null;
+function flyby(dur, fn) {
+  if (cut) return; const skip = () => { if (cut && cut.t > 0.7) cut.t = cut.dur; }; cut = { t: 0, dur, fn, off: () => { for (const e of ['keydown', 'pointerdown', 'touchstart']) removeEventListener(e, skip, true); } };
+  for (const e of ['keydown', 'pointerdown', 'touchstart']) addEventListener(e, skip, true); document.body.classList.add('cut');
+}
+function cutFrame(dt) {
+  cut.t += dt; if (cut.t > 0.7 && (Input.pressed('jump') || Input.pressed('interact'))) cut.t = cut.dur; P.invuln = Math.max(P.invuln, 0.3); cut.fn(camera, Math.min(1, cut.t / cut.dur)); P.vm.visible = false;
+  if (cut.t >= cut.dur) { cut.off(); cut = null; document.body.classList.remove('cut'); }
 }
 function cinema(list, after) { playTexts(list, () => { G.state = 'play'; hud.show(true); $('touch').classList.toggle('hidden', !Input.touchMode); if (!Input.touchMode) Input.requestLock(); after && after(); }); }
 function playIntro() { playTexts(INTRO, () => afterIntro(false)); }
@@ -387,9 +400,9 @@ function showVictory(kind) {
 // ---------- salvar / carregar ----------
 function snapshot() {
   return {
-    v: 2, diff: G.diff, time: G.time, hour: sky.time, stats: G.stats, userMark: G.userMark,
+    v: 3, diff: G.diff, time: G.time, hour: sky.time, stats: G.stats, userMark: G.userMark,
     player: (() => { const sp = floors?.safeSpot(); return { x: sp ? sp.x : P.p.x, y: sp ? sp.y : P.p.y, z: sp ? sp.z : P.p.z, yaw: P.yaw, level: sp ? null : P.level, hp: P.hp, fp: P.fp }; })(),
-    inv: inv.save(), missions: missions.save(), loot: loot.save(), aliens: aliens.save(), npcs: npcs.save(), vehicles: vehicles.save(), eggs: eggs.save(), props: props.save(), breach: combat.breach ? combat.breach.save() : null, puzzles: puzzles ? puzzles.save() : null,
+    inv: inv.save(), missions: missions.save(), loot: loot.save(), aliens: aliens.save(), npcs: npcs.save(), vehicles: vehicles.save(), eggs: eggs.save(), props: props.save(), breach: combat.breach ? combat.breach.save() : null, windows: world.windows.save(), puzzles: puzzles ? puzzles.save() : null,
     ship: ship.getState(), bunkerOpen: !!world.doors.bunker?.open, slot: combat.slot,
   };
 }
@@ -404,7 +417,7 @@ function distCull() {
     const addAll = (root, d) => root && root.traverse((o) => { if (!o.isMesh || !o.geometry || o.parent === world.detail.group) return; const g = o.geometry; if (!g.boundingSphere) g.computeBoundingSphere(); if (!g.boundingSphere || !isFinite(g.boundingSphere.radius)) return;
       o.updateWorldMatrix(true, false); if (o.isInstancedMesh) o.matrixAutoUpdate = false; const bs = o.isInstancedMesh && o.boundingSphere ? o.boundingSphere : g.boundingSphere; v.copy(bs.center).applyMatrix4(o.matrixWorld);
       const r = bs.radius * o.matrixWorld.getMaxScaleOnAxis(); if (r > 900) return; cullList.push({ o, x: v.x, y: v.y, z: v.z, r, d }); });
-    const q = G.settings.quality; const far = q <= 0 ? 430 : q === 1 ? 520 : 640;
+    const q = G.settings.quality; const far = q <= 0 ? 400 : q === 1 ? 460 : 620;
     // objetos pequenos (carros, entulho, folhas, móveis) somem antes: de longe eles nem aparecem na névoa
     const DET = new Set(['plain', 'metal', 'carpaint', 'carglass', 'fabric', 'wood', 'leaf', 'foliage', 'bark', 'alien', 'glow', 'flower', 'needle', 'paint', 'paint2', 'chrome', 'sand', 'trash', 'tin', 'bottle', 'bag', 'woodend', 'granule']);
     const detMats = new Set(Object.entries(world.M).filter(([k]) => DET.has(k)).map(([, m]) => m));
@@ -452,7 +465,15 @@ function saveGame(kind) {
 // o mapa ficou menor (v 2): em jogos salvos no mapa antigo, os itens, a armadura, o baú, as missões e os amigos continuam;
 // só o que dependia do lugar (caixas abertas, carros, ninhos, paredes quebradas) recomeça, e você acorda no acampamento
 const OLD_REF = [[-280, 280], [-200, -440], [280, -440], [440, 280]]; // onde ficavam os refúgios
-function migrateSave(s) {
+// v 3: o mapa ganhou um anel de mata e sítios. A cidade ficou igual; a Serra Azul e a Zona Leste andaram 80 m para fora
+function migrate3(s) {
+  if ((s.v || 1) >= 3) return s; const o = JSON.parse(JSON.stringify(s)); o.v = 3;
+  const mv = (q) => { if (q && !q.level && typeof q.x === 'number' && Math.abs(q.x) > 402 && Math.abs(q.z) < 320) q.x += Math.sign(q.x) * 80; };
+  mv(o.player); mv(o.userMark); for (const v of o.vehicles || []) mv(v); for (const d of (o.loot && o.loot.dropped) || []) mv(d); for (const b of (o.props && o.props.built) || []) mv(b);
+  return o;
+}
+function migrateSave(s) { return migrate3(migrate2(s)); }
+function migrate2(s) {
   if ((s.v || 1) >= 2) return s; const o = JSON.parse(JSON.stringify(s)); o.v = 2; o.userMark = null; o.vehicles = o.eggs = o.breach = null;
   const camp = plan.special.camp, moved = (id) => /^(c|les)\d+$/.test(id);
   if (o.loot) { const op = {}; for (const k in o.loot.opened || {}) if (!moved(k)) op[k] = o.loot.opened[k]; o.loot = { opened: op, dropped: (o.loot.dropped || []).slice(-24).map((d, i) => (d.level ? d : { ...d, x: camp.x + Math.cos(i * 2.4) * (3 + i * 0.22), z: camp.z + 5 + Math.sin(i * 2.4) * (3 + i * 0.22) })) }; }
@@ -465,7 +486,7 @@ function applySave(s) {
   s = migrateSave(s);
   G.time = s.time || 0; G.stats = { ...G.stats, ...(s.stats || {}) }; G.userMark = s.userMark || null; sky.time = s.hour ?? 8;
   inv.load(s.inv);
-  loot.load(s.loot, plan); aliens.load(s.aliens); npcs.load(s.npcs); vehicles.load(s.vehicles); eggs.load(s.eggs); props.load(s.props); combat.breach && combat.breach.load(s.breach); puzzles && puzzles.load(s.puzzles);
+  loot.load(s.loot, plan); aliens.load(s.aliens); npcs.load(s.npcs); vehicles.load(s.vehicles); eggs.load(s.eggs); props.load(s.props); combat.breach && combat.breach.load(s.breach); world.windows.load(s.windows); puzzles && puzzles.load(s.puzzles);
   ship.setState(s.ship);
   if (s.bunkerOpen && world.doors.bunker) world.doors.bunker.unlock();
   missions.load(s.missions);
@@ -604,7 +625,7 @@ function playFrame(dt) {
   const panel = ui.isOpen() ? ui.open : null;
   const online = coop && Room.on && !coop.alone, paused = !!(panel && FREEZE.has(panel)) || CoopUI.open; if (P) P.away = online && paused; // com amigos na sala o mundo não para: em pausa os aliens não te atacam
   const freeze = !online && paused;
-  const control = G.state === 'play' && !panel && !P.dead && !CoopUI.open;
+  const control = G.state === 'play' && !panel && !P.dead && !CoopUI.open && !cut;
   const inp = control && (Input.locked || Input.touchMode || Input.lockFailed || Input.padOn);
   { // controle: o que cada botão faz agora depende do que o soldado está fazendo
     const m = P.mode; Input.ctx = m === 'drive' || m === 'fly' ? 'drive' : m === 'swim' ? 'swim' : m === 'hang' || m === 'climb' ? 'hang' : 'walk'; const t = loot && loot.target; Input.hasTarget = !!(t && (!t.disabled || t.kind === 'vehicle')) || !!P.carry || m !== 'walk';
@@ -623,7 +644,8 @@ function playFrame(dt) {
   }
   $('lockHint').classList.toggle('hidden', !(G.state === 'play' && !panel && !Input.locked && !Input.touchMode && !Input.lockFailed && !Input.padOn && !P.dead));
   // hit stop: no impacto de um golpe forte o jogo quase para por alguns centésimos de segundo
-  const stopK = G.hitStop > 0 ? 0.05 : 1; if (G.hitStop > 0) G.hitStop = Math.max(0, G.hitStop - dt);
+  let stopK = G.hitStop > 0 ? 0.05 : 1; if (G.hitStop > 0) G.hitStop = Math.max(0, G.hitStop - dt);
+  if (G.slowT > 0) { G.slowT = Math.max(0, G.slowT - dt); stopK *= 0.32 + 0.68 * (1 - Math.min(1, G.slowT / 0.12)); } // câmera lenta ao atravessar o vidro
   const sdt = freeze ? 0 : dt * stopK;
   feel && feel.update(dt);
   if (!freeze) G.time += dt;
@@ -653,7 +675,7 @@ function playFrame(dt) {
     }
     coop && coop.update(sdt); aliens.update(sdt, P);
     npcs.update(sdt, P); floors.update(P, setLevel);
-    eggs.update(sdt, P); props.update(sdt, P); combat.breach && combat.breach.update(sdt); puzzles && puzzles.update(sdt, P);
+    eggs.update(sdt, P); props.update(sdt, P); combat.breach && combat.breach.update(sdt); world.windows.group.visible = !P.level; world.windows.update(sdt); world.windows.show(camera.position); puzzles && puzzles.update(sdt, P);
     animals.update(sdt, P); grass.update(sdt); playg.update(sdt, P); rustle(sdt);
     { // vento: quem passa pelas plantas empurra elas (você, o carro e os aliens mais perto)
       const pu = windPush; pu.length = 0;
@@ -681,6 +703,10 @@ function playFrame(dt) {
   if (P.nv) { U.uSat.value = 0.05; U.uFlashCol.value.setRGB(0.15, 1, 0.3); U.uFlash.value = Math.max(U.uFlash.value * 0.9, 0.18); renderer.toneMappingExposure = 2.6; }
   else { U.uSat.value = lerp(U.uSat.value, P.dead ? 0.2 : 1, Math.min(1, dt * 3)); if (U.uFlash.value > 0) U.uFlash.value = Math.max(0, U.uFlash.value - dt * 0.6); U.uFlashCol.value.setRGB(1, 0.95, 0.85); }
   if (feel && U.uHitB) { U.uHitB.value = feel.cam.blur; if (feel.hitPt) { _sunV.copy(feel.hitPt).project(camera); if (_sunV.z < 1) U.uHitC.value.set(clamp(_sunV.x * 0.5 + 0.5, 0, 1), clamp(_sunV.y * 0.5 + 0.5, 0, 1)); } else U.uHitC.value.set(0.5, 0.5); }
+  LOOK.uWet.value = P.level ? 0 : sky.wet || 0; LOOK.uPud.value = P.level ? 0 : 1; LOOK.uLT.value += sdt;
+  if (post.adapt) { post.adapt.uHi.value = lerp(P.level === 'ship' ? 1.1 : 2.2, 0.74, P.level ? 0 : G.night); post.adapt.uLo.value = lerp(0.72, 0.6, G.night); post.night.value = P.level ? 0 : G.night; }
+  else { adaptK = lerp(adaptK, P.indoor && st.night < 0.5 ? 1.55 : 1, Math.min(1, dt * 2)); renderer.toneMappingExposure *= adaptK; } // olho se acostumando com o escuro
+  if (U.uDof) { const n = P.talkTo && !P.dead; U.uDof.value = lerp(U.uDof.value, n ? 1 : 0, Math.min(1, dt * 4)); if (n) U.uFocus.value = Math.max(1.2, camera.position.distanceTo(P.talkTo.p || P.p)); }
   // raios de sol entre os prédios e na poeira
   if (post.rays) {
     const sd = sky.uniforms.uSunDir.value; const R = post.rays.uniforms;
@@ -695,7 +721,7 @@ function playFrame(dt) {
   // final: nave caindo
   if (ending.boom > 0) { ending.boom += dt; G.fxShake = 0.3; }
   // morte
-  if (window.__camOverride) window.__camOverride(camera, P);
+  if (cut) cutFrame(dt); if (window.__camOverride) window.__camOverride(camera, P);
   if (P.dead && !deathShown && P.deadT > 1.6) { deathShown = true; G.state = 'dead'; hud.show(false); $('touch').classList.add('hidden'); ui.showDeath(P.killer); const near = online && [...coop.mates.values()].some((m) => m.s && !m.dead && m.level === null); $('btnRetry').textContent = online ? (near ? 'Voltar perto do amigo' : 'Voltar no acampamento') : 'Voltar ao último save'; if (online) $('deathText').textContent = 'Espere: um amigo pode chegar perto de você e te levantar. Ou volte agora.'; }
   post.render(dt);
 }

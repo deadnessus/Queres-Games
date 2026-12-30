@@ -1,26 +1,31 @@
 // Planta da cidade destruída de Porto Aurora: distritos, pontos de interesse e distribuição de tudo.
 import { RNG, clamp } from '../core/utils.js';
 
-// cidade de 10 x 10 quarteirões. EDGE = onde a cidade acaba e começam a Serra Azul (oeste) e a Zona Leste
-export const MAP = { N: 10, B: 80, ROAD: 14, HALF: 400, SW: 3, COAST: 340, EDGE: 403 };
+// cidade de 10 x 10 quarteirões (0 a 9) com um anel de mata e sítios em volta (quarteirões -1 e 10).
+// ORG = meio lado da cidade de dentro, HALF = meio lado do mapa todo. EDGE = onde começam a Serra Azul (oeste) e a Zona Leste
+export const MAP = { I0: -1, I1: 10, B: 80, ROAD: 14, ORG: 400, HALF: 480, SW: 3, COAST: 340, EDGE: 483 };
 // as montanhas e a Zona Leste foram desenhadas para um mapa maior: MOVE é o quanto elas foram puxadas para perto da cidade
-export const MOVE = 160;
-export const roadX = (k) => -MAP.HALF + k * MAP.B;
-export const blockCenter = (i, j) => ({ x: -MAP.HALF + MAP.B * i + MAP.B / 2, z: -MAP.HALF + MAP.B * j + MAP.B / 2 });
-export const blockOf = (x, z) => ({ i: Math.floor((x + MAP.HALF) / MAP.B), j: Math.floor((z + MAP.HALF) / MAP.B) });
+export const MOVE = 80;
+export const roadX = (k) => -MAP.ORG + k * MAP.B;
+export const blockCenter = (i, j) => ({ x: -MAP.ORG + MAP.B * i + MAP.B / 2, z: -MAP.ORG + MAP.B * j + MAP.B / 2 });
+export const blockOf = (x, z) => ({ i: Math.floor((x + MAP.ORG) / MAP.B), j: Math.floor((z + MAP.ORG) / MAP.B) });
 
+// a primeira e a última letra de cada linha, e a primeira linha, são o anel de fora
 const DMAP = [
-  'TTRRPPPIII',
-  'TTRRPPPIII',
-  'RRRCCCCCII',
-  'RRCXXXXCII',
-  'RRCXXXXCCI',
-  'RRCXXXXCCI',
-  'MMCXXXXCDD',
-  'MMRRCCCDDD',
-  'MMMACCRDDD',
-  'WWWWWWWWWW',
+  'FFFFSSFFPSSI',
+  'FTTRRPPPIIII',
+  'FTTRRPPPIIII',
+  'FRRRCCCCCIIS',
+  'SRRCXXXXCIIS',
+  'SRRCXXXXCCIS',
+  'SRRCXXXXCCIS',
+  'SMMCXXXXCDDF',
+  'FMMRRCCCDDDF',
+  'FMMMACCRDDDF',
+  'WWWWWWWWWWWW',
 ];
+export const isRing = (i, j) => i < 0 || j < 0 || i > 9;
+export const isWild = (dk) => dk === 'F' || dk === 'S' || dk === 'T';
 export const DISTRICTS = {
   R: { name: 'Vila Esperança', danger: 1, ground: 'grass' },
   C: { name: 'Centro', danger: 2, ground: 'plaza' },
@@ -32,6 +37,8 @@ export const DISTRICTS = {
   W: { name: 'Orla', danger: 1, ground: 'plaza' },
   A: { name: 'Estação Aurora — Acampamento', danger: 0, ground: 'dirt' },
   T: { name: 'Serra do Vigia', danger: 1, ground: 'grass' },
+  F: { name: 'Mata da Neblina', danger: 2, ground: 'grass' },
+  S: { name: 'Sítios da Boa Terra', danger: 1, ground: 'grass' },
 };
 // Montanha (Serra do Vigia) no canto noroeste, com uma ravina que leva até a boca da caverna
 export const MOUNT = { x: -320, z: -320, cave: { x: -320, z: -291.5 } };
@@ -39,7 +46,7 @@ export const inMount = (x, z) => x < -245 && z < -245;
 const _ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const _n = (x, z) => Math.sin(x * 0.11 + Math.sin(z * 0.07) * 2) * Math.cos(z * 0.09 - Math.sin(x * 0.05) * 1.5) + 0.5 * Math.sin(x * 0.23 + z * 0.19) * Math.cos(z * 0.21 - x * 0.13);
 // Serra Azul: montanhas a oeste da cidade, com a Vila do Alto num platô lá em cima e uma estrada subindo
-export const SERRA = { x0: -780, x1: -403, z0: -300, z1: 300, top: { x: -610, z: 0, r: 72, h: 30 } };
+export const SERRA = { x0: -860, x1: -483, z0: -300, z1: 300, top: { x: -690, z: 0, r: 72, h: 30 } };
 export function serraH(x, z) {
   x -= MOVE; // (contas do relevo original)
   if (x > -563 || x < -960 || Math.abs(z) > 320) return 0;
@@ -57,7 +64,7 @@ export function serraH(x, z) {
 export function terrainH(x, z) {
   if (x < -MAP.EDGE) return serraH(x, z);
   if (x > -235 || z > -235) return 0;
-  x -= MOVE; z -= MOVE; const dx = x + 480, dz = z + 480, r = Math.hypot(dx, dz);
+  x -= 160; z -= 160; const dx = x + 480, dz = z + 480, r = Math.hypot(dx, dz);
   if (r > 86) return 0;
   const f = Math.exp(-(r / 40) * (r / 40)) * (1 - _ss(68, 86, r));
   let h = 46 * f + 5.5 * _n(x, z) * Math.min(1, f * 3) + 3 * Math.exp(-(((r - 52) / 9) ** 2)) * (0.6 + 0.4 * _n(x * 1.7, z * 1.7));
@@ -78,8 +85,7 @@ export function terrainG(x, z) {
   return terrainH(x, z);
 }
 export function districtKey(i, j) {
-  if (i < 0 || j < 0 || i >= MAP.N || j >= MAP.N) return 'R';
-  return DMAP[j][i];
+  const r = DMAP[j + 1]; return (r && r[i + 1]) || 'R';
 }
 export function districtAt(x, z) { const b = blockOf(x, z); return districtKey(b.i, b.j); }
 
@@ -132,17 +138,17 @@ function tintFor(style, rng) {
 }
 
 export function generatePlan(seed = 1337) {
-  const rng = new RNG(seed);
+  let rng = new RNG(seed), pre = ''; // pre: prefixo dos códigos do que fica no anel de fora (os códigos da cidade não mudam, e os jogos salvos continuam valendo)
   const P = { buildings: [], props: [], containers: [], ground: [], npcs: [], spawns: [], fires: [], columns: [], decals: [], special: {}, blocks: [], fishSpots: [] };
-  let cid = 0, sid = 0, bid = 0;
-  const C = (type, x, z, rot = 0, extra = {}) => { const c = { id: 'c' + (cid++), type, x, y: extra.y || 0, z, rot, tier: extra.tier || 1, ...extra }; P.containers.push(c); return c; };
+  let cid = 0, sid = 0, bid = 0, gid = 0;
+  const C = (type, x, z, rot = 0, extra = {}) => { const c = { id: 'c' + (cid++) + pre, type, x, y: extra.y || 0, z, rot, tier: extra.tier || 1, ...extra }; P.containers.push(c); return c; };
   const prop = (type, x, z, rot = 0, extra = {}) => { const p = { type, x, z, rot, ...extra }; P.props.push(p); return p; };
-  const spawn = (species, x, z, r = 14, extra = {}) => { P.spawns.push({ id: 's' + (sid++), species, x, z, r, ...extra }); };
+  const spawn = (species, x, z, r = 14, extra = {}) => { P.spawns.push({ id: 's' + (sid++) + pre, species, x, z, r, ...extra }); };
   const B = (x, z, w, d, floors, opts = {}) => {
     const style = opts.style ?? rng.pick(STYLE[opts.kind || 'house'] || [1]);
     const damage = opts.damage ?? rng.weighted([[0, 16], [1, 36], [2, 36], [3, 12]]);
     const b = {
-      id: 'b' + (bid++), x, z, w, d, floors, h: 4 + (floors - 1) * 3.2, style, tint: opts.tint || tintFor(style, rng), damage,
+      id: 'b' + (bid++) + pre, x, z, w, d, floors, h: 4 + (floors - 1) * 3.2, style, tint: opts.tint || tintFor(style, rng), damage,
       enterable: damage < 3 && opts.enterable !== 'never', _er: opts.enterable ?? rng.chance(0.4), door: opts.door ?? 0, kind: opts.kind || 'house', district: opts.district || 'R',
       breach: opts.breach ?? rng.chance(0.5), seed: rng.int(0, 1e6), ...opts.extra,
     };
@@ -158,7 +164,7 @@ export function generatePlan(seed = 1337) {
     return m === dN ? 0 : m === dE ? 1 : m === dS ? 2 : 3;
   };
   const inCrater = (x, z) => Math.hypot(x, z) < CRATER_R;
-  const groundLoot = (x, z, tier = 1) => P.ground.push({ id: 'g' + P.ground.length, x, z, tier });
+  const groundLoot = (x, z, tier = 1) => P.ground.push({ id: 'g' + (gid++) + pre, x, z, tier });
 
   // ---------- Geradores por distrito ----------
   function residential(i, j, lot, dk) {
@@ -292,6 +298,37 @@ export function generatePlan(seed = 1337) {
     prop('fenceRing', lot.cx, lot.cz, 0, { s: lot.s + 2, gaps: 2, barbed: true });
     if (rng.chance(0.4)) prop('tower', lot.x0 + 3, lot.z0 + 3, 0);
   }
+  // Mata da Neblina: árvores altas, clareira com acampamento abandonado, cabana ou torre de vigia
+  function mata(i, j, lot, dk) {
+    const kind = rng.weighted([['camp', 4], ['cabana', 3], ['torre', 3], ['fechada', 3]]), ox = lot.cx + rng.range(-9, 9), oz = lot.cz + rng.range(-9, 9), clear = kind === 'fechada' ? 0 : kind === 'camp' ? 11 : 8.5;
+    if (kind === 'cabana') { const b = B(ox, oz, 9, 8, 1, { kind: 'house', style: 2, door: doorToward(ox, oz, lot), district: dk, damage: rng.int(0, 1), enterable: true, extra: { cabin: true } }); prop('log', b.x + 7, b.z - 2, rng.range(0, 6), { s: 0.9 }); C('caixa', b.x - 6.2, b.z + 2, 0.3, { tier: 2 }); }
+    else if (kind === 'camp') { prop('tent', ox - 4, oz + 3, 0.5, { s: 1 }); prop('tent', ox + 4.5, oz + 2, -0.7, { s: 1 }); prop('campfire', ox, oz - 1, 0); C('mochila', ox + 2.4, oz - 3, rng.range(0, 6), { tier: 2 }); C(rng.pick(['corpo', 'caixa']), ox - 3.4, oz - 3.4, rng.range(0, 6), { tier: 2 }); prop('log', ox + 1, oz + 4.6, 1.5, { s: 0.8 }); if (rng.chance(0.5)) P.fires.push({ x: ox, y: 0.3, z: oz - 1, s: 0.7, smoke: true }); }
+    else if (kind === 'torre') { prop('tower', ox, oz, 0); C('caixa_militar', ox + 3.4, oz + 2.6, rng.range(0, 6), { tier: 2 }); prop('sandbags', ox - 4, oz + 4, 0.4, { len: 6 }); }
+    const far = inMount(lot.cx, lot.cz) ? 40 : 32, n = far > 32 ? 95 : 84; // junto da serra não tem rua: a mata fecha tudo
+    for (let k = 0; k < n; k++) {
+      const x = lot.cx + rng.range(-far, far), z = lot.cz + rng.range(-far, far); if ((clear && Math.hypot(x - ox, z - oz) < clear) || (x < -400 && Math.abs(z) < 11) || terrainH(x, z) > 0.4) continue;
+      const t = rng.next();
+      if (t < 0.46) prop('pine', x, z, 0, { s: rng.range(0.95, 1.7), dead: rng.chance(0.08) });
+      else if (t < 0.7) prop('tree', x, z, 0, { dead: rng.chance(0.12), s: rng.range(1.1, 1.75) });
+      else if (t < 0.88) prop('bush', x, z, 0, { s: rng.range(0.7, 1.5) });
+      else if (t < 0.93) prop('log', x, z, rng.range(0, 6), { s: rng.range(0.8, 1.3) });
+      else prop('rock', x, z, 0, { s: rng.range(0.6, 2) });
+    }
+    if (rng.chance(0.7)) C(rng.pick(['mochila', 'corpo', 'entulho']), lot.cx + rng.range(-22, 22), lot.cz + rng.range(-22, 22), rng.range(0, 6));
+  }
+  // Sítios da Boa Terra: casa, celeiro, plantação, silo, catavento, trator e feno
+  function sitio(i, j, lot, dk) {
+    const sx = rng.sign(), sz = rng.sign(), W = (u, v) => [lot.cx + sx * u, lot.cz + sz * v]; const bw = rng.range(15, 18), bd = rng.range(20, 24);
+    { const [x, z] = W(-17, -14); B(x, z, rng.range(11, 13), rng.range(10, 12), rng.int(1, 2), { kind: 'house', style: rng.pick([1, 2]), tint: rng.pick([[0.95, 0.9, 0.78], [0.8, 0.88, 0.92], [0.94, 0.82, 0.74]]), door: doorToward(x, z, lot), district: dk, enterable: true, damage: rng.int(0, 2) }); }
+    { const [x, z] = W(17, -12); B(x, z, bw, bd, 2, { kind: 'warehouse', style: 4, tint: rng.pick([[0.72, 0.26, 0.2], [0.66, 0.3, 0.22], [0.5, 0.36, 0.26]]), door: sz > 0 ? 2 : 0, district: dk, enterable: true, damage: rng.int(0, 1), breach: false, extra: { celeiro: true } }); C('ferramentas', x - sx * (bw / 2 + 1.6), z + 3, 0, { tier: 2 }); }
+    { const [x, z] = W(-9, 15); prop('plantacao', x, z, 0, { w: 38, d: 24, k: rng.int(0, 2), seed: rng.int(0, 1e5) }); prop('espantalho', x + rng.range(-9, 9), z + rng.range(-5, 5), rng.range(0, 6)); }
+    { const [x, z] = W(25.5, 9); prop('silo', x, z, 0, { h: rng.range(8, 11) }); } { const [x, z] = W(18, 25); prop('catavento', x, z, rng.range(0, 6), { h: 11 }); }
+    { const [x, z] = W(0, -4); prop('trator', x, z, rng.range(0, 6), { rust: rng.chance(0.6) }); }
+    for (let k = rng.int(3, 5); k > 0; k--) { const [x, z] = W(rng.range(13, 20), rng.range(3, 9)); prop('feno', x, z, rng.range(0, 6), { round: rng.chance(0.6) }); }
+    for (const [u, v, len, r] of [[0, 30.5, 56, 0], [-30.5, 6, 46, Math.PI / 2]]) { const [x, z] = W(u, v); prop('fence', x, z, r, { len }); }
+    for (let k = 0; k < 5; k++) { const [x, z] = W(rng.pick([-29, 29, 6, -3]), rng.pick([-29, 0, -24])); prop('tree', x + rng.range(-2, 2), z + rng.range(-2, 2), 0, { s: rng.range(1, 1.5), dead: rng.chance(0.15) }); }
+    C(rng.pick(['caixa', 'mochila']), ...W(8, -20), rng.range(0, 6), { tier: 1 }); if (rng.chance(0.5)) C('corpo', ...W(-6, 0), rng.range(0, 6), { tier: 1 });
+  }
   const S0 = MAP.COAST; // beira do mar
   function waterfront(i, lot) {
     for (let k = 0; k < 4; k++) prop('bench', lot.x0 + rng.range(4, lot.s - 4), S0 - 8, 0);
@@ -326,20 +363,23 @@ export function generatePlan(seed = 1337) {
 
   // ---------- Blocos ----------
   const SPECIAL = new Set(['1,8', '0,8', '1,7', '2,8', '3,8', '0,2', '2,0', '2,3', '7,2', '8,5', '5,8', '9,1', '2,5', '9,4', '5,1', '4,2', '0,6']);
-  for (let j = 0; j < MAP.N; j++) for (let i = 0; i < MAP.N; i++) {
+  const block = (i, j) => {
     const dk = districtKey(i, j);
     const lot = lotOf(i, j);
     P.blocks.push({ i, j, dk, lot });
-    if (dk === 'X' || dk === 'T') continue;
-    if (dk === 'W') { waterfront(i, lot); continue; }
-    if (SPECIAL.has(i + ',' + j)) continue;
+    if (dk === 'X' || dk === 'T') return;
+    if (dk === 'W') { waterfront(i, lot); return; }
+    if (SPECIAL.has(i + ',' + j)) return;
     if (dk === 'R') residential(i, j, lot, dk);
     else if (dk === 'C') centro(i, j, lot, dk);
     else if (dk === 'I') industrial(i, j, lot, dk);
     else if (dk === 'D') porto(i, j, lot, dk);
     else if (dk === 'P') park(i, j, lot, dk);
     else if (dk === 'M') military(i, j, lot, dk);
-  }
+    else if (dk === 'F') mata(i, j, lot, dk);
+    else if (dk === 'S') sitio(i, j, lot, dk);
+  };
+  for (let j = 0; j < 10; j++) for (let i = 0; i < 10; i++) block(i, j);
 
   // ---------- Pontos de interesse ----------
   { // QG (início)
@@ -544,17 +584,16 @@ export function generatePlan(seed = 1337) {
   }
 
   // ---------- Ruas: carros, barricadas, postes, crateras ----------
-  for (let k = 1; k < MAP.N; k++) {
-    for (let m = 0; m < MAP.N; m++) {
-      for (const horiz of [true, false]) {
-        const along0 = -MAP.HALF + m * MAP.B + 7, along1 = along0 + 66;
+  const street = (k, m, horiz) => {
+        const along0 = roadX(m) + 7, along1 = along0 + 66;
         const c = roadX(k);
-        if (!horiz && along0 > MAP.COAST - 30) continue; // ruas verticais terminam na orla
+        if (!horiz && along0 > MAP.COAST - 30) return; // ruas verticais terminam na orla
         const mid = (along0 + along1) / 2;
         const mx = horiz ? mid : c, mz = horiz ? c : mid;
-        if (inCrater(mx, mz) || inMount(mx, mz)) continue;
+        if (inCrater(mx, mz) || inMount(mx, mz)) return;
+        const wild = pre && isWild(districtAt(mx + (horiz ? 0 : 20), mz + (horiz ? 20 : 0))) && isWild(districtAt(mx - (horiz ? 0 : 20), mz - (horiz ? 20 : 0))); // estrada no meio da mata: sem coisas de cidade
         const camp = Math.hypot(mx - POI.camp.x, mz - POI.camp.z) < 60;
-        const nCars = camp ? 0 : rng.weighted([[0, 25], [1, 40], [2, 25], [3, 10]]);
+        const nCars = camp ? 0 : wild ? (rng.chance(0.3) ? 1 : 0) : rng.weighted([[0, 25], [1, 40], [2, 25], [3, 10]]);
         for (let q = 0; q < nCars; q++) {
           const t = rng.range(along0 + 5, along1 - 5), lane = rng.pick([-3.5, -1.5, 1.5, 3.5]);
           const x = horiz ? t : c + lane, z = horiz ? c + lane : t;
@@ -568,19 +607,19 @@ export function generatePlan(seed = 1337) {
         }
         if (rng.chance(0.18)) prop('crater', mx + rng.range(-20, 20) * (horiz ? 1 : 0), mz + rng.range(-20, 20) * (horiz ? 0 : 1), 0, { s: rng.range(6, 11) });
         // mochilas e corpos largados na rua e nas calçadas (é uma cidade: muita gente fugiu ou não conseguiu)
-        const nDrop = camp ? 0 : rng.weighted([[0, 15], [1, 35], [2, 30], [3, 15], [4, 5]]);
+        const nDrop = camp ? 0 : wild ? rng.int(0, 1) : rng.weighted([[0, 15], [1, 35], [2, 30], [3, 15], [4, 5]]);
         for (let q = 0; q < nDrop; q++) {
           const t = rng.range(along0 + 4, along1 - 4), off = rng.chance(0.55) ? rng.pick([-1, 1]) * rng.range(5.6, 7.4) : rng.range(-4.5, 4.5);
           C(rng.weighted([['mochila', 5], ['corpo', 4], ['entulho', 1]]), horiz ? t : c + off, horiz ? c + off : t, rng.range(0, 6));
         }
         if (rng.chance(0.08)) groundLoot(horiz ? mid + rng.range(-25, 25) : c + rng.range(-5, 5), horiz ? c + rng.range(-5, 5) : mid + rng.range(-25, 25), 1);
         // postes de luz
-        for (let t = along0 + 10; t < along1 - 5; t += 22) {
+        if (!wild) for (let t = along0 + 10; t < along1 - 5; t += 22) {
           if (rng.chance(0.35)) continue;
           const side = 6.4;
           prop('streetlight', horiz ? t : c + side, horiz ? c + side : t, horiz ? 0 : Math.PI / 2, { bent: rng.chance(0.4), fallen: rng.chance(0.15) });
         }
-        if (camp) continue;
+        if (camp) return;
         // postes de madeira com fios elétricos do outro lado da rua
         const P2 = (t, o) => (horiz ? [t, c + o] : [c + o, t]);
         if (rng.chance(0.75)) {
@@ -593,7 +632,7 @@ export function generatePlan(seed = 1337) {
           }
         }
         // calçada: lixo, caçambas, hidrantes, placas, bancas, cones
-        for (const sd of [-1, 1]) {
+        if (!wild) for (const sd of [-1, 1]) {
           const n = rng.int(3, 7);
           for (let q = 0; q < 4; q++) { const [x, z] = P2(rng.range(along0 + 4, along1 - 4), sd * rng.range(7.6, 13)); prop('debris', x, z, rng.range(0, 6), { s: rng.range(0.3, 0.9) }); }
           for (let q = 0; q < n; q++) {
@@ -602,20 +641,20 @@ export function generatePlan(seed = 1337) {
             prop(type, x, z, type === 'trashbags' || type === 'cones' ? rng.range(0, 6) : ry + (type === 'dumpster' ? rng.range(-0.3, 0.3) : 0), { lean: type === 'streetsign' && rng.chance(0.25) ? rng.range(-0.5, 0.5) : 0 });
           }
         }
-      }
-    }
-  }
+  };
+  for (let k = 1; k < 10; k++) for (let m = 0; m < 10; m++) for (const horiz of [true, false]) street(k, m, horiz);
   // Barricadas em alguns cruzamentos
-  for (let k = 1; k < MAP.N; k++) for (let m = 1; m < MAP.N; m++) {
+  const crossing = (k, m) => {
     const x = roadX(k), z = roadX(m);
-    if (inCrater(x, z) || z > MAP.COAST || inMount(x, z)) continue;
-    if (Math.hypot(x - POI.camp.x, z - POI.camp.z) < 70) continue;
+    if (inCrater(x, z) || z > MAP.COAST || inMount(x, z)) return;
+    if (Math.hypot(x - POI.camp.x, z - POI.camp.z) < 70) return;
     if (rng.chance(0.12)) prop(rng.pick(['barrier', 'sandbags', 'barricade']), x + rng.range(-4, 4), z + rng.range(-4, 4), rng.range(0, 6), { len: rng.range(6, 10) });
     if (rng.chance(0.15)) prop('trafficlight', x + 6.5, z + 6.5, rng.range(0, 6), { bent: rng.chance(0.5) });
-  }
+  };
+  for (let k = 1; k < 10; k++) for (let m = 1; m < 10; m++) crossing(k, m);
   // Destroços espalhados (sem colisão) e entulho nos lotes
   for (let n = 0; n < 450; n++) {
-    const x = rng.range(-MAP.HALF + 5, MAP.HALF - 5), z = rng.range(-MAP.HALF + 5, MAP.COAST - 5); if (inMount(x, z)) continue;
+    const x = rng.range(-MAP.ORG + 5, MAP.ORG - 5), z = rng.range(-MAP.ORG + 5, MAP.COAST - 5); if (inMount(x, z)) continue;
     prop('debris', x, z, rng.range(0, 6), { s: rng.range(0.3, 1.2) });
   }
   // Solo: itens raros caídos e montes de entulho para revirar
@@ -634,12 +673,13 @@ export function generatePlan(seed = 1337) {
     D: [[['criogenico', 'criogenico'], 22], [['peconhento'], 18], [['ferrao', 'ferrao'], 16], [['estrangulador'], 12], [['cuspidor', 'cuspidor'], 40], [['sentinela', 'sentinela'], 40], [['vigia'], 20], [['ceifador'], 22]],
     M: [[['incendiario'], 16], [['criogenico'], 14], [['retalhador', 'retalhador'], 16], [['bombardeiro', 'bombardeiro'], 12], [['rastejador', 'rastejador', 'rastejador'], 70], [['sentinela', 'sentinela'], 30], [['ceifador'], 15]],
   };
-  const CH = { R: 0.42, C: 0.62, I: 0.72, P: 0.6, D: 0.62, M: 0.3 };
-  for (const b of P.blocks) {
-    const g = GROUPS[b.dk]; if (!g) continue;
-    if (SPECIAL.has(b.i + ',' + b.j)) continue;
+  GROUPS.F = GROUPS.P; GROUPS.S = [[['rastejador', 'rastejador', 'rastejador'], 45], [['ferrao', 'ferrao'], 20], [['retalhador'], 18], [['peconhento'], 16], [['ceifador'], 10], [['vigia'], 12]];
+  const CH = { F: 0.5, S: 0.5, R: 0.42, C: 0.62, I: 0.72, P: 0.6, D: 0.62, M: 0.3 };
+  const patrol = (b) => {
+    const g = GROUPS[b.dk]; if (!g) return;
+    if (SPECIAL.has(b.i + ',' + b.j)) return;
     const c = blockCenter(b.i, b.j);
-    if (Math.hypot(c.x - POI.start.x, c.z - POI.start.z) < 130 || Math.hypot(c.x - POI.camp.x, c.z - POI.camp.z) < 115) continue;
+    if (Math.hypot(c.x - POI.start.x, c.z - POI.start.z) < 130 || Math.hypot(c.x - POI.camp.x, c.z - POI.camp.z) < 115) return;
     if (rng.chance(CH[b.dk])) {
       // patrulha na rua ao lado do bloco ou no próprio lote
       const onRoad = rng.chance(0.5);
@@ -647,7 +687,8 @@ export function generatePlan(seed = 1337) {
       const z = onRoad ? c.z + rng.range(-25, 25) : c.z + rng.range(-15, 15);
       spawn(rng.weighted(g), x, z, rng.range(14, 24));
     }
-  }
+  };
+  for (const b of P.blocks) patrol(b);
 
   // ---------- Refúgios novos, bosques, ovos e gosma (RNG próprio: não muda o resto da cidade) ----------
   const r2 = new RNG(seed + 77);
@@ -782,7 +823,7 @@ export function generatePlan(seed = 1337) {
     // pela cidade inteira: lixo, mato nas rachaduras e ossos
     const free = (x, z, pad = 1) => !HOLES.some((h) => x > h.x0 - 2 && x < h.x1 + 2 && z > h.z0 - 2 && z < h.z1 + 2) && !inCrater(x, z) && !inMount(x, z) && z < MAP.COAST - 4 && Math.abs(x) < MAP.HALF - 4 && Math.abs(z) < MAP.HALF - 4
       && !P.buildings.some((b) => Math.abs(b.x - x) < b.w / 2 + pad && Math.abs(b.z - z) < b.d / 2 + pad) && !P.clubs.some((c) => x > c.x0 && x < c.x1 && z > c.z0 && z < c.z1);
-    const rnd = () => [r3.range(-MAP.HALF + 10, MAP.HALF - 10), r3.range(-MAP.HALF + 10, MAP.COAST - 8)];
+    const rnd = () => [r3.range(-MAP.ORG + 10, MAP.ORG - 10), r3.range(-MAP.ORG + 10, MAP.COAST - 8)];
     for (let n = 0; n < 450; n++) { const [x, z] = rnd(); if (free(x, z)) prop('litter', x, z, r3.range(0, 6)); }
     for (let n = 0; n < 650; n++) { const [x, z] = rnd(); if (free(x, z, 0.6)) prop('weeds', x, z, r3.range(0, 6), { s: r3.range(0.7, 1.5) }); }
     for (let n = 0; n < 60; n++) { const [x, z] = rnd(); if (free(x, z, 1.5) && !inRefuge(x, z, 30)) prop('bones', x, z, r3.range(0, 6), { scatter: r3.chance(0.45), rag: r3.chance(0.6) }); }
@@ -794,7 +835,7 @@ export function generatePlan(seed = 1337) {
     let x, z;
     if (n < 24) { const a = r2.range(0, 6.28), r = r2.range(CRATER_R + 6, CRATER_R + 90); x = Math.cos(a) * r; z = Math.sin(a) * r; }
     else if (n < 39) { const sh = P.ships[n % P.ships.length]; const a = r2.range(0, 6.28), r = r2.range(14, 34); x = sh.x + Math.cos(a) * r; z = sh.z + Math.sin(a) * r; }
-    else { x = r2.range(-MAP.HALF + 20, MAP.HALF - 20); z = r2.range(-MAP.HALF + 20, MAP.COAST - 20); }
+    else { x = r2.range(-MAP.ORG + 20, MAP.ORG - 20); z = r2.range(-MAP.ORG + 20, MAP.COAST - 20); }
     if (!okSpot(x, z)) continue;
     const v = r2.int(0, 3); // formato e cor do ovo; a gosma do ninho combina com ele
     P.eggs.push({ id: 'e' + P.eggs.length, x, z, n: r2.int(3, 8), hatch: r2.chance(0.35), rot: r2.range(0, 6.28), v });
@@ -804,7 +845,7 @@ export function generatePlan(seed = 1337) {
   for (let n = 0; n < 200; n++) {
     let x, z;
     if (n < 40) { const a = r2.range(0, 6.28), r = r2.range(CRATER_R + 4, CRATER_R + 120); x = Math.cos(a) * r; z = Math.sin(a) * r; }
-    else { x = r2.range(-MAP.HALF + 10, MAP.HALF - 10); z = r2.range(-MAP.HALF + 10, MAP.COAST - 10); }
+    else { x = r2.range(-MAP.ORG + 10, MAP.ORG - 10); z = r2.range(-MAP.ORG + 10, MAP.COAST - 10); }
     if (!okSpot(x, z)) continue;
     P.goo.push({ x, z, s: r2.range(0.8, 2.6), rot: r2.range(0, 6.28), trail: r2.chance(0.3), c: r2.weighted([[0, 4], [1, 3], [2, 2], [3, 2]]) });
   }
@@ -812,10 +853,22 @@ export function generatePlan(seed = 1337) {
   for (let n = 0; n < 160; n++) {
     let x, z;
     if (n < 55) { const a = r2.range(0, 6.28), r = r2.range(CRATER_R + 3, CRATER_R + 110); x = Math.cos(a) * r; z = Math.sin(a) * r; }
-    else { x = r2.range(-MAP.HALF + 10, MAP.HALF - 10); z = r2.range(-MAP.HALF + 10, MAP.COAST - 10); }
+    else { x = r2.range(-MAP.ORG + 10, MAP.ORG - 10); z = r2.range(-MAP.ORG + 10, MAP.COAST - 10); }
     if (!okSpot(x, z)) continue;
     const k = r2.int(0, 2), c = r2.int(0, 4);
     for (let j = r2.int(1, 4); j > 0; j--) P.aplants.push({ x: x + r2.range(-2.5, 2.5), z: z + r2.range(-2.5, 2.5), k: r2.chance(0.7) ? k : r2.int(0, 2), s: r2.range(0.7, 1.6), rot: r2.range(0, 6.28), c: r2.chance(0.8) ? c : r2.int(0, 4) });
+  }
+
+  // ---------- Anel de fora: Mata da Neblina, Sítios da Boa Terra e as pontas do porto e da indústria ----------
+  // (sorteio e códigos próprios: a cidade de dentro fica igualzinha)
+  { rng = new RNG(seed + 1201); pre = 'n'; cid = sid = bid = gid = 0; const n0 = P.blocks.length;
+    for (let j = -1; j < 10; j++) for (let i = MAP.I0; i <= MAP.I1; i++) if (isRing(i, j)) block(i, j);
+    for (let k = 0; k <= 10; k++) for (let m = -1; m <= 10; m++) for (const h of [true, false]) if (k === 0 || k === 10 || m === -1 || m === 10) { if (k !== 10 || !h) street(k, m, h); }
+    for (let k = 0; k <= 10; k++) for (let m = 0; m < 10; m++) if (k === 0 || k === 10 || m === 0) crossing(k, m);
+    const ring = P.blocks.slice(n0); for (const b of ring) patrol(b);
+    for (let n = 0; n < 150; n++) { const b = rng.pick(ring); if (b.dk === 'W') continue; const x = b.lot.cx + rng.range(-38, 38), z = b.lot.cz + rng.range(-38, 38); if (inMount(x, z) || P.buildings.some((q) => Math.abs(q.x - x) < q.w / 2 + 1 && Math.abs(q.z - z) < q.d / 2 + 1)) continue; prop(rng.weighted([['weeds', 5], ['litter', 2], ['debris', 2], ['bush', isWild(b.dk) ? 3 : 0]]), x, z, rng.range(0, 6), { s: rng.range(0.7, 1.4) }); }
+    for (const b of ring) if (isWild(b.dk) && rng.chance(0.5)) { const x = b.lot.cx + rng.range(-24, 24), z = b.lot.cz + rng.range(-24, 24); if (!okSpot(x, z) || P.buildings.some((q) => Math.abs(q.x - x) < q.w / 2 + 3 && Math.abs(q.z - z) < q.d / 2 + 3)) continue; const v = rng.int(0, 3); P.eggs.push({ id: 'en' + P.eggs.length, x, z, n: rng.int(3, 7), hatch: rng.chance(0.35), rot: rng.range(0, 6.28), v }); P.goo.push({ x, z, s: rng.range(2.2, 3.6), rot: rng.range(0, 6.28), c: v });
+      for (let k = rng.int(3, 7); k > 0; k--) { const a = rng.range(0, 6.28), r = rng.range(2.5, 8); P.aplants.push({ x: x + Math.cos(a) * r, z: z + Math.sin(a) * r, k: rng.int(0, 2), s: rng.range(0.8, 1.7), rot: rng.range(0, 6.28), c: rng.int(0, 4) }); } }
   }
   return P;
 }

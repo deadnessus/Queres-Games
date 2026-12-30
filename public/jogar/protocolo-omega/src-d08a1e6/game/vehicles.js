@@ -34,13 +34,13 @@ export class Vehicles {
     this.broken = plan.props.filter((p) => (p.type === 'car' || p.type === 'van' || p.type === 'truck' || p.type === 'bus' || p.type === 'policeCar' || p.type === 'moto') && p.burned);
     const rng = new RNG(5150);
     const spots = [];
-    const nearRoad = (x, z) => { const k = Math.round((x + MAP.HALF) / MAP.B); const rx = roadX(clamp(k, 1, MAP.N - 1)); return { x: rx + 3.5, z }; };
+    const nearRoad = (x, z) => { const k = Math.round((x + MAP.ORG) / MAP.B); const rx = roadX(clamp(k, 1, 9)); return { x: rx + 3.5, z }; };
     if (houseXZ) spots.push({ ...nearRoad(houseXZ.x, houseXZ.z), type: 'car' });
     spots.push({ x: POI.camp.x + 40 + 3.5, z: POI.camp.z - 10, type: 'van' });
     spots.push({ x: roadX(2) + 3.5, z: POI.start.z - 20, type: 'policeCar' });
     spots.push({ x: roadX(2) - 3.5, z: POI.start.z - 8, type: 'moto' }); spots.push({ x: POI.camp.x + 40 - 3.5, z: POI.camp.z + 6, type: 'moto' });
     for (let n = 0; n < 60 && spots.length < 17; n++) {
-      const k = rng.int(1, MAP.N - 1), along = rng.range(-MAP.HALF + 40, MAP.COAST - 30); const horiz = rng.chance(0.5);
+      const k = rng.int(1, 9), along = rng.range(-MAP.ORG + 40, MAP.COAST - 30); const horiz = rng.chance(0.5);
       const x = horiz ? along : roadX(k) + rng.pick([-3.5, 3.5]), z = horiz ? roadX(k) + rng.pick([-3.5, 3.5]) : along;
       if (Math.hypot(x, z) < CRATER_R + 20) continue;
       spots.push({ x, z, type: rng.weighted([['car', 6], ['van', 2], ['policeCar', 1], ['moto', 4]]), rot: horiz ? Math.PI / 2 : 0 });
@@ -54,6 +54,8 @@ export class Vehicles {
     const fs = plan.fishSpots || [];
     for (let k = 0; k + 3 < fs.length; k += 4) this.list.push(this.make('lancha', fs[k].x + 8.2 - 12, MAP.COAST + 46, Math.PI, 2));
     for (const [x, z] of [[-150, MAP.COAST + 75], [190, MAP.COAST + 80], [350, MAP.COAST + 100]]) this.list.push(this.make('lancha', x, z, rng.range(0, 6.28), 3));
+    // nas estradas da mata e dos sítios (no fim da lista: os jogos salvos guardam os veículos pela ordem)
+    for (const [x, z, r, t] of [[-396.5, -60, 0, 'moto'], [396.5, 150, 0, 'van'], [-90, -403.5, Math.PI / 2, 'car'], [250, -396.5, Math.PI / 2, 'moto']]) for (let q = 0; q < 14; q++) { const zz = z + (r ? 0 : q * 5), xx = x + (r ? q * 5 : 0); if (this.free(xx, zz)) { this.list.push(this.make(t, xx, zz, r, q % 8)); break; } }
     this.combat = null; this.aliens = null; this.noiseT = 0;
   }
   free(x, z) { const nav = this.world.nav; for (const [dx, dz] of [[0, 0], [1.5, 0], [-1.5, 0], [0, 2.5], [0, -2.5]]) if (!nav.isFree(x + dx, z + dz)) return false; return true; }

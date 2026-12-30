@@ -172,6 +172,7 @@ export class Combat {
       const sh = def.shot || { c: 0xffd890, w: 0.04, v: 0, len: 7, fl: 1 }; const tl = hit.point.distanceTo(muzzle);
       this.fx.tracer(muzzle, hit.point, sh.c, sh.w, sh.v ? tl / sh.v + 0.05 : 0.07, sh.v, sh.len);
       if (this.coop) this.coop.shot(hit.point);
+      if (!P.level && this.windows) { const q = hit.point.clone().sub(muzzle), ql = q.length(); if (ql > 0.3) this.windows.pierce(muzzle, q.divideScalar(ql), ql); }
       const r = this.applyHit(hit, weaponDmg(w), def, muzzle);
       if (r) { hitAny = true; if (r.kill) killAny = true; }
     }
@@ -260,7 +261,7 @@ export class Combat {
   // golpe no vazio: se tem parede na frente, a mão ou a ferramenta bate nela
   meleeWall(tl, snd, reach) {
     const P = this.player; if (P.mode !== 'walk') return; const nrm = new THREE.Vector3(); const dir = new THREE.Vector3(-Math.sin(P.yaw) * Math.cos(P.pitch), Math.sin(P.pitch), -Math.cos(P.yaw) * Math.cos(P.pitch)); const o = new THREE.Vector3(P.p.x, P.p.y + P.eye - 0.12, P.p.z);
-    const L = 1.25 + reach; const wh = this.world.col.raycast(o, dir, L, nrm, 'rail'); if (!wh) return; const pt = o.addScaledVector(dir, wh.dist);
+    const L = 1.25 + reach; if (this.windows && !this.player.level) this.windows.pierce(o, dir, L); const wh = this.world.col.raycast(o, dir, L, nrm, 'rail'); if (!wh) return; const pt = o.addScaledVector(dir, wh.dist);
     this.fx.impact(pt, nrm, 'hard'); Audio.play(tl ? (snd === 'bonk' ? 'bonk' : 'clang') : 'punch', { pos: pt, vol: 0.45 }); this.feel?.shake(tl ? 0.12 : 0.06); this.feel?.cam.hurt(tl ? 7 : 3, 0, 'melee', { block: true }); noise(P.p.x, P.p.y, P.p.z, tl ? 12 : 5, 'pancada');
   }
   // smash: do alto do pulo, desce com tudo e acerta todo mundo em volta
@@ -315,6 +316,7 @@ export class Combat {
         const step = t.vel.length() * dt;
         if (step > 1e-4) {
           const dir = t.vel.clone().normalize();
+          if (!this.player.level && this.windows && step > 0.05) this.windows.pierce(t.pos, dir, step + 0.07);
           const h = col.raycast(t.pos, dir, step + 0.07, nrm, 'rail');
           const lowest = this.player.level ? -1e9 : this.player.p.z > MAP.COAST + 0.3 ? -6 : 0;
           if (h) {
@@ -350,6 +352,7 @@ export class Combat {
     this.fx.explosion(pos, R * 0.85, { scale: R / 7 });
     Audio.play('explosion', { pos, vol: 1.2 });
     noise(pos.x, pos.y, pos.z, 110, 'explosão');
+    if (this.windows && !this.player.level) this.windows.blast(pos, R);
     if (this.breach && !this.player.level && this.breach.blast(pos, R)) Bus.toast('A parede quebrou!');
     G.fxShake = Math.max(G.fxShake || 0, clamp(1 - pos.distanceTo(this.player.p) / 60, 0, 1) * 1.4);
     if (this.aliens) for (const a of this.aliens.inRadius(pos, R + 1.5)) {
@@ -379,6 +382,7 @@ export class Combat {
       const seg = p.pos.clone().sub(p.prev); const L = seg.length(); let done = false; let hitPt = null; let hitN = null;
       if (L > 0) {
         seg.divideScalar(L);
+        if (!this.player.level && this.windows) this.windows.pierce(p.prev, seg, L);
         const wh = col.raycast(p.prev, seg, L, nrm, 'rail');
         let best = wh ? wh.dist : Infinity; hitPt = wh ? p.prev.clone().addScaledVector(seg, wh.dist) : null; hitN = wh ? nrm.clone() : null;
         let hitBox = wh ? wh.box : null;

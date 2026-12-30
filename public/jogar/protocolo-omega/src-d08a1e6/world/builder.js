@@ -4,7 +4,7 @@ import { TEX } from '../gfx/textures.js';
 import { RNG, clamp, smooth, fbm } from '../core/utils.js';
 import { share } from '../gfx/mem.js';
 import { seabedY } from './layout.js';
-import { MAP, blockCenter, blockOf, districtKey, DISTRICTS, POI, CRATER_R, terrainH, terrainG, inMount, MOUNT, HOLES, holeAt, SERRA, MOVE } from './layout.js';
+import { MAP, blockCenter, blockOf, districtKey, DISTRICTS, POI, CRATER_R, terrainH, terrainG, inMount, MOUNT, HOLES, holeAt, SERRA, MOVE, isWild, roadX } from './layout.js';
 // retângulo menos os buracos do chão (descida do metrô): devolve os pedaços que sobram
 function cutRect(x0, z0, x1, z1) {
   const h = HOLES.find((q) => q.x0 < x1 && q.x1 > x0 && q.z0 < z1 && q.z1 > z0); if (!h) return [[x0, z0, x1, z1]];
@@ -14,8 +14,10 @@ function cutRect(x0, z0, x1, z1) {
 import { Buckets, box, cyl, sphere, plane, prep, xform, merge } from './geom.js';
 import { Detail } from './detail.js';
 import { noAO } from '../gfx/post.js';
+import { enrich, LOOK, TRACE } from '../gfx/look.js';
 import { Collision, NavGrid } from './collision.js';
 import { roundBuilding, wantsRound } from './round.js';
+import { Windows } from './windows.js';
 import { buildProp, buildContainer } from './props.js';
 import { addWind } from '../gfx/wind.js';
 import { buildSerra } from './serra.js';
@@ -53,7 +55,8 @@ export function waterMat(o) {
       .replace('#include <begin_vertex>', `#include <begin_vertex>
         { vec3 P = (modelMatrix * vec4(position, 1.0)).xyz; vWave = ${W}; transformed.y += vWave * uAmp; }`)
       .replace('#include <project_vertex>', '#include <project_vertex>\n vWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
-    sh.fragmentShader = 'uniform float uTime; uniform vec3 uDeep; uniform vec3 uShallow; uniform float uFoamZ; varying vec3 vWPos; varying float vWave;\n' + sh.fragmentShader
+    for (const k of ['tPrev', 'tDep', 'uPV', 'uSSR']) sh.uniforms[k] = LOOK[k];
+    sh.fragmentShader = TRACE + 'uniform float uTime; uniform vec3 uDeep; uniform vec3 uShallow; uniform float uFoamZ; varying vec3 vWPos; varying float vWave;\n' + sh.fragmentShader
       .replace('#include <color_fragment>', `#include <color_fragment>
         { float dpt = clamp((vWPos.z - uFoamZ) / 140.0, 0.0, 1.0); if (uFoamZ < -1e5) dpt = 0.5;
           vec3 wc = mix(uShallow, uDeep, sqrt(dpt));
@@ -61,6 +64,10 @@ export function waterMat(o) {
           float fz = uFoamZ > -1e5 ? smoothstep(3.2, 0.2, vWPos.z - uFoamZ) : 0.0;
           float nz = sin(vWPos.x * 1.7 + uTime * 1.3) * sin(vWPos.x * 0.53 - uTime * 0.7 + vWPos.z * 2.1);
           fz *= 0.55 + 0.45 * nz; diffuseColor.rgb = mix(wc, vec3(0.86, 0.9, 0.9), clamp(fz, 0.0, 0.85)); diffuseColor.a = mix(diffuseColor.a, 1.0, fz); }`)
+      .replace('#include <lights_fragment_maps>', `#include <lights_fragment_maps>
+        #ifdef USE_ENVMAP
+        if (uSSR > 1.5 && cameraPosition.y > vWPos.y) { vec4 lkR = lkTrace(vWPos, reflect(-geometryViewDir, normal) * mat3(viewMatrix)); radiance = mix(radiance, lkR.rgb, lkR.a * 0.9); }
+        #endif`)
       .replace('#include <opaque_fragment>', `if (cameraPosition.y < vWPos.y) { // vista de baixo: superfície prateada-esverdeada, sem refletir o céu
           vec3 fn = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); vec3 nn = normalize(mix(fn * sign(dot(fn, normal)), normal, 0.3));
           float cv = abs(dot(normalize(vViewPosition), nn)); float win = smoothstep(0.55, 0.9, cv); // janela de luz em cima; nos lados reflete o fundo escuro
@@ -198,6 +205,9 @@ function leafLight(m) {
       #if NUM_DIR_LIGHTS > 0
         { float back = pow(clamp(dot(normalize(vViewPosition), -directionalLights[0].direction), 0.0, 1.0), 2.0); outgoingLight += diffuseColor.rgb * directionalLights[0].color * (0.05 + back * 0.3) * vec3(1.05, 1.1, 0.6); }
       #endif
+      { float lg = dot(outgoingLight, vec3(0.3, 0.6, 0.1)); outgoingLight = mix(vec3(lg), outgoingLight, 0.86) * vec3(1.05, 0.98, 0.92) / (1.0 + lg * 0.9); } // verde menos forte, mais natural
+      #if 0
+      #endif
       #include <opaque_fragment>`);
   };
   m.customProgramCacheKey = () => 'folha';
@@ -265,6 +275,15 @@ export function makeMaterials(q) {
   M.crystalA = std({ color: 0x2de0c0, emissive: 0x18c8a8, emissiveIntensity: 1.7, roughness: 0.15, metalness: 0.1, flatShading: true, vertexColors: true });
   M.crystalB = std({ color: 0x9a5cff, emissive: 0x7a3cff, emissiveIntensity: 1.7, roughness: 0.15, metalness: 0.1, flatShading: true, vertexColors: true });
   M.hull = std({ map: TEX.hull, emissiveMap: TEX.hullE, emissive: 0x58ffe0, emissiveIntensity: 1.0, ...N(TEX.hullN, 1), roughness: 0.35, metalness: 0.6, vertexColors: true });
+  LOOK.uNz.value = TEX.noise;
+  if (q >= 1) { // detalhes realistas: manchas, sujeira, grãos, poeira e poças
+    const E = (k, o) => M[k] && enrich(M[k], q < 2 ? { ...o, lite: 1 } : o); // na Média, uma versão mais leve
+    E('road', { puddle: 1, macro: 0.7, micro: 0.5, ms: 2.3 }); E('asphalt', { puddle: 1, macro: 0.7, micro: 0.5, ms: 2.3 }); E('sidewalk', { puddle: 0.75, macro: 0.6, micro: 0.4 }); E('plaza', { puddle: 0.9, macro: 0.6, micro: 0.45 });
+    E('concrete', { grime: 0.8, dust: 0.45, macro: 0.7, micro: 0.6, bump: 0.016 }); E('brick', { grime: 0.7, dust: 0.4, macro: 0.7, micro: 0.5 }); E('plaster', { grime: 0.8, macro: 0.55, micro: 0.4 }); E('rooftile', { dust: 0.5, macro: 0.7, micro: 0.5 });
+    for (let k = 0; k < TEX.facades.length; k++) E('facade' + k, { grime: 0.75, macro: 0.5, micro: 0.35 }); E('storefront', { grime: 0.6, macro: 0.4, micro: 0.25 });
+    E('dirt', { macro: 0.9, micro: 0.9, ms: 1.1, bump: 0.035 }); E('grass', { macro: 0.9, micro: 0.7, ms: 1.1, bump: 0.02 }); E('scorched', { puddle: 0.5, macro: 0.9, micro: 1.0, ms: 1.1, bump: 0.04 }); E('sand', { macro: 0.6, micro: 0.7, bump: 0.02 });
+    if (q >= 2) { E('metal', { dust: 0.35, macro: 0.7, micro: 0.5 }); E('corr', { grime: 0.6, macro: 0.6, micro: 0.4 }); E('mil', { dust: 0.4, macro: 0.5, micro: 0.4 }); E('wood', { dust: 0.3, macro: 0.5, micro: 0.4 }); E('bark', { macro: 0.6, micro: 0.5 }); E('plain', { macro: 0.4, micro: 0.4 }); E('paint', { dust: 0.45, macro: 0.4, micro: 0.25 }); E('carpaint', { dust: 0.4, macro: 0.35, micro: 0.2 }); }
+  }
   const wn = share(TEX.dirtN, 1, 1);
   const wv = waveNormalTex();
   M.water = q === 0 ? new THREE.MeshLambertMaterial({ color: 0x1b3a44, transparent: true, opacity: 0.9, side: THREE.DoubleSide }) : waterMat({ deep: 0x062430, shallow: 0x1d6670, amp: 0.22, op: 0.9, foamZ: MAP.COAST, nrm: wv, ns: 0.55 });
@@ -273,7 +292,7 @@ export function makeMaterials(q) {
   const sa = signAtlas(); M.signInfo = sa.info;
   M.sign = std({ map: sa.tex, emissiveMap: sa.tex, emissive: 0xffffff, emissiveIntensity: 0.22, roughness: 0.6 });
   const D = (t, o = {}) => new THREE.MeshLambertMaterial({ map: t, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, ...o });
-  M.d_crater = D(TEX.crater); M.d_scorch = D(TEX.scorch); M.d_cross = D(TEX.crosswalk); M.d_blood = D(TEX.blood); M.d_soot = D(TEX.soot); M.d_hole = D(TEX.hole); M.d_crack = D(TEX.crack);
+  M.d_crater = D(TEX.crater); M.d_scorch = D(TEX.scorch); M.d_cross = D(TEX.crosswalk, { color: 0xb4b1a8 }); M.d_blood = D(TEX.blood); M.d_soot = D(TEX.soot); M.d_hole = D(TEX.hole); M.d_crack = D(TEX.crack);
   M.d_ichor = D(TEX.ichor, { emissive: 0x1fae90, emissiveMap: TEX.ichor, emissiveIntensity: 0.6 });
   M.d_creep = D(TEX.creep, { emissive: 0x2aa088, emissiveMap: TEX.creep, emissiveIntensity: 0.7 });
   return M;
@@ -418,7 +437,7 @@ export class World {
   constructor(scene, quality, effects, plan) {
     this.scene = scene; this.q = quality; this.fx = effects; this.plan = plan;
     this.group = new THREE.Group(); this.group.name = 'mundo'; scene.add(this.group);
-    this.col = new Collision(1000, 16); this.nav = new NavGrid(MAP.HALF, 1);
+    this.col = new Collision(1000, 16); this.nav = new NavGrid(MAP.HALF, 1); this.windows = new Windows(this);
     this.B = new Buckets(160, MAP.HALF); this.detail = new Detail(); this.group.add(this.detail.group);
     this.fires = plan.fires.slice(); this.columns = plan.columns.slice();
     this.containers = plan.containers; this.buildings = plan.buildings;
@@ -467,7 +486,7 @@ export class World {
     if (x > MAP.EDGE) return 0; // Zona Leste (aeroporto, shopping e abrigo): chão plano
     const { i, j } = blockOf(x, z); const dk = districtKey(i, j);
     if (dk === 'X') return 0;
-    if (dk === 'T') return terrainG(x, z);
+    if (dk === 'T' || (dk === 'F' && inMount(x, z))) return terrainG(x, z);
     if (dk === 'W') return z >= MAP.COAST - 13 ? LOT_Y : 0;
     const c = blockCenter(i, j);
     return Math.abs(x - c.x) <= 33 && Math.abs(z - c.z) <= 33 ? LOT_Y : 0;
@@ -566,7 +585,8 @@ export class World {
       const grass = [0.5 * n, 0.56 * n, 0.33 * n], dry = [0.62 * n, 0.55 * n, 0.38 * n], rockC = [0.58 * n, 0.56 * n, 0.53 * n];
       const base = [grass[0] + (dry[0] - grass[0]) * hi, grass[1] + (dry[1] - grass[1]) * hi, grass[2] + (dry[2] - grass[2]) * hi];
       const r = Math.max(rockK, hi * 0.45);
-      ca.setXYZ(k, base[0] + (rockC[0] - base[0]) * r, base[1] + (rockC[1] - base[1]) * r, base[2] + (rockC[2] - base[2]) * r);
+      const e = smooth(clamp((Math.max(Math.abs(x - MOUNT.x), Math.abs(z - MOUNT.z)) - 72) / 14, 0, 1)), gk = 0.66 + 0.5 * fbm(x / 120 + 50, z / 120 + 50, 3, 0, 3), gc = [1.02 * gk * 1.05, 1.06 * gk * 1.05, 0.86 * gk]; // a beirada fica da cor do chão em volta
+      ca.setXYZ(k, ...[0, 1, 2].map((q) => { const v = base[q] + (rockC[q] - base[q]) * r; return v + (gc[q] - v) * e; }));
     }
     this.B.add('grass', g, MOUNT.x, MOUNT.z);
     const rng = new RNG(31337); const X = this.X;
@@ -620,17 +640,17 @@ export class World {
   // ---------- Ruas ----------
   buildRoads() {
     const RW = MAP.ROAD / 2;
-    for (let k = 1; k < MAP.N; k++) {
-      const c = -MAP.HALF + k * MAP.B;
-      for (let m = 0; m < MAP.N; m++) {
-        const a0 = -MAP.HALF + m * MAP.B + RW, a1 = a0 + MAP.B - MAP.ROAD, mid = (a0 + a1) / 2;
-        if (!inCrater(mid, c) && !inMount(mid, c)) this.roadSeg(a0, c - RW, a1, c + RW, true, c);
+    for (let k = MAP.I0 + 1; k <= MAP.I1; k++) {
+      const c = roadX(k);
+      for (let m = MAP.I0; m <= MAP.I1; m++) {
+        const a0 = roadX(m) + RW, a1 = a0 + MAP.B - MAP.ROAD, mid = (a0 + a1) / 2;
+        if (c < MAP.COAST && !inCrater(mid, c) && !inMount(mid, c)) this.roadSeg(a0, c - RW, a1, c + RW, true, c);
         if (a0 <= MAP.COAST - 30 && !inCrater(c, mid) && !inMount(c, mid)) this.roadSeg(c - RW, a0, c + RW, a1, false, c);
       }
-      for (let m = 1; m < MAP.N; m++) {
-        const z = -MAP.HALF + m * MAP.B;
+      for (let m = MAP.I0 + 1; m < MAP.I1; m++) {
+        const z = roadX(m);
         if (inCrater(c, z) || z > MAP.COAST || inMount(c, z)) continue;
-        this.intersection(c, z, m === MAP.N - 1);
+        this.intersection(c, z, m === MAP.I1 - 1);
       }
     }
   }
@@ -661,20 +681,20 @@ export class World {
     const GM = { grass: ['grass', 1 / 9], plaza: ['plaza', 1 / 8], concrete: ['concrete', 1 / 4], asphalt: ['asphalt', 1 / 14], dirt: ['dirt', 1 / 16], scorched: ['scorched', 1 / 16] };
     for (const bl of this.plan.blocks) {
       const { i, j, dk } = bl; if (dk === 'X' || dk === 'W' || dk === 'T') continue;
-      const c = blockCenter(i, j); const h = 33, ih = 30;
+      const c = blockCenter(i, j), wild = isWild(dk); if (wild && inMount(c.x, c.z)) continue; const h = 33, ih = wild ? 33 : 30;
       const sw = new GB(), cr = new GB(), gr = new GB();
       const sc = [0.96, 0.95, 0.92];
-      sw.hquad(c.x - h, c.z - h, c.x + h, c.z - ih, LOT_Y, 1 / 8, sc); sw.hquad(c.x - h, c.z + ih, c.x + h, c.z + h, LOT_Y, 1 / 8, sc);
-      sw.hquad(c.x - h, c.z - ih, c.x - ih, c.z + ih, LOT_Y, 1 / 8, sc); sw.hquad(c.x + ih, c.z - ih, c.x + h, c.z + ih, LOT_Y, 1 / 8, sc);
-      const cc = [0.66, 0.65, 0.62];
+      if (!wild) { sw.hquad(c.x - h, c.z - h, c.x + h, c.z - ih, LOT_Y, 1 / 8, sc); sw.hquad(c.x - h, c.z + ih, c.x + h, c.z + h, LOT_Y, 1 / 8, sc);
+      sw.hquad(c.x - h, c.z - ih, c.x - ih, c.z + ih, LOT_Y, 1 / 8, sc); sw.hquad(c.x + ih, c.z - ih, c.x + h, c.z + ih, LOT_Y, 1 / 8, sc); }
+      const cc = wild ? [0.62, 0.54, 0.4] : [0.66, 0.65, 0.62];
       cr.quad(c.x + h, c.z - h, c.x - h, c.z - h, 0, LOT_Y, 0, 16, 0, 0.04, cc); cr.quad(c.x - h, c.z - h, c.x - h, c.z + h, 0, LOT_Y, 0, 16, 0, 0.04, cc);
       cr.quad(c.x - h, c.z + h, c.x + h, c.z + h, 0, LOT_Y, 0, 16, 0, 0.04, cc); cr.quad(c.x + h, c.z + h, c.x + h, c.z - h, 0, LOT_Y, 0, 16, 0, 0.04, cc);
       const [gm, uvm] = GM[DISTRICTS[dk].ground] || GM.dirt;
-      const base = gm === 'grass' ? [1.05, 1.08, 0.95] : gm === 'plaza' ? [0.98, 0.96, 0.92] : [0.9, 0.88, 0.84];
+      const base = dk === 'F' ? [0.86, 0.84, 0.62] : dk === 'S' ? [1.12, 1.06, 0.8] : gm === 'grass' ? [1.05, 1.08, 0.95] : gm === 'plaza' ? [0.98, 0.96, 0.92] : [0.9, 0.88, 0.84];
       const cf = (x, z) => { const k = 0.74 + 0.4 * fbm(x / 34 + 11, z / 34 + 11, 3, 0, 7); return [base[0] * k, base[1] * k, base[2] * k]; };
       const n = 3, s = (ih * 2) / n;
       for (let a = 0; a < n; a++) for (let b = 0; b < n; b++) for (const r of cutRect(c.x - ih + a * s, c.z - ih + b * s, c.x - ih + (a + 1) * s, c.z - ih + (b + 1) * s)) gr.hquad(r[0], r[1], r[2], r[3], LOT_Y + 0.004, uvm, null, false, cf);
-      this.B.add('sidewalk', sw.geo(), c.x, c.z); this.B.add('concrete', cr.geo(), c.x, c.z); this.B.add(gm, gr.geo(), c.x, c.z);
+      if (!wild) this.B.add('sidewalk', sw.geo(), c.x, c.z); this.B.add(wild ? 'dirt' : 'concrete', cr.geo(), c.x, c.z); this.B.add(gm, gr.geo(), c.x, c.z);
       for (const r of cutRect(c.x - h, c.z - h, c.x + h, c.z + h)) this.col.add({ x: (r[0] + r[2]) / 2, z: (r[1] + r[3]) / 2, hx: (r[2] - r[0]) / 2, hz: (r[3] - r[1]) / 2, y0: -2, y1: LOT_Y, kind: 'ground' });
     }
   }
@@ -706,7 +726,7 @@ export class World {
       const shade = (y) => { const k = y < 6 ? 0.68 + 0.32 * smooth(clamp(y / 6, 0, 1)) : 1; return [T[0] * k, T[1] * k, T[2] * k]; };
       const gface = (ax, az, bx, bz, uA, uB, y0, y1) => { if (y1 <= y0 + 0.01) return; if (shop) { G('storefront').quad(ax, az, bx, bz, y0, y1, uA, uB, y0 / GROUND, y1 / GROUND, shade(y0), shade(y1)); return; }
         if (y0 < 0.8) G('concrete').quad(ax, az, bx, bz, y0, Math.min(0.8, y1), uA * 3.2, uB * 3.2, y0 * 0.25, Math.min(0.8, y1) * 0.25, [0.5, 0.49, 0.46], [0.58, 0.57, 0.54]); if (y1 > 0.8) G(fm).quad(ax, az, bx, bz, Math.max(0.8, y0), y1, uA, uB, (Math.max(0.8, y0) - 0.8) / 12.8, (y1 - 0.8) / 12.8, shade(y0), shade(y1)); };
-      roundBuilding(this, b, G, rng, wr, { shade, fm, shop, T }); if (b.enterable) this.groundFloor(b, G, rng, gface, shade); return; }
+      gface.shop = shop; roundBuilding(this, b, G, rng, wr, { shade, fm, shop, T }); if (b.enterable) this.groundFloor(b, G, rng, gface, shade); return; }
     const H = b.h, nx = Math.max(1, Math.round(b.w / 6.4)), nz = Math.max(1, Math.round(b.d / 6.4)), cw = b.w / nx, cd = b.d / nz;
     const shp = shapeGrid(b, nx, nz, H, opt);
     const hs = Float32Array.from(shp);
@@ -753,6 +773,7 @@ export class World {
       if (y0 < 0.8) G('concrete').quad(ax, az, bx, bz, y0, Math.min(0.8, y1), uA * 3.2, uB * 3.2, y0 * 0.25, Math.min(0.8, y1) * 0.25, PL0, PL1);
       if (y1 > 0.8) fq(ax, az, bx, bz, Math.max(0.8, y0), y1, uA, uB);
     };
+    gface.shop = shop;
     const yb = b.enterable && !opt.distant ? GROUND : 0;
     const pw = (ax, az, bx, bz, uA, uB, h) => {
       if (yb > 0) { fq(ax, az, bx, bz, GROUND, h, uA, uB); return; }
@@ -906,9 +927,10 @@ export class World {
       const side = rng.int(0, 3); const along = side === 0 || side === 2;
       const i = along ? rng.int(0, nx - 1) : side === 1 ? nx - 1 : 0, j = along ? (side === 0 ? 0 : nz - 1) : rng.int(0, nz - 1);
       const h = hs[j * nx + i]; if (h < 3.5) continue;
-      const y = rng.range(1.8, h - 1.2); const t = rng.range(0.2, 0.8);
+      let y = rng.range(1.8, h - 1.2); const t = rng.range(0.2, 0.8);
       const x = side === 1 ? xmax : side === 3 ? xmin : xmin + (i + t) * cw, z = side === 0 ? zmin : side === 2 ? zmax : zmin + (j + t) * cd;
-      this.vdecal('crack', x, y, z, side === 1 ? 1.01 : side === 3 ? -1.01 : 0, side === 2 ? 1.01 : side === 0 ? -1.01 : 0, rng.range(2.5, 6));
+      const cz = rng.range(2.5, 6); if (b.enterable && y - cz / 2 < GROUND) { y = GROUND + cz * 0.5; if (y + cz * 0.35 > h) continue; } // não passa por cima das janelas do térreo
+      this.vdecal('crack', x, y, z, side === 1 ? 1.01 : side === 3 ? -1.01 : 0, side === 2 ? 1.01 : side === 0 ? -1.01 : 0, cz);
     }
     // Laje de fachada caída, apoiada no prédio
     if (b.damage === 2 && b.floors >= 3 && dmgSide >= 0 && !(b.enterable && dmgSide === b.door) && rng.chance(0.55)) {
@@ -1012,6 +1034,7 @@ export class World {
     }
     const IN = INTERIOR[roomOf(b)] || INTERIOR.house; const wc = IN.wall;
     const IN0 = [wc[0] * 0.62, wc[1] * 0.62, wc[2] * 0.62], IN1 = [wc[0] * 0.85, wc[1] * 0.85, wc[2] * 0.85], JC = [0.55, 0.54, 0.51];
+    const solid = []; // pedaços de parede inteira: as janelas são abertas neles depois que os móveis estão no lugar
     for (const sd of [0, 1, 2, 3]) {
       const s = S[sd]; const ops = open[sd].sort((a, c) => a.t0 - c.t0);
       const P = (t) => [s.ax + s.dx * t, s.az + s.dz * t];
@@ -1020,13 +1043,13 @@ export class World {
       for (const o of ops) { if (o.t0 > t) pieces.push([t, o.t0, 0, GROUND, null]); pieces.push([o.t0, o.t1, o.top, GROUND, o]); t = o.t1; }
       if (t < s.len) pieces.push([t, s.len, 0, GROUND, null]);
       for (const [t0, t1, y0, y1, o] of pieces) {
+        if (!o) { solid.push([s, sd, t0, t1]); continue; }
         const [ax, az] = P(t0), [bx, bz] = P(t1);
         gface(ax, az, bx, bz, (s.u0 + t0) / 12.8, (s.u0 + t1) / 12.8, y0, y1);
         const ti0 = Math.max(t0, T), ti1 = Math.min(t1, s.len - T);
         if (ti1 > ti0) { const [cx, cz] = I(ti1), [ex, ez] = I(ti0); G('concrete').quad(cx, cz, ex, ez, y0, y1, ti1 * 0.25, ti0 * 0.25, y0 * 0.25, y1 * 0.25, y0 > 1 ? IN1 : IN0, IN1); }
         const mt = (t0 + t1) / 2, hl = (t1 - t0) / 2;
         this.col.add({ x: s.ax + s.dx * mt + s.nx * T / 2, z: s.az + s.dz * mt + s.nz * T / 2, hx: s.dx !== 0 ? hl : T / 2, hz: s.dz !== 0 ? hl : T / 2, y0, y1, kind: 'wall', brk: true });
-        if (!o) continue;
         const [ix0, iz0] = I(t0), [ix1, iz1] = I(t1);
         G('concrete').face([[ax, o.top, az], [bx, o.top, bz], [ix1, o.top, iz1], [ix0, o.top, iz0]], [0, -1, 0], JC);
         for (const [tt, sg] of [[t0, 1], [t1, -1]]) { const [px, pz] = P(tt), [qx, qz] = I(tt); G('concrete').face([[px, 0, pz], [qx, 0, qz], [qx, o.top, qz], [px, o.top, pz]], [s.dx * sg, 0, s.dz * sg], JC); }
@@ -1053,6 +1076,47 @@ export class World {
     else if (IN.floor === 'tile') G('tile').hquad(ix0, iz0, ix1, iz1, LOT_Y + 0.012, 0.25, [0.86, 0.86, 0.84]);
     else G('concrete').hquad(ix0, iz0, ix1, iz1, LOT_Y + 0.012, 0.25, [0.6, 0.6, 0.58]);
     this.furnish(b, rng);
+    this.windowWalls(b, G, gface, solid, { IN0, IN1, JC });
+  }
+
+  // paredes inteiras do térreo, com janelas de verdade (dá para pular por elas) onde não atrapalha caixa, escada nem porta
+  windowWalls(b, G, gface, solid, { IN0, IN1, JC }) {
+    const T = WT, W = this.windows, r = new RNG((b.seed ^ 0x51ab3c7) >>> 0), shop = !!gface.shop, st = b.style, conts = this.containers.filter((c) => c.b === b.id && !c.level);
+    const FR = shop || st === 0 || st === 4 ? [0.17, 0.18, 0.19] : r.pick([[0.72, 0.7, 0.65], [0.36, 0.27, 0.19], [0.24, 0.29, 0.28]]), SL = [0.6, 0.585, 0.55]; const noWin = b.start || b.kind === 'hq' || !W; let nb = 0;
+    // medidas da janela conforme a fachada: as aberturas ficam em cima das janelas pintadas
+    const w = shop ? 2.7 : st === 0 ? 2.6 : 1.66, y0 = shop ? 0.62 : st === 4 ? 1.05 : 0.98, y1 = shop ? 2.86 : st === 4 ? 2.7 : 3.26;
+    for (const [s, sd, a0, a1] of solid) {
+      const P = (t, k = 0) => [s.ax + s.dx * t + s.nx * k, s.az + s.dz * t + s.nz * k]; const wins = [];
+      if (!noWin) for (let m = Math.ceil((s.u0 + a0) / 3.2) - 1; ; m++) {
+        const c = m * 3.2 + (shop ? 1.72 : 1.6) - s.u0; if (c - w / 2 > a1 - 0.45) break; if (c - w / 2 < a0 + 0.45 || c + w / 2 > a1 - 0.45 || c - w / 2 < T + 0.3 || c + w / 2 > s.len - T - 0.3) continue;
+        if (shop ? (((m % 4) + 4) % 4 & 1 ? r.chance(0.1) : r.chance(0.55)) : r.chance(st === 4 ? 0.62 : 0.34)) continue;
+        const [ix, iz] = P(c, T + 0.5); if (conts.some((q) => Math.abs((q.x - ix) * s.dx + (q.z - iz) * s.dz) < w / 2 + 0.75 && Math.abs((q.x - ix) * s.nx + (q.z - iz) * s.nz) < 1.3)) continue;
+        if (b.stair && (Math.hypot(b.stair.x - ix, b.stair.z - iz) < 2.6 || Math.hypot(b.stair.fx - ix, b.stair.fz - iz) < 1.2)) continue;
+        let bad = false; for (const q of this.col.query(ix - 1.2, iz - 1.2, ix + 1.2, iz + 1.2)) { if (q.kind === 'wall' || q.kind === 'building' || q.kind === 'ground' || q.y1 < 0.5 || q.y0 > 1.8) continue; if (Math.abs((q.x - ix) * s.dx + (q.z - iz) * s.dz) < q.hx + 0.55 && Math.abs((q.x - ix) * s.nx + (q.z - iz) * s.nz) < q.hx + 0.9) { bad = true; break; } } if (bad) continue;
+        wins.push(c);
+      }
+      const seg = (t0, t1, h0, h1) => { if (t1 - t0 < 0.01 || h1 - h0 < 0.01) return;
+        const [ax, az] = P(t0), [bx, bz] = P(t1); gface(ax, az, bx, bz, (s.u0 + t0) / 12.8, (s.u0 + t1) / 12.8, h0, h1);
+        const ti0 = Math.max(t0, T), ti1 = Math.min(t1, s.len - T); if (ti1 > ti0) { const [cx, cz] = P(ti1, T), [ex, ez] = P(ti0, T); const k0 = h0 / GROUND, k1 = h1 / GROUND, mx = (k) => IN0.map((v, i) => v + (IN1[i] - v) * k); G('concrete').quad(cx, cz, ex, ez, h0, h1, ti1 * 0.25, ti0 * 0.25, h0 * 0.25, h1 * 0.25, mx(k0), mx(k1)); }
+        const mt = (t0 + t1) / 2, hl = (t1 - t0) / 2, [mx2, mz2] = P(mt, T / 2); this.col.add({ x: mx2, z: mz2, hx: s.dx !== 0 ? hl : T / 2, hz: s.dz !== 0 ? hl : T / 2, y0: h0, y1: h1, kind: 'wall', brk: true }); };
+      let t = a0;
+      for (const c of wins) {
+        const t0 = c - w / 2, t1 = c + w / 2; seg(t, t0, 0, GROUND); seg(t0, t1, 0, y0); seg(t0, t1, y1, GROUND); t = t1;
+        // espessura da parede em volta do vão
+        const [ax, az] = P(t0), [bx, bz] = P(t1), [ix0, iz0] = P(t0, T), [ix1, iz1] = P(t1, T);
+        G('concrete').face([[ax, y1, az], [bx, y1, bz], [ix1, y1, iz1], [ix0, y1, iz0]], [0, -1, 0], JC); G('concrete').face([[ax, y0, az], [bx, y0, bz], [ix1, y0, iz1], [ix0, y0, iz0]], [0, 1, 0], SL);
+        for (const [tt, sg] of [[t0, 1], [t1, -1]]) { const [px, pz] = P(tt), [qx, qz] = P(tt, T); G('concrete').face([[px, y0, pz], [qx, y0, qz], [qx, y1, qz], [px, y1, pz]], [s.dx * sg, 0, s.dz * sg], JC); }
+        // caixilho, peitoril de pedra por fora e soleira por dentro
+        const bx3 = (m, q0, q1, h0, h1, k0, k1, col) => { const [x, z] = P((q0 + q1) / 2, (k0 + k1) / 2), L = q1 - q0, D = k1 - k0; G(m).addGeo(box(s.dx !== 0 ? L : D, h1 - h0, s.dx !== 0 ? D : L, x, h0, z, 0, col, 1)); };
+        const f = 0.055, k0 = T * 0.42, k1 = T * 0.42 + 0.07; bx3('plain', t0, t1, y0, y0 + f, k0, k1, FR); bx3('plain', t0, t1, y1 - f, y1, k0, k1, FR); bx3('plain', t0, t0 + f, y0 + f, y1 - f, k0, k1, FR); bx3('plain', t1 - f, t1, y0 + f, y1 - f, k0, k1, FR);
+        bx3('concrete', t0 - 0.1, t1 + 0.1, y0 - 0.09, y0 + 0.005, -0.09, 0.1, SL); bx3('concrete', t0 - 0.05, t1 + 0.05, y0 - 0.05, y0 + 0.006, T - 0.08, T + 0.1, SL); if (!shop && st !== 0) bx3('concrete', t0 - 0.1, t1 + 0.1, y1, y1 + 0.13, -0.045, 0.02, SL.map((v) => v * 0.9));
+        const [wx, wz] = P(c, T * 0.42 + 0.035); W.add({ id: b.id + ':' + sd + ':' + Math.round(c * 10), x: wx, z: wz, nx: s.nx, nz: s.nz, w: w - f * 2, y0: y0 + f, y1: y1 - f, b, floor: LOT_Y, broken: r.chance(b.damage ? 0.6 : 0.36), was: false }); nb++;
+        const o = W.list[W.list.length - 1]; o.was = o.broken; o.sill = y0;
+        if (o.broken) for (let k = 0; k < 7; k++) { const [px, pz] = P(c + r.range(-w / 2, w / 2), r.chance(0.6) ? T + r.range(0.1, 1.2) : -r.range(0.1, 0.9)); G('shard').addGeo(box(r.range(0.06, 0.26), 0.008, r.range(0.05, 0.2), px, LOT_Y + 0.02, pz, r.range(0, 6), [1, 1, 1], 1)); }
+      }
+      seg(t, a1, 0, GROUND);
+    }
+    b.windows = nb;
   }
 
   // corte do desabamento: lajes quebradas aparecendo, cômodos abertos, ferros e entulho
@@ -1315,9 +1379,9 @@ export class World {
   buildSkyline() {
     const rng = new RNG(99);
     for (let k = 0; k < 80; k++) {
-      const a = rng.range(0, Math.PI * 2), r = rng.range(480, 900);
+      const a = rng.range(0, Math.PI * 2), r = rng.range(560, 980);
       const x = Math.cos(a) * r, z = Math.sin(a) * r;
-      if (z > MAP.COAST - 30 || (Math.abs(x) < MAP.HALF + 55 && Math.abs(z) < MAP.HALF + 55) || (Math.abs(x) > MAP.HALF - 20 && Math.abs(x) < 840 && Math.abs(z) < 360)) continue;
+      if (z > MAP.COAST - 30 || (Math.abs(x) < MAP.HALF + 55 && Math.abs(z) < MAP.HALF + 55) || (Math.abs(x) > MAP.HALF - 20 && Math.abs(x) < 920 && Math.abs(z) < 360)) continue;
       const floors = rng.int(3, 24), style = rng.pick([0, 1, 1, 2, 3]);
       const tint = style === 0 ? [0.85, 0.9, 1] : style === 2 ? [1, 0.92, 0.86] : [rng.range(0.78, 0.95), rng.range(0.76, 0.9), rng.range(0.7, 0.85)];
       this.buildBuilding({ id: 'sky' + k, x, z, w: rng.range(18, 42), d: rng.range(18, 42), floors, h: 4 + (floors - 1) * 3.2, style, tint, damage: rng.weighted([[0, 15], [1, 40], [2, 40], [3, 5]]), enterable: false, door: 0, kind: 'tower', seed: rng.int(0, 1e6) }, { distant: true });
@@ -1358,11 +1422,11 @@ export class World {
 
   // ---------- Minimapa (2 m por pixel) ----------
   drawMap() {
-    const S = 560, k = S / (MAP.HALF * 2); const c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
+    const S = 672, k = S / (MAP.HALF * 2); const c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
     const X = (v) => (v + MAP.HALF) * k;
     x.fillStyle = '#1b1d1b'; x.fillRect(0, 0, S, S);
-    const DC = { R: '#36402f', C: '#3a3b3e', I: '#3f3a31', M: '#343c2e', P: '#2e472b', D: '#33383d', A: '#57482c', X: '#2a1f1c', W: '#2e3a40', T: '#4a4f3a' };
-    for (const bl of this.plan.blocks) { if (bl.dk === 'X' || bl.dk === 'W') continue; const cc = blockCenter(bl.i, bl.j); x.fillStyle = DC[bl.dk]; if (bl.dk === 'T') x.fillRect(X(cc.x - 40), X(cc.z - 40), 80 * k, 80 * k); else x.fillRect(X(cc.x - 33), X(cc.z - 33), 66 * k, 66 * k); }
+    const DC = { R: '#36402f', C: '#3a3b3e', I: '#3f3a31', M: '#343c2e', P: '#2e472b', D: '#33383d', A: '#57482c', X: '#2a1f1c', W: '#2e3a40', T: '#4a4f3a', F: '#233a26', S: '#54502f' };
+    for (const bl of this.plan.blocks) { if (bl.dk === 'X' || bl.dk === 'W') continue; const cc = blockCenter(bl.i, bl.j); x.fillStyle = DC[bl.dk]; if (bl.dk === 'T' || bl.dk === 'F') x.fillRect(X(cc.x - 40), X(cc.z - 40), 80 * k, 80 * k); else x.fillRect(X(cc.x - 33), X(cc.z - 33), 66 * k, 66 * k); }
     for (let r = 10; r < 80; r += 10) { x.strokeStyle = `rgba(200,210,170,${0.08 + r / 900})`; x.beginPath(); x.arc(X(MOUNT.x), X(MOUNT.z), r * k * 0.9, 0, 6.29); x.stroke(); }
     const g = x.createRadialGradient(X(0), X(0), 4, X(0), X(0), CRATER_R * k); g.addColorStop(0, '#3a1814'); g.addColorStop(0.7, '#2c1d19'); g.addColorStop(1, '#262220');
     x.fillStyle = g; x.beginPath(); x.arc(X(0), X(0), CRATER_R * k, 0, 7); x.fill();

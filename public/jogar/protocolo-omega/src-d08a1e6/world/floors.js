@@ -71,7 +71,7 @@ export class Floors {
     const c = this.cur; if (!c) return; this.cur = null;
     for (const x of c.cols) this.col.remove(x);
     for (const x of c.removed) this.col.add(x);
-    this.lamp.intensity = 0; c.group.parent?.remove(c.group); c.group.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
+    this.world.windows?.clearExtra(); this.lamp.intensity = 0; c.group.parent?.remove(c.group); c.group.traverse((o) => { if (o.isMesh) o.geometry.dispose(); });
     const ids = new Set(c.conts.map((k) => k.id));
     this.world.containers = this.world.containers.filter((k) => !ids.has(k.id));
     if (this.loot) this.loot.containers = this.loot.containers.filter((k) => !ids.has(k.id));
@@ -145,7 +145,7 @@ export class Floors {
           if (RF) continue; // prédio redondo: a parede curva já fecha o andar
           const wx = ex - di * T / 2, wz = ez - dj * T / 2; // por dentro da fachada
           const hole = broken && rng.chance(b.damage === 2 ? 0.25 : 0.1);
-          this.windowWall(wx, wz, len, along, y0, top, T, wallC, hole, rng, L);
+          this.windowWall(wx, wz, len, along, y0, top, T, wallC, hole, rng, L, [-di, -dj], b.damage);
         } else if ((di > 0 || dj > 0) && rng.chance(0.42) && !(i === stairK.i && j === stairK.j) && !(i + di === stairK.i && j + dj === stairK.j)) {
           const gap = rng.range(1.2, len - 1.2); const gw = 1.1;
           for (const [a, bb] of [[0, gap - gw / 2], [gap + gw / 2, len]]) {
@@ -191,7 +191,8 @@ export class Floors {
     return { x: st.fx + sideX, y: y0 + 0.05, z: st.fz - st.sz * 0.6, yaw };
   }
   // parede com janelas: peitoril, verga e pilares (um vão com rombo às vezes)
-  windowWall(x, z, len, along, y0, top, T, col, hole, rng, L) {
+  windowWall(x, z, len, along, y0, top, T, col, hole, rng, L, inn = [0, 1], dmg = 0) {
+    const wr = new RNG(Math.abs(Math.round(x * 91 + z * 37 + y0 * 13)) + 5);
     const piece = (a, bb, ya, yb) => {
       const l = bb - a; if (l < 0.05 || yb <= ya) return; const m = a + l / 2 - len / 2;
       const px = x + along[0] * m, pz = z + along[1] * m;
@@ -207,7 +208,8 @@ export class Floors {
       piece(t, a, y0, top); piece(a, bb, y0, y0 + 0.95); piece(a, bb, y0 + 2.3, top);
       // caixilho escuro e, às vezes, cacos de vidro
       const m = (a + bb) / 2 - len / 2; const px = x + along[0] * m, pz = z + along[1] * m;
-      L.plain.push(box(along[0] ? ww : 0.06, 0.05, along[1] ? ww : 0.06, px, y0 + 0.95, pz, 0, [0.15, 0.15, 0.16], 1), box(along[0] ? 0.05 : 0.06, 1.35, along[1] ? 0.05 : 0.06, px, y0 + 0.95, pz, 0, [0.15, 0.15, 0.16], 1));
+      L.plain.push(box(along[0] ? ww : 0.06, 0.05, along[1] ? ww : 0.06, px, y0 + 0.95, pz, 0, [0.15, 0.15, 0.16], 1), box(along[0] ? ww : 0.06, 0.05, along[1] ? ww : 0.06, px, y0 + 2.25, pz, 0, [0.15, 0.15, 0.16], 1));
+      this.world.windows?.addExtra({ id: 'up', x: px, z: pz, nx: inn[0], nz: inn[1], w: ww, y0: y0 + 1.0, y1: y0 + 2.25, sill: y0 + 0.95, floor: -9, broken: wr.chance(dmg ? 0.5 : 0.22) });
       t = bb;
     }
     piece(t, len, y0, top);

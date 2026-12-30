@@ -169,7 +169,7 @@ export class Player {
   // ---- dano ----
   damage(amount, o = {}) {
     if (this.dead || this.invuln > 0 || G.cheatGod) return 0;
-    let dmg = amount * DIFF[G.diff].dmgTaken; if (this.mode === 'ride' && this.play) this.play.stop(this);
+    let dmg = amount * DIFF[G.diff].dmgTaken * (this.level === 'navio' && G.shipEase ? 0.6 : 1); if (this.mode === 'ride' && this.play) this.play.stop(this);
     const from = o.from; // posição de origem
     let front = false;
     if (from) { const a = Math.atan2(-(from.x - this.p.x), -(from.z - this.p.z)); this.hurtDir = angDiff(this.yaw, a); front = Math.abs(this.hurtDir) < 1.1; }
@@ -239,7 +239,7 @@ export class Player {
     if (this.vehicle) this.vehicle.exit?.(this);
     this.chooseDeath();
     // morreu pendurado, escalando, de paraquedas ou no meio de um pulo: o corpo cai até o chão
-    if (this.mode === 'hang' || this.mode === 'mantle' || this.mode === 'climb' || this.mode === 'para') { this.mode = 'walk'; this.hang = null; this.mantle = null; this.climb = null; this.chute = false; if (this.chuteMesh) this.chuteMesh.visible = false; this.onGround = false; this.vel.set(0, 0, 0); }
+    if (this.mode === 'hang' || this.mode === 'mantle' || this.mode === 'vault' || this.mode === 'climb' || this.mode === 'para') { this.mode = 'walk'; this.vault = null; this.hang = null; this.mantle = null; this.climb = null; this.chute = false; if (this.chuteMesh) this.chuteMesh.visible = false; this.onGround = false; this.vel.set(0, 0, 0); }
   }
   // como o corpo cai: para trás (tiro de frente), de cara (golpe por trás), de lado, jogado longe (explosão),
   // escorado sentado numa parede atrás, ajoelhado apoiado numa parede na frente, ou desabando (queda)
@@ -281,6 +281,40 @@ export class Player {
     for (const b of this.world.col.query(fx - 0.3, fz - 0.3, fx + 0.3, fz + 0.3)) { if (b.y1 > best + 0.05 && b.y0 < best + 1.6) { const dx = fx - b.x, dz = fz - b.z; const lx = dx * b.c - dz * b.s, lz = dx * b.s + dz * b.c; if (Math.abs(lx) <= b.hx && Math.abs(lz) <= b.hz) return false; } }
     this.mode = 'mantle'; this.mantle = { t: 0, a: this.p.clone(), b: new THREE.Vector3(this.p.x + f.x * 0.95, best, this.p.z + f.z * 0.95), dur: best - this.p.y > 1.4 ? 0.7 : 0.45 };
     this.vel.set(0, 0, 0); Audio.play('step', { pos: this.p, vol: 0.5 });
+    return true;
+  }
+  // janela na frente: andando, apoia a mão e passa as pernas; correndo, mergulha pelo vidro e rola do outro lado
+  tryWindow() {
+    const W = this.world.windows; if (!W || this.level || this.carry) return false; const run = this.sprint && (this.speedNow || 0) > 4.5; const w = W.reach(this, run ? 3.1 : 1.45); if (!w) return false;
+    this.startVault(w, run); return true;
+  }
+  startVault(w, dive = false) {
+    if (this.mode !== 'walk' || this.roll || this.held()) return; const { o, side } = w, dx = -o.nx * side, dz = -o.nz * side, land = Math.min(w.land, dive ? 1.7 : 1.25); this.slide = null; this.anim.slide = 0; this.crouchToggle = false;
+    const bx = w.x + dx * land, bz = w.z + dz * land, gy = this.world.col.groundAt(bx, bz, this.p.y + 0.5, 0.25, 0.45, terrainG(bx, bz));
+    this.vault = { t: 0, dur: dive ? 0.78 : 0.86, dive, o, dx, dz, a: this.p.clone(), m: new THREE.Vector3(w.x, 0, w.z), b: new THREE.Vector3(bx, Math.max(gy, this.p.y - 1.4), bz), drop: this.p.y - gy > 1.3, hit: false };
+    this.mode = 'vault'; this.vel.set(0, 0, 0); this.onGround = false; Audio.play('whoosh', { pos: this.p, vol: dive ? 0.8 : 0.5 }); this.stamina = Math.max(0, this.stamina - (dive ? 0.1 : 0.05));
+  }
+  stepVault(dt) {
+    const v = this.vault, o = v.o; v.t += dt / v.dur; const k = Math.min(1, v.t), kc = v.dive ? 0.42 : 0.5, sm = (x) => x * x * (3 - 2 * x);
+    // antes de k = kc chega na janela, depois passa para o outro lado
+    const h = k < kc ? (v.dive ? k / kc : sm(k / kc)) : (k - kc) / (1 - kc); const A = k < kc ? v.a : v.m, B = k < kc ? v.m : v.b; this.p.x = lerp(A.x, B.x, h); this.p.z = lerp(A.z, B.z, h);
+    const top = v.dive ? o.sill - 0.42 : o.sill + 0.1, e = k < kc ? Math.sin(Math.min(1, k / (kc * 0.8)) * Math.PI / 2) : 1 - Math.pow(Math.max(0, (k - kc - 0.1) / (0.9 - kc)), 1.7); this.p.y = k < kc ? lerp(v.a.y, Math.max(top, v.a.y), e) : lerp(v.drop ? top - 0.5 : v.b.y, Math.max(top, v.b.y), Math.max(0, Math.min(1, e)));
+    if (!v.hit && k > kc - (v.dive ? 0.16 : 0.2)) { v.hit = true;
+      if (!o.broken) { this.world.windows.smash(o, { x: v.dx * 1.5, z: v.dz * 1.5 }, { x: v.m.x, y: this.p.y + 1.1, z: v.m.z }); this.shake = Math.max(this.shake, 0.45); G.slowT = v.dive ? 0.34 : 0.16; } }
+    this.bodyYaw = dampAngle(this.bodyYaw, Math.atan2(-v.dx, -v.dz), 20, dt); this.speedNow = 0; this.groundY = v.drop ? this.p.y - 5 : v.b.y;
+    if (k >= 1) {
+      this.mode = 'walk'; this.vault = null; this.fallStart = this.p.y; this.p.x = v.b.x; this.p.z = v.b.z;
+      if (v.drop) { this.onGround = false; this.vel.set(v.dx * 3.6, 0.5, v.dz * 3.6); }
+      else { this.p.y = v.b.y; this.onGround = true; this.vel.set(v.dx * (v.dive ? 6 : 3.4), 0, v.dz * (v.dive ? 6 : 3.4)); if (v.dive) { this.roll = { t: 0.13, dur: 0.6, dx: v.dx, dz: v.dz, side: 0 }; this.anim.roll = 0.22; this.anim.rollSide = 0; } else { this.anim.landMax = 0.22; this.anim.land = 0.22; } Audio.play('step', { pos: this.p, vol: 0.8 }); noise(this.p.x, this.p.y, this.p.z, 8, 'passos'); }
+    }
+    this.updateModel(dt, k < 1 ? { block: false, vault: k, vaultDive: v.dive, vaultSill: o.sill - this.p.y, vaultZ: (v.m.x - this.p.x) * v.dx + (v.m.z - this.p.z) * v.dz } : {}); this.updateCamera(dt); this.computeVis(1);
+  }
+  // a beirada continua para o lado? (para andar pendurado)
+  ledgeAt(hg, sd) {
+    const x = this.p.x - hg.fz * sd * 0.5 + hg.fx * 0.55, z = this.p.z + hg.fx * sd * 0.5 + hg.fz * 0.55; let ok = false;
+    for (const b of this.world.col.query(x - 0.3, z - 0.3, x + 0.3, z + 0.3)) { const dx = x - b.x, dz = z - b.z; if (Math.abs(dx * b.c - dz * b.s) > b.hx + 0.05 || Math.abs(dx * b.s + dz * b.c) > b.hz + 0.05) continue; if (Math.abs(b.y1 - hg.top) < 0.12 && b.walk !== false) ok = true; else if (b.y1 > hg.top + 0.15 && b.y0 < hg.top + 0.6) return false; }
+    if (!ok) return false; const bx = this.p.x - hg.fz * sd * 0.45, bz = this.p.z + hg.fx * sd * 0.45; // nada na frente do corpo
+    for (const b of this.world.col.query(bx - 0.25, bz - 0.25, bx + 0.25, bz + 0.25)) { if (b.y1 < this.p.y + 0.5 || b.y0 > this.p.y + 1.7 || b.kind === 'ceil') continue; const dx = bx - b.x, dz = bz - b.z; if (Math.abs(dx * b.c - dz * b.s) < b.hx + 0.12 && Math.abs(dx * b.s + dz * b.c) < b.hz + 0.12) return false; }
     return true;
   }
   // no ar, indo de encontro a um muro alto: agarra a beirada e fica pendurado
@@ -483,15 +517,19 @@ export class Player {
         this.p.y = damp(this.p.y, hg.hy, 16, dt); this.vel.set(0, 0, 0);
         if (hg.hy >= hg.top - 1.68) { this.p.y = hg.top - 1.68; hg.wall = false; if (hg.up) this.climbOver(); }
         else if (letGo) { this.mode = 'walk'; this.hang = null; this.vel.set(-hg.fx * 1.2, 0, -hg.fz * 1.2); this.fallStart = this.p.y; }
-        if (this.mode === 'hang') { this.updateModel(dt, hg.up || descend ? { block: false, climb: this.p.y * 1.3 } : { block: false, hang: hg.t }); this.updateCamera(dt); this.computeVis(1); return; }
+        if (this.mode === 'hang') { this.updateModel(dt, hg.up || descend ? { block: false, wallClimb: this.p.y * 0.72 } : { block: false, hang: hg.t }); this.updateCamera(dt); this.computeVis(1); return; }
       }
       if (this.mode === 'hang') this.p.y = damp(this.p.y, hg.top - 1.68, 14, dt); this.vel.set(0, 0, 0);
       if (this.mode !== 'hang') { /* já subiu */ }
       else if (go && hg.blocked) { this.letGoBlocked(hg); return; }
       else if (go) this.climbOver();
       else if (drop) { this.mode = 'walk'; this.hang = null; this.vel.set(-hg.fx * 1.2, 0, -hg.fz * 1.2); this.fallStart = this.p.y; }
-      if (this.mode === 'hang') { this.updateModel(dt, { block: false, hang: hg.t }); this.updateCamera(dt); this.computeVis(1); return; }
+      // andando de lado pendurado na beirada, uma mão de cada vez
+      const side = this.mode === 'hang' && inp && hg.t > 0.3 && Math.abs(mvIn.x) > 0.35 && this.ledgeAt(hg, Math.sign(mvIn.x)) ? Math.sign(mvIn.x) : 0; hg.sh = damp(hg.sh || 0, side, 9, dt);
+      if (side) { const s0 = hg.shP || 0; hg.shP = s0 + dt * 1.15; const v = side * (0.75 + 0.55 * Math.abs(Math.sin(hg.shP * Math.PI * 2))) * dt; this.p.x += -hg.fz * v; this.p.z += hg.fx * v; if (Math.floor(hg.shP * 2) !== Math.floor(s0 * 2)) Audio.play('step', { pos: this.p, vol: 0.3 }); }
+      if (this.mode === 'hang') { this.updateModel(dt, { block: false, hang: hg.t, shimmy: -hg.sh, shimP: hg.shP || 0 }); this.updateCamera(dt); this.computeVis(1); return; }
     }
+    if (this.mode === 'vault') { this.stepVault(dt); return; }
     if (this.mode === 'mantle') {
       const m = this.mantle; m.t += dt / m.dur; const k = Math.min(1, m.t);
       const e = k < 0.6 ? k / 0.6 : 1; this.p.y = m.peak != null ? (k < 0.6 ? lerp(m.a.y, m.peak, Math.sin(e * Math.PI / 2)) : lerp(m.peak, m.b.y, (k - 0.6) / 0.4)) : lerp(m.a.y, m.b.y, Math.sin(e * Math.PI / 2));
@@ -552,12 +590,13 @@ export class Player {
       if (this.smash) { /* caindo com tudo */ }
       else if (this.mode === 'swim') { if ((this.depth || 0) < 0.35) this.tryMantle(2.9); }
       else if (this.mode === 'para') { /* nada */ }
-      else if (this.onGround) { if (this.slide) { this.slide = null; this.anim.slide = 0; this.crouchToggle = false; } if (!this.tryMantle(1.75)) { this.vel.y = 7.4; this.onGround = false; this.stamina = Math.max(0, this.stamina - 0.06); this.fallStart = this.p.y; if (this.crouchToggle) this.crouchToggle = false; } }
+      else if (this.onGround) { if (this.slide) { this.slide = null; this.anim.slide = 0; this.crouchToggle = false; } if (this.tryWindow()) { /* pela janela */ } else if (!this.tryMantle(1.75)) { this.vel.y = 7.4; this.onGround = false; this.stamina = Math.max(0, this.stamina - 0.06); this.fallStart = this.p.y; if (this.crouchToggle) this.crouchToggle = false; } }
       else if (this.vel.y < -4 && this.heightAbove() > 6) { this.mode = 'para'; this.chute = true; this.chuteMesh.visible = true; Audio.play('whoosh', { pos: this.p, vol: 0.9 }); Bus.hint('Paraquedas aberto! Use W A S D para planar.', 3); }
       else if (this.tryMantle(1.9)) { /* agarrou na borda */ }
     }
     // no ar indo para frente contra um muro alto: agarra a beirada
     if (inp && !this.smash && !this.onGround && this.mode === 'walk' && !this.roll && !this.held() && this.vel.y < 3.5 && (mvIn.y > 0.3 || Input.down('jump')) && this.tryGrab()) { this.updateModel(dt, { block: false, hang: 0 }); this.updateCamera(dt); return; }
+    if (this.mode === 'vault') { this.stepVault(0); return; }
     if (this.mode === 'mantle') { this.updateModel(dt, {}); this.updateCamera(dt); return; }
     if (inp && !flipReq && Input.pressed('dodge') && this.onGround && this.mode === 'walk' && !this.held()) this.startRoll(mvIn.x, mvIn.y);
     // gravidade
@@ -691,12 +730,17 @@ export class Player {
     m.root.position.copy(this.p);
     if (this.mode === 'swim') { m.root.position.y = (this.swimY ?? WATER_Y) - 1.45 - (this.depth || 0); m.root.rotation.x = 0; }
     m.root.rotation.y = this.bodyYaw + Math.PI;
+    // o corpo inclina para dentro da curva, para a frente quando arranca e para trás quando freia
+    this.airT = this.onGround || this.mode !== 'walk' ? 0 : (this.airT || 0) + dt;
+    if (this.mode !== 'ride') { const on = this.mode === 'walk' && this.onGround && !this.roll && !this.slide && !this.dead, fv = this.vel.x * -Math.sin(this.bodyYaw) + this.vel.z * -Math.cos(this.bodyYaw), sv = this.vel.x * Math.cos(this.bodyYaw) - this.vel.z * Math.sin(this.bodyYaw), ac = clamp((fv - (this.pfv || 0)) / Math.max(dt, 1e-3), -40, 40), as = clamp((sv - (this.psv || 0)) / Math.max(dt, 1e-3), -40, 40); this.pfv = fv; this.psv = sv;
+      this.leanF = damp(this.leanF || 0, on ? clamp(ac * 0.0085 + Math.max(0, fv - 4.5) * 0.02, -0.16, 0.2) : 0, 7, dt); this.leanS = damp(this.leanS || 0, on ? clamp(this.turnRate * Math.min(7, this.speedNow || 0) * 0.011 - as * 0.004, -0.24, 0.24) : 0, 6, dt);
+      m.root.rotation.order = 'YXZ'; m.root.rotation.x = this.leanF; m.root.rotation.z = this.leanS; }
     const w = this.gunMesh ? this.inv.equip[this.curSlot] : null;
     const kind = w ? WEAPONS[w.id].model : null;
     const s = {
       speed: this.mode === 'swim' ? 0 : this.speedNow || 0, crouch: this.crouch, gun: kind, aim: this.aim, pitch: this.pitch, recoil: this.anim.recoil, rise: this.anim.rise || 0, reload: this.anim.reload,
       lower: kind && (this.sprint || this.anim.throwT > 0 || this.anim.work > 0 || this.anim.pick > 0 || this.slide) && this.aim < 0.2 ? 1 : 0, punch: this.anim.punch, punchSide: this.anim.punchSide, punchStyle: this.anim.punchStyle, punchHit: (SWING[this.anim.punchStyle] || SWING.jab).hit, twoHand: this.toolId && this.toolId !== 'faca' && this.toolId !== 'pe_de_cabra' && this.toolId !== 'espada', smash: this.smash ? Math.min(1, this.smash.t / 0.2) : 0, smashLand: this.anim.smashLand > 0 ? 1 - this.anim.smashLand / 0.55 : 0, kick: this.anim.kick, throwT: this.anim.throwT, heal: this.anim.heal,
-      block: this.anim.block, roll: this.anim.roll, rollSide: this.anim.rollSide, air: !this.onGround && this.mode === 'walk' && (this.vel.y < -1.5 || this.vel.y > 0.5), vy: this.vel.y,
+      block: this.anim.block, roll: this.anim.roll, rollSide: this.anim.rollSide, air: !this.onGround && this.mode === 'walk' && (this.airT > 0.12 || this.vel.y > 2), vy: this.vel.y,
       land: this.anim.land > 0 && !(this.anim.smashLand > 0) ? Math.min(1, Math.sin((this.anim.land / (this.anim.landMax || 0.25)) * Math.PI * 0.5) * (this.anim.landMax || 0.25) * 2) : 0,
       slide: this.slide ? this.anim.slide : (this.steepK > 0.2 ? 0.5 * this.steepK : 0), pick: this.anim.pick > 0 ? 1 - this.anim.pick / 0.7 : 0, pickLow: this.anim.pickLow, work: this.anim.work > 0, workLow: this.anim.workLow, para: this.mode === 'para', swim: this.mode === 'swim', talk: this.anim.talk,
       sit: this.mode === 'drive', drive: this.mode === 'drive', climb: this.mode === 'climb' ? extra.climb : null,
@@ -709,7 +753,7 @@ export class Player {
     // olhar da cabeça na direção da câmera
     s.lookYaw = clamp(angDiff(this.bodyYaw, this.yaw), -0.9, 0.9) * (this.mode === 'walk' ? 1 : 0);
     this.updateRod(dt);
-    if (this.gunMesh) this.gunMesh.visible = !this.carry && !this.toolQuick() && !(this.fishT > 0) && !this.anim.talk && !(this.anim.heal > 0) && this.mode !== 'swim' && this.mode !== 'climb' && this.mode !== 'mantle' && this.mode !== 'hang' && this.mode !== 'drive' && this.mode !== 'ride';
+    if (this.gunMesh) this.gunMesh.visible = !this.carry && !this.toolQuick() && !(this.fishT > 0) && !this.anim.talk && !(this.anim.heal > 0) && this.mode !== 'swim' && this.mode !== 'climb' && this.mode !== 'mantle' && this.mode !== 'vault' && this.mode !== 'hang' && this.mode !== 'drive' && this.mode !== 'ride';
     animateHuman(m, s, dt); this.stagger = Math.max(0, (this.stagger || 0) - dt); const cf = this.feel?.cam; if (cf) cf.stepBody(dt);
     if (this.skin) { this.updateStow(dt);
       const fist = !!s.gun || !!this.toolShown() || s.smash > 0 || s.smashLand > 0 || s.punch > 0 || s.block || s.climb != null || s.drive || s.para || (s.ride && s.ride !== 'slide');
@@ -718,7 +762,9 @@ export class Player {
       const sp = this.mode === 'walk' ? this.speedNow || 0 : 0;
       let on = this.mode === 'walk' && this.onGround && !(s.punch > 0 && sp < 1.2) && !s.dead && !s.crouch && !(s.roll > 0) && !s.slide && !(s.pick > 0) && !s.work && !s.air && !(s.land > 0.08) && !s.sit && !s.kick && !(s.close > 0) && !(s.hit > 0.15) && !(s.smash > 0) && !(s.smashLand > 0) && !(sp < 0.3 && Math.abs(this.turnRate || 0) > 1.4);
       let back = false;
-      if (on && sp > 0.5) { const a = Math.abs(angDiff(this.bodyYaw, Math.atan2(-this.vel.x, -this.vel.z))); if (a > 2.3) back = true; else if (a > 0.6) on = false; }
+      if (on && sp > 0.5) { const a = Math.abs(angDiff(this.bodyYaw, Math.atan2(-this.vel.x, -this.vel.z))); 
+        back = this.backK ? a > 1.45 : a > 1.9; this.backK = back; let tw = angDiff(this.bodyYaw, Math.atan2(-this.vel.x, -this.vel.z) + (back ? Math.PI : 0)); this.twist = damp(this.twist || 0, clamp(tw, -1.25, 1.25), 11, dt); } // de lado: o quadril e as pernas viram para onde anda, o peito continua mirando
+      else this.twist = damp(this.twist || 0, 0, 9, dt);
       const upper = !s.gun && !(s.punch > 0) && !(s.throwT > 0) && !(s.heal > 0) && !s.block && !s.talk && !s.wave && !(s.hit > 0.1);
       if ((this.tired || this.pant > 0.5) && sp < 0.4) on = false; // parado e cansado: pose de mãos nos joelhos
       // onde as mãos devem segurar a arma (no mundo), só quando a arma está na mão e aparecendo
@@ -727,7 +773,7 @@ export class Player {
         const c = this.carry.mesh.position, w = this.carry.K.hx + 0.03, rx = Math.cos(this.yaw), rz = -Math.sin(this.yaw);
         gripR = (this._gR || (this._gR = new THREE.Vector3())).set(c.x + rx * w, c.y, c.z + rz * w); gripL = (this._gL || (this._gL = new THREE.Vector3())).set(c.x - rx * w, c.y, c.z - rz * w);
       } else if (M.gripOn && this.gunMesh && this.gunMesh.visible) { M.torso.updateMatrixWorld(true); gripR = (this._gR || (this._gR = new THREE.Vector3())).copy(M.gripR); M.torso.localToWorld(gripR); if (M.gripLon && M.gripL) { gripL = (this._gL || (this._gL = new THREE.Vector3())).copy(M.gripL); M.torso.localToWorld(gripL); } }
-      this.skin.update({ gripR, gripL, on, speed: sp, back, upper: upper && !this.tired, dt, snap: s.roll > 0 && this.onGround, lift: this.onGround && this.mode === 'walk' && !(s.roll > 0) && (s.land > 0 || s.smashLand > 0 || s.crouch || s.slide > 0 || s.pick > 0), run: this.sprint, tired: this.tired, kick: cf && !this.dead ? cf : null });
+      this.skin.update({ gripR, gripL, on, speed: sp, back, twist: this.twist || 0, upper: upper && !this.tired, dt, snap: s.roll > 0 && this.onGround, lift: this.onGround && this.mode === 'walk' && !(s.roll > 0) && (s.land > 0 || s.smashLand > 0 || s.crouch || s.slide > 0 || s.pick > 0), run: this.sprint, tired: this.tired, kick: cf && !this.dead ? cf : null });
     }
   }
   conversationCamera(cam, dt) {

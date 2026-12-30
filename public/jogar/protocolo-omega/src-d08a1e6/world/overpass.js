@@ -22,7 +22,7 @@ export class Overpasses {
     for (const R of routes) {
       const P = (u, v) => (R.ax === 'x' ? [u, R.c + v] : [R.c + v, u]);
       const okAt = (u) => { const [x, z] = P(u, 0); return gy(x, z) === 0 && !inRefuge(x, z, 48) && Math.hypot(x, z) > CRATER_R - 20 && z < MAP.COAST - 10; };
-      const n = Math.floor((R.a1 - R.a0) / SPAN);
+      const n = Math.floor((R.a1 - R.a0) / SPAN); // (cobre também o anel de fora)
       const piers = []; for (let i = 0; i <= n; i++) piers.push(R.a0 + i * SPAN);
       const okPier = piers.map(okAt);
       // vãos desabados: 2 por viaduto (um vira rampa)

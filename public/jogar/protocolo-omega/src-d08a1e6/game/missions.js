@@ -29,7 +29,7 @@ const MISSIONS = {
   s7: { title: 'Os Túneis', desc: 'Rafa captou vozes vindas dos túneis do metrô, embaixo do acampamento.', objs: [['metro', 'Desça ao metrô pela entrada da Estação Aurora'], ['caverna', 'Encontre os sobreviventes na caverna no fim do túnel']] },
   ...STORY_MISSIONS,
 };
-const CHAIN = ['m1', 'm2', 'm3', 'm4', 'm5', 'm6', 'mn', 'm7', 'm8', 'm9', 'mt', 'm10'];
+const CHAIN = ['m1', 'm2', 'mn', 'm3', 'm4', 'm5', 'm6', 'm7', 'm8', 'm9', 'mt', 'm10'];
 
 export class Missions {
   constructor(ctx) {
@@ -58,16 +58,24 @@ export class Missions {
     if (!silent && txt) { Bus.notify('✔ ' + txt, 'obj'); Audio.play('objective'); }
     if (MISSIONS[id].objs.every((o) => s.done[o[0]])) this.finish(id);
   }
+  // próxima missão principal: a primeira da fila que ainda não começou (a m9 começa sozinha depois da explosão da nave)
+  nextMain(id) {
+    if (!MISSIONS[id].main || id === 'm8') return null; const S = this.st;
+    if (CHAIN.some((k) => k !== 'mn' && S[k].status === 'active')) return null;
+    const nx = CHAIN.find((k) => S[k].status === 'locked'); if (!nx) return null;
+    return nx === 'm7' && S.mn.status === 'active' ? null : nx; // sem a Sofia, do navio, a Fênix não voa
+  }
   finish(id) {
     const s = this.st[id]; s.status = 'done';
     Bus.banner(MISSIONS[id].title, 'Missão concluída'); Audio.play('mission');
-    let next = { m1: 'm2', m2: 'm3', m3: 'm4', m4: 'm5', m5: 'm6', m6: 'mn', mn: 'm7', m7: 'm8', m9: 'mt', mt: 'm10' }[id]; if (next && this.st[next].status !== 'locked') next = null;
+    const next = this.nextMain(id);
     if (this.track === id) this.track = null; const had = this.track;
     if (HELPERS.includes(id)) setTimeout(() => Bus.notify('Isso ajuda na missão grande: ' + MISSIONS[id].helps, 'ok'), 1600);
     if (next) { this.start(next, true); this.track = next; setTimeout(() => { Bus.banner(MISSIONS[next].title, 'Nova missão principal'); Audio.play('mission'); }, 2800); }
     void had; if (id === 'm2') this.start('s6', true);
-    if (next === 'mn') setTimeout(() => { Bus.radio('Rafa', 'O escudo caiu! Espera... tem um pedido de socorro vindo do MAR! É de um navio gigante. Vem falar comigo no acampamento, rápido!', 8); }, 3500);
-    if (next === 'm7') setTimeout(() => { Bus.radio('Rafa', 'Todo mundo a salvo! Agora, a nave-mãe: ela está lá em cima, no espaço. A única coisa que voa até lá é a Fênix: uma nave alienígena que a Força Aérea capturou. Ela caiu na Base Aérea. Os aliens não vão desconfiar de uma nave deles!', 8); setTimeout(() => Bus.radio('Rafa', 'Ela está quebrada. Falta o motor, o computador de navegação e a célula de combustível. Ache as peças e conserte!', 6), 7500); }, 3500);
+    if (next === 'm3') setTimeout(() => { Bus.radio('Rafa', 'Você salvou todo mundo! E tem mais: com o rádio do navio eu peguei um sinal fraco do exército. Se eu consertar a Torre de Rádio, a gente fala com eles. Vem aqui que eu te explico!', 8); }, 5200);
+    if (id === 'm6' && this.st.mn.status === 'active') { this.track = 'mn'; setTimeout(() => Bus.radio('Rafa', 'O escudo caiu! Só que quem sabe consertar a nave Fênix é a Sofia, e ela ainda está presa no navio Esperança. Salve o pessoal do navio primeiro!', 8), 3500); }
+    if (next === 'm7') setTimeout(() => { Bus.radio('Rafa', 'O escudo caiu! Agora, a nave-mãe: ela está lá em cima, no espaço. A única coisa que voa até lá é a Fênix: uma nave alienígena que a Força Aérea capturou. Ela caiu na Base Aérea. Os aliens não vão desconfiar de uma nave deles!', 8); setTimeout(() => Bus.radio('Rafa', 'Ela está quebrada. Falta o motor, o computador de navegação e a célula de combustível. Ache as peças e conserte!', 6), 7500); }, 3500);
     if (!this.track) this.track = Object.keys(this.st).find((k) => this.st[k].status === 'active') || null;
     G.save?.('auto');
   }
@@ -341,13 +349,23 @@ export class Missions {
         ]);
       }
       case 'rafa': {
-        if (S.m2.status === 'active' && S.m2.done.marta && !S.m2.done.rafa) return say('Ei! Você é o soldado? Eu sou o Rafa. A Torre de Rádio ainda está de pé, lá no norte da Vila Esperança, mas o transmissor queimou.', [
-          { t: 'Do que você precisa?', act: () => { M.complete('m2', 'rafa'); return say('Três peças: uma no armário de evidências da Delegacia, uma na Loja de Eletrônicos do Centro e uma no helicóptero militar que caiu. Traga as três e eu monto o transmissor.', [bye]); } },
-          { t: 'Por que o rádio é tão importante?', next: say('Se alguém do exército ainda estiver vivo, pode ter um plano. Ou armas. Ou os dois.', [{ t: 'Certo. Do que você precisa?', act: () => { M.complete('m2', 'rafa'); return say('Três peças: Delegacia, Loja de Eletrônicos e o helicóptero caído. Boa sorte!', [bye]); } }]) },
-        ]);
+        const PECAS = 'A Torre de Rádio ainda está de pé, lá no norte da Vila Esperança, mas o transmissor queimou. Preciso de três peças: uma no armário de evidências da Delegacia, uma na Loja de Eletrônicos do Centro, do outro lado da cratera, e uma no helicóptero militar que caiu.';
+        if (S.m2.status === 'active' && S.m2.done.marta && !S.m2.done.rafa) {
+          if (S.mn.status === 'done') return say('Você é o soldado que salvou o pessoal do navio! Eu sou o Rafa. ' + PECAS, [{ t: 'Deixa comigo.', act: () => { M.complete('m2', 'rafa'); return null; } }]);
+          const vai = { t: 'Vou buscar todo mundo. Agora!', act: () => {
+            M.complete('m2', 'rafa'); M.complete('mn', 'rafa', true); this.story.F.h2 = 1; if (S.h2.status === 'locked') M.start('h2', true); M.track = 'mn';
+            M.give('smg', 1, 0); M.give('leve', 90); M.give('kit', 1);
+            return say('Então leva isto: uma submetralhadora e munição. Tem uma lancha do lado do píer, na praia aqui em frente. Se você juntar 3 eletrônicos, eu monto uma isca de som que tira parte dos aliens do navio. Boa sorte, soldado. E corre!', [{ t: 'Segura firme, Esperança. Estou indo!', act: () => { this.story.shipScene(); return null; } }]);
+          } };
+          return say('Ei! Você é o soldado? Eu sou o Rafa, o do rádio. Espera... SILÊNCIO! Está entrando um sinal. (chiado) "...aqui é o navio Esperança... tem gente viva... eles estão no convés... SOCORRO!"', [
+            { t: 'De onde está vindo isso?', next: say('Do MAR! O Esperança é um cargueiro gigante, parado perto da costa. A engenheira Sofia está presa lá dentro. Só ela sabe consertar a única nave nossa que chega até a nave-mãe. Se os aliens pegarem ela, acabou.', [vai]) },
+            vai,
+          ]);
+        }
         if (S.m3.status === 'active' && !S.m3.done.entregar) {
           const n3 = inv.count('peca_radio');
           if (n3 >= 3) return say('Você conseguiu as três! Dá aqui... pronto, transmissor montado. Agora é com você: ligue o painel na Torre de Rádio e segure os aliens enquanto eu transmito.', [{ t: 'Vou para a torre.', act: () => { inv.remove('peca_radio', 3); M.complete('m3', 'entregar'); return null; } }]);
+          if (!n3 && !this.flags.pecas) { this.flags.pecas = 1; return say(PECAS, [{ t: 'Pode contar comigo.' }, { t: 'Por que o rádio é tão importante?', next: say('No rádio do navio eu ouvi uma voz do exército. Se alguém lá ainda estiver vivo, pode ter um plano. Ou armas. Ou os dois.', [{ t: 'Certo. Vou buscar as peças.' }]) }]); }
           return say('Você tem ' + n3 + ' de 3 peças. A Delegacia fica ao norte daqui, a Loja de Eletrônicos no Centro, do outro lado da cratera, e o helicóptero caiu perto da cratera.', [bye]);
         }
         if (S.s9.status === 'active' && !S.s9.done.rafa && inv.count('cofre') >= 3) return say('Os três cofres! Deixa eu ver... (clique) Ouro, cristais e um mapa antigo. Metade é sua, combinado é combinado.', [{ t: 'Combinado.', act: () => { inv.remove('cofre', 3); M.complete('s9', 'rafa'); M.give('cristal', 5); M.give('joia', 2); M.give('kit', 1); return say('Se precisar de mais coisa do fundo do mar, já sabe onde me achar.', [bye]); } }]);
@@ -459,6 +477,7 @@ export class Missions {
   }
   martaLine() {
     const S = this.st;
+    if (S.mn.status === 'active' && this.track === 'mn') return 'Tem gente presa naquele navio, no mar. Traga todos para cá, soldado.';
     if (S.m3.status === 'active') return 'O Rafa não para de falar dessas peças de rádio. Vá com cuidado.';
     if (S.m4.status === 'active') return 'O Hospital Santa Luz fica no Centro, a leste da cratera. Um Colosso ronda por lá.';
     if (S.m5.status === 'active') return 'O Bunker 7 fica no Distrito Industrial, no nordeste. Volte inteiro.';

@@ -15,7 +15,7 @@ import { FPMelee, SWING } from './fpmelee.js';
 import { isTool } from './tools.js';
 
 const LEVELS = [null, 'basement', 'metro', 'caverna', 'abrigo', 'ship', 'espaco', 'naveaberta', 'subsolo', 'navio', 'terra'];
-const MODES = ['walk', 'climb', 'hang', 'mantle', 'swim', 'para', 'drive', 'ride'];
+const MODES = ['walk', 'climb', 'hang', 'mantle', 'swim', 'para', 'drive', 'ride', 'vault'];
 const STATES = ['patrol', 'suspicious', 'search', 'alert'];
 const ACTS = ['bite', 'charge', 'claws', 'dive', 'flame', 'flee', 'fuse', 'gas', 'laser', 'nova', 'retreat', 'slam', 'slash', 'squeeze', 'stab', 'strafe', 'swipe', 'whip'];
 const XK = ['pounce', 'tail', 'acid', 'roar', 'spines'], XDUR = [1.2, 0.75, 0.55, 1.1, 0.7];
@@ -107,6 +107,7 @@ class Mate {
     const aim = this.aim = damp(this.aim || 0, f & F.aim ? 1 : 0, 10, dt), ground = !!(f & F.ground), sp = walk ? this.speedNow : 0;
     const o = { speed: swim ? 0 : this.speedNow, crouch: this.crouch, gun, aim, pitch: this.pitch, recoil: A.recoil, rise: A.riseT = Math.max(0, A.riseT - dt * 4), reload: A.reload, lower: gun && (f & F.sprint) && aim < 0.2 ? 1 : 0, punch: A.punch, punchSide: A.punchSide || 1, punchStyle: A.punchStyle || 'jab', punchHit: (SWING[A.punchStyle] || SWING.jab).hit, twoHand: false, smash: 0, smashLand: 0, kick: A.kick, throwT: A.throwT, heal: A.heal, healKind: 'bandagem', block: this.block, roll: A.roll, rollSide: A.rollSide, air: !ground && walk && Math.abs(this.vy) > 0.8, vy: this.vy, land: 0, slide: f & F.slide ? 1 : 0, pick: 0, work: !!(f & F.work), workLow: false, para: this.mode === 'para', swim, talk: null, sit: drive, drive, moto: drive && this.vehicle?.type === 'moto', steer: drive ? s[21] : 0, climb: this.mode === 'climb' ? (this.clT = (this.clT || 0) + Math.abs(this.vy) * dt * 2) : null, hit: A.hit, hitDir: A.hitDir || 0, hitKind: A.hitKind || 'melee', hitFront: A.hitFront, frostK: 0, close: 0, pant: f & F.tired ? 0.8 : 0, pantPh: (this.pp = (this.pp || 0) + dt * 5), tired: !!(f & F.tired), idleT: 0, turn: 0, swimSp: swim ? this.speedNow : 0, swimDive: 0, swimUnder: !!(f & F.under), lookYaw: walk ? clamp(angDiff(this.bodyYaw, this.yaw), -0.9, 0.9) : 0 };
     if (this.mode === 'hang') o.hang = 1;
+    if (this.mode === 'vault') { if (!(this.vaT >= 0)) { this.vaT = 0; this.vaD = this.speedNow > 5; const W = this.c.world && this.c.world.windows; if (W && !this.level) W.blast({ x: this.p.x, y: this.p.y + 1.2, z: this.p.z }, -2.2); } this.vaT = Math.min(0.98, this.vaT + dt / 0.85); o.vault = this.vaT; o.vaultDive = this.vaD; o.gun = null; o.air = false; } else this.vaT = -1;
     if (this.dead) Object.assign(o, { dead: true, deadT: this.deadT, deathKind: 'back', deathSide: 1, deadAir: false, gun: null });
     const every = d > 90 ? 3 : d > 45 ? 2 : 1; this.fr = (this.fr || 0) + 1; this.adt = (this.adt || 0) + dt; if (this.fr % every) return; const ad = Math.min(0.1, this.adt); this.adt = 0; // longe: mexe em menos quadros
     animateHuman(m, o, ad); if (!this.skin) return;

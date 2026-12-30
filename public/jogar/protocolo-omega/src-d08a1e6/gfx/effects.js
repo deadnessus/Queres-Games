@@ -181,7 +181,7 @@ export class Effects {
           vec3 p = iP.xyz + vec3(sin(uTime*0.3 + iP.w*6.0)*2.0 + uTime*0.8, -uTime*(0.25 + iP.w*0.35), cos(uTime*0.2 + iP.w*9.0)*2.0 + uTime*0.4);
           p = mod(p - uCam + b*0.5, b) - b*0.5 + uCam;
           vec4 mv = viewMatrix * vec4(p, 1.0);
-          float sz = 0.028 + iP.w * 0.04; vE = step(0.86, iP.w);
+          float sz = 0.009 + iP.w * 0.013; vE = step(0.86, iP.w);
           mv.xy += position.xy * sz * (1.0 + vE);
           gl_Position = projectionMatrix * mv; vUv = position.xy + 0.5;
           float d = -mv.z; vA = smoothstep(30.0, 6.0, d) * smoothstep(0.3, 2.0, d);

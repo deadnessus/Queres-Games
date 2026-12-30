@@ -139,7 +139,7 @@ export function buildSerra(W) {
   };
   // na saída da cidade (borda oeste)
   sign(['VILA DO ALTO', '← 1 km  ·  Serra Azul'], -MAP.EDGE + 11, 3.2, 9, Math.PI / 2, 4.2, 2.1);
-  sign(['SERRA AZUL', 'Estrada da Vila do Alto'], -440, H(-440, 9) + 3, 9, Math.PI / 2, 3.6, 1.8, { bg: '#7a4a1e' });
+  sign(['SERRA AZUL', 'Estrada da Vila do Alto'], -520, H(-520, 9) + 3, 9, Math.PI / 2, 3.6, 1.8, { bg: '#7a4a1e' });
   // pórtico na entrada da vila
   { const x = T.x + T.r - 6; const hb = base; for (const s of [-1, 1]) { const p = new THREE.Mesh(new THREE.BoxGeometry(0.6, 6, 0.6), W.M.plain); p.position.set(x, hb + 3, s * 6.5); group.add(p); W.col.add({ x, z: s * 6.5, hx: 0.3, hz: 0.3, rot: 0, y0: hb - 1, y1: hb + 6, kind: 'prop' }); }
     sign(['BEM-VINDO À VILA DO ALTO', { t: 'Altitude 30 m · fundada em 1921', size: 34 }], x - 0.1, hb + 6.4, 0, Math.PI / 2, 13.5, 2.4, { w: 1024, h: 200, bg: '#244a6b' }); }
