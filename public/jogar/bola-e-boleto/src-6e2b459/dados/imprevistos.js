@@ -5,13 +5,13 @@
 const voltou = (e) => e.voltou;
 export const IMPREVISTOS = [
   { id: 'estorno', peso: 3, titulo: 'O banco errou a seu favor', texto: 'Estorno de uma tarifa de três anos atrás. O gerente pediu desculpas, o que assustou todo mundo.', ef: { caixa: 6000 } },
-  { id: 'radar', peso: 3, titulo: 'Multas do ônibus', texto: 'Três radares na mesma estrada. O motorista saiu bem nas três fotos.', ef: { caixa: -3500 }, cond: voltou },
-  { id: 'raio', peso: 2, titulo: 'Um raio queimou o placar', texto: 'Por enquanto, o placar eletrônico é um rapaz com uma escada.', ef: { caixa: -8000 } },
-  { id: 'fios', peso: 2, titulo: 'Levaram os fios dos refletores', texto: 'De madrugada, sem pressa. Esqueceram o alicate.', ef: { caixa: -7000 } },
-  { id: 'doacao', peso: 2, titulo: 'Doação de um torcedor antigo', texto: 'Veio com um bilhete: "para o gramado ou para o bar, tanto faz".', ef: { caixa: 7000 } },
+  { id: 'radar', preco: 'fixo', peso: 3, titulo: 'Multas do ônibus', texto: 'Três radares na mesma estrada. O motorista saiu bem nas três fotos.', ef: { caixa: -900 }, cond: voltou },
+  { id: 'raio', preco: 'medio', peso: 2, titulo: 'Um raio queimou o placar', texto: 'Por enquanto, o placar eletrônico é um rapaz com uma escada.', ef: { caixa: -8000 } },
+  { id: 'fios', preco: 'medio', peso: 2, titulo: 'Levaram os fios dos refletores', texto: 'De madrugada, sem pressa. Esqueceram o alicate.', ef: { caixa: -7000 } },
+  { id: 'doacao', preco: 'fixo', peso: 2, titulo: 'Doação de um torcedor antigo', texto: 'Veio com um bilhete: "para o gramado ou para o bar, tanto faz".', ef: { caixa: 7000 } },
   { id: 'formador', peso: 1, titulo: 'Dinheiro de clube formador', texto: 'Um garoto que passou pela base foi vendido na Europa. A sua parte chegou por e-mail.', ef: { caixa: 18000 } },
   { id: 'islandia', peso: 1, titulo: 'Venderam o campeonato para fora', texto: 'Uma TV da Islândia comprou os jogos da Série {div}. Ninguém perguntou por quê.', ef: { caixa: 9000 } },
-  { id: 'fiscal', peso: 1.5, titulo: 'Fiscalização no bar do estádio', texto: 'Faltava um alvará e sobrava um gato na instalação elétrica. O animal.', ef: { caixa: -4500 } },
+  { id: 'fiscal', preco: 'fixo', peso: 1.5, titulo: 'Fiscalização no bar do estádio', texto: 'Faltava um alvará e sobrava um gato na instalação elétrica. O animal.', ef: { caixa: -4500 } },
   { id: 'brinde', peso: 1.5, titulo: 'O patrocinador ficou satisfeito', texto: 'Mandou um bônus pequeno e um brinde grande demais para a sua sala.', ef: { caixa: 5000 } },
   { id: 'virose', peso: 2, titulo: 'Virose no vestiário', texto: 'Passou pelo elenco inteiro em dois dias. O cozinheiro está sob observação.', ef: { energia: -9 } },
   { id: 'semana_boa', peso: 2, titulo: 'Semana perfeita de treino', texto: 'Sol, campo seco e ninguém reclamou. A comissão anotou a data.', ef: { energia: 6, moral: 1 } },

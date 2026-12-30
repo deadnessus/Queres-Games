@@ -2,6 +2,7 @@
 import { esc, num, reais, plural, barra, forma, clube, nomeDe, comNome, idade, teto, setorDe, NOME_SETOR, FASE, baixa, noAno, semanas, jogoDoPais, etiquetasDaComissao, ela, perfil, ESTILO, linhaJogador, sobraOuFalta, seletor } from './base.js';
 import { escudo } from './desenhos.js';
 import { desenho, abaEstadio, abaCT, abaMarca, cartaoDoPublico } from './estrutura.js';
+import { listaDeSaidas } from './saidas.js';
 import { carreira } from './inicio.js';
 import { deOnde } from './mercado.js';
 import { noJogador } from './olheiro.js';
@@ -26,7 +27,7 @@ export function elenco(v, ordem = 'posicao') {
 <p class="nota">${esc(e.tecnico.nome)} deve ir de ${e.formacao}. A escalação é decisão ${ela(e) ? 'dela' : 'dele'}. A faixa laranja marca os prováveis titulares. Toque em um jogador para ver a história dele no clube, renovar, vender ou alugar.${p && t?.carga ? ` Treino desta semana: carga ${t.carga}, por conta de ${esc(p.nome)}.` : ''}</p>
 ${fora.length ? `<p class="dica">Fora do próximo jogo: ${fora.map((j) => `${esc(j.nome)} (${esc(baixa(j))})`).join('; ')}.</p>` : ''}
 ${vencem ? `<p class="dica">${vencem === 1 ? 'Um contrato acaba' : `${vencem} contratos acabam`} no fim desta temporada. Quem não renovar sai de graça.</p>` : ''}
-<div class="chips tres" role="group" aria-label="Ordenar o elenco">${Object.entries(ORDENS).map(([k, [t]]) => `<button type="button" id="ordem-${k}" ${k === ordem ? 'aria-current="true"' : ''}>${t}</button>`).join('')}</div>
+${listaDeSaidas(v)}${e.saidas.length ? '<h2>Todo o elenco</h2>' : ''}<div class="chips tres" role="group" aria-label="Ordenar o elenco">${Object.entries(ORDENS).map(([k, [t]]) => `<button type="button" id="ordem-${k}" ${k === ordem ? 'aria-current="true"' : ''}>${t}</button>`).join('')}</div>
 ${f ? `<ul class="lista toque">${[...e.elenco].sort(f).map(linha).join('')}</ul>` : ['GOL', 'DEF', 'MEI', 'ATA'].map((s) => `<h2>${NOME_SETOR[s]}</h2><ul class="lista toque">${e.elenco.filter((j) => setorDe(j) === s).sort((a, b) => b.forca - a.forca).map(linha).join('')}</ul>`).join('')}
 ${e.cedidos.length ? `<h2>Emprestados a outros clubes</h2><ul class="extrato">${e.cedidos.map((c) => `<li><span>${esc(c.nome)}, ${c.pos}, força ${c.forca}<small>${[noAno(c), baixa(c)].filter(Boolean).join('. ') || 'ainda não jogou'}</small></span><b>${nomeDe(c.para)}</b></li>`).join('')}</ul><p class="nota">Voltam no fim da temporada.</p>` : ''}`;
 }
@@ -59,7 +60,7 @@ export function janelaJogador(v, j) {
     if (r) partes.push(`<h3>Renovar até ${r.fim}</h3><p>Ele pede ${reais(r.salario)} por semana e ${reais(r.luvas)} de luvas.</p>${r.nao ? `<p class="dica">${esc(r.nao)}</p>` : `<button type="button" class="grande" data-acao="renovar" data-jog="${j.id}">Renovar contrato</button>`}`);
     if (j.naoVende) partes.push(`<p class="dica">Não dá para negociar. ${esc(j.naoVende)}</p>${j.naoSai ? '' : `<button type="button" class="perigo" data-acao="dispensar" data-jog="${j.id}">Dispensar: ${reais(j.rescisao)}</button>`}`);
     else partes.push(`<h3>Pôr em leilão</h3><p>Escolha o preço de saída. Barato atrai mais clubes.</p><div class="acao tripla">${Object.entries(PRECO_DE_SAIDA).map(([k, f]) => `<button type="button" data-acao="anunciar-${k}" data-jog="${j.id}" data-fator="${f}" ${cheia ? 'disabled' : ''}><b>${{ barato: 'Barato', justo: 'Justo', caro: 'Caro' }[k]}</b><small>${preco(f)}</small>${olho.chance(k)}</button>`).join('')}</div>
-<h3>Outras saídas</h3><div class="acao dupla"><button type="button" data-acao="oferecer-aluguel" data-jog="${j.id}">${j.vitrine ? 'Não alugar mais' : 'Oferecer para aluguel'}</button><button type="button" class="perigo" data-acao="dispensar" data-jog="${j.id}">Dispensar: ${reais(j.rescisao)}</button></div>`);
+<h3>Outras saídas</h3>${j.vitrine ? '' : '<p>Oferecido para aluguel, ele pode sair já na virada da semana, até o fim da temporada. Quem recebe paga o salário.</p>'}<div class="acao dupla"><button type="button" data-acao="oferecer-aluguel" data-jog="${j.id}">${j.vitrine ? 'Não alugar mais' : 'Oferecer para aluguel'}</button><button type="button" class="perigo" data-acao="dispensar" data-jog="${j.id}">Dispensar: ${reais(j.rescisao)}</button></div>`);
   }
   return partes.join('') + '<button type="button" class="texto" id="btn-cancelar">Voltar</button>';
 }
@@ -99,7 +100,7 @@ ${depois.length ? `<h2>As próximas semanas</h2><ul class="extrato proximas">${d
 }
 // Os empréstimos em aberto. Dá para pagar antes, e a janela explica quando o dinheiro não chega.
 const cadaParcela = (x) => `${reais(x.parcela)} por semana, ${x.restam === 1 ? 'última parcela' : `faltam ${x.restam} parcelas`}`;
-const dividas = (e) => (e.emprestimos.length ? `<h2>O que você deve ao banco</h2><ul class="lotes dividas">${e.emprestimos.map((x) => `<li><p><b>${esc(x.nome)}</b></p><p class="situacao">${cadaParcela(x)}: ${reais(x.parcela * x.restam)} no total.</p><button type="button" data-acao="ver-divida" data-id="${x.id}" ${e.pronto ? 'disabled' : ''}>Pagar antes, com desconto</button></li>`).join('')}</ul>` : '');
+const dividas = (e) => (e.emprestimos.length ? `<h2>O que você deve ao banco</h2><ul class="lotes dividas">${e.emprestimos.map((x) => `<li><p><b>${esc(x.nome)}</b></p><p class="situacao">${cadaParcela(x)}: ${reais(x.parcela * x.restam)} no total.</p><button type="button" data-acao="ver-divida" data-id="${x.id}" ${e.pronto ? 'disabled' : ''}>Pagar antes, com desconto</button>${x.alongado ? `<button type="button" data-acao="ver-alongar" data-id="${x.id}" ${e.pronto ? 'disabled' : ''}>Diminuir a parcela para ${reais(x.alongado.parcela)}</button>` : ''}</li>`).join('')}</ul>${e.pronto ? '<p class="nota">Você já encerrou a semana. Para mexer nos empréstimos, reabra a semana na Mesa.</p>' : ''}` : '');
 // Com quanto a semana fecha se ele pagar n parcelas agora. Quitando tudo, a parcela desta semana também deixa de sair.
 const fechaPagando = (e, x, n) => e.previsao.semanas[0].caixa - e.previsao.preso - paraAdiantar(x, n) + (n === x.restam ? x.parcela : 0);
 // Quantas parcelas cabem sem deixar a semana no vermelho.
@@ -109,8 +110,16 @@ export function janelaDivida(v, { id, n }) {
   const custa = paraAdiantar(x, n), fica = fechaPagando(e, x, n), falta = custa - e.livre, sobram = x.restam - n;
   return `<h2>Pagar antes</h2><p><b>${esc(x.nome)}:</b> ${cadaParcela(x)}. Pagando antes, o banco tira ${Math.round(DESCONTO[x.id] * 100)}%. Não usa a agenda.</p><h3>Quantas parcelas</h3>${seletor(n, 'divida-quantas', 'a quantidade de parcelas', `${n} de ${x.restam}`)}${n < x.restam ? '<button type="button" data-acao="divida-tudo">Escolher todas</button>' : ''}
 <ul class="numeros"><li><strong>${reais(custa)}</strong><span>paga agora</span></li><li><strong>${reais(x.parcela * n - custa)}</strong><span>economiza</span></li><li><strong>${sobram}</strong><span>${sobram === 1 ? 'ainda falta' : 'ainda faltam'}</span></li></ul>
-${falta > 0 ? `<p class="dica furo">Caixa livre: ${reais(e.livre)}. ${n > 1 ? `Faltam ${reais(falta)} para pagar ${n} parcelas. Escolha menos ou volte quando houver dinheiro.` : `Uma parcela custa ${reais(custa)}. Por enquanto, a dívida segue sendo paga uma parcela por semana.`}</p>` : `<p class="dica ${fica < 0 ? 'furo' : ''}">O caixa fecha esta semana perto de <b>${reais(fica)}</b>.${fica < 0 ? ' No vermelho, o clube paga juros.' : ''}</p>`}
-<button type="button" class="grande" data-acao="pagar-divida" ${falta > 0 ? 'disabled' : ''}>${sobram ? `Pagar ${n === 1 ? '1 parcela' : `${n} parcelas`} por ${reais(custa)}` : `Quitar tudo por ${reais(custa)}`}</button><button type="button" class="texto" id="btn-cancelar">Voltar</button>`;
+${falta > 0 ? `<p class="dica furo">Caixa livre: ${reais(e.livre)}.${e.reservado > 0 ? ` Outros ${reais(e.reservado)} estão guardados para as suas ofertas no Mercado.` : ''} ${n > 1 ? `Faltam ${reais(falta)} para pagar ${n} parcelas. Escolha menos ou volte quando houver dinheiro.` : `Uma parcela custa ${reais(custa)}. ${x.alongado ? 'Sem dinheiro agora, dá para diminuir a parcela.' : 'Por enquanto, a dívida segue sendo paga uma parcela por semana.'}`}</p>` : `<p class="dica ${fica < 0 ? 'furo' : ''}">O caixa fecha esta semana perto de <b>${reais(fica)}</b>.${fica < 0 ? ' No vermelho, o clube paga juros.' : ''}</p>`}
+<button type="button" class="grande" data-acao="pagar-divida" ${falta > 0 ? 'disabled' : ''}>${sobram ? `Pagar ${n === 1 ? '1 parcela' : `${n} parcelas`} por ${reais(custa)}` : `Quitar tudo por ${reais(custa)}`}</button>${x.alongado && sobram ? `<button type="button" data-acao="ver-alongar" data-id="${x.id}">Diminuir a parcela para ${reais(x.alongado.parcela)}</button>` : ''}<button type="button" class="texto" id="btn-cancelar">Voltar</button>`;
+}
+// Para quem não tem dinheiro para pagar antes: a mesma dívida em mais semanas.
+export function janelaAlongar(v, id) {
+  const e = v.eu, x = e.emprestimos.find((y) => y.id === id), a = x?.alongado; if (!a) return null; const hoje = x.parcela * x.restam, novo = a.parcela * a.restam, fica = e.previsao.semanas[0].caixa - e.previsao.preso + x.parcela - a.parcela;
+  return `<h2>Diminuir a parcela</h2><p><b>${esc(x.nome)}.</b> O banco divide o que falta em mais semanas e cobra um pouco mais no total. Não precisa pagar nada agora e não usa a agenda.</p>
+<ul class="extrato"><li><span>Parcela por semana<small>hoje ${reais(x.parcela)}</small></span><b class="pos">${reais(a.parcela)}</b></li><li><span>Parcelas que faltam<small>hoje ${x.restam}</small></span><b>${a.restam}</b></li><li><span>Total a pagar<small>hoje ${reais(hoje)}</small></span><b class="neg">${reais(novo)}</b></li></ul>
+<p class="dica">O caixa fecha esta semana perto de <b>${reais(fica)}</b>. Só dá para fazer isso uma vez por empréstimo. Depois, ainda dá para pagar antes, com desconto.</p>
+<button type="button" class="grande" data-acao="alongar-divida" data-id="${x.id}">Diminuir para ${reais(a.parcela)} por semana</button><button type="button" class="texto" id="btn-cancelar">Voltar</button>`;
 }
 export function dinheiro(v) {
   const e = v.eu, f = e.financas, r = f.rotina, h = e.caixas, max = Math.max(1, ...h.map(Math.abs), Math.abs(e.caixa)), k = Math.abs(f.falencia) / 280000, pode = e.agenda.preco && !e.pronto;

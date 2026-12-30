@@ -41,6 +41,8 @@ export const palavras = (m, t) => ({
 });
 const trocar = (s, p) => s.replace(/\{(\w+)\}/g, (_, k) => p[k] ?? '');
 export const comK = (ef, k) => { if (!ef) return ef; const x = { ...ef }, mil = (v) => { const a = Math.abs(v * k), p = a >= 20000 ? 1000 : a >= 2000 ? 500 : 100; return Math.sign(v) * Math.round(a / p) * p; }; if (x.caixa) x.caixa = mil(x.caixa); if (x.semanal) x.semanal = { ...x.semanal, valor: mil(x.semanal.valor) }; return x; };
+// Quanto o preço de um assunto cresce com a divisão: tudo, menos (medio) ou nada (fixo).
+const tamanho = (x, k) => (k <= 1 || !x.preco ? k : x.preco === 'fixo' ? 1 : Math.sqrt(k));
 const reais = (v) => 'R$ ' + v.toLocaleString('pt-BR');
 export function assunto(m, t, a) {
   const d = porId[a.id], j = d.alvo === 'comissao' ? { nome: membro(a.quem)?.nome, salario: a.paga ?? 0 } : t.elenco.find((x) => x.id === a.alvo);
@@ -49,7 +51,7 @@ export function assunto(m, t, a) {
 }
 // O efeito em números de verdade: o tamanho da divisão, a parte do orçamento da obra e o que o mercado paga pelo garoto da base. A tela mostra e o motor aplica a mesma coisa.
 function valores(t, a, ef) {
-  if (!ef) return ef; const x = comK(ef, econ(t).k), soma = (v) => { x.caixa = (x.caixa ?? 0) + v; };
+  if (!ef) return ef; const x = comK(ef, tamanho(porId[a.id], econ(t).k)), soma = (v) => { x.caixa = (x.caixa ?? 0) + v; };
   if (x.custoDaObra) soma(-Math.round((a.custo * x.custoDaObra) / 100) * 100);
   if (x.garoto?.vende) soma(redondo(a.vale * x.garoto.vende));
   return x;
@@ -82,7 +84,7 @@ function sortearImprevisto(m, t, c) {
 }
 export function verImprevisto(t, m = null) {
   const x = t.imprevisto && imprevisto(t.imprevisto.id); if (!x) return null;
-  const p = { ...palavras(null, t), j: t.elenco.find((j) => j.id === t.imprevisto.alvo)?.nome ?? t.base.garotos.find((l) => l[0] === t.imprevisto.alvo)?.[1] ?? 'Um jogador' }; return { titulo: trocar(x.titulo, p), texto: trocar(x.texto, p), ef: comK(x.ef, econ(t).k), alvo: t.imprevisto.alvo, jogo: m && jogoDe(jogosDaSemana(m, t.id), x.onde) };
+  const p = { ...palavras(null, t), j: t.elenco.find((j) => j.id === t.imprevisto.alvo)?.nome ?? t.base.garotos.find((l) => l[0] === t.imprevisto.alvo)?.[1] ?? 'Um jogador' }; return { titulo: trocar(x.titulo, p), texto: trocar(x.texto, p), ef: comK(x.ef, tamanho(x, econ(t).k)), alvo: t.imprevisto.alvo, jogo: m && jogoDe(jogosDaSemana(m, t.id), x.onde) };
 }
 const temCondicao = (a) => !!(a.cond || a.onde);
 export function prepararMesa(m, t) {

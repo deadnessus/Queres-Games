@@ -1,8 +1,8 @@
 // Bola & Boleto online: o servidor da liga, para o Worker do Fúria (worker-furia/src/bola-e-boleto.js no queres-games).
-// Feito pelo `npm run servidor` do repositório deadnessus/football-simulator. Versão f839c1ed.
+// Feito pelo `npm run servidor` do repositório deadnessus/football-simulator. Versão 6e471d87.
 // Não edite aqui: mude servidor/liga.js ou src/motor/ lá e copie de novo (servidor/LEIA-ME.md).
 // src/motor/regras.js
-var VERSAO = 13;
+var VERSAO = 15;
 var ANO0 = 2012;
 var SEMANAS = 20;
 var AGENDA = 6;
@@ -1814,7 +1814,7 @@ var nomeDaObra = (o) => `Obra: ${minuscula(obra(o.id).niveis[o.para].nome)}`;
 // src/dados/assuntos.js
 var ASSUNTOS = [
   // ---------- estádio e estrutura ----------
-  { id: "cano", titulo: "Infiltração no vestiário", texto: 'O laudo fala em "risco moderado". O encanador usou outra palavra.', cada: 9, opcoes: [
+  { id: "cano", preco: "medio", titulo: "Infiltração no vestiário", texto: 'O laudo fala em "risco moderado". O encanador usou outra palavra.', cada: 9, opcoes: [
     { t: "Trocar a tubulação", ef: { caixa: -9e3, moral: 1 } },
     { t: "Remendar", adiar: true, ef: { caixa: -500 }, sorte: [{ p: 0.55, ef: { caixa: -16e3, moral: -3 }, texto: "O remendo cedeu na madrugada. O conserto saiu quase o dobro." }, { p: 0.45, ef: {}, texto: "O remendo segurou. Por enquanto." }] }
   ] },
@@ -1837,7 +1837,7 @@ var ASSUNTOS = [
     { t: "Pedir prazo", adiar: true, ef: {}, sorte: [{ p: 0.6, ef: {}, depois: { id: "laudo", em: 4 }, texto: "Deram mais algumas semanas. Só isso." }, { p: 0.4, ef: { publico: 0.45 }, depois: { id: "laudo", em: 2 }, texto: "Negado. Só parte da arquibancada foi liberada neste jogo." }] },
     { t: "Jogar com capacidade reduzida", ef: { publico: 0.5 }, depois: { id: "laudo", em: 4 } }
   ] },
-  { id: "chuva", titulo: "Alerta de temporal", texto: "A previsão dá 60% de chance de chuva forte. A drenagem do estádio é um conceito.", onde: "casa", se: (e) => !e.nivel.gramado, cada: 7, opcoes: [
+  { id: "chuva", preco: "medio", titulo: "Alerta de temporal", texto: "A previsão dá 60% de chance de chuva forte. A drenagem do estádio é um conceito.", onde: "casa", se: (e) => !e.nivel.gramado, cada: 7, opcoes: [
     { t: "Alugar lona e bomba", ef: { caixa: -7e3 } },
     { t: "Arriscar", adiar: true, ef: {}, sorte: [{ p: 0.6, ef: { gramado: -13, publico: 0.85, clima: "chuva" }, texto: "Vem água a tarde inteira. O jogo vai ser quase polo aquático." }, { p: 0.4, ef: { clima: "bom" }, texto: "A chuva desviou para a cidade vizinha." }] }
   ] },
@@ -1852,7 +1852,7 @@ var ASSUNTOS = [
     { t: "Exigir o que está no contrato", adiar: true, ef: {}, sorte: [{ p: 0.5, ef: { obra: 2 }, texto: "A equipe sumiu por duas semanas. Volta com o mesmo preço e menos sorriso." }, { p: 0.5, ef: {}, texto: "Encontraram cimento pelo preço antigo. Estava atrás do outro cimento." }] },
     { t: "Aceitar um acabamento mais simples", ef: { marca: -1, torcida: -0.01 } }
   ] },
-  { id: "fiscalobra", titulo: "Fiscalização na obra", texto: "Obra: {obra}. Faltou a placa com o nome do engenheiro. O engenheiro também faltou.", alvo: "obra", cond: (e) => e.obra, cada: 9, opcoes: [
+  { id: "fiscalobra", preco: "fixo", titulo: "Fiscalização na obra", texto: "Obra: {obra}. Faltou a placa com o nome do engenheiro. O engenheiro também faltou.", alvo: "obra", cond: (e) => e.obra, cada: 9, opcoes: [
     { t: "Regularizar na hora", ef: { caixa: -6e3 } },
     { t: "Parar até sair o papel", ef: { obra: 2 } },
     { t: "Conversar com o fiscal", adiar: true, ef: {}, sorte: [{ p: 0.45, ef: {}, texto: "O engenheiro apareceu com a placa debaixo do braço. Deu tudo certo, e ninguém entendeu como." }, { p: 0.55, ef: { obra: 2, caixa: -4e3 }, texto: "A conversa rendeu uma parada de duas semanas e uma multa." }] }
@@ -1877,11 +1877,11 @@ var ASSUNTOS = [
     { t: "Aumentar a ajuda de custo", ef: { semanal: { nome: "Ajuda de custo na base", valor: -700, semanas: 20 }, garoto: { pot: 1 } } },
     { t: "Dizer que ele fica", adiar: true, ef: {}, sorte: [{ p: 0.65, ef: {}, texto: "Ficou. Disse que aqui ele joga, e lá ia segurar colete." }, { p: 0.35, ef: { garoto: { sai: true } }, texto: "Saiu sem render nada. Sem contrato assinado, garoto de base vai para onde quiser." }] }
   ] },
-  { id: "boletim", titulo: "O boletim da base chegou", texto: "Quem ficar abaixo da média não treina. Metade do ataque está em recuperação.", cada: 11, se: (e) => e.garotos >= 2, opcoes: [
+  { id: "boletim", preco: "fixo", titulo: "O boletim da base chegou", texto: "Quem ficar abaixo da média não treina. Metade do ataque está em recuperação.", cada: 11, se: (e) => e.garotos >= 2, opcoes: [
     { t: "Pagar aula de reforço", ef: { caixa: -4500, turma: 1, marca: 1 } },
     { t: "Pedir empenho", adiar: true, ef: {}, sorte: [{ p: 0.5, ef: {}, texto: "Passaram todos, com a nota exata que precisavam." }, { p: 0.5, ef: { turma: -1 }, texto: "Três semanas de recuperação e nenhum treino." }] }
   ] },
-  { id: "olheiro", titulo: "Um olheiro mandou um vídeo", texto: "Campo de terra, imagem tremida e um drible que ninguém soube explicar.", cada: 9, opcoes: [
+  { id: "olheiro", preco: "fixo", titulo: "Um olheiro mandou um vídeo", texto: "Campo de terra, imagem tremida e um drible que ninguém soube explicar.", cada: 9, opcoes: [
     { t: "Pagar a passagem e fazer um teste", ef: { caixa: -4e3 }, sorte: [{ p: 0.6, ef: { vem: 1 }, texto: "Era de verdade. Chega à base na semana que vem." }, { p: 0.4, ef: {}, texto: "Quem driblava no vídeo era o tio, que tem 41 anos." }] },
     { t: "Agradecer e arquivar", ef: {} }
   ], ignorar: {} },
@@ -1896,20 +1896,20 @@ var ASSUNTOS = [
     { t: "Pagar um bônus único", ef: { caixa: -7e3, moral: 1 } },
     { t: "Negar", ef: { moral: -4, alvo: { energia: -8 } } }
   ], ignorar: { moral: -5 } },
-  { id: "extra", so: true, titulo: "Plano individual para {j}", texto: "A comissão vê margem para evoluir. O preparador cobra à parte.", alvo: "jovem", cada: 4, opcoes: [
+  { id: "extra", preco: "medio", so: true, titulo: "Plano individual para {j}", texto: "A comissão vê margem para evoluir. O preparador cobra à parte.", alvo: "jovem", cada: 4, opcoes: [
     { t: "Bancar o plano", ef: { caixa: -6e3, alvo: { forca: 1, energia: -10 } } },
     { t: "Agora não", ef: { moral: -1 } }
   ], ignorar: { moral: -1 } },
-  { id: "cansado", so: true, titulo: "{j} no limite físico", texto: "O departamento médico recomenda três dias de recuperação intensiva.", alvo: "cansado", cada: 3, opcoes: [
+  { id: "cansado", preco: "fixo", so: true, titulo: "{j} no limite físico", texto: "O departamento médico recomenda três dias de recuperação intensiva.", alvo: "cansado", cada: 3, opcoes: [
     { t: "Autorizar o tratamento", ef: { caixa: -3500, alvo: { energia: 28 } } },
     { t: "Manter o treino normal", ef: { alvo: { energia: -6 } } }
   ], ignorar: {} },
-  { id: "cozinha", so: true, titulo: "Alimentação do elenco", texto: "O cardápio atual tem macarrão, macarrão e, às quintas, macarrão.", cada: 9, opcoes: [
+  { id: "cozinha", preco: "medio", so: true, titulo: "Alimentação do elenco", texto: "O cardápio atual tem macarrão, macarrão e, às quintas, macarrão.", cada: 9, opcoes: [
     { t: "Contratar nutricionista", ef: { energia: 7, semanal: { nome: "Nutricionista", valor: -1200, semanas: 10 } } },
     { t: "Melhorar as compras", ef: { caixa: -3500, energia: 3 } },
     { t: "Manter", ef: { energia: -2 } }
   ], ignorar: { energia: -2 } },
-  { id: "video", titulo: "Análise de desempenho", texto: "Uma empresa vende o relatório completo do próximo adversário, com bola parada e saída de jogo.", cada: 5, se: (e) => e.joga, opcoes: [
+  { id: "video", preco: "medio", titulo: "Análise de desempenho", texto: "Uma empresa vende o relatório completo do próximo adversário, com bola parada e saída de jogo.", cada: 5, se: (e) => e.joga, opcoes: [
     { t: "Comprar o relatório", ef: { caixa: -9e3, forca: 1.8 } },
     { t: "A comissão resolve", ef: {} }
   ], ignorar: {} },
@@ -1917,7 +1917,7 @@ var ASSUNTOS = [
     { t: "Fechar o lote", ef: { caixa: -1e4, moral: 4, forca: 0.6 } },
     { t: "Passar", ef: {} }
   ], ignorar: {} },
-  { id: "planilha", titulo: "Vazou a folha salarial", texto: "A planilha do financeiro caiu num grupo de jornalistas. O vestiário leu antes de você.", max: 1, cond: (e) => e.semana >= 4, opcoes: [
+  { id: "planilha", preco: "fixo", titulo: "Vazou a folha salarial", texto: "A planilha do financeiro caiu num grupo de jornalistas. O vestiário leu antes de você.", max: 1, cond: (e) => e.semana >= 4, opcoes: [
     { t: "Reunir o grupo e abrir os números", ef: { moral: -1, torcida: 0.01 } },
     { t: "Procurar o culpado", ef: { caixa: -2e3, moral: -5 } },
     { t: "Dizer que é falsa", adiar: true, ef: {}, sorte: [{ p: 0.5, ef: {}, texto: "O assunto morreu em dois dias." }, { p: 0.5, ef: { moral: -8, torcida: -0.01 }, texto: "Um jornalista conferiu. Era verdadeira, e agora você também mentiu." }] }
@@ -1995,7 +1995,7 @@ var ASSUNTOS = [
     { t: "Pedir duzentas", ef: { caixa: -8e3 }, sorte: [{ p: 0.8, ef: { caixa: 13500 }, texto: "As duzentas saíram na primeira semana." }, { p: 0.2, ef: { caixa: 6e3 }, texto: "Vendeu devagar e ficou um prejuízo pequeno." }] },
     { t: "Adiar", ef: {} }
   ], ignorar: {} },
-  { id: "pirata", titulo: "Camisa falsificada na praça", texto: "Custa um terço, tem o escudo torto e vende bem.", cada: 8, se: (e) => e.estoque > 0, opcoes: [
+  { id: "pirata", preco: "fixo", titulo: "Camisa falsificada na praça", texto: "Custa um terço, tem o escudo torto e vende bem.", cada: 8, se: (e) => e.estoque > 0, opcoes: [
     { t: "Baixar o preço por uma semana", ef: { camisa: 1.9, desconto: 0.2 } },
     { t: "Chamar a fiscalização", ef: { caixa: -2500, camisa: 1.3 } },
     { t: "Deixar para lá", ef: { camisa: 0.5 } }
@@ -2047,11 +2047,11 @@ var ASSUNTOS = [
     { t: "Aprovar", ef: { caixa: -8e3 }, sorte: [{ p: 0.5, ef: { torcida: 0.06, publico: 1.3 }, texto: "Funcionou. O rapaz é bom, e isso vai ser insuportável no próximo Natal." }, { p: 0.5, ef: { torcida: -0.02, moral: -2 }, texto: "Virou piada nacional. O balão ainda não foi encontrado." }] },
     { t: "Engavetar", ef: {} }
   ], ignorar: {} },
-  { id: "ligacao", titulo: "Uma ligação sem número", texto: 'A voz oferece dinheiro para o clube "facilitar" um resultado. Isso é crime.', max: 1, cond: (e) => e.semana >= 6, opcoes: [
+  { id: "ligacao", preco: "fixo", titulo: "Uma ligação sem número", texto: 'A voz oferece dinheiro para o clube "facilitar" um resultado. Isso é crime.', max: 1, cond: (e) => e.semana >= 6, opcoes: [
     { t: "Denunciar à polícia e à federação", ef: { caixa: -3e3, torcida: 0.02, moral: 3 } },
     { t: "Desligar e não contar a ninguém", adiar: true, ef: {}, sorte: [{ p: 0.4, ef: { torcida: -0.05, moral: -5 }, texto: "A investigação achou a ligação. Agora perguntam por que você se calou." }, { p: 0.6, ef: {}, texto: "Não ligaram mais." }] }
   ] },
-  { id: "escola", titulo: "Projeto social no estádio", texto: "A rede municipal quer usar o campo com duzentos alunos. Rende pouco dinheiro e muita simpatia.", cada: 8, opcoes: [
+  { id: "escola", preco: "medio", titulo: "Projeto social no estádio", texto: "A rede municipal quer usar o campo com duzentos alunos. Rende pouco dinheiro e muita simpatia.", cada: 8, opcoes: [
     { t: "Bancar o projeto", ef: { caixa: -6e3, torcida: 0.035 } },
     { t: "Ceder só o espaço", ef: { caixa: -1e3, torcida: 0.015 } },
     { t: "Recusar", ef: { torcida: -0.01 } }
@@ -2061,12 +2061,12 @@ var ASSUNTOS = [
     { t: "Ceder só o fim de semana", ef: { torcida: 0.012, gramado: -5 } },
     { t: "Recusar", ef: { torcida: -0.015 } }
   ], ignorar: { torcida: -0.01 } },
-  { id: "peneira", titulo: "Peneira aberta", texto: "Trezentos inscritos. A chance de achar um titular é pequena, a de ganhar o bairro é grande.", cada: 12, opcoes: [
+  { id: "peneira", preco: "medio", titulo: "Peneira aberta", texto: "Trezentos inscritos. A chance de achar um titular é pequena, a de ganhar o bairro é grande.", cada: 12, opcoes: [
     { t: "Estrutura completa", ef: { caixa: -13e3, torcida: 0.02, vem: 1 } },
     { t: "Seleção reduzida", ef: { caixa: -4e3, torcida: 0.01 } },
     { t: "Cancelar", ef: { torcida: -0.01 } }
   ], ignorar: { torcida: -0.01 } },
-  { id: "faixa", titulo: "Mosaico na arquibancada", texto: "A torcida quer cobrir o setor inteiro neste jogo e pede ajuda com o material.", onde: "casa", cada: 6, opcoes: [
+  { id: "faixa", preco: "medio", titulo: "Mosaico na arquibancada", texto: "A torcida quer cobrir o setor inteiro neste jogo e pede ajuda com o material.", onde: "casa", cada: 6, opcoes: [
     { t: "Pagar o material", ef: { caixa: -7e3, publico: 1.25, forca: 1, torcida: 0.01 } },
     { t: "Autorizar sem pagar", ef: { publico: 1.08 } }
   ], ignorar: { torcida: -5e-3 } },
@@ -2081,12 +2081,12 @@ var ASSUNTOS = [
     { t: "Fechar o treino", ef: { moral: 3, forca: 0.8 } }
   ], ignorar: {} },
   // ---------- viagem ----------
-  { id: "onibus", titulo: "O ônibus não passou na revisão", texto: "A viagem é em dois dias, e o motor tem outra opinião.", onde: "fora", cada: 8, opcoes: [
+  { id: "onibus", preco: "medio", titulo: "O ônibus não passou na revisão", texto: "A viagem é em dois dias, e o motor tem outra opinião.", onde: "fora", cada: 8, opcoes: [
     { t: "Fretar um executivo", ef: { caixa: -9e3 } },
     { t: "Consertar o nosso", ef: { caixa: -4e3, energia: -5 } },
     { t: "Dividir o ônibus da torcida", ef: { torcida: 0.01, energia: -11 } }
   ], ignorar: { energia: -12 } },
-  { id: "hotel", titulo: "Logística da viagem", texto: "Viagem longa. Descanso custa, e falta de descanso também.", onde: "fora", cada: 4, opcoes: [
+  { id: "hotel", preco: "medio", titulo: "Logística da viagem", texto: "Viagem longa. Descanso custa, e falta de descanso também.", onde: "fora", cada: 4, opcoes: [
     { t: "Hotel com estrutura", ef: { caixa: -8e3, energia: 6, moral: 2 } },
     { t: "Pousada simples", ef: { caixa: -3e3 } },
     { t: "Bate e volta", ef: { energia: -9 } }
@@ -2121,13 +2121,13 @@ var porId = Object.fromEntries(ASSUNTOS.map((a) => [a.id, a]));
 var voltou = (e) => e.voltou;
 var IMPREVISTOS = [
   { id: "estorno", peso: 3, titulo: "O banco errou a seu favor", texto: "Estorno de uma tarifa de três anos atrás. O gerente pediu desculpas, o que assustou todo mundo.", ef: { caixa: 6e3 } },
-  { id: "radar", peso: 3, titulo: "Multas do ônibus", texto: "Três radares na mesma estrada. O motorista saiu bem nas três fotos.", ef: { caixa: -3500 }, cond: voltou },
-  { id: "raio", peso: 2, titulo: "Um raio queimou o placar", texto: "Por enquanto, o placar eletrônico é um rapaz com uma escada.", ef: { caixa: -8e3 } },
-  { id: "fios", peso: 2, titulo: "Levaram os fios dos refletores", texto: "De madrugada, sem pressa. Esqueceram o alicate.", ef: { caixa: -7e3 } },
-  { id: "doacao", peso: 2, titulo: "Doação de um torcedor antigo", texto: 'Veio com um bilhete: "para o gramado ou para o bar, tanto faz".', ef: { caixa: 7e3 } },
+  { id: "radar", preco: "fixo", peso: 3, titulo: "Multas do ônibus", texto: "Três radares na mesma estrada. O motorista saiu bem nas três fotos.", ef: { caixa: -900 }, cond: voltou },
+  { id: "raio", preco: "medio", peso: 2, titulo: "Um raio queimou o placar", texto: "Por enquanto, o placar eletrônico é um rapaz com uma escada.", ef: { caixa: -8e3 } },
+  { id: "fios", preco: "medio", peso: 2, titulo: "Levaram os fios dos refletores", texto: "De madrugada, sem pressa. Esqueceram o alicate.", ef: { caixa: -7e3 } },
+  { id: "doacao", preco: "fixo", peso: 2, titulo: "Doação de um torcedor antigo", texto: 'Veio com um bilhete: "para o gramado ou para o bar, tanto faz".', ef: { caixa: 7e3 } },
   { id: "formador", peso: 1, titulo: "Dinheiro de clube formador", texto: "Um garoto que passou pela base foi vendido na Europa. A sua parte chegou por e-mail.", ef: { caixa: 18e3 } },
   { id: "islandia", peso: 1, titulo: "Venderam o campeonato para fora", texto: "Uma TV da Islândia comprou os jogos da Série {div}. Ninguém perguntou por quê.", ef: { caixa: 9e3 } },
-  { id: "fiscal", peso: 1.5, titulo: "Fiscalização no bar do estádio", texto: "Faltava um alvará e sobrava um gato na instalação elétrica. O animal.", ef: { caixa: -4500 } },
+  { id: "fiscal", preco: "fixo", peso: 1.5, titulo: "Fiscalização no bar do estádio", texto: "Faltava um alvará e sobrava um gato na instalação elétrica. O animal.", ef: { caixa: -4500 } },
   { id: "brinde", peso: 1.5, titulo: "O patrocinador ficou satisfeito", texto: "Mandou um bônus pequeno e um brinde grande demais para a sua sala.", ef: { caixa: 5e3 } },
   { id: "virose", peso: 2, titulo: "Virose no vestiário", texto: "Passou pelo elenco inteiro em dois dias. O cozinheiro está sob observação.", ef: { energia: -9 } },
   { id: "semana_boa", peso: 2, titulo: "Semana perfeita de treino", texto: "Sol, campo seco e ninguém reclamou. A comissão anotou a data.", ef: { energia: 6, moral: 1 } },
@@ -2278,6 +2278,20 @@ function avisar(m, id, bom, txt) {
 function noticia(m, txt, clubes = []) {
   m.noticias = [{ s: agora(m), txt, c: clubes }, ...m.noticias].slice(0, 40);
 }
+var LEMBRAR = 3;
+var SEM_ALUGUEL = SEMANAS - 6;
+var anotarSaida = (m, t, j, x) => {
+  esquecerSaida(t, j.id);
+  t.saidas.unshift({ jog: j.id, nome: j.nome, s: agora(m), ...x });
+};
+var esquecerSaida = (t, jog) => {
+  t.saidas = t.saidas.filter((x) => x.jog !== jog);
+};
+var fecharSaida = (m, clube, jog, como, mais = {}) => {
+  const x = m.times[clube]?.saidas.find((y) => y.jog === jog && !y.fim);
+  if (x) Object.assign(x, { fim: agora(m), como, ...mais });
+};
+var verSaidas = (m, t) => t.saidas.filter((x) => (!x.fim || agora(m) - x.fim <= LEMBRAR) && (["vendido", "emprestado"].includes(x.como) || t.elenco.some((j) => j.id === x.jog))).sort((a, b) => !!a.fim - !!b.fim || (a.fim ? b.fim - a.fim : (b.tipo === "venda") - (a.tipo === "venda") || b.s - a.s));
 var reservado = (m, t) => m.mercado.lotes.reduce((s2, l) => s2 + (l.ofertas[t.id] ?? 0), 0) + m.mercado.propostas.reduce((s2, p) => s2 + (p.de === t.id ? p.valor : 0), 0);
 var livreEmCaixa = (m, t) => t.caixa - reservado(m, t);
 var vagas = (m, t) => ELENCO_MAX - t.elenco.length - m.mercado.lotes.filter((l) => l.ofertas[t.id]).length - m.mercado.propostas.filter((p) => p.de === t.id).length;
@@ -2343,6 +2357,7 @@ function negociar(m, { jog, de, para, valor, luvas = false }) {
   if (!j) return null;
   if (compra) lancar(compra, `${luvas ? "Luvas" : "Compra"}: ${j.nome}`, -valor, "mercado");
   if (vende) lancar(vende, `Venda: ${j.nome}`, valor, "mercado");
+  fecharSaida(m, de, jog, "vendido", { para, valor });
   entrar(m, para, j, { h: chegada(m, j, luvas ? "luvas" : "compra", { de, pago: valor, sal: pedidaSalarial(j) }) });
   avisar(m, para, true, `${j.nome} é seu${de ? `, vindo ${com("do", de)}` : ""}, por ${dinheiro(valor)}.`);
   avisar(m, de, true, `${j.nome} vendido ${com("ao", para)} por ${dinheiro(valor)}.`);
@@ -2386,6 +2401,7 @@ function anunciar(m, t, jog, fator) {
   if (!usarAgenda(t, "anuncio")) return "Agenda cheia nesta semana.";
   const min = redondo(valorDe(j, m.temporada) * limitar(fator, 0.5, 1.5));
   m.mercado.lotes.push({ id: m.mercado.seq++, jog, de: t.id, livre: null, min, ofertas: {}, ate: m.semana < SEMANAS && outros(m, t.id) ? agora(m) + 1 : agora(m) });
+  anotarSaida(m, t, j, { tipo: "venda", min });
   j.vitrine = false;
   noticia(m, `${nome(t.id)} põe ${j.nome} em leilão a partir de ${dinheiro(min)}.`, [t.id]);
   return null;
@@ -2395,6 +2411,7 @@ function retirarAnuncio(m, t, id) {
   if (!l) return "Este leilão acabou.";
   if (Object.keys(l.ofertas).length) return "Já tem oferta: agora vale até o fim.";
   m.mercado.lotes = m.mercado.lotes.filter((x) => x !== l);
+  esquecerSaida(t, l.jog);
   return null;
 }
 var PARA2 = "Avisou que para de jogar no fim do ano.";
@@ -2444,6 +2461,7 @@ function abrirEnvelopes(m) {
     if (l.livre) m.livres.push(l.livre);
     if (dono && ofertas.length && (dono.elenco.length <= ELENCO_MIN || !podeSair(dono.elenco, j))) {
       for (const c of [l.de, ...minhas.map((x) => x[0])]) avisar(m, c, false, `A venda de ${j.nome} foi cancelada: faltaria gente no elenco ${com("do", l.de)}.`);
+      fecharSaida(m, l.de, l.jog, "cancelado");
       continue;
     }
     for (const [c, valor2] of ofertas) {
@@ -2458,6 +2476,7 @@ function abrirEnvelopes(m) {
     }
     if (!venceu) {
       avisar(m, l.de, false, `Ninguém fez oferta por ${j.nome}. Ele continua no clube.`);
+      fecharSaida(m, l.de, l.jog, "nada");
       continue;
     }
     const [quem, valor] = venceu;
@@ -2654,6 +2673,7 @@ function assediar(m) {
 function emprestar(m, jog, de, para, taxa) {
   const dono = m.times[de], recebe = m.times[para], j = sair(m, de, jog);
   if (!j) return;
+  fecharSaida(m, de, jog, "emprestado", { para });
   if (dono) saiuEmprestado(m, dono, j);
   if (dono) lancar(dono, `Aluguel: ${j.nome}`, taxa, "mercado");
   if (recebe) {
@@ -2675,10 +2695,12 @@ function vitrine(m, t, jog) {
     if (nao2) return nao2;
   }
   j.vitrine = !j.vitrine;
+  if (j.vitrine) anotarSaida(m, t, j, { tipo: "aluguel" });
+  else esquecerSaida(t, j.id);
   return null;
 }
 function alugarDaVitrine(m) {
-  if (m.semana > SEMANAS - 6) return;
+  if (m.semana > SEM_ALUGUEL) return;
   for (const t of lista2(m)) for (const j of t.elenco.filter((x) => x.vitrine)) {
     if (porQueNaoVende(m, t, j) || !chance(m, 0.5 + faro(t, "venda"))) continue;
     const c = clubeInteressado(m, { ...j, forca: j.forca + 2 }, t.id);
@@ -2743,6 +2765,7 @@ function dispensar(m, t, jog) {
   if (custoDispensa(m, j) > livreEmCaixa(m, t)) return "O caixa livre não cobre a rescisão.";
   if (!usarAgenda(t, "contratos")) return "Agenda cheia nesta semana.";
   lancar(t, "Rescisões", -custoDispensa(m, j), "mercado");
+  esquecerSaida(t, jog);
   sair(m, t.id, jog);
   m.livres.push(curta(j));
   return null;
@@ -2842,6 +2865,10 @@ function tirarQuemPara(m) {
     if (l.livre) m.livres.push(l.livre);
     for (const c of [...Object.keys(l.ofertas), l.de]) avisar(m, c, false, `O leilão de ${j.nome} foi cancelado: ele vai parar de jogar no fim do ano.`);
   }
+  for (const t of lista2(m)) for (const j of t.elenco) if (avisouQuePara(m, j)) {
+    j.vitrine = false;
+    fecharSaida(m, t.id, j.id, "para");
+  }
   m.mercado.propostas = m.mercado.propostas.filter((p) => {
     const a = achar(m, p.jog);
     if (a && !avisouQuePara(m, a.j)) return true;
@@ -2850,6 +2877,7 @@ function tirarQuemPara(m) {
   });
 }
 function virarMercado(m) {
+  for (const t of lista2(m)) t.saidas = verSaidas(m, t);
   abrirEnvelopes(m);
   respostasDaMaquina(m);
   alugarDaVitrine(m);
@@ -2863,7 +2891,11 @@ function fecharMercado(m) {
   for (const l of m.mercado.lotes) if (l.livre) m.livres.push(l.livre);
   m.mercado.lotes = [];
   m.mercado.propostas = [];
-  for (const t of lista2(m)) for (const j of t.elenco) j.vitrine = false;
+  for (const t of lista2(m)) {
+    for (const j of t.elenco) j.vitrine = false;
+    for (const x of t.saidas) if (!x.fim) fecharSaida(m, t.id, x.jog, "ano");
+    t.saidas = verSaidas(m, t);
+  }
 }
 function sairDoMercado(m, clube) {
   m.mercado.lotes = m.mercado.lotes.filter((l) => l.de !== clube);
@@ -2967,6 +2999,7 @@ var comK = (ef, k) => {
   if (x.semanal) x.semanal = { ...x.semanal, valor: mil3(x.semanal.valor) };
   return x;
 };
+var tamanho = (x, k) => k <= 1 || !x.preco ? k : x.preco === "fixo" ? 1 : Math.sqrt(k);
 var reais = (v) => "R$ " + v.toLocaleString("pt-BR");
 function assunto(m, t, a) {
   const d = porId[a.id], j = d.alvo === "comissao" ? { nome: membro(a.quem)?.nome, salario: a.paga ?? 0 } : t.elenco.find((x) => x.id === a.alvo);
@@ -2975,7 +3008,7 @@ function assunto(m, t, a) {
 }
 function valores(t, a, ef) {
   if (!ef) return ef;
-  const x = comK(ef, econ(t).k), soma2 = (v) => {
+  const x = comK(ef, tamanho(porId[a.id], econ(t).k)), soma2 = (v) => {
     x.caixa = (x.caixa ?? 0) + v;
   };
   if (x.custoDaObra) soma2(-Math.round(a.custo * x.custoDaObra / 100) * 100);
@@ -3047,7 +3080,7 @@ function verImprevisto(t, m = null) {
   const x = t.imprevisto && imprevisto(t.imprevisto.id);
   if (!x) return null;
   const p = { ...palavras(null, t), j: t.elenco.find((j) => j.id === t.imprevisto.alvo)?.nome ?? t.base.garotos.find((l) => l[0] === t.imprevisto.alvo)?.[1] ?? "Um jogador" };
-  return { titulo: trocar(x.titulo, p), texto: trocar(x.texto, p), ef: comK(x.ef, econ(t).k), alvo: t.imprevisto.alvo, jogo: m && jogoDe(jogosDaSemana(m, t.id), x.onde) };
+  return { titulo: trocar(x.titulo, p), texto: trocar(x.texto, p), ef: comK(x.ef, tamanho(x, econ(t).k)), alvo: t.imprevisto.alvo, jogo: m && jogoDe(jogosDaSemana(m, t.id), x.onde) };
 }
 var temCondicao = (a) => !!(a.cond || a.onde);
 function prepararMesa(m, t) {
@@ -3637,6 +3670,21 @@ function quitar(m, t, id, n) {
   t.emprestimos = t.emprestimos.filter((y) => y.restam > 0);
   return null;
 }
+var ALONGAR = { vezes: 2.5, custo: 0.1, maximo: 30 };
+function alongado(x) {
+  if (x.id === "longo" || x.longa || x.restam < 2) return null;
+  const restam = Math.min(ALONGAR.maximo, Math.ceil(x.restam * ALONGAR.vezes));
+  return { restam, parcela: Math.ceil(x.parcela * x.restam * (1 + ALONGAR.custo) / restam / 10) * 10 };
+}
+function alongar(m, t, id) {
+  const x = t.emprestimos.find((y) => y.id === id);
+  if (!x) return "Este empréstimo já acabou.";
+  if (x.longa) return "A parcela deste empréstimo já foi diminuída.";
+  const novo = alongado(x);
+  if (!novo) return "A parcela deste empréstimo não pode mudar.";
+  Object.assign(x, novo, { longa: true });
+  return null;
+}
 var BASE = { fixo: { semana: 22e3, vitoria: 0, acesso: 0 }, vitoria: { semana: 14e3, vitoria: 2e4, acesso: 0 }, acesso: { semana: 15e3, vitoria: 4e3, acesso: 35e4 } };
 function propostasDePatrocinio(m, t) {
   const f = ECON[t.div].patrocinio * limitar(0.7 + 0.3 * t.torcida / TORCIDA_ESPERADA[t.div], 0.75, 1.5) * pesoNoPatrocinio(t), arr = (v) => Math.round(v / 100) * 100;
@@ -4168,8 +4216,8 @@ function subirDaBase(m, t) {
 }
 var GRANDES = /* @__PURE__ */ new Set(["fluminense", "atletico-mg", "gremio", "sao-paulo", "corinthians", "vasco", "botafogo", "santos", "cruzeiro", "internacional", "flamengo", "palmeiras"]);
 function peso(id, d) {
-  const tamanho = Math.max(info(id).forca, GRANDES.has(id) ? 78 : 0);
-  return d === "A" ? 2.6 + limitar((tamanho - 75) * 0.8, -3, 4) : limitar((tamanho - NIVEL[d]) * 0.25, -2, 3);
+  const tamanho2 = Math.max(info(id).forca, GRANDES.has(id) ? 78 : 0);
+  return d === "A" ? 2.6 + limitar((tamanho2 - 75) * 0.8, -3, 4) : limitar((tamanho2 - NIVEL[d]) * 0.25, -2, 3);
 }
 function novosTecnicos(m, times) {
   for (const t of times) if (!continua(t.tecnico.id, m.temporada)) {
@@ -4342,6 +4390,7 @@ function assumirClube(m, pid, id, elenco) {
     historico: [],
     plateia: [],
     cedidos: [],
+    saidas: [],
     memoria: {},
     forma: m.ligas[ligaDe(m, id)]?.tab[id].forma ?? "",
     pronto: false,
@@ -4433,6 +4482,7 @@ var ACOES = {
   olheiro: (m, t, a) => pedir(m, t, a),
   emprestimo: (m, t, a) => pegarEmprestimo(m, t, a.id),
   quitar: (m, t, a) => quitar(m, t, a.id, a.n),
+  alongar: (m, t, a) => alongar(m, t, a.id),
   patrocinio: (m, t, a) => escolherPatrocinio(t, a.id),
   meta: (m, t, a) => escolherMeta(t, inteiroDe(a.n)),
   obra: (m, t, a) => construir(m, t, a.id),
@@ -4883,7 +4933,7 @@ function visao(m, pid) {
     meta: t.meta === null ? null : METAS[t.div][t.meta],
     metas: t.meta === null ? METAS[t.div] : null,
     banco: linhasDoBanco(m, t),
-    emprestimos: t.emprestimos.map((x) => ({ ...x, quitar: paraQuitar(x) })),
+    emprestimos: t.emprestimos.map((x) => ({ ...x, quitar: paraQuitar(x), alongado: alongado(x) })),
     previsao,
     financas: { ...indicadores(t, semanas2), dura, rotina: rotina(t), lugares: lugares(t), consumo: consumo(t), referencia: econ(t).ingresso, falencia: econ(t).falencia, folha$: folha(t), semanas: semanas2 },
     semanais: t.semanais,
@@ -4892,6 +4942,7 @@ function visao(m, pid) {
     historico: t.historico,
     plateia: t.plateia,
     elenco: t.elenco.map((j) => ({ ...j, origem: origemDe(j), valor: valorDe(j, m.temporada), renova: j.fim === m.temporada && !j.emp ? { ...proposta(t, j, m.temporada), nao: porQueNaoRenova(m, t, j) } : null, lote: lotes.get(j.id) ?? null, naoVende: porQueNaoVende(m, t, j), chances: chances(m, t, j), naoSai: porQueNaoSai(m, t, j), rescisao: custoDispensa(m, j), para: avisouQuePara(m, j), risco: chanceDeParar(j) })),
+    saidas: verSaidas(m, t),
     cedidos: t.cedidos.map((c) => {
       const l = m.clubes[c.para]?.el.find((x) => x[0] === c.id), j = l && ficha(l);
       return j && { nome: j.nome, pos: j.pos, forca: j.forca, para: c.para, jogos: j.jogos, gols: j.gols, lesao: j.lesao, tipo: j.tipo };
@@ -4997,8 +5048,19 @@ var PASSOS = {
   // o público de cada jogo em casa
   12(m) {
     m.versao = 13;
-  }
+  },
   // pagar parte de um empréstimo: página e servidor precisam ser da mesma versão
+  13(m) {
+    m.versao = 14;
+  },
+  // diminuir a parcela de um empréstimo
+  14(m) {
+    for (const t of Object.values(m.times)) t.saidas = t.elenco.flatMap((j) => {
+      const l = m.mercado.lotes.find((x2) => x2.de === t.id && x2.jog === j.id), x = { jog: j.id, nome: j.nome, s: null };
+      return l ? [{ ...x, tipo: "venda", min: l.min }] : j.vitrine ? [{ ...x, tipo: "aluguel" }] : [];
+    });
+    m.versao = 15;
+  }
 };
 function migrar(m) {
   while (m && Object.hasOwn(PASSOS, m.versao)) PASSOS[m.versao](m);

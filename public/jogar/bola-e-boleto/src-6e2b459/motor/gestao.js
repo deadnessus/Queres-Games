@@ -71,6 +71,16 @@ export function quitar(m, t, id, n) { // sem n, paga tudo
   if (paraAdiantar(x, n) > livreEmCaixa(m, t)) return 'O caixa livre não cobre esse pagamento.';
   lancar(t, `${n === x.restam ? 'Quitação' : 'Parcelas adiantadas'}: ${x.nome}`, -paraAdiantar(x, n), 'banco'); x.restam -= n; t.emprestimos = t.emprestimos.filter((y) => y.restam > 0); return null;
 }
+// Diminuir a parcela: para quem não tem dinheiro para pagar antes. O que falta é dividido em mais semanas, com 10% a mais. Uma vez por empréstimo.
+export const ALONGAR = { vezes: 2.5, custo: 0.1, maximo: 30 };
+export function alongado(x) {
+  if (x.id === 'longo' || x.longa || x.restam < 2) return null;
+  const restam = Math.min(ALONGAR.maximo, Math.ceil(x.restam * ALONGAR.vezes)); return { restam, parcela: Math.ceil((x.parcela * x.restam * (1 + ALONGAR.custo)) / restam / 10) * 10 };
+}
+export function alongar(m, t, id) {
+  const x = t.emprestimos.find((y) => y.id === id); if (!x) return 'Este empréstimo já acabou.'; if (x.longa) return 'A parcela deste empréstimo já foi diminuída.';
+  const novo = alongado(x); if (!novo) return 'A parcela deste empréstimo não pode mudar.'; Object.assign(x, novo, { longa: true }); return null;
+}
 
 // ---------- patrocínio: três propostas por temporada, uma de cada tipo ----------
 const BASE = { fixo: { semana: 22000, vitoria: 0, acesso: 0 }, vitoria: { semana: 14000, vitoria: 20000, acesso: 0 }, acesso: { semana: 15000, vitoria: 4000, acesso: 350000 } };

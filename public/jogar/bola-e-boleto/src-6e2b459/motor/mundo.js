@@ -53,7 +53,7 @@ function assumirClube(m, pid, id, elenco) {
   const geral = mediaDosTitulares(elenco), p = presidente(m, pid), tinha = m.clubes[id]?.est; // o que outro presidente construiu aqui continua de pé
   const t = m.times[id] = { id, div: 'D', pres: pid, rng: Math.floor(fixo(`${m.semente}|${pid}|${id}|${agora(m)}`) * 2 ** 31), desde: { temporada: m.temporada, semana: m.semana },
     caixa: caixaInicial(geral), torcida: torcidaInicial(geral), moral: 60, gramado: 72, preco: ECON.D.ingresso, conselho: 60,
-    tecnico: { ...Gestao.INTERINO, desde: agora(m) }, comissao: Comissao.semComissao(), olheiro: Olheiro.novoRelatorio(), treino: null, seguro: 0, imprevisto: null, patrocinio: null, ofertas: [], meta: null, emprestimos: [], semanais: [], mods: {}, vistos: {}, agendados: [], agenda: { usadas: 0, feitas: [] }, assuntos: [], extrato: [], avisos: [], historico: [], plateia: [], cedidos: [], memoria: {}, forma: m.ligas[ligaDe(m, id)]?.tab[id].forma ?? '', pronto: false, rel: null, visto: 0,
+    tecnico: { ...Gestao.INTERINO, desde: agora(m) }, comissao: Comissao.semComissao(), olheiro: Olheiro.novoRelatorio(), treino: null, seguro: 0, imprevisto: null, patrocinio: null, ofertas: [], meta: null, emprestimos: [], semanais: [], mods: {}, vistos: {}, agendados: [], agenda: { usadas: 0, feitas: [] }, assuntos: [], extrato: [], avisos: [], historico: [], plateia: [], cedidos: [], saidas: [], memoria: {}, forma: m.ligas[ligaDe(m, id)]?.tab[id].forma ?? '', pronto: false, rel: null, visto: 0,
     estrutura: { ...semEstrutura(), ...tinha?.estrutura }, obras: [], base: null, marca: tinha?.marca ?? MARCA.D, comunicacao: 0, campanhas: {}, camisa: null,
     elenco: elenco.map((j) => { const dono = Object.values(m.times).find((x) => x.cedidos?.some((c) => c.id === j.id)); // quem estava aqui emprestado por outro presidente continua sendo dele
       if (!dono) return comHistoria(m, doPresidente(j, { salario: pedidaSalarialPadrao(j) }), 'antes'); const c = dono.cedidos.find((x) => x.id === j.id); dono.cedidos = dono.cedidos.filter((x) => x !== c); return comHistoria(m, doPresidente(j, { salario: c.salario, emp: dono.id }), 'aluguel', { de: dono.id }); }) };
@@ -109,6 +109,7 @@ const ACOES = {
   olheiro: (m, t, a) => Olheiro.pedir(m, t, a),
   emprestimo: (m, t, a) => Gestao.pegarEmprestimo(m, t, a.id),
   quitar: (m, t, a) => Gestao.quitar(m, t, a.id, a.n),
+  alongar: (m, t, a) => Gestao.alongar(m, t, a.id),
   patrocinio: (m, t, a) => Gestao.escolherPatrocinio(t, a.id),
   meta: (m, t, a) => Gestao.escolherMeta(t, inteiroDe(a.n)),
   obra: (m, t, a) => Obras.construir(m, t, a.id),
@@ -364,10 +365,10 @@ export function visao(m, pid) {
     comissao: Object.fromEntries(Object.entries(t.comissao).map(([k, x]) => [k, x && { ...x, multa: Comissao.multaDoMembro(x) }])), olheiro: Olheiro.ver(m, t, (j, mais) => publicoDoElenco(m, j, mais)), profissionais: Comissao.listaDaComissao(m, t), treino: t.treino, seguro: t.seguro,
     tecnico: { ...t.tecnico, multa: Gestao.multaDoTecnico(t) }, formacao: esc.formacao, titulares, fora: desfalques(m, t.id), pede: setorFraco(esc), tecnicos: Gestao.listaDeTecnicos(m, t),
     patrocinio: t.patrocinio, ofertas: t.patrocinio ? null : t.ofertas, meta: t.meta === null ? null : Gestao.METAS[t.div][t.meta], metas: t.meta === null ? Gestao.METAS[t.div] : null,
-    banco: Gestao.linhasDoBanco(m, t), emprestimos: t.emprestimos.map((x) => ({ ...x, quitar: Gestao.paraQuitar(x) })),
+    banco: Gestao.linhasDoBanco(m, t), emprestimos: t.emprestimos.map((x) => ({ ...x, quitar: Gestao.paraQuitar(x), alongado: Gestao.alongado(x) })),
     previsao, financas: { ...indicadores(t, semanas), dura, rotina: rotina(t), lugares: lugares(t), consumo: consumo(t), referencia: econ(t).ingresso, falencia: econ(t).falencia, folha$: folha(t), semanas }, semanais: t.semanais, extrato: t.extrato, caixas: t.caixas ?? [], historico: t.historico, plateia: t.plateia,
     elenco: t.elenco.map((j) => ({ ...j, origem: origemDe(j), valor: valorDe(j, m.temporada), renova: j.fim === m.temporada && !j.emp ? { ...Mercado.proposta(t, j, m.temporada), nao: Mercado.porQueNaoRenova(m, t, j) } : null, lote: lotes.get(j.id) ?? null, naoVende: Mercado.porQueNaoVende(m, t, j), chances: Olheiro.chances(m, t, j), naoSai: Mercado.porQueNaoSai(m, t, j), rescisao: Mercado.custoDispensa(m, j), para: avisouQuePara(m, j), risco: chanceDeParar(j) })),
-    cedidos: t.cedidos.map((c) => { const l = m.clubes[c.para]?.el.find((x) => x[0] === c.id), j = l && ficha(l); return j && { nome: j.nome, pos: j.pos, forca: j.forca, para: c.para, jogos: j.jogos, gols: j.gols, lesao: j.lesao, tipo: j.tipo }; }).filter(Boolean),
+    saidas: Mercado.verSaidas(m, t), cedidos: t.cedidos.map((c) => { const l = m.clubes[c.para]?.el.find((x) => x[0] === c.id), j = l && ficha(l); return j && { nome: j.nome, pos: j.pos, forca: j.forca, para: c.para, jogos: j.jogos, gols: j.gols, lesao: j.lesao, tipo: j.tipo }; }).filter(Boolean),
     ...foraDoCampo(m, t), rel: t.rel && t.visto < agora(m) ? t.rel : null, avisos: t.avisos.filter((x) => x.s >= agora(m) - 2) };
   v.lotes = m.mercado.lotes.map(verLote).filter(Boolean); v.livres = m.livres.map(ficha).map((j) => publicoDoElenco(m, j, { luvas: Mercado.luvasDe(j, m.temporada), salario: Mercado.pedidaSalarial(j), nao: Mercado.porQueNaoAssina(m, t, j) })).sort((a, b) => !!a.nao - !!b.nao || b.forca - a.forca).slice(0, 40);
   v.propostas = m.mercado.propostas.filter((x) => x.de === t.id || x.para === t.id).map((x) => { const a = Mercado.achar(m, x.jog); return a && { id: x.id, j: publicoDoElenco(m, a.j), de: x.de, para: x.para, tipo: x.tipo, valor: x.valor, estado: x.estado, pede: x.pede, faltam: x.ate - agora(m), minha: x.de === t.id, humano: !!m.times[x.de === t.id ? x.para : x.de], palpite: Olheiro.opinar(m, t, x, a.j) }; }).filter(Boolean);

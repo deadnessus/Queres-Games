@@ -50,5 +50,10 @@ const PASSOS = {
   10(m) { m.versao = 11; },
   11(m) { for (const t of Object.values(m.times)) publicoDeAntes(m, t); m.versao = 12; }, // o público de cada jogo em casa
   12(m) { m.versao = 13; }, // pagar parte de um empréstimo: página e servidor precisam ser da mesma versão
+  13(m) { m.versao = 14; }, // diminuir a parcela de um empréstimo
+  14(m) { // a lista de quem está à venda ou para alugar: começa com o que já está de pé, sem saber desde quando
+    for (const t of Object.values(m.times)) t.saidas = t.elenco.flatMap((j) => { const l = m.mercado.lotes.find((x) => x.de === t.id && x.jog === j.id), x = { jog: j.id, nome: j.nome, s: null }; return l ? [{ ...x, tipo: 'venda', min: l.min }] : j.vitrine ? [{ ...x, tipo: 'aluguel' }] : []; });
+    m.versao = 15;
+  },
 };
 export function migrar(m) { while (m && Object.hasOwn(PASSOS, m.versao)) PASSOS[m.versao](m); return m; }
