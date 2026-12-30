@@ -5,6 +5,7 @@ import { Input } from '../core/input.js';
 import { clamp, angDiff, esc, TAU } from '../core/utils.js';
 import { districtAt, DISTRICTS, MAP, SERRA } from '../world/layout.js';
 import { ITEMS, RARITY, WEAPONS, magSize } from './items.js';
+import { drawCity } from '../world/cidade.js';
 
 const $ = (id) => document.getElementById(id);
 const _v = new THREE.Vector3();
@@ -198,7 +199,8 @@ export class HUD {
     const { player: P, aliens: A, npcs: N } = this.c;
     // indicadores sobre os aliens: ? cinza (não te viu), ? amarelo (procurando), ! vermelho (te achou)
     const seen = new Set();
-    for (const a of A.list) {
+    const foes = N.gente && P.level === 'terra' ? N.gente.foes() : [];
+    for (const a of foes.length ? A.list.concat(foes) : A.list) {
       if (!a.alive || a.remove || (a.level || null) !== (P.level || null)) continue;
       const d = a.p.distanceTo(P.p); if (d > 60 && a.state !== 'alert') continue;
       if (a.cloak > 0.7 && !a.reveal && a.state !== 'alert') continue;
@@ -224,7 +226,7 @@ export class HUD {
     // nomes de NPCs próximos
     const tseen = new Set();
     for (const n of N.list) {
-      if (!n.h.root.visible || (n.level || null) !== (P.level || null)) continue;
+      if (!n.h.root.visible || (n.level || null) !== (P.level || null) || (n.foe && (n.mode === 'ko' || n.state === 'alert'))) continue;
       const d = n.p.distanceTo(P.p); if (d > 18) continue;
       _v.set(n.p.x, n.p.y + (n.sitting ? 1.5 : 2.1), n.p.z); const s = this.project(_v, W, H); if (s.behind) continue;
       let e = this.tags.get(n); if (!e) { const d0 = document.createElement('div'); d0.className = 'nt'; this.el.indicators.appendChild(d0); e = { d: d0 }; this.tags.set(n, e); }
@@ -262,9 +264,9 @@ export class HUD {
     const sc = 1.3; // pixels por metro
     x.translate(R, R); x.rotate(P.yaw);
     if (!P.level) { const H = MAP.HALF; x.globalAlpha = 0.95; x.drawImage(world.mapCanvas, (-H - P.p.x) * sc, (-H - P.p.z) * sc, H * 2 * sc, H * 2 * sc); x.globalAlpha = 1; }
-    else { x.fillStyle = '#222'; x.fillRect(-R * 2, -R * 2, S * 2, S * 2); }
+    else { x.fillStyle = '#222'; x.fillRect(-R * 2, -R * 2, S * 2, S * 2); const T = this.c.missions?.story.terra; if (P.level === 'terra' && T?.city && P.p.y < T.C.y + 40) { x.save(); x.scale(sc, sc); x.translate(T.C.x - P.p.x, T.C.z - P.p.z); drawCity(x, T); x.restore(); } }
     const dot = (wx, wz, col, r) => { const dx = (wx - P.p.x) * sc, dz = (wz - P.p.z) * sc; if (dx * dx + dz * dz > (R + 4) * (R + 4)) return; x.fillStyle = col; x.beginPath(); x.arc(dx, dz, r, 0, TAU); x.fill(); };
-    for (const n of N.list) if (n.h.root.visible && (n.level || null) === (P.level || null)) dot(n.p.x, n.p.z, n.loc === 'party' ? '#6fd3ff' : '#5fe07a', 3);
+    for (const n of N.list) if (n.h.root.visible && (n.level || null) === (P.level || null)) dot(n.p.x, n.p.z, n.loc === 'party' ? '#6fd3ff' : n.mode === 'ko' ? '#777' : n.foe ? (n.state === 'alert' ? '#ff3b2f' : '#ff9a3d') : '#5fe07a', 3);
     if (this.c.coop) for (const m of this.c.coop.near) dot(m.p.x, m.p.z, m.color, 4);
     const detect = this.c.player.detector > 0;
     for (const a of A.list) if (a.alive && (a.level || null) === (P.level || null) && (a.state === 'alert' || a.reveal > 0 || detect || (a.state !== 'patrol' && a.p.distanceTo(P.p) < 40))) dot(a.p.x, a.p.z, a.state === 'alert' ? '#ff3b2f' : '#ffd23f', 3);

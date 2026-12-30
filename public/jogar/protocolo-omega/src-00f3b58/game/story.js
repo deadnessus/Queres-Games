@@ -6,11 +6,14 @@ import { NAVIO_AT } from '../world/navio.js';
 import { Terra } from '../world/terra.js';
 import { label, steelMats } from '../world/navio.js';
 import { box, cyl, sphere, merge } from '../world/geom.js';
+import { Gente } from './gente.js';
 
 export const STORY_MISSIONS = {
   mn: { title: 'O Gigante do Mar', main: true, desc: 'O Rafa captou um pedido de socorro que vem do mar. O Esperança, um navio cargueiro gigante, está parado perto da costa, cheio de aliens. A engenheira Sofia está presa lá dentro, e só ela entende da nave Fênix. Salve todo mundo!', objs: [['rafa', 'Fale com Rafa sobre o sinal que vem do mar'], ['subir', 'Vá até o navio Esperança, de barco ou nadando, e suba pela escada amarela'], ['ze', 'Solte o homem preso no contêiner do convés'], ['coz', 'Salve o Nando e a Dra. Yara no refeitório'], ['gerador', 'Ligue o gerador na casa de máquinas'], ['sofia', 'Encontre a engenheira Sofia'], ['helena', 'Suba à ponte e fale com a Capitã Helena'], ['chefe', 'Derrote o Ceifador que subiu no convés'], ['volta', 'Volte à ponte e leve todos para terra firme']] },
   m9: { title: 'A Verdade', main: true, desc: 'A nave caiu, mas antes de explodir ela mandou uma última mensagem. Alguma coisa está muito errada.', objs: [['sinal', 'Fale com Rafa sobre a mensagem da nave'], ['marta', 'Fale com Marta: ela lembrou de uma coisa'], ['capsula', 'Veja a cápsula que apareceu perto da sua casa'], ['reunir', 'Conte a verdade para todos na fogueira do acampamento'], ['voar', 'Voe na Fênix até a Terra de verdade']] },
-  m10: { title: 'De Volta à Terra', main: true, desc: 'A Corporação Vértice mentiu para todo mundo. Entre na sede dela, desligue os servidores e mostre a verdade para o mundo inteiro.', objs: [['entrar', 'Entre na sede da Corporação Vértice'], ['recep', 'Use o computador da recepção para liberar o elevador'], ['subir', 'Suba para o andar 40'], ['sv1', 'Desligue o servidor 1'], ['sv2', 'Desligue o servidor 2'], ['sv3', 'Desligue o servidor 3'], ['tita', 'Derrote o Titã da Vértice'], ['diretor', 'Enfrente o Diretor Falcão'], ['transmitir', 'Transmita a verdade para o mundo'], ['mapa', 'Olhe o mapa secreto da empresa']] },
+  mt: { title: 'Não Era Para Você Voltar', main: true, desc: 'Você acordou num beco de uma cidade da Terra e não lembra como chegou. Tem cartazes com o seu rosto. A Corporação Vértice contou uma mentira para todo mundo, e muita gente não gosta de você. Mas nem todos. Ache as suas lembranças, mude a cabeça das pessoas e derrube os prédios da empresa.', objs: [['nina', 'Você não lembra de nada: ache alguém que converse com você'], ['mem', 'Ache as suas 3 lembranças perdidas (luzes laranja)'], ['otavio', 'Mude a cabeça do Guarda Otávio'], ['bia', 'Mude a cabeça da jornalista Bia'], ['waldir', 'Mude a cabeça do Seu Waldir, do mercado'], ['vera', 'Mude a cabeça da Vera, no parque'], ['voz', 'Entre na Torre da Voz e troque a mensagem'], ['t1', 'Destrua a Torre da Voz'], ['t2', 'Destrua a Fábrica de Robôs'], ['devolver', 'Devolva as lembranças roubadas, no Laboratório de Memória'], ['t3', 'Destrua o Laboratório de Memória']] },
+  h5: { title: 'Livres de Novo', helps: 'Os seguranças da praça da Vértice fogem', desc: 'A Vértice pôs um aparelho laranja na orelha de alguns moradores. Ele faz a pessoa odiar você. Chegue de mansinho e tire o aparelho, ou troque a mensagem da Torre da Voz.', objs: [['livres', 'Liberte 5 moradores controlados']] },
+  m10: { title: 'De Volta à Terra', main: true, desc: 'A Corporação Vértice mentiu para todo mundo. Sem os três prédios, a barreira da sede caiu. Lá dentro ninguém gosta de você. Entre, desligue os servidores e mostre a verdade para o mundo inteiro.', objs: [['entrar', 'Entre na sede da Corporação Vértice'], ['recep', 'Use o computador da recepção para liberar o elevador'], ['subir', 'Suba para o andar 40'], ['sv1', 'Desligue o servidor 1'], ['sv2', 'Desligue o servidor 2'], ['sv3', 'Desligue o servidor 3'], ['tita', 'Derrote o Titã da Vértice'], ['diretor', 'Enfrente o Diretor Falcão'], ['transmitir', 'Transmita a verdade para o mundo'], ['mapa', 'Olhe o mapa secreto da empresa']] },
   h1: { title: 'A Chave do Arsenal', helps: 'O arsenal do navio abre: armas e munição de graça', desc: 'O navio Esperança tem um arsenal trancado na ponte de comando. A Iara sabe onde o marinheiro perdeu a chave.', objs: [['pegar', 'Ache a chave no píer de pesca do leste']] },
   h2: { title: 'Isca de Som', helps: 'Menos aliens no convés do navio', desc: 'Aliens vão atrás de barulho. O Rafa pode montar uma isca de som para tirar parte deles do navio.', objs: [['pecas', 'Junte 3 eletrônicos'], ['rafa', 'Leve os eletrônicos para o Rafa'], ['ligar', 'Ligue a isca de som na ponta do píer do meio']] },
   h3: { title: 'Mala Médica', helps: 'A enfermaria do navio cura você de graça', desc: 'O Dr. Caio disse que tem uma médica no navio, mas ela está sem remédio nenhum.', objs: [['itens', 'Junte 2 kits médicos ou bandagens'], ['caio', 'Entregue ao Dr. Caio para ele montar a mala']] },
@@ -37,6 +40,14 @@ const VOYAGE = [
   'A Fênix atravessa a Rota 7 sozinha, seguindo o mapa do navio Esperança.',
   'Sete minutos para você. Sete anos-luz para o universo.',
   'E então, uma bolinha azul no escuro. A Terra. A de verdade.<br>Inteira. Bonita. Sem nenhuma guerra.',
+  'Uma luz laranja pisca lá embaixo. Uma vez. Duas vezes.',
+  '…',
+  'Você abre os olhos. Está deitado num beco. A sua cabeça dói.<br>Que lugar é este? Como você chegou aqui?<br><i>Você não lembra de nada.</i>',
+];
+const MEMS = [
+  ['A Fênix', 'Você está dentro da Fênix. A Terra cresce na janela. No rádio, uma voz fria: "É o soldado de Ômega-7. Ele voltou. Não era para ninguém voltar. Usem o raio da memória." E então, a luz laranja.', 'Foi a Vértice. Eles apagaram a minha cabeça de novo.'],
+  ['A sala branca', 'Uma sala branca, cheia de cápsulas. Antes de fechar a sua, você olha para o lado. Tem um rapaz dormindo. Na etiqueta: DAVI. A mãe dele chora do lado de fora do vidro. O nome dela é Vera.', 'Davi... Eu preciso contar isso para a mãe dele.'],
+  ['A fogueira', 'Uma fogueira. A Marta segura a sua mão. O Rafa, o Caio, a Lia... todos olham para você. A nave que você derrubou só defendia a casa dela. "Vá para a Terra e acabe com a Vértice. Por todos nós."', 'Agora eu lembro. Eu sei quem eu sou e o que eu vim fazer.'],
 ];
 const FINAL = [
   'Naquela noite, o mundo inteiro viu a verdade. A Corporação Vértice acabou. O Diretor Falcão foi preso, e as pessoas das cápsulas acordaram.',
@@ -46,9 +57,10 @@ const FINAL = [
   'Ômega-1. Ômega-2. Ômega-3… Ômega-12.',
   'Em cada um deles, alguém acabou de acordar num porão, achando que precisa salvar a Terra.',
 ];
+const PRED = ['Torre da Voz', 'Fábrica de Robôs', 'Laboratório de Memória'];
 
 export class Story {
-  constructor(M) { this.M = M; this.c = M.c; this.bossG = null; this.guards = null; }
+  constructor(M) { this.M = M; this.c = M.c; this.bossG = null; this.guards = null; this.gente = new Gente(this); }
   get S() { return this.M.st; }
   get F() { return this.M.flags; }
   get nav() { return this.c.navio; }
@@ -93,8 +105,10 @@ export class Story {
       if (this.on('mn') && this.has('mn', 'helena') && !this.has('mn', 'chefe') && Math.abs(P.p.y - this.nav.C.y) < 1.5 && P.p.x > this.nav.X(-33)) this.spawnBoss();
       if (this.mortar) { const m = this.mortar; m.t -= dt; if (m.t <= 0 && m.n > 0) { m.n--; m.t = 0.8; const a = this.bossG && this.c.aliens.list.find((x) => x.alive && x.group === this.bossG.g && x.species === 'ceifador'); const at = a ? a.p.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3, 0.4, (Math.random() - 0.5) * 3)) : new THREE.Vector3(this.nav.X(20 + Math.random() * 18), this.nav.C.y + 0.4, this.nav.Z((Math.random() - 0.5) * 8)); Audio.play('explosion', { pos: at, vol: 1.2 }); this.c.combat.fx?.explosion?.(at, 6, { scale: 1.2, shake: 0.4 }); if (a) this.c.aliens.damage(a, 95, { part: 'body', point: at, explosive: true }); } if (m.n <= 0) this.mortar = null; }
     }
+    this.gente.update(dt, P);
     if (P.level === 'terra' && this.terra) {
-      this.terra.update(dt, P);
+      this.terra.update(dt, P, this.c.combat.fx, this.cityOn ||= { honk: (p) => Audio.play('beep', { pos: p, vol: 0.5 }), tick: (n, b) => { Audio.play('beep'); Bus.notify(b.name + ' cai em ' + n + '… CORRA!', 'bad'); }, boom: (b) => this.boom(b) });
+      if (this.on('mt')) { const b = this.terra.city.vb[1]; if (!b.woke && b.state < 1 && Math.abs(P.p.x - this.terra.X(b.cx)) < 13 && Math.abs(P.p.z - this.terra.Z(b.cz)) < 15) { b.woke = 1; if (!this.mate('terra')) this.c.aliens.wave(['robo', 'robo'], this.terra.X(b.cx + 8), this.terra.Z(b.cz + 9), { level: 'terra', y: this.terra.Y(0.2) }); Bus.radio('Alto-falante', 'Intruso na fábrica. Ligando dois robôs.', 4); } }
       if (this.on('m10')) {
         if (!this.has('m10', 'entrar') && P.p.z < this.terra.Z(9) && P.p.y < this.terra.Y(3)) { M.complete('m10', 'entrar'); Bus.radio('Sofia', 'O elevador está travado. Deve dar para liberar no computador da recepção.', 5); M.saveSoon(); }
         const all = ['sv1', 'sv2', 'sv3'].every((k) => this.has('m10', k)); if (all && !this.has('m10', 'tita') && P.p.y > this.terra.Y(60)) this.spawnTitan();
@@ -127,15 +141,45 @@ export class Story {
   // ---------- a Terra ----------
   makeTerra() { if (!this.terra) this.terra = new Terra({ scene: this.c.scene, world: this.c.world, levels: this.c.levels }); this.terra.build(); return this.terra; }
   flyToEarth() {
-    const M = this.M; M.complete('m9', 'voar'); Bus.banner('Decolagem', 'A Fênix sobe para a Rota 7'); Audio.play('explosion', { vol: 0.5 });
+    const M = this.M; Bus.banner('Decolagem', 'A Fênix sobe para a Rota 7'); Audio.play('explosion', { vol: 0.5 });
     this.c.cinema(VOYAGE, () => {
-      const T = this.makeTerra(); this.sync(); const s = T.spawn; this.c.setLevel('terra'); this.c.player.place(s.x, s.y, s.z, s.yaw, 'terra'); this.c.npcs.teleportParty(this.c.player); this.c.sky.time = 10; this.c.sky.setRain(false, 1200); this.c.sky.rain = 0; this.addGuards();
-      Bus.banner('Terra', 'Sede da Corporação Vértice'); setTimeout(() => Bus.radio('Você', 'Olha isso... árvores, prédios inteiros, silêncio. Nunca teve invasão nenhuma aqui.', 6), 1500); setTimeout(() => Bus.radio('Rafa', 'Os robôs de segurança não vão gostar de te ver. Cuidado!', 4), 8200);
+      const T = this.makeTerra(); this.gente.clear(); this.sync(); const s = T.spawn; this.c.setLevel('terra'); this.c.player.place(s.x, s.y, s.z, s.yaw, 'terra'); this.c.npcs.teleportParty(this.c.player); this.c.sky.time = 10; this.c.sky.setRain(false, 1200); this.c.sky.rain = 0; this.addGuards();
+      Bus.banner('Onde eu estou?', 'Uma cidade que você não reconhece'); setTimeout(() => Bus.radio('Você', 'A minha cabeça... Que cidade é esta? Está tudo inteiro. Por que tem cartazes com o meu rosto?', 6), 1500); setTimeout(() => Bus.hint('Quem tem um aparelho laranja na orelha não gosta de você. Os outros podem conversar.', 7), 8500);
+      if (this.on('m9')) setTimeout(() => M.complete('m9', 'voar', true), 3000);
     });
+  }
+  // um prédio da empresa vem abaixo
+  boom(b) {
+    const T = this.terra, P = this.c.player, M = this.M, fx = this.c.combat.fx, at = new THREE.Vector3(T.X(b.cx), T.Y(1), T.Z(b.cz)); Audio.play('explosion', { pos: at, vol: 1.6 });
+    for (let k = 0; k < 6; k++) setTimeout(() => { const q = at.clone().add(new THREE.Vector3((Math.random() - 0.5) * b.w, 1 + Math.random() * 6, (Math.random() - 0.5) * b.d)); fx?.explosion?.(q, 8, { scale: 1.3, shake: 0.5 }); if (k % 2) Audio.play('explosion', { pos: q, vol: 1 }); }, k * 260);
+    const d = Math.hypot(P.p.x - at.x, P.p.z - at.z), R = Math.max(b.w, b.d) * 0.72; if (d < R) P.damage(P.level === 'terra' ? 85 * (1 - d / R) + 25 : 0, { from: at, who: 'a explosão', explosion: true });
+    for (const a of this.c.aliens.list) if (a.alive && a.level === 'terra' && Math.hypot(a.p.x - at.x, a.p.z - at.z) < R) this.c.aliens.damage(a, 999, { part: 'body', point: a.p.clone(), explosive: true });
+    this.F['pred' + b.k] = 1; if (this.on('mt')) M.complete('mt', 't' + (b.k + 1)); const n = [0, 1, 2].filter((k) => this.F['pred' + k]).length;
+    setTimeout(() => { if (n < 3) Bus.radio('Diretor Falcão', ['Você voltou só para quebrar as minhas coisas? Seguranças, achem esse soldado!', 'Dois prédios! Você sabe quanto isso custou?!'][n - 1], 5); else { T.openField(); Bus.radio('Nina', 'Os três caíram! E a barreira laranja da sede sumiu. É agora, vai pegar o Falcão!', 6); } }, 4600); M.saveSoon();
+  }
+  plant(b) { this.c.inv.remove('carga_vertice', 1); this.terra.city.blow(b.k); Audio.play('objective'); Bus.banner('8 segundos', 'Saia do prédio!'); }
+  memory(o) {
+    const F = this.F, m = MEMS[o.k]; o.got = true; o.g.visible = false; (F.mems ||= {})[o.k] = 1; Audio.play('mission'); const n = Object.keys(F.mems).length; this.panel('Lembrança ' + n + ' de 3', m[0], m[1], m[2]);
+    if (n >= 3 && this.on('mt')) setTimeout(() => { this.M.complete('mt', 'mem'); this.M.saveSoon(); }, 800); else this.M.saveSoon();
+  }
+  // a mensagem que a Torre da Voz manda para a cabeça das pessoas
+  voice() {
+    const M = this.M, say = (text, opts) => ({ text, opts }); const ok = (t) => { M.complete('mt', 'voz'); this.F.voz = 1; this.terra.city.hero(); this.gente.freeAll(); Audio.play('mission'); setTimeout(() => Bus.radio('Voz da Torre', '"' + t + '"', 5), 900); M.saveSoon(); return null; };
+    const node = () => say('A tela mostra a mensagem que toca na cabeça de todo mundo: "O SOLDADO É SEU INIMIGO. A VÉRTICE É SUA AMIGA." O cursor pisca. O que você quer dizer para a cidade?', [
+      { t: '"A Vértice mentiu. Pensem com a própria cabeça."', act: () => ok('A Vértice mentiu. Pensem com a própria cabeça.') },
+      { t: '"Todo mundo tem que me obedecer."', act: () => say('Você para com o dedo em cima do botão. Isso não seria igualzinho ao que a Vértice faz?', [{ t: 'É verdade. Vou escrever outra coisa.', act: node }]) },
+      { t: '"Procurem quem sumiu. Façam perguntas."', act: () => ok('Procurem quem sumiu. Façam perguntas.') }]);
+    this.c.ui.openPanelDialogue({ name: 'Painel da Torre da Voz', def: { role: 'mensagem para toda a cidade' } }, node());
+  }
+  // mudar a cabeça de alguém: três perguntas, é preciso acertar pelo menos duas ouvindo o que a pessoa sente
+  convince(o) {
+    const say = (text, opts) => ({ text, opts }); let ok = 0;
+    const step = (k, pre = '') => { if (k >= o.q.length) return ok >= o.q.length - 1 ? (o.win(), Audio.play('mission'), Bus.notify('Você mudou a cabeça de ' + o.name + '!', 'ok'), say(pre + o.end, [{ t: o.bye || 'Obrigado por me ouvir.' }])) : say(pre + o.fail, [{ t: 'Deixa eu tentar explicar de novo.', act: () => { ok = 0; return step(0); } }, { t: 'Eu volto depois.' }]); const [t, opts] = o.q[k]; return say(pre + t, opts.map(([a, good, r]) => ({ t: a, act: () => { if (good) ok++; return step(k + 1, r + ' '); } }))); };
+    return step(0);
   }
   addGuards() { if (this.guards || this.has('m10', 'recep') || this.mate('terra')) return; const T = this.terra; this.guards = [['robo', -8, 15], ['robo', 8, 15], ['drone', 0, 28]].map(([sp, x, z]) => this.c.aliens.addGroup({ id: 'tg' + x + z, species: [sp], x: T.X(x), z: T.Z(z), y: T.Y(), r: 4, level: 'terra', guard: true, temp: true })); }
   hackLobby() {
-    const T = this.terra, M = this.M; M.complete('m10', 'recep'); T.lift = true; Audio.play('alert'); Bus.radio('Alto-falante', 'Invasor no saguão. Segurança, ao saguão.', 4);
+    const T = this.terra, M = this.M; M.complete('m10', 'recep'); T.lift = true; Audio.play('alert'); Bus.radio('Alto-falante', 'Atenção, funcionários: o soldado que voltou está no saguão. Todos contra ele!', 5);
     if (!this.mate('terra')) { this.c.aliens.wave(['robo', 'robo'], T.X(-16), T.Z(-16), { level: 'terra', y: T.Y() }); this.c.aliens.wave(['robo', 'drone'], T.X(15), T.Z(2), { level: 'terra', y: T.Y() }); }
     M.saveSoon();
   }
@@ -150,11 +194,12 @@ export class Story {
   // ---------- estado do navio e da Terra de acordo com o que já foi feito ----------
   sync() {
     const N = this.nav, H = (id, o) => this.has(id, o); if (N) { if (H('mn', 'gerador')) N.setPower(true); if (H('mn', 'ze')) N.openZe(true); if (this.F.arsenal) N.unlockArsenal(); if (this.F.isca) this.clearLured(); }
-    if (this.terra?.built) { const T = this.terra; if (H('m10', 'recep')) T.lift = true; for (const k of [0, 1, 2]) if (H('m10', 'sv' + (k + 1))) T.serverOff(k); if (H('m10', 'tita')) T.openOffice(true); if (H('m10', 'transmitir')) T.showMap(); }
+    if (this.terra?.built) { const T = this.terra, C = T.city; for (const k of [0, 1, 2]) if (this.F['pred' + k] || this.has('mt', 't' + (k + 1)) || this.S.m10.status !== 'locked') C.ruin(k); if (this.S.m10.status !== 'locked') T.openField(); for (const o of C.orbs) { o.got = !!this.F.mems?.[o.k]; o.g.visible = !o.got && this.on('mt'); } if (this.F.voz) C.hero(); if (H('m10', 'recep')) T.lift = true; for (const k of [0, 1, 2]) if (H('m10', 'sv' + (k + 1))) T.serverOff(k); if (H('m10', 'tita')) T.openOffice(true); if (H('m10', 'transmitir')) T.showMap(); }
   }
   clearLured() { const ids = []; for (const s of this.nav.spawns) if (s.isca) (Array.isArray(s.species) ? s.species : [s.species]).forEach((_, i) => ids.push(s.id + ':' + i)); this.c.aliens.markDead(ids); }
   load() {
-    this.bossG = null; const S = this.S, M = this.M; if (S.m8.status === 'done') this.F.verdade = 1;
+    this.bossG = null; const S = this.S, M = this.M; this.gente.clear();
+    if (S.mt.status === 'locked' && S.m10.status !== 'locked') { if (S.m10.status === 'active' && !Object.keys(S.m10.done).length) { S.m10.status = 'locked'; S.mt.status = 'active'; M.track = 'mt'; } else { S.mt.status = 'done'; this.F.voz = 1; } } // jogo salvo antes de existir a cidade da Terra if (S.m8.status === 'done') this.F.verdade = 1;
     if (S.mn.status === 'locked' && S.m6.status === 'done') { M.start('mn', true); S.mn.status = 'active'; } // jogo salvo antes de existir o navio
     if (S.mn.status === 'active') for (const h of HELPERS) if (S[h].status === 'locked' && this.F[h]) M.start(h, true);
     if (S.m9.status === 'active' && this.has('m9', 'marta')) this.makePod(); this.sync();
@@ -169,7 +214,7 @@ export class Story {
       if (S.h2.status === 'active' && S.h2.done.rafa && fs.m) add('h2', { x: fs.m.x, z: fs.m.z }, 2.6, 'Ligar a isca de som', 2, () => { inv.remove('isca_som', 1); this.F.isca = 1; this.clearLured(); M.complete('h2', 'ligar'); Audio.play('alert', { vol: 0.6 }); Bus.radio('Rafa', 'Funcionou! Tem um monte deles pulando do navio atrás do som!', 5); });
       if (this.podAt && this.on('m9') && !this.has('m9', 'capsula')) add('pod', this.podAt, 3, 'Examinar a cápsula', 1.5, () => this.podTalk());
       const camp = this.c.plan.special.refuges?.[0]?.fire; if (camp && this.on('m9') && this.has('m9', 'capsula') && !this.has('m9', 'reunir')) { add('reunir', camp, 4.5, 'Contar a verdade para todos', 1, () => this.tellAll()); out[out.length - 1].pri = 6; }
-      const fx = this.c.plan.special.fenix; if (fx && ((this.on('m9') && this.has('m9', 'reunir')) || this.on('m10'))) add('terra', fx, 19, 'Voar para a Terra de verdade', 1.5, () => this.flyToEarth());
+      const fx = this.c.plan.special.fenix; if (fx && ((this.on('m9') && this.has('m9', 'reunir')) || this.on('mt') || this.on('m10'))) add('terra', fx, 19, 'Voar para a Terra de verdade', 1.5, () => this.flyToEarth());
       return out;
     }
     if (P.level === 'navio') {
@@ -181,6 +226,14 @@ export class Story {
       if (!this.F.pistas?.carimbo) { add('carimbo', { x: N.X(-5.5), y: N.C.y, z: N.Z(-7.3) }, 2.2, 'Ler o carimbo do contêiner', 0.6, () => this.clue('carimbo')); add('carimbo2', { x: N.X(9.5), y: N.C.y, z: N.Z(7.3) }, 2.2, 'Ler o carimbo do contêiner', 0.6, () => this.clue('carimbo')); }
       if (!this.F.pistas?.rota) add('rota', N.radio, 1.9, 'Olhar o mapa da capitã', 0.6, () => this.clue('rota'));
       if (inv.count('sinalizador') && this.bossG && !this.has('mn', 'chefe') && Math.abs(P.p.y - N.C.y) < 1.5) add('sinal', { x: P.p.x, y: P.p.y, z: P.p.z }, 3, 'Usar o sinalizador (morteiro)', 0.8, () => { inv.remove('sinalizador', 1); this.mortar = { n: 5, t: 1.8 }; Bus.radio('Dante', 'Vi o seu sinal! Fogo! Fica longe do bicho!', 4); });
+    }
+    if (P.level === 'terra' && this.terra) this.gente.interactables(P, add);
+    if (P.level === 'terra' && this.terra && this.on('mt')) {
+      const T = this.terra, C = T.city, at = (p) => ({ x: T.X(p.x), y: T.Y(0.15), z: T.Z(p.z) }), q = inv.count('carga_vertice'), has = (o) => this.has('mt', o);
+      for (const o of C.orbs) if (!o.got) add('mem' + o.k, o, 2.4, 'Tocar na lembrança', 0.8, () => this.memory(o));
+      if (!has('voz') && C.vb[0].state < 1) { const p = C.vb[0].f.at(1.6, -1.7); add('voz', at(p), 2, 'Trocar a mensagem da Torre da Voz', 1.5, () => this.voice()); }
+      if (!has('devolver') && C.vb[2].state < 1) add('dev', at(C.vb[2].mach), 2.2, 'Devolver as lembranças roubadas', 3, () => { M.complete('mt', 'devolver'); Audio.play('mission'); P.heal(100); Bus.radio('Voz da máquina', 'Devolvendo 4.812 lembranças. Abrindo os arquivos... pronto.', 4); setTimeout(() => Bus.radio('Nina', 'A rua inteira parou! As pessoas estão lembrando dos filhos, dos amigos... Você conseguiu!', 6), 4800); M.saveSoon(); });
+      for (const b of C.vb) { if (b.state > 0) continue; const p = b.k === 0 ? b.f.at(-1.8, 0.6) : b.at, wait = b.k === 0 && !has('voz') ? 'Primeiro troque a mensagem no painel' : b.k === 2 && !has('devolver') ? 'Primeiro devolva as lembranças' : !q ? 'Falta uma carga de implosão (fale com o Guarda Otávio)' : null; add('pl' + b.k, at(p), 2.3, wait || 'Plantar a carga: ' + b.name, 2.5, () => this.plant(b), !!wait); }
     }
     if (P.level === 'terra' && this.terra && this.on('m10')) {
       const T = this.terra;
@@ -212,7 +265,7 @@ export class Story {
   }
   // ---------- conversas ----------
   dialogue(n, P) {
-    const S = this.S, M = this.M, inv = this.c.inv; const say = (text, opts) => ({ text, opts: opts.filter(Boolean) }), bye = { t: 'Até mais.' }; const onShip = n.level === 'navio', act = this.on('mn');
+    const S = this.S, M = this.M, inv = this.c.inv; const say = (text, opts) => ({ text, opts: opts.filter(Boolean) }), bye = { t: 'Até mais.' }; if (n.spec) return this.gente.talk(n, say); const earth = this.earthTalk(n, P, say, bye); if (earth) return earth; const onShip = n.level === 'navio', act = this.on('mn');
     const help = (id, t, text) => S[id].status === 'locked' && (S.mn.status === 'active') && !this.has('mn', 'chefe') ? { t, act: () => { M.start(id); this.F[id] = 1; return say(text, [bye]); } } : null;
     switch (n.id) {
       case 'rafa':
@@ -264,6 +317,47 @@ export class Story {
       default: return null;
     }
   }
+  // ---------- gente da cidade da Terra ----------
+  earthTalk(n, P, say, bye) {
+    const M = this.M, inv = this.c.inv, act = this.on('mt'), H = (o) => this.has('mt', o), mem = this.F.mems || {}, fim = this.has('m10', 'transmitir'), done = (o) => { M.complete('mt', o); M.saveSoon(); };
+    switch (n.id) {
+      case 'nina':
+        if (act && !H('nina')) return say('Ei! Entra, rápido, e sai da janela! ...Você está bem? Eu vi você caído no beco. Você é a pessoa dos cartazes.', [
+          { t: 'Eu não lembro de nada. Que cidade é esta?', next: say('Você está na Terra. E a Corporação Vértice disse na TV que "um soldado perigoso voltou, e não era para ele voltar". Muita gente acreditou. Eu, não. O meu irmão foi trabalhar para eles e nunca mais ligou.', [
+            { t: 'Por que todo mundo me odeia?', next: say('Nem todo mundo. Tem a Torre da Voz, que fala dentro da cabeça de quem usa aquele aparelho laranja. Esses vão querer brigar com você. Se chegar por trás, sem barulho, dá para tirar o aparelho. A pessoa volta ao normal na hora.', [
+              { t: 'E a minha memória?', act: () => { M.complete('mt', 'nina'); M.start('h5', true); M.give('comida', 2); M.give('kit', 1); M.saveSoon(); return say('Desde que você caiu, apareceram três luzes laranja pela cidade. Uma num beco, uma na rua da torre e uma no parque. Acho que são suas. E tem gente boa que só precisa ouvir a verdade: o Guarda Otávio, a Bia do jornal, o Seu Waldir do mercado e a Vera, no parque. Leva este lanche.', [{ t: 'Obrigado, Nina. De verdade.' }]); } }]) }]) }]);
+        return say(fim ? 'A cidade inteira está na rua comemorando. O café hoje é de graça para todo mundo. E o meu irmão ligou! Ele acordou!' : this.on('m10') ? 'O prédio grande está sem barreira. Lá dentro ninguém vai ser legal com você. Toma cuidado.' : 'Quer um café? Você parece que não dorme há sete anos-luz.', [this.F.food_nina === undefined || G.time - this.F.food_nina > 240 ? { t: 'Aceito um lanche.', act: () => { this.F.food_nina = G.time; M.give('comida', 2); P.heal(40); return say('Prontinho. Volte inteiro!', [bye]); } } : null, act ? { t: 'O que eu faço agora?', act: () => say(!H('mem') ? 'Procure as luzes laranja e converse com as pessoas que eu falei. Abra o mapa para achar os lugares.' : !H('t1') || !H('t2') || !H('t3') ? 'O Otávio tem umas cargas de implosão guardadas. Derrube a torre, a fábrica e o laboratório. São eles que mantêm a barreira da sede.' : 'Falta pouco!', [bye]) } : null, bye]);
+      case 'otavio':
+        if (act && !H('otavio')) return say('Parado aí! Eu conheço esse rosto. Está em todos os cartazes. Mãos para cima, e fale devagar.', [{ t: 'Só quero conversar.', act: () => this.convince({ name: 'Otávio', q: [
+          ['Conversar? A minha ordem é prender você. Por que eu não faria isso?', [['Porque eu sou mais forte que você.', false, 'Isso foi uma ameaça?'], ['Pode me prender depois. Antes, me responda: que crime eu cometi?', true, 'Crime... Sabe que o papel não diz? Está em branco.'], ['Porque a sua ordem é boba.', false, 'Respeito, por favor.']]],
+          ['A Vértice disse que você é perigoso. Eu protejo esta cidade há vinte anos.', [['Então me ajude a proteger. As pessoas estão sumindo.', true, 'Eu tenho uma gaveta cheia de gente sumida. Todos trabalhavam para eles.'], ['Vinte anos fazendo o quê?', false, 'Como é que é?'], ['Eu sou perigoso mesmo.', false, 'Pelo menos é sincero.']]],
+          ['E se você estiver mentindo para mim?', [['Não estou, e pronto.', false, 'Hum.'], ['Não acredite em mim nem neles. Olhe as provas da sua gaveta.', true, 'Olhar as provas. É o que um guarda de verdade faria.'], ['Todo mundo mente.', false, 'Que resposta triste.']]]],
+          fail: 'Não me convenceu. Mas eu também não vou prender ninguém com um papel em branco.', end: 'Eu estava obedecendo sem pensar. Chega. Peguei estas três cargas de implosão numa obra ilegal da Vértice. Derrube os prédios deles, mas saia de dentro antes! E o armário da guarda é seu.', win: () => { M.give('carga_vertice', 3); M.give('fuzil', 40); M.give('leve', 40); done('otavio'); } }) }, bye]);
+        return say(act && !inv.count('carga_vertice') && [0, 1, 2].some((k) => !this.F['pred' + k]) ? 'Ficou sem carga? Eu guardei mais uma.' : 'Eu cuido das ruas. Você cuida deles.', [act && !inv.count('carga_vertice') && [0, 1, 2].some((k) => !this.F['pred' + k]) ? { t: 'Preciso dela.', act: () => { M.give('carga_vertice', 1); return say('Aqui. Oito segundos, hein? Corra!', [bye]); } } : null, bye]);
+      case 'bia':
+        if (act && !H('bia')) return say('O soldado dos cartazes, dentro da minha redação! Ou eu grito, ou eu faço a entrevista da minha vida. Me convença.', [Object.keys(mem).length ? { t: 'Faça a entrevista.', act: () => this.convince({ name: 'Bia', q: [
+          ['Primeira pergunta. De onde você veio?', [['De Ômega-7, um planeta que a Vértice quer roubar. Eles me fizeram achar que era a Terra.', true, 'Um planeta?! Está gravando... continua.'], ['Isso é segredo.', false, 'Segredo não vende jornal.'], ['Daqui mesmo.', false, 'Hum. Não bate com o que eu sei.']]],
+          ['E você fez alguma coisa errada lá?', [['Não. Eu sou o herói da história.', false, 'Todo mundo fala isso.'], ['Fiz. Derrubei uma nave que só defendia a casa dela. Eu não sabia.', true, 'Você admite... Isso é coragem.'], ['Próxima pergunta.', false, 'Está fugindo do assunto.']]],
+          ['Que prova você tem?', [['A minha palavra.', false, 'Palavra é pouco para a primeira página.'], ['A minha memória: eu ouvi eles mandarem usar o raio em mim. E tem um laboratório cheio disso.', true, 'O Laboratório de Memória! Eu sempre quis saber o que tinha lá!'], ['Você é jornalista, descubra.', false, 'Que ajuda, hein?']]]],
+          fail: 'Assim eu não consigo publicar. Preciso da verdade inteira, mesmo a parte feia.', end: 'Isso vai para a primeira página AGORA. Quem ler vai pensar duas vezes antes de gritar com você.', win: () => { this.F.jornal = 1; M.give('kit', 1); done('bia'); } }) } : { t: 'Eu... não lembro de nada.', next: say('Sem memória não tem entrevista. Ache pelo menos uma daquelas luzes laranja e volte aqui.', [bye]) }, bye]);
+        return say(this.F.voz ? 'A torre mudou de mensagem e o telefone da redação não para. Todo mundo quer falar de quem sumiu!' : 'Edição extra! "ELE VOLTOU PARA NOS AVISAR". Gostou do título?', [bye]);
+      case 'waldir':
+        if (act && !H('waldir')) return say('Não vendo para bandido! Sai do meu mercado! Aquela voz avisou: "o soldado é seu inimigo".', [{ t: 'Calma, Seu Waldir. Eu não vou pegar nada.', act: () => this.convince({ name: 'Seu Waldir', q: [
+          ['Ah, sabe o meu nome? Andou me espionando?', [['Está escrito no seu avental.', true, 'Está... É mesmo. (dá uma risadinha)'], ['Sei tudo sobre você.', false, 'Viu? Eu sabia!'], ['E se eu tiver?', false, 'Fora!']]],
+          ['A voz fala comigo o dia todo. Desde que a minha esposa foi embora, só ela conversa comigo.', [['Que bobagem, é só um rádio.', false, 'Bobagem para você.'], ['Deve ser solitário. O senhor quer conversar comigo um pouco?', true, 'Faz tempo que ninguém pergunta isso.'], ['Então obedece a ela, ué.', false, 'É o que eu faço...']]],
+          ['E o que essa voz ganharia mentindo para um velho?', [['O senhor compra o que ela manda e desconfia de quem ela manda. É isso que ela ganha.', true, 'Eu comprei quarenta caixas de biscoito Vértice este mês. Eu nem gosto daquele biscoito!'], ['Nada. Ela é legal.', false, 'Pois é.'], ['Não sei.', false, 'Então por que veio?']]]],
+          fail: 'Eu ainda não confio em você. Mas você foi educado. Pode voltar.', end: 'Tirei o aparelho da orelha. Que silêncio gostoso! Pega o que precisar da prateleira. E, se quiser trocar coisas, eu faço preço de amigo.', win: () => { M.give('comida', 3); M.give('agua', 2); M.give('bandagem', 2); done('waldir'); } }) }, bye]);
+        return say('Meu amigo! Entra! Hoje tem pão quentinho.', [{ t: 'Quero negociar.', act: () => { this.c.ui.openTrade(); return null; } }, bye]);
+      case 'vera':
+        if (act && !H('vera')) return say('Você é o soldado... O meu Davi também é soldado. A Vértice disse que ele está treinando longe e que gente como você quer fazer mal a ele. Vá embora, por favor.', [mem[1] ? { t: 'Vera, eu lembro do Davi.', act: () => this.convince({ name: 'Vera', q: [
+          ['Você... conhece o meu filho? Onde ele está?', [['Dormindo numa cápsula, do lado da minha. Eu vi a senhora chorando no vidro.', true, 'Era você... Eu lembro. Você sorriu para mim naquele dia.'], ['Esquece, não é nada.', false, 'Por favor, me fale!'], ['Ele está ótimo!', false, 'Você está falando isso só para me acalmar.']]],
+          ['Ele está sofrendo?', [['Muito.', false, '(ela começa a tremer)'], ['Não. Ele está dormindo, e ainda dá tempo de acordar ele.', true, 'Ainda dá tempo... Graças a Deus.'], ['Não sei e não importa.', false, 'Como não importa?!']]],
+          ['Por que você faria isso por mim? Você nem me conhece.', [['Porque a senhora vai me pagar.', false, 'Eu não tenho dinheiro...'], ['Porque alguém prometeu acordar o Davi, e esse alguém fui eu.', true, 'Então cumpra. Por favor, cumpra.'], ['Porque sim.', false, 'Hum.']]]],
+          fail: 'Eu quero tanto acreditar em você... Me explique melhor.', end: 'Eu limpo as salas da Vértice à noite. Leve o meu crachá: com ele na roupa, os seguranças demoram mais para desconfiar. Traga o meu filho para casa.', bye: 'Eu prometo.', win: () => { this.F.cracha = 1; Bus.notify('Crachá da Vértice: os seguranças demoram mais para notar você', 'item'); done('vera'); } }) } : { t: 'Eu queria ajudar, mas não lembro de nada.', next: say('Então nós dois perdemos alguma coisa.', [bye]) }, bye]);
+        return say(fim ? 'O Davi acordou! Ele perguntou se tinha bolo. (ela ri e chora ao mesmo tempo) Obrigada.' : 'Eu fico aqui neste banco. Era onde ele brincava quando era pequeno.', [bye]);
+      default: return null;
+    }
+  }
   arrest(say) { this.M.complete('m10', 'diretor'); this.M.saveSoon(); return say('Espera... os servidores estão desligados. Meus robôs não respondem. (senta na cadeira) Eu... eu não tenho mais ninguém, não é?', [{ t: 'Não. Agora o mundo vai saber.' }]); }
   goHome() {
     const c = this.c, P = c.player; this.M.complete('mn', 'volta'); for (const id of ['ze', 'nando', 'yara', 'sofia', 'helena']) c.npcs.setLoc(id, 'camp');
@@ -275,10 +369,14 @@ export class Story {
     if (id === 'mn') { const ship = { x: NAVIO_AT.x - 31, y: 1, z: NAVIO_AT.z - 12.6 }; if (o === 'rafa') return n('rafa'); if (P.level !== 'navio') return ship; const low = P.p.y < N.C.y - 3, up = P.p.y > N.C.y + 8; const eng = low ? null : L(N.hatch, 'navio');
       const m = { ze: L(N.zeDoorAt, 'navio'), coz: n('nando'), gerador: eng || L(N.gen, 'navio'), sofia: eng || n('sofia'), helena: up ? n('helena') : L(N.escada, 'navio'), chefe: up ? L(near('nav_ponte_sair'), 'navio') : L(N.boss, 'navio'), volta: up ? n('helena') : L(N.escada, 'navio') }[o]; return low && !['gerador', 'sofia'].includes(o) ? L(near('nav_maq_sair'), 'navio') : up && !['helena', 'volta', 'chefe'].includes(o) ? L(near('nav_ponte_sair'), 'navio') : m; }
     if (id === 'm9') return { sinal: n('rafa'), marta: n('marta'), capsula: this.podAt, reunir: sp.refuges?.[0]?.fire, voar: sp.fenix }[o];
+    if (id === 'mt' || id === 'h5') { if (P.level !== 'terra' || !T) return sp.fenix; const C = T.city, c = (p) => ({ x: T.X(p.x), y: T.Y(), z: T.Z(p.z), level: 'terra' }); if (id === 'h5') { const q = this.gente.specs.filter((s) => s.team === 'mind' && !this.gente.F[s.key]).sort((a, b) => Math.hypot(a.x - P.p.x, a.z - P.p.z) - Math.hypot(b.x - P.p.x, b.z - P.p.z))[0], g = q && this.gente.list.find((n2) => n2.spec === q), s = g ? g.p : q; return s ? { x: s.x, y: s.y, z: s.z, level: 'terra' } : null; }
+      if (o === 'mem') { const q = C.orbs.filter((b) => !b.got).sort((a, b) => Math.hypot(a.x - P.p.x, a.z - P.p.z) - Math.hypot(b.x - P.p.x, b.z - P.p.z))[0]; return q ? { x: q.x, y: q.y, z: q.z, level: 'terra' } : null; } const b = { voz: 0, t1: 0, t2: 1, devolver: 2, t3: 2 }[o]; if (b === undefined) return n(o); const B = C.vb[b], inside = Math.abs(P.p.x - T.X(B.cx)) < 17 && Math.abs(P.p.z - T.Z(B.cz)) < 17; if (o[0] === 't' && !this.c.inv.count('carga_vertice') && B.state < 1) return n('otavio'); return c(!inside ? B.door : o === 'voz' ? B.f.at(1.6, -1.7) : o === 'devolver' ? B.mach : b === 0 ? B.f.at(-1.8, 0.6) : B.at); }
     if (id === 'm10') { if (P.level !== 'terra' || !T) return sp.fenix; const lab = P.p.y > T.Y(40); if (!lab && !['entrar', 'recep'].includes(o)) return L(T.elev, 'terra'); return { entrar: { x: T.X(0), y: T.Y(), z: T.Z(9), level: 'terra' }, recep: L(T.pc, 'terra'), sv1: L(T.servers[0], 'terra'), sv2: L(T.servers[1], 'terra'), sv3: L(T.servers[2], 'terra'), tita: L(T.titan, 'terra'), diretor: L(T.director, 'terra'), transmitir: L(T.tx, 'terra'), mapa: L(T.mapAt, 'terra') }[o]; }
     const f = this.piers(); return { h1: { pegar: f.l }, h2: { rafa: n('rafa'), ligar: f.m }, h3: { caio: n('caio') }, h4: { dante: n('dante') } }[id]?.[o] || null;
   }
   objText(id, o, t) {
+    if (id === 'mt' && o === 'mem') return t + ' (' + Object.keys(this.F.mems || {}).length + '/3)';
+    if (id === 'h5') return t + ' (' + Math.min(5, this.gente.freed()) + '/5)';
     if (id === 'h2' && o === 'pecas') return t + ' (' + Math.min(3, this.c.inv.count('eletronicos')) + '/3)';
     if (id === 'h3' && o === 'itens') return t + ' (' + Math.min(2, this.meds()) + '/2)';
     if (id === 'h4' && o === 'k8') return t + ' (' + Math.min(8, this.S.h4.n.k || 0) + '/8)';

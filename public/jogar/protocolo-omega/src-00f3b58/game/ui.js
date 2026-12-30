@@ -1,5 +1,6 @@
 // Painéis da interface: mochila, saque, diálogo, troca, mapa, missões, pausa, configurações, morte e vitória.
 import { HELPERS } from './story.js';
+import { drawCity } from '../world/cidade.js';
 import { G, Bus } from './ctx.js';
 import { Input } from '../core/input.js';
 import { Audio } from '../core/audio.js';
@@ -32,7 +33,7 @@ export class UI {
     $('sellList').addEventListener('click', (e) => { const b = e.target.closest('button[data-s]'); if (b) this.sell(+b.dataset.s); });
     $('jList').addEventListener('click', (e) => { const r = e.target.closest('.jm'); if (r) { this.jSel = r.dataset.id; this.renderJournal(); } });
     $('jDetails').addEventListener('click', (e) => { const b = e.target.closest('button[data-trk]'); if (b) { this.c.missions.track = b.dataset.trk; this.renderJournal(); Audio.play('ui'); } });
-    $('bigmap').addEventListener('click', (e) => { const r = e.target.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * MAP.HALF * 2 - MAP.HALF, z = (e.clientY - r.top) / r.height * MAP.HALF * 2 - MAP.HALF; G.userMark = G.userMark && Math.hypot(G.userMark.x - x, G.userMark.z - z) < 25 ? null : { x, z }; this.renderMap(); });
+    $('bigmap').addEventListener('click', (e) => { if (this.c.player.level === 'terra') return; const r = e.target.getBoundingClientRect(); const x = (e.clientX - r.left) / r.width * MAP.HALF * 2 - MAP.HALF, z = (e.clientY - r.top) / r.height * MAP.HALF * 2 - MAP.HALF; G.userMark = G.userMark && Math.hypot(G.userMark.x - x, G.userMark.z - z) < 25 ? null : { x, z }; this.renderMap(); });
     this.c.inv.onChange = () => { if (this.open === 'inventory') this.renderInv(); if (this.open === 'trade') this.renderTrade(); if (this.open === 'stash') this.renderStash(); };
     $('stBag').addEventListener('click', (e) => { const c = e.target.closest('.cell[data-i]'); if (!c) return; if (!this.c.inv.store(+c.dataset.i)) Bus.toast('O baú está cheio!'); else Audio.play('pickup', { vol: 0.5 }); });
     $('stBox').addEventListener('click', (e) => { const c = e.target.closest('.cell[data-i]'); if (!c) return; if (!this.c.inv.retrieve(+c.dataset.i)) Bus.toast('Inventário cheio!'); else { Audio.play('pickup', { vol: 0.5 }); this.c.player.refreshGear?.(this.c.combat.slot); } });
@@ -233,8 +234,16 @@ export class UI {
   sell(i) { const inv = this.c.inv, e = inv.bag[i]; if (!e) return; inv.sucata += Math.max(1, Math.floor(itemValue(e) * 0.6)); inv.bag.splice(i, 1); inv.changed(); Audio.play('pickup'); }
   // ---------- mapa ----------
   openMap() { this.show('mapScreen'); this.renderMap(); Audio.play('ui'); }
+  // mapa da cidade da Terra
+  renderCityMap(x, S, T) {
+    const k = S / 320, X = (v) => (v + 160) * k, Z = (v) => (v + 34) * k; x.fillStyle = '#37502f'; x.fillRect(0, 0, S, S); x.save(); x.scale(k, k); x.translate(160, 34); drawCity(x, T); x.restore(); const fs = Math.round(S * 0.021); x.font = `600 ${fs}px Chakra Petch, sans-serif`; x.textAlign = 'center';
+    const L = (a, b, t, c = '#f1ead8') => { const w = x.measureText(t).width + 10; x.fillStyle = 'rgba(0,0,0,.72)'; x.fillRect(X(a) - w / 2, Z(b) - fs * 0.7, w, fs * 1.35); x.fillStyle = c; x.fillText(t, X(a), Z(b) + fs * 0.32); }; L(0, -5, 'Sede da Vértice', '#ffb070'); L(-37, 252, 'Parque'); for (const b of T.city.vb) L(b.cx, b.cz, b.name + (b.state > 1 ? ' ✔' : ''), '#ffb070'); for (const [id, n] of [['cafe', 'Café Bom Dia'], ['mercado', 'Mercado'], ['jornal', 'Jornal'], ['posto', 'Guarda Municipal']]) { const s = T.city.shops[id]; L(s.x, s.z, n, '#bff0ff'); }
+    const P = this.c.player, m = this.c.missions.marker(); if (m && m.level === 'terra') { x.save(); x.translate(X(m.x - T.C.x), Z(m.z - T.C.z)); x.rotate(Math.PI / 4); x.fillStyle = '#ffd23f'; x.shadowColor = '#ffd23f'; x.shadowBlur = 12; x.fillRect(-8, -8, 16, 16); x.restore(); }
+    x.save(); x.translate(X(P.p.x - T.C.x), Z(P.p.z - T.C.z)); x.rotate(-P.yaw); x.fillStyle = '#fff'; x.strokeStyle = '#000'; x.lineWidth = 2; x.beginPath(); x.moveTo(0, -11); x.lineTo(8, 9); x.lineTo(0, 4); x.lineTo(-8, 9); x.closePath(); x.fill(); x.stroke(); x.restore();
+  }
   renderMap() {
     const cv = $('bigmap'), x = cv.getContext('2d'), S = cv.width, k = S / (MAP.HALF * 2), X = (v) => (v + MAP.HALF) * k;
+    const T = this.c.missions.story.terra, onT = this.c.player.level === 'terra' && !!T?.city, h2 = $('mapScreen').querySelector('h2'); if (h2) { h2.dataset.a ||= h2.textContent; h2.textContent = onT ? 'Mapa — Cidade da Terra' : h2.dataset.a; h2.nextElementSibling.style.visibility = onT ? 'hidden' : ''; } if (onT) { this.renderCityMap(x, S, T); return; }
     x.drawImage(this.c.world.mapCanvas, 0, 0, S, S);
     x.font = '600 13px Chakra Petch, sans-serif'; x.textAlign = 'center';
     const label = (p, t, col) => { x.fillStyle = 'rgba(0,0,0,.6)'; const w = x.measureText(t).width + 8; x.fillRect(X(p.x) - w / 2, X(p.z) - 22, w, 16); x.fillStyle = col; x.fillText(t, X(p.x), X(p.z) - 10); };

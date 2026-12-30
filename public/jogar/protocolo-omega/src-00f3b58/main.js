@@ -151,7 +151,7 @@ async function boot() {
   steps.push(['__world', null]);
   steps.push(['Encostas…', () => { if (q >= 1) { slopeMask(world.M.grass, TEX.concrete); slopeMask(world.M.dirt, TEX.concrete); } }]);
   steps.push(['A nave-mãe…', () => { ship = new Mothership(scene, q, world, fx); }]);
-  steps.push(['Porão e metrô…', () => { levels = new Levels(scene, world); linkLevels(); navio = new Navio(scene, world, levels); levels.extraNpcs = navio.people.map((n) => ({ ...n, level: 'navio' })).concat([{ id: 'falcao', x: TERRA.x + 47.6, y: TERRA.y + TERRA.top, z: TERRA.z, rot: Math.PI / 2, level: 'terra' }]); floors = new Floors(scene, world, levels); }]);
+  steps.push(['Porão e metrô…', () => { levels = new Levels(scene, world); linkLevels(); navio = new Navio(scene, world, levels); levels.extraNpcs = navio.people.map((n) => ({ ...n, level: 'navio' })).concat([{ id: 'falcao', x: TERRA.x + 47.6, y: TERRA.y + TERRA.top, z: TERRA.z, rot: Math.PI / 2, level: 'terra' }, ...[['nina', -21.4, 112.92, 0], ['otavio', 23.4, 171.85, 0], ['bia', -19.2, 202.1, Math.PI * 1.5], ['waldir', 15.4, 107.8, Math.PI / 2], ['vera', -26.4, 240.7, 0]].map(([id, x, z, rot]) => ({ id, x: TERRA.x + x, y: TERRA.y + 0.18, z: TERRA.z + z, rot, level: 'terra' }))]); floors = new Floors(scene, world, levels); }]);
   let i = 0; const T = window.__bootT = []; let t0 = performance.now(); const mark = (n) => { const t = performance.now(); T.push([n, Math.round(t - t0)]); t0 = t; };
   for (const [label, fn] of steps) {
     if (label === '__world') {
