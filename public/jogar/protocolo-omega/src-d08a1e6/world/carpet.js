@@ -2,7 +2,7 @@
 // então a cidade inteira parece coberta de grama sem pesar. Um mapa diz onde nasce (gramado cheio, calçada só nas frestas).
 import * as THREE from 'three';
 import { RNG, fbm } from '../core/utils.js';
-import { MAP, DISTRICTS, blockOf, blockCenter, districtKey, HOLES, holeAt, CRATER_R, inMount } from './layout.js';
+import { MAP, DISTRICTS, blockOf, blockCenter, districtKey, HOLES, holeAt, CRATER_R, inMount, isWild } from './layout.js';
 import { addWind } from '../gfx/wind.js';
 import { noAO } from '../gfx/post.js';
 
@@ -12,11 +12,11 @@ function buildMask(world, plan) {
   const keyI = [], keyJ = []; for (let i = 0; i < N; i++) { const b = blockOf(i - H + 0.5, 0).i; keyI.push(b); keyJ.push(b); }
   const PG = plan.playgrounds || [], W = plan.waters || [], CL = plan.clubs || [];
   for (let j = 0; j < N; j++) { const z = j - H + 0.5; for (let i = 0; i < N; i++) {
-    const x = i - H + 0.5, k = (j * N + i) * 4; if (z > MAP.COAST - 2 || Math.hypot(x, z) < CRATER_R - 4 || inMount(x, z)) continue; const bi = keyI[i], bj = keyJ[j]; const outB = bi < 0 || bj < 0 || bi >= MAP.N || bj >= MAP.N;
+    const x = i - H + 0.5, k = (j * N + i) * 4; if (z > MAP.COAST - 2 || Math.hypot(x, z) < CRATER_R - 4 || (inMount(x, z) && Math.hypot(x + 320, z + 320) < 88)) continue; const bi = keyI[i], bj = keyJ[j]; const outB = isWild(districtKey(bi, bj)) && inMount(x, z);
     if (nav && !nav.isFree(x, z)) continue; if (outB) { const n = fbm(x / 13 + 7, z / 13 + 3, 3, 0, 9); d[k] = Math.max(0, Math.min(255, (0.45 + n * 0.7) * 255)); d[k + 1] = Math.max(0, Math.min(255, world.groundBase(x, z) * 400)); d[k + 2] = 255 * n; d[k + 3] = 255; continue; }
     const dk = districtKey(bi, bj), D = DISTRICTS[dk], c = blockCenter(bi, bj), ax = Math.abs(x - c.x), az = Math.abs(z - c.z), m = Math.max(ax, az); let v; const y = world.groundBase(x, z);
     const n = fbm(x / 13 + 7, z / 13 + 3, 3, 0, 9);
-    if (m > 33) v = n > 0.64 ? 0.16 : 0.012; // rua: só nas rachaduras
+    if (isWild(dk) && m <= 33) v = dk === 'F' ? 0.35 + n * 0.55 : 0.6 + n * 0.5; else if (m > 33) v = n > 0.64 ? 0.16 : 0.012; // rua: só nas rachaduras
     else if (m > 30) v = n > 0.56 ? 0.42 : 0.07; // calçada: mato nas frestas
     else if (D.ground === 'grass') v = 0.72 + n * 0.5; else if (D.ground === 'dirt') v = 0.3 + (n > 0.45 ? 0.45 : 0); else if (D.ground === 'scorched') v = 0.05;
     else v = n > 0.57 ? 0.62 : n > 0.5 ? 0.28 : 0.055; // praça e concreto: manchas de mato

@@ -534,9 +534,9 @@ export class Aliens {
   deactivate(g) { g.active = false; for (const a of this.list) if (a.group === g && a.alive) { a.remove = true; } }
   spawn(species, x, z, g, idx) {
     const def = SPECIES[species]; const B = buildModel(species); ownGeo(B, lean);
-    const y = g.level ? (g.y ?? this.player.p.y) : this.world.groundBase(x, z);
+    const y = g.level ? (g.y ?? this.player.p.y) : this.world.groundBase(x, z), ez = g.level === 'navio' && G.shipEase ? 0.6 : 1;
     const a = {
-      species, kind: def.like || species, def, B, group: g, idx, p: new THREE.Vector3(x, y, z), vel: new THREE.Vector3(), yaw: this.rng.range(0, 6.28), alive: true, hp: def.hp * DIFF[G.diff].alienHp, maxHp: def.hp * DIFF[G.diff].alienHp,
+      species, kind: def.like || species, def, B, group: g, idx, p: new THREE.Vector3(x, y, z), vel: new THREE.Vector3(), yaw: this.rng.range(0, 6.28), alive: true, hp: def.hp * DIFF[G.diff].alienHp * ez, maxHp: def.hp * DIFF[G.diff].alienHp * ez,
       shield: def.shield ? def.shield : 0, shieldT: 0, state: 'patrol', aw: 0, lastSeen: new THREE.Vector3(x, y, z), seenT: 99, t: this.rng.range(0, 5), cd: 1 + this.rng.range(0, 1), phase: this.rng.range(0, 6),
       wp: null, path: null, pathT: 0, idle: this.rng.range(0, 3), stun: 0, reveal: 0, deadT: 0, hitT: 0, pop: 0, lookT: 0, burst: 0, burstT: 0, act: null, actT: 0, level: g.level, perceiveT: this.rng.range(0, 0.2), target: null, visible: false, cloak: species === 'espectro' ? 1 : 0, home: { x: g.x, z: g.z },
     };

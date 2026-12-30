@@ -165,7 +165,7 @@ body.touch #prompt .key{display:none}
 #hint{position:absolute;left:50%;top:140px;transform:translateX(-50%);background:rgba(10,10,8,.8);border:1px solid rgba(255,210,63,.5);color:var(--ink);padding:10px 16px;border-radius:4px;font:500 15px var(--ui);max-width:min(560px,92vw);text-align:center}
 #hint b{color:var(--warn)}
 #timer{position:absolute;top:84px;left:50%;transform:translateX(-50%);font:700 40px var(--ui);color:var(--danger);text-shadow:0 0 12px rgba(255,0,0,.6),0 2px 4px #000}
-#radio{position:absolute;left:50%;bottom:9%;transform:translateX(-50%);max-width:min(720px,92vw);background:rgba(10,10,8,.78);border-left:3px solid var(--alien);padding:10px 16px;font:500 16px var(--ui)}
+#radio{width:max-content;position:absolute;left:50%;bottom:9%;transform:translateX(-50%);max-width:min(720px,92vw);background:rgba(10,10,8,.78);border-left:3px solid var(--alien);padding:10px 16px;font:500 16px var(--ui)}
 #radioWho{color:var(--alien);margin-right:8px}
 #lowAmmo{position:absolute;left:50%;top:calc(50% + 40px);transform:translateX(-50%);color:var(--warn);font:700 14px var(--ui);text-shadow:0 1px 3px #000}
 #indicators,#dmgDir{position:absolute;inset:0;pointer-events:none;overflow:hidden}
@@ -498,3 +498,8 @@ body.pad .screen{padding-bottom:52px}body.pad .menuBox{max-height:calc(100dvh - 
 body.pad .panel{max-height:calc(100dvh - 72px);top:calc(50% - 18px)}
 .ctrlGrid.ps4 div{display:flex;gap:8px}.ctrlGrid.ps4 b{flex:none}
 #padKeys .menuBox{background:#14150f;border:1px solid var(--line);border-radius:6px;padding:20px 28px}#padKeys .coopCode{font-size:40px;padding:8px 0}
+
+/* cena curta: só a imagem, as faixas pretas e a legenda do rádio */
+body.cut #hud>*:not(#radio),body.cut #touch,body.cut #lockHint{visibility:hidden}
+body.cut::before,body.cut::after{content:'';position:fixed;left:0;right:0;height:11vh;background:#000;z-index:4;pointer-events:none}
+body.cut::before{top:0}body.cut::after{bottom:0}body.cut #radio{z-index:6;bottom:2.4vh;background:none;border:0}

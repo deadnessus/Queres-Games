@@ -32,7 +32,7 @@ export class GPUParticles {
           p = mod(p - uCam + uBox * 0.5, uBox) - uBox * 0.5 + uCam; // dá a volta numa caixa em volta da câmera
           vec4 mv = modelViewMatrix * vec4(p, 1.0); gl_Position = projectionMatrix * mv;
           float d = -mv.z; float edge = 1.0 - smoothstep(uBox.x * 0.32, uBox.x * 0.5, length(p.xz - uCam.xz));
-          gl_PointSize = min((ember ? 2.2 : 1.4 + seed.w * 1.2) * uPx * 40.0 / max(d, 0.5), 4.0 * uPx);
+          gl_PointSize = clamp((ember ? 1.3 : 0.7 + seed.w * 0.6) * uPx * 22.0 / max(d, 0.5), 1.0, 2.4 * uPx);
           vA = edge * (ember ? 0.9 * (0.6 + 0.4 * sin(uTime * 6.0 + seed.x * 90.0)) : 0.2) * smoothstep(2.0, 6.0, d);
           vC = ember ? vec3(1.0, 0.45, 0.12) * 3.0 : vec3(0.78, 0.74, 0.7) * uLight;
         }`,

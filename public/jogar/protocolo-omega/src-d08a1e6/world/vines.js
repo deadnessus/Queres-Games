@@ -92,7 +92,7 @@ export class CityInvasion {
     }
     // 3) poças d'água nas ruas (refletem o céu e os prédios)
     const pud = newBuf(); const roads = [];
-    for (let i = 0; i <= MAP.N; i++) roads.push(roadX(i));
+    for (let i = MAP.I0; i <= MAP.I1 + 1; i++) roads.push(roadX(i));
     const puddleMat = new THREE.MeshPhysicalMaterial({ color: 0x15181a, roughness: 0.03, metalness: 0.35, envMapIntensity: 1.6, clearcoat: 1, clearcoatRoughness: 0.02, transparent: true, opacity: 0.88, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, depthWrite: false });
     let nPud = 0;
     for (let n = 0; n < Math.round(650 * k); n++) {

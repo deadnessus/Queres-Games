@@ -89,7 +89,7 @@ void main(){
     float up = smoothstep(0.0, 0.22, h) * (1.0 - moonA);
     float band = exp(-pow(dot(d, normalize(vec3(0.55, 0.35, -0.75))) * 3.2, 2.0)); // via láctea
     float dustN = n2(d.xz * 0.9 + d.y * 0.6) * 0.6 + n2(d.zy * 2.3) * 0.4;
-    vec3 st = stars(d, 62.0, 0.1, 0.105) * 1.5 + stars(d.zxy, 120.0, 0.13 + band * 0.2, 0.15) * 0.75 + stars(d.yzx, 230.0, 0.1 + band * 0.35, 0.2) * 0.4;
+    vec3 st = stars(d, 62.0, 0.045, 0.085) * 1.5 + stars(d.zxy, 120.0, 0.05 + band * 0.12, 0.12) * 0.6 + stars(d.yzx, 230.0, 0.06 + band * 0.3, 0.17) * 0.3;
     col += (st + vec3(0.3, 0.34, 0.5) * band * smoothstep(0.35, 0.75, dustN) * 0.16) * nightV * up;
   }
   // disco do sol, muito claro
@@ -210,7 +210,9 @@ export class SkySystem {
     this.sun.target.position.set(fx, focus.y, fz);
     this.sun.position.set(fx + dir.x * 200, focus.y + dir.y * 200, fz + dir.z * 200);
     this.hemi.color.setRGB(...k.hemi);
-    this.hemi.groundColor.setRGB(k.f[0] * 0.35, k.f[1] * 0.32, k.f[2] * 0.3);
+    // luz que bate no chão iluminado pelo sol e volta para cima: as sombras deixam de ser pretas
+    const bo = this.inside ? 0 : (useSun ? sunI : moonI * 0.5) * clamp(dir.y * 1.5, 0, 1) * 0.105 * (1 - this.indoor * 0.35), sc = this.sun.color;
+    this.hemi.groundColor.setRGB(k.f[0] * 0.35 + sc.r * bo, k.f[1] * 0.32 + sc.g * bo * 1.0, k.f[2] * 0.3 + sc.b * bo * 1.02);
     this.hemi.intensity = (this.pmrem ? 0.55 : 1.0) * (1 - this.indoor * 0.35);
     this.renderer.toneMappingExposure = lerp(0.95, 1.35, night);
     this.mesh.position.copy(camPos);

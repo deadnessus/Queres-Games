@@ -330,6 +330,35 @@ const GRIPS = {
 };
 export function gunKind(model) { return model === 'pistol' || model === 'pistolS' ? 'pistol' : model === 'launcher' ? 'heavy' : model ? 'rifle' : null; }
 
+const lerpN = (a, b, k) => a + (b - a) * k;
+// Natação. Três poses misturadas pela velocidade e pela profundidade; o resultado fica em h.sw
+function swimPose(h, s, dt) {
+  const w = h.sw || (h.sw = {}), S = Math.sin, C = Math.cos, PI2 = Math.PI * 2, mx = Math.max, sp = s.swimSp || 0;
+  const go = d(h, 'swGo', sp > 0.6 ? 1 : 0, 5, dt), un = d(h, 'swUn', s.swimUnder ? 1 : 0, 4, dt), dive = d(h, 'swDv', s.swimDive || 0, 5, dt), bank = d(h, 'swBk', clamp((s.turn || 0) * 0.22, -0.6, 0.6), 4, dt), fast = clamp((sp - 2.6) / 1.4, 0, 1);
+  const P = {}; const put = (o, k) => { if (k > 0.001) for (const q in o) P[q] = (P[q] || 0) + o[q] * k; };
+  // 1) parado: corpo em pé, pernas em roda (uma de cada vez), mãos desenhando um oito na água
+  { const p = h.t * 3.1, a = S(p), b = S(p + Math.PI), q = h.t * 2.5;
+    put({ hipY: 0.95 + S(p * 2) * 0.012, bodyX: 0.12 + un * 0.1, bodyZ: S(h.t * 0.9) * 0.05, tX: 0.08, tY: S(q * 0.5) * 0.07, tZ: 0, hX: -0.12, hY: S(h.t * 0.6) * 0.2, thL: -0.75 + a * 0.32, thR: -0.75 + b * 0.32, thLz: 0.3 + C(p) * 0.12, thRz: -0.3 + C(p) * 0.12, knL: 1.05 + C(p) * 0.45, knR: 1.05 - C(p) * 0.45, ftL: 0.35 + a * 0.3, ftR: 0.35 + b * 0.3,
+      sLx: -0.75 + S(q * 2) * 0.12, sRx: -0.75 + S(q * 2) * 0.12, sLz: 0.75 + S(q) * 0.42, sRz: -0.75 - S(q) * 0.42, eL: -0.75 + C(q) * 0.25, eR: -0.75 + C(q) * 0.25, pelvX: 0, pelvY: a * 0.08 }, 1 - go); }
+  // 2) crawl: o braço sai da água com o cotovelo alto, entra na frente, puxa; o corpo gira de lado e a cabeça respira
+  { h.swP = (h.swP || 0) + dt * (3.0 + fast * 2.1) * (0.35 + 0.65 * go); const p = h.swP, k6 = p * 3;
+    const arm = (u) => { u = ((u / PI2) % 1 + 1) % 1; // 0–0,3 desliza na frente; 0,3–0,62 puxa; 0,62–1 volta por cima da água
+      if (u < 0.3) { const e = u / 0.3; return [-3.02 + e * 0.1, 0.05 + e * 0.05, -0.08 - e * 0.1]; }
+      if (u < 0.62) { const e = (u - 0.3) / 0.32, z = e * e * (3 - 2 * e); return [-2.92 + z * 2.95, 0.1 + S(z * Math.PI) * 0.16, -0.18 - S(z * Math.PI) * 1.25]; }
+      const e = (u - 0.62) / 0.38, z = e * e * (3 - 2 * e); return [0.03 + z * 3.23, 0.1 + S(z * Math.PI) * 0.62, -0.18 - S(z * Math.PI) * 1.75]; };
+    const L = arm(p), R = arm(p + Math.PI), roll = S(p + 0.6), br = Math.pow(mx(0, S(p * 0.5 + 0.82)), 5); h.swHand = p;
+    put({ hipY: 0.95, bodyX: 1.42 - fast * 0.03 + dive * 0.75, bodyZ: 0, tX: -0.04, tY: -roll * 0.42 - bank * 0.6, tZ: S(p * 2) * 0.03, hX: -0.62 - dive * 0.15 + br * 0.2, hY: -br * 1.1 + roll * 0.42 * (1 - br), hZ: 0, pelvX: 0, pelvY: -roll * 0.24 - bank * 0.4,
+      thL: -0.02 + S(k6) * (0.24 + fast * 0.12), thR: -0.02 - S(k6) * (0.24 + fast * 0.12), thLz: 0.03, thRz: -0.03, knL: 0.16 + mx(0, S(k6 - 0.9)) * 0.42, knR: 0.16 + mx(0, -S(k6 - 0.9)) * 0.42, ftL: 1.0 + S(k6 - 1.2) * 0.2, ftR: 1.0 - S(k6 - 1.2) * 0.2,
+      sLx: L[0], sLz: L[1], eL: L[2], sRx: R[0], sRz: -R[1], eR: R[2] }, go * (1 - un)); }
+  // 3) embaixo d'água: braçada de peito e pernada de sapo; entre uma e outra o corpo estica e desliza
+  { h.swU = ((h.swU || 0) + dt * (0.62 + fast * 0.36) * (0.4 + 0.6 * go)) % 1; const u = h.swU, ss = (a, b) => { const x = clamp((u - a) / (b - a), 0, 1); return x * x * (3 - 2 * x); };
+    const pull = ss(0.08, 0.36), rec = ss(0.36, 0.6), kick = ss(0.6, 0.76), up = ss(0.36, 0.58) * (1 - kick), gl = S(u * PI2) * 0.09; h.swGlide = S(clamp((u - 0.62) / 0.38, 0, 1) * Math.PI) + S(clamp((u - 0.1) / 0.3, 0, 1) * Math.PI) * 0.7;
+    const out = pull * (1 - rec); put({ hipY: 0.95, bodyX: 1.45 + dive * 0.95 + gl, bodyZ: 0, tX: -gl * 1.4 - up * 0.12, tY: -bank * 0.7, tZ: 0, hX: -0.6 - dive * 0.2 - out * 0.18, hY: 0, hZ: 0, pelvX: 0, pelvY: -bank * 0.5,
+      thL: 0.05 - up * 1.15 + kick * 0.05, thR: 0.05 - up * 1.15 + kick * 0.05, thLz: 0.05 + up * 0.55 + S(kick * Math.PI) * 0.5, thRz: -0.05 - up * 0.55 - S(kick * Math.PI) * 0.5, knL: 0.12 + up * 1.9, knR: 0.12 + up * 1.9, ftL: 1.0 - up * 1.3, ftR: 1.0 - up * 1.3,
+      sLx: -3.0 + out * 1.75, sRx: -3.0 + out * 1.75, sLz: 0.04 + S(pull * Math.PI * 0.5) * (1 - rec) * 1.05, sRz: -0.04 - S(pull * Math.PI * 0.5) * (1 - rec) * 1.05, eL: -0.08 - out * 0.85 - S(rec * Math.PI) * 1.5, eR: -0.08 - out * 0.85 - S(rec * Math.PI) * 1.5 }, go * un); }
+  for (const q of ['hipY', 'bodyX', 'bodyZ', 'tX', 'tY', 'tZ', 'hX', 'hY', 'hZ', 'thL', 'thR', 'thLz', 'thRz', 'knL', 'knR', 'ftL', 'ftR', 'sLx', 'sRx', 'sLz', 'sRz', 'eL', 'eR', 'pelvX', 'pelvY']) w[q] = P[q] || 0;
+}
+
 // s: estado de animação (veja player.js / npcs.js)
 export function animateHuman(h, s, dt) {
   dt = Math.min(dt, 0.05); h.t += dt;
@@ -408,24 +437,34 @@ export function animateHuman(h, s, dt) {
       else { if (s.rideWide) { thLz = 0.32; thRz = -0.32; } knL = knR = 1.5; tX = 0.1; tgL = _vt2(0.2, 0.05, 0.42); tgR = _vt(-0.2, 0.05, 0.42); ik = 1; }
     } else if (s.drive) { tgL = _vt2(0.17, 0.24, 0.42); tgR = _vt(-0.17, 0.24 + Math.sin(h.t * 2) * 0.01, 0.42); ik = 1; }
     else { sLx = sRx = -0.5; eL = eR = -1.0; hX = 0.12 + Math.sin(h.t * 0.4) * 0.05; }
-  } else if (s.swim && (s.swimSp || 0) < 0.6) { // boiando parado: corpo em pé, braços remando de leve, pernas pedalando
-    const p = h.t * 2.2; hipY = 0.95; bodyX = 0.15; tX = 0.05; hX = -0.15;
-    thL = -0.4 + Math.sin(p) * 0.35; thR = -0.4 - Math.sin(p) * 0.35; knL = 0.7 + Math.max(0, Math.sin(p)) * 0.5; knR = 0.7 + Math.max(0, -Math.sin(p)) * 0.5;
-    sLx = -0.9; sRx = -0.9; sLz = 0.9 + Math.sin(p * 1.3) * 0.35; sRz = -sLz; eL = eR = -0.5 + Math.cos(p * 1.3) * 0.2;
-  } else if (s.swim) { // nado crawl: braços alternados dando a volta inteira, corpo girando de lado, pernas batendo rápido
-    h.swP = (h.swP || 0) + dt * (2.4 + Math.min(1.6, (s.swimSp || 0) * 0.45)); const p = h.swP;
-    const aL = p % (Math.PI * 2), aR = (p + Math.PI) % (Math.PI * 2);
-    hipY = 0.95; bodyX = 1.3 + (s.swimDive || 0) * 0.55; tX = 0; hX = -1.05 - (s.swimDive || 0) * 0.2;
-    tZ = Math.sin(p) * 0.32; tY = Math.sin(p) * 0.08; hY = Math.pow(Math.max(0, Math.sin(p * 0.5)), 6) * 1.0; // vira a cabeça para respirar a cada duas braçadas
-    sLx = -aL; sRx = -aR; sLz = 0.22 + Math.max(0, Math.sin(aL)) * 0.25; sRz = -(0.22 + Math.max(0, Math.sin(aR)) * 0.25);
-    eL = -0.15 - Math.max(0, Math.sin(aL)) * 1.1; eR = -0.15 - Math.max(0, Math.sin(aR)) * 1.1; // cotovelo dobra quando o braço volta por cima
-    const k = Math.sin(p * 3); thL = k * 0.32; thR = -k * 0.32; knL = 0.22 + Math.max(0, k) * 0.35; knR = 0.22 + Math.max(0, -k) * 0.35; ftL = ftR = 0.9;
+  } else if (s.swim) { // nado: parado bate as pernas em roda; em cima nada crawl; embaixo d'água nada de peito, com o corpo ondulando
+    swimPose(h, s, dt); const w = h.sw; ({ hipY, bodyX, bodyZ, tX, tY, tZ, hX, hY, hZ, thL, thR, thLz, thRz, knL, knR, ftL, ftR, sLx, sRx, sLz, sRz, eL, eR, pelvX, pelvY } = w);
   } else if (s.hang !== undefined) { // pendurado na beirada: as duas mãos seguram em cima, pernas soltas balançando
-    const sw = Math.sin(h.t * 2.1) * Math.exp(-s.hang * 1.5) * 0.25; pelvY = 0; pelvX = 0; tY = 0; tZ = 0;
-    // mãos apoiadas EM CIMA da beirada (do outro lado do topo), dedos por cima
-    tgL = _vt2(0.22, 1.2, 0.6); tgR = _vt(-0.22, 1.2, 0.6); ik = 1;
-    tX = 0.08; hX = -0.4; hipY = 0.95;
-    thL = -0.12 + sw; thR = 0.05 + sw * 0.8; knL = 0.3 + Math.abs(sw); knR = 0.15; ftL = ftR = 0.25;
+    const sw = Math.sin(h.t * 2.1) * (Math.exp(-s.hang * 1.1) * 0.42 + 0.035), sh = s.shimmy || 0; const br = Math.sin(h.t * 2.6);
+    pelvY = sh * 0.18; pelvX = -sh * 0.03; tY = -sh * 0.12; tZ = sw * 0.35 - sh * 0.1; bodyX = -sw * 0.35;
+    // mãos apoiadas EM CIMA da beirada (do outro lado do topo), dedos por cima; andando de lado, uma mão de cada vez
+    const q = (s.shimP || 0) * Math.PI * 2, a = Math.max(0, Math.sin(q)) * Math.abs(sh), b = Math.max(0, -Math.sin(q)) * Math.abs(sh);
+    tgL = _vt2(0.22 + Math.cos(q) * 0.1 * Math.abs(sh), 1.2 + a * 0.13, 0.6 - a * 0.08); tgR = _vt(-0.22 - Math.cos(q) * 0.1 * Math.abs(sh), 1.2 + b * 0.13, 0.6 - b * 0.08); ik = 1;
+    tX = 0.08 + br * 0.02; hX = -0.42 + br * 0.03; hY = sh * 0.7; hipY = 0.95 + br * 0.008;
+    thL = -0.22 + sw - a * 0.5; thR = 0.02 + sw * 0.7 - b * 0.5; knL = 0.5 + Math.abs(sw) + a * 0.7; knR = 0.22 + Math.abs(sw) * 0.5 + b * 0.7; ftL = ftR = 0.35; thLz = 0.06; thRz = -0.06;
+  } else if (s.wallClimb !== undefined) { // escalando a parede: mão e pé contrários sobem juntos, joelhos abertos, quadril balança de um lado para o outro
+    const c = s.wallClimb, S1 = Math.sin(c * Math.PI * 2), up = smoothstep(-0.35, 0.75, S1), dn = 1 - up, lift = Math.max(0, Math.cos(c * Math.PI * 2)), lift2 = Math.max(0, -Math.cos(c * Math.PI * 2));
+    pelvY = S1 * 0.2; pelvX = S1 * 0.05; tY = -S1 * 0.22; tZ = S1 * 0.12; tX = 0.1; hX = -0.55; hY = S1 * 0.25; hipY = 0.95 + Math.abs(S1) * 0.02; bodyX = 0.04;
+    tgL = _vt2(0.2, 0.62 + up * 0.52, 0.42 - lift * 0.1); tgR = _vt(-0.2, 0.62 + dn * 0.52, 0.42 - lift2 * 0.1); ik = 1;
+    thR = -0.35 - up * 1.25; knR = 0.6 + up * 1.35; thL = -0.35 - dn * 1.25; knL = 0.6 + dn * 1.35; thLz = 0.18 + dn * 0.32; thRz = -0.18 - up * 0.32; ftL = 0.1 - dn * 0.3; ftR = 0.1 - up * 0.3;
+  } else if (s.vault !== undefined) { // pela janela
+    const k = s.vault, SS = smoothstep; pelvX = 0; pelvY = 0; tY = 0; tZ = 0;
+    if (s.vaultDive) { // mergulho: impulso, braços cruzados na frente do rosto para quebrar o vidro, corpo esticado e mãos buscando o chão
+      const j = SS(0.02, 0.3, k), gl = SS(0.2, 0.34, k) * (1 - SS(0.5, 0.68, k)), end = SS(0.72, 1, k);
+      bodyX = 1.42 * j + 0.1 * end; hipY = 0.95 - 0.12 * (1 - j); tX = 0.12 - 0.2 * j + 0.5 * end; hX = -0.75 * j * (1 - gl * 0.9) + gl * 0.35 + end * 0.7;
+      sLx = -0.5 - 2.35 * j; sRx = -0.6 - 2.3 * j; sLz = 0.2 - gl * 0.38; sRz = -0.2 + gl * 0.38; eL = -0.25 - gl * 1.75 - end * 0.6; eR = -0.3 - gl * 1.65 - end * 0.6;
+      thL = -0.9 * (1 - j) + 0.18 * j - end * 1.5; thR = 0.3 * (1 - j) + 0.02 * j - end * 1.6; knL = 0.5 * (1 - j) + 0.3 + end * 1.6; knR = 0.35 + end * 1.7; ftL = ftR = 0.8 * j * (1 - end);
+    } else { // apoia a mão no peitoril, passa as pernas encolhidas de lado e cai em pé
+      const a = SS(0, 0.22, k), t = SS(0.16, 0.45, k) * (1 - SS(0.68, 0.92, k)), out = SS(0.75, 1, k), gl = SS(0.12, 0.26, k) * (1 - SS(0.36, 0.5, k));
+      tX = 0.35 * a - 0.15 * out; bodyZ = 0.42 * t; hipY = 0.95 - 0.1 * a * (1 - out); hX = -0.1 + gl * 0.35; tY = 0.35 * t; pelvY = -0.45 * t; hY = -0.2 * t;
+      tgR = _vt(-0.3, Math.max(-0.35, (s.vaultSill ?? 0.8) - 1.1 - 0.05), Math.max(-0.25, Math.min(0.5, s.vaultZ ?? 0.3))); tgL = gl > 0.02 ? _vt2(0.02, 0.45 + gl * 0.18, 0.2 + gl * 0.16) : null; ik = 1 - out;
+      thL = -0.3 * a - 1.5 * t - 0.15 * out; thR = 0.15 * a - 1.25 * t; knL = 0.3 + 1.25 * t + 0.3 * out; knR = 0.3 + 1.7 * t + 0.25 * out; thLz = 0.45 * t; thRz = 0.34 * t; sLx = -0.7 * a; sLz = 0.6 * a; eL = -0.7;
+    }
   } else if (s.mantle !== undefined) { // escalando uma beirada: mãos na borda, puxa o corpo, joelho sobe e fica de pé
     const k = s.mantle; const pull = smoothstep(0, 0.45, k), push = smoothstep(0.35, 0.8, k), up = smoothstep(0.75, 1, k);
     pelvY = 0; pelvX = 0; tY = 0; tZ = 0;
@@ -445,9 +484,13 @@ export function animateHuman(h, s, dt) {
   } else if (s.para) {
     tgL = _vt2(0.28, 1.0, 0.0); tgR = _vt(-0.28, 1.0, 0.0); ik = 1; thL = 0.15 + Math.sin(h.t * 2) * 0.1; thR = -0.1 - Math.sin(h.t * 2) * 0.1; knL = knR = 0.35; tX = 0;
   } else if (s.air) { // no ar: pernas encolhidas subindo, esticando para aterrissar ao cair; braços equilibrando
-    const up = clamp(((s.vy ?? -3) + 1) / 5, 0, 1); pelvY = 0; pelvX = 0; tY = 0;
-    thL = -0.35 - up * 0.8; knL = 0.5 + up * 1.05; thR = 0.12 - up * 0.3; knR = 0.35 + up * 0.6; ftL = ftR = -0.25;
-    sLz = 0.45 + (1 - up) * 0.4; sRz = -sLz; sLx = -0.5 - up * 0.45; sRx = -0.25 - up * 0.3; eL = eR = -0.6; tX = 0.08 + up * 0.14; hX = -0.05;
+    if (!h.wasAir) h.lead = sw >= 0 ? 1 : -1; // a perna que estava na frente puxa o pulo
+    const vy = s.vy ?? -3, up = clamp((vy + 1) / 5, 0, 1), top = Math.max(0, 1 - Math.abs(vy) / 4.5), dn = clamp((-vy - 2) / 5, 0, 1), rn = clamp((sp - 2.2) / 3.5, 0, 1), sg = h.lead || 1; pelvX = 0;
+    // parado: impulso com os dois braços e joelhos encolhendo; correndo: passada no ar, uma perna na frente e outra atrás
+    const A1 = lerpN(-0.5 - top * 0.75 - up * 0.1, -1.25 + dn * 0.55, rn), A2 = lerpN(-0.32 - top * 0.6, 0.62 - dn * 0.55, rn), K1 = lerpN(0.55 + top * 1.05 - dn * 0.25, 0.85 + top * 0.35 - dn * 0.35, rn), K2 = lerpN(0.5 + top * 0.95 - dn * 0.3, 0.95 - dn * 0.45, rn);
+    if (sg > 0) { thL = A1; knL = K1; thR = A2; knR = K2; } else { thR = A1; knR = K1; thL = A2; knL = K2; } ftL = ftR = 0.35 * up - 0.3 * dn; thLz = 0.06 + dn * 0.08; thRz = -thLz;
+    const swA = lerpN(-1.7 * up - 0.4 * top, 0, rn), op = rn * 0.95; sLx = swA + sg * op - 0.35 * dn - 0.2; sRx = swA - sg * op - 0.35 * dn - 0.2; sLz = 0.2 + top * 0.35 + dn * 0.75; sRz = -sLz; eL = -0.45 - rn * 0.6 - top * 0.25; eR = eL;
+    pelvY = -sg * 0.22 * rn; tY = sg * 0.3 * rn; tX = 0.05 + rn * 0.16 - up * 0.1 + dn * 0.12; hX = -0.08 + dn * 0.18; tZ = 0;
     const fall = clamp((-(s.vy ?? 0) - 9) / 6, 0, 1); // caindo de muito alto: braços e pernas se debatendo
     if (fall > 0) { const q = h.t * 9; sLx += (-1.6 + Math.sin(q) * 0.7) * fall; sRx += (-1.6 + Math.sin(q + 2) * 0.7) * fall; sLz += 0.5 * fall; sRz -= 0.5 * fall; thL += Math.sin(q * 0.8) * 0.5 * fall; thR += Math.sin(q * 0.8 + 3) * 0.5 * fall; knL += 0.4 * fall; knR += 0.4 * fall; tX -= 0.25 * fall; hX -= 0.3 * fall; }
   }
@@ -455,6 +498,7 @@ export function animateHuman(h, s, dt) {
     const L = s.land; hipY -= L * 0.3; thL -= L * 1.0; thR -= L * 1.0; knL += L * 1.9; knR += L * 1.9; ftL -= L * 0.85; ftR -= L * 0.85; tX += L * 0.45; hX -= L * 0.1; sLz += L * 0.3; sRz -= L * 0.3;
   }
   let freeL = false;
+  h.wasAir = !!s.air;
   if (s.slide > 0) { // deslizando: perna da frente esticada, a outra dobrada, corpo inclinado para trás, mão no chão
     const k = s.slide; const e = Math.min(1, k * 6) * Math.min(1, (1 - k) * 4); pelvY = 0; pelvX = 0; tY = 0; tZ = 0;
     hipY = hipY + (0.42 - hipY) * e; bodyX = -0.45 * e; thL = -1.4 * e; knL = 0.12; ftL = 0.35 * e; thR = -0.5 * e; knR = 2.15 * e; ftR = -0.4 * e; thRz = -0.22 * e;
@@ -471,7 +515,7 @@ export function animateHuman(h, s, dt) {
     sLx = sRx = -1.4; eL = eR = -1.8; ik = 0;
   }
   // segurando arma
-  if (kind && !s.dead && !s.swim && !s.sit && !(s.climb >= 0 && s.climb !== null) && s.mantle === undefined && s.hang === undefined && !(s.heal > 0) && !s.para && !(s.roll > 0)) {
+  if (kind && !s.dead && !s.swim && !s.sit && !(s.climb >= 0 && s.climb !== null) && s.mantle === undefined && s.hang === undefined && s.vault === undefined && s.wallClimb === undefined && !(s.heal > 0) && !s.para && !(s.roll > 0)) {
     const G = GRIPS[kind]; const aim = s.aim || 0; const low = s.lower || 0; // low: arma abaixada (correndo)
     const rec = s.recoil || 0; const pitch = s.pitch || 0; const rise = (s.rise || 0) * (1 - low * 0.5);
     const mount = h.gunMount;
@@ -606,9 +650,10 @@ export function animateHuman(h, s, dt) {
   // aplica com suavização
   const R = 16;
   h.hips.position.y = d(h, 'hy', hipY, R, dt); h.hips.position.x = d(h, 'hpx', pelvX, 10, dt); h.hips.rotation.y = d(h, 'hpy', pelvY, h.snapT > 0 ? 30 : 10, dt); h.snapT = Math.max(0, (h.snapT || 0) - dt * 5);
-  h.body.rotation.x = s.roll > 0 || s.dead ? bodyX : d(h, 'bx', bodyX, 8, dt); h.body.rotation.z = s.roll > 0 || s.dead ? bodyZ : d(h, 'bz', bodyZ, 8, dt); h.body.rotation.y = bodyY;
+  h.body.rotation.x = s.roll > 0 || s.dead ? bodyX : d(h, 'bx', bodyX, s.vault !== undefined ? 24 : 8, dt); h.body.rotation.z = s.roll > 0 || s.dead ? bodyZ : d(h, 'bz', bodyZ, 8, dt); h.body.rotation.y = bodyY;
   if (s.roll > 0 || s.dead) { h.cur.bx = bodyX; h.cur.bz = bodyZ; }
-  if (s.swim) h.body.position.y = -0.95 * 0.5;
+  if (s.swim) { h.body.position.y = -0.95 * 0.5; h.cur.by = h.body.position.y; h.cur.bpx = h.body.position.x; h.cur.bpz = h.body.position.z; }
+  else if (s.vaultDive && s.vault !== undefined) { const cy = 0.95, ax = h.body.rotation.x; h.body.position.set(0, cy * (1 - Math.cos(ax)), -cy * Math.sin(ax)); h.cur.by = h.body.position.y; h.cur.bpx = 0; h.cur.bpz = h.body.position.z; }
   else if (s.roll > 0) {
     // gira em volta do centro do corpo encolhido (como uma bola), sem afundar no chão
     const cy = s.rollSide === 'flip' ? 0.85 : 0.5; const ax = h.body.rotation.x, az = h.body.rotation.z;
@@ -617,10 +662,11 @@ export function animateHuman(h, s, dt) {
   } else { h.body.position.x = d(h, 'bpx', 0, 12, dt); h.body.position.z = d(h, 'bpz', 0, 12, dt); h.body.position.y = d(h, 'by', 0, 10, dt); }
   h.torso.rotation.set(d(h, 'tx', tX, R, dt), d(h, 'ty', tY, R, dt), d(h, 'tz', tZ, R, dt));
   h.head.rotation.set(d(h, 'hx', hX, 10, dt), d(h, 'hY', hY, 8, dt), d(h, 'hZ', hZ, 8, dt));
-  h.thL.rotation.set(d(h, 'thL', thL, R, dt), 0, thLz); h.thR.rotation.set(d(h, 'thR', thR, R, dt), 0, thRz);
+  h.thL.rotation.set(d(h, 'thL', thL, R, dt), 0, d(h, 'thLz', thLz, R, dt)); h.thR.rotation.set(d(h, 'thR', thR, R, dt), 0, d(h, 'thRz', thRz, R, dt));
   h.knL.rotation.x = d(h, 'knL', knL, R, dt); h.knR.rotation.x = d(h, 'knR', knR, R, dt);
   h.ftL.rotation.x = d(h, 'ftL', ftL, R, dt); h.ftR.rotation.x = d(h, 'ftR', ftR, R, dt);
   // braços: Euler livre, misturado com IK
+  for (const [q, v] of [['sLx', sLx], ['sRx', sRx]]) { const c = h.cur[q]; if (c - v > Math.PI) h.cur[q] = c - Math.PI * 2; else if (v - c > Math.PI) h.cur[q] = c + Math.PI * 2; } // braço que dá a volta inteira (nado) segue pelo caminho mais curto
   const wik = d(h, 'ik', ik, 14, dt);
   eulerQ(h.shL, d(h, 'sLx', sLx, R, dt), 0, d(h, 'sLz', sLz, R, dt)); eulerQ(h.elL, d(h, 'eL', eL, R, dt), 0, 0);
   eulerQ(h.shR, d(h, 'sRx', sRx, R, dt), 0, d(h, 'sRz', sRz, R, dt)); eulerQ(h.elR, d(h, 'eR', eR, R, dt), 0, 0);

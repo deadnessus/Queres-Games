@@ -5,6 +5,7 @@ import { RNG } from '../core/utils.js';
 import { tree, pine, bush, log, campfire, litter, trashbags, weeds } from './nature.js';
 import { playground } from './playset.js';
 import { seabedY } from './layout.js';
+import { RURAL, ROW_TPL } from './rural.js';
 
 const PAINT = [[0.55, 0.08, 0.06], [0.12, 0.22, 0.45], [0.82, 0.82, 0.8], [0.08, 0.08, 0.09], [0.6, 0.62, 0.64], [0.8, 0.6, 0.1], [0.15, 0.35, 0.2], [0.7, 0.62, 0.48]];
 const BURN = [0.17, 0.14, 0.12], TIRE = [0.05, 0.05, 0.05], GLASS = [0.04, 0.05, 0.06], OLIVE = [0.3, 0.34, 0.22];
@@ -1219,6 +1220,7 @@ function clubSign(p, X) {
 }
 
 const BUILDERS = {
+  ...RURAL, plantacao: (p, X) => RURAL.plantacao(p, X, buildProp),
   poolDeck, lounger, umbrella, bones, litter, weeds, clubSign,
   naveCaida, fenix,
   car: (p, X) => car(p, X), policeCar: (p, X) => car(p, X, 'police'), van: (p, X) => van(p, X), ambulance: (p, X) => van(p, X, true),
@@ -1231,7 +1233,7 @@ const BUILDERS = {
 };
 // Para carregar mais rápido: objetos que se repetem muito (mato, lixo, árvores, carros…) são montados
 // poucas vezes (algumas variações) e depois só copiados para cada lugar, já girados e no tamanho certo.
-const TPL_N = { weeds: 10, trashbags: 8, litter: 10, bones: 8, tree: 8, pine: 6, bush: 8, car: 3, policeCar: 2, pole: 6, log: 5, newsbox: 9, playground: 1, hydrant: 3, palm: 5, dumpster: 6,
+const TPL_N = { ...ROW_TPL, weeds: 10, trashbags: 8, litter: 10, bones: 8, tree: 8, pine: 6, bush: 8, car: 3, policeCar: 2, pole: 6, log: 5, newsbox: 9, playground: 1, hydrant: 3, palm: 5, dumpster: 6,
   truck: 4, van: 5, bus: 3, moto: 5, cones: 5, trashcan: 4, streetsign: 5, streetlight: 3, debris: 9, rubble: 6, bench: 3 };
 const TPL_SCALE = new Set(['tree', 'pine', 'bush', 'weeds', 'debris', 'rubble']);
 const TPL = new Map();

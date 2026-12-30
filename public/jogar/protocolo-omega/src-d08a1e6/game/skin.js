@@ -294,6 +294,8 @@ export function attachSkin(h, gltf, o = {}) {
           const nm = nameOf.get(b) || ''; const wb = LOWER.has(nm) ? st.wLow : SPINE.has(nm) ? st.wSpine * (nm === 'Head' ? 0.6 : 1) : st.wUp;
           if (wb > 0.002) b.quaternion.slerp(mocapQ.get(b), wb);
         }
+        // andando de lado: quadril e pernas giram para a direção do passo
+        if (b === bones.Hips && useMoc && Math.abs(loco.twist || 0) > 0.02) { const W = pw.clone().multiply(b.quaternion); kickQ.setFromAxisAngle(UPV, loco.twist * st.wLow); b.quaternion.copy(pw).invert().multiply(kickQ.multiply(W)); }
         // pancada: tronco, pescoço e cabeça chicoteiam (a cabeça mais que o tronco)
         const kw = kick ? KICK[nameOf.get(b)] : 0; if (kw) { const W = pw.clone().multiply(b.quaternion); kickE.set(kick.bx.x * kw, kick.by.x * kw, kick.bz.x * kw); kickQ.setFromEuler(kickE); b.quaternion.copy(pw).invert().multiply(kickQ.multiply(W)); }
         world.set(b, pw.clone().multiply(b.quaternion));
@@ -333,7 +335,7 @@ export function attachSkin(h, gltf, o = {}) {
   return ctl;
 }
 
-const KICK = { Spine: 0.3, Spine1: 0.55, Spine2: 0.85, Neck: 1.05, Head: 1.45, LeftArm: 0.6, RightArm: 0.6 }, kickE = new THREE.Euler(), kickQ = new THREE.Quaternion();
+const KICK = { Spine: 0.3, Spine1: 0.55, Spine2: 0.85, Neck: 1.05, Head: 1.45, LeftArm: 0.6, RightArm: 0.6 }, kickE = new THREE.Euler(), kickQ = new THREE.Quaternion(), UPV = new THREE.Vector3(0, 1, 0);
 // projeta a textura em metros pela direção de cada face: os detalhes têm o mesmo tamanho em todas as peças
 function boxUV(g, k) {
   const P = g.attributes.position, N = g.attributes.normal, n = P.count, uv = new Float32Array(n * 2);

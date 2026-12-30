@@ -301,6 +301,12 @@ const S = {
     const t = now(); const dst = out(o.pos, 0.6, 8, 90, sfxBus, 0.4); if (!dst) return;
     const n = noise(t, 0.25); const f = filt('bandpass', 400, 2); f.frequency.exponentialRampToValueAtTime(1500, t + 0.2); const g = gainEnv(t, 0.01, 0.6, 0.22); n.connect(f); f.connect(g); g.connect(dst);
   },
+  glass(o) { // vidro quebrando: estouro agudo e cacos tilintando no chão
+    const t = now(); const dst = out(o.pos, o.vol ?? 0.8, 8, 90, sfxBus, 0.35); if (!dst) return;
+    const n = noise(t, 0.35), f = filt('highpass', 2600), g = gainEnv(t, 0.002, 0.75, 0.28); n.connect(f); f.connect(g); g.connect(dst);
+    const n2 = noise(t, 0.12), f2 = filt('bandpass', 1500, 1.2), g2 = gainEnv(t, 0.001, 0.6, 0.1); n2.connect(f2); f2.connect(g2); g2.connect(dst);
+    for (let k = 0; k < 9; k++) { const q = t + 0.03 + Math.random() * 0.55, s = osc('sine', 2600 + Math.random() * 4600, q, 0.16), e = gainEnv(q, 0.001, 0.05 + Math.random() * 0.09, 0.05 + Math.random() * 0.1); s.connect(e); e.connect(dst); }
+  },
   splash(o) {
     const t = now(); const dst = out(o.pos, 0.5, 6, 60, sfxBus, 0.5); if (!dst) return;
     const n = noise(t, 0.4); const f = filt('lowpass', 1400); const g = gainEnv(t, 0.005, 0.5, 0.4); n.connect(f); f.connect(g); g.connect(dst);
