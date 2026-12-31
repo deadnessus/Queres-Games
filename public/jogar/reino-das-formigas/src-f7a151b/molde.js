@@ -87,10 +87,28 @@ export class Molde {
   }
 }
 
+// ---------- fotos de textura ----------
+const vazia = () => { const t = new THREE.DataTexture(new Uint8Array([128, 128, 128, 255]), 1, 1); t.needsUpdate = true; return t; };
+export const TX = {}; for (const n of ['terra', 'musgo', 'casca', 'pedra', 'areia']) { TX[n] = { value: vazia() }; TX[n + 'R'] = { value: vazia() }; } TX.folhas = { value: null }; TX.ceu = { value: null };
+export async function carregaTexturas(leve, r) {
+  const base = new URL('../texturas/', import.meta.url), img = n => new Promise((ok, ruim) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ruim(Error('textura ' + n)); i.src = new URL(n + '.webp', base); });
+  const faz = async (n, cor, repete = true) => { let i = await img(n); if (leve && i.width > 512) { const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(i, 0, 0, 512, 512); i = c; } const t = new THREE.Texture(i); if (repete) t.wrapS = t.wrapT = THREE.RepeatWrapping; if (cor) t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = leve ? 2 : Math.min(8, r.capabilities.getMaxAnisotropy()); t.needsUpdate = true; return t; };
+  await Promise.all([...['terra', 'musgo', 'casca', 'pedra', 'areia'].flatMap(n => [faz(n, true).then(t => (TX[n].value = t)), faz(n + '-relevo', false).then(t => (TX[n + 'R'].value = t))]), faz('folhas', true, false).then(t => (TX.folhas.value = t)), img('ceu-floresta').then(i => { const t = new THREE.Texture(i); t.minFilter = THREE.LinearFilter; t.generateMipmaps = false; t.needsUpdate = true; TX.ceu.value = t; })]);
+}
+// lê a mesma foto em duas escalas e mistura, para não dar para ver que ela repete
+export const GLSL_FOTO = `
+vec4 foto(sampler2D t, vec2 p, float m){ vec4 a=texture2D(t,p), b=texture2D(t,vec2(p.y*.61-p.x*.13,-p.x*.61-p.y*.13)+.37); return mix(a,b,m); }
+vec3 tripla(sampler2D t, vec3 p, vec3 w, float e){ return texture2D(t,p.zy*e).rgb*w.x+texture2D(t,p.xz*e).rgb*w.y+texture2D(t,p.xy*e).rgb*w.z; }
+vec3 triplaR(sampler2D t, vec3 p, vec3 n, vec3 w, float e, float f){ vec2 a=texture2D(t,p.zy*e).xy*2.-1., b=texture2D(t,p.xz*e).xy*2.-1., c=texture2D(t,p.xy*e).xy*2.-1.;
+  return normalize(n+f*(vec3(0.,a.y,a.x)*w.x+vec3(b.x,0.,b.y)*w.y+vec3(c.x,c.y,0.)*w.z)); }
+vec3 pesos(vec3 n){ vec3 w=pow(abs(n),vec3(4.)); return w/(w.x+w.y+w.z); }
+float lum(vec3 c){ return dot(c,vec3(.3,.59,.11)); }
+`;
+
 // ---------- materiais ----------
 export const U = { // valores que todos os materiais dividem; a estação do ano muda estes números
   uR: { value: 0 }, uNeve: { value: 0 }, uFolha: { value: new THREE.Color('#86c95a') }, uGrama1: { value: new THREE.Color('#4f8f2f') }, uGrama2: { value: new THREE.Color('#a9d75a') },
-  uChao: { value: new THREE.Color('#6d5a3a') }, uFlor: { value: 1 }, uJog: { value: new THREE.Vector3(0, -99, 0) }, uCam: { value: new THREE.Vector3(0, 50, 0) },
+  uChao: { value: new THREE.Color('#6d5a3a') }, uFlor: { value: 1 }, uJog: { value: new THREE.Vector3(0, -99, 0) }, uCam: { value: new THREE.Vector3(0, 50, 0) }, uCorte: { value: 999 }, // acima desta altura as coisas somem, para a câmera de cima enxergar o chão
 };
 const DECL = `attribute vec4 aAnim; attribute float aFase; uniform float uR,uT,uAnda,uMord;
 mat2 gira(float a){ float s=sin(a),c=cos(a); return mat2(c,s,-s,c); }
@@ -102,43 +120,57 @@ vec3 mexe(vec3 p){ float k=aAnim.w; if(k<.5) return p; vec3 q=p-aAnim.xyz;
  else if(k<5.5){ q.x+=sin(uT*.55-p.z*1.5)*.16*(.25+uAnda); q.y+=max(0.,sin(uT*.55-p.z*1.5+1.))*.05*uAnda; }
  else { q.yz=gira(sin(uR*1.6+aFase)*.05+uMord*.5)*q.yz; }
  return aAnim.xyz+q; }`;
+// casca dos insetos: dura, com relevo fininho, manchas e reflexo do céu
 export function materialBicho(rugoso = .38) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rugoso, metalness: 0 });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rugoso, metalness: 0, envMapIntensity: 1.5 });
   const u = m.userData.u = { uT: { value: 0 }, uAnda: { value: 0 }, uMord: { value: 0 }, uPisca: { value: 0 }, uR: U.uR };
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u);
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n' + DECL).replace('#include <begin_vertex>', 'vec3 transformed=mexe(position);');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uPisca;')
-      .replace('#include <opaque_fragment>', `float borda=pow(1.-max(0.,dot(normalize(vViewPosition),normal)),3.);
-        outgoingLight+=borda*(.12+.35*diffuseColor.rgb); outgoingLight=mix(outgoingLight,vec3(1.,.96,.85),uPisca*.75);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO;\n' + DECL).replace('#include <begin_vertex>', 'vec3 transformed=mexe(position); vO=position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uPisca; varying vec3 vO;' + GLSL_RUIDO)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float g1=qf(vO.xz*7.+vO.y*5.), g2=qn(vO.xz*46.+vO.y*37.), g3=qn(vec2(atan(vO.x,vO.y-.45)*26.,vO.z*7.))*.6+.4*qn(vO.xz*110.+vO.y*90.); diffuseColor.rgb*=(.62+.55*g1)*(.8+.22*g2+.2*g3);`)
+      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(roughness*(.62+.5*g1+.35*g2+.25*g3),.14,1.);')
+      .replace('#include <normal_fragment_maps>', `vec3 px=dFdx(-vViewPosition), py=dFdy(-vViewPosition); float hh=(g2*.009+g3*.007+g1*.01); vec3 r1=cross(py,normal), r2=cross(normal,px); float dt=dot(px,r1);
+        normal=normalize(abs(dt)*normal-sign(dt)*(dFdx(hh)*r1+dFdy(hh)*r2)*.55);`)
+      .replace('#include <opaque_fragment>', `float borda=pow(1.-max(0.,dot(normalize(vViewPosition),normal)),4.);
+        outgoingLight+=borda*diffuseColor.rgb*vec3(1.5,.8,.4); outgoingLight=mix(outgoingLight,vec3(1.,.9,.75),uPisca*.55);
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'bicho'; return m;
+  m.customProgramCacheKey = () => 'bicho3'; return m;
 }
-// coisas paradas do mundo; no inverno a neve pousa em cima delas
-export function materialMundo({ rugoso = .8, neve = 1, dois = false, folhagem = false, brilho = 0 } = {}) {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rugoso, metalness: 0, side: dois ? THREE.DoubleSide : THREE.FrontSide });
+// coisas paradas do mundo, com foto de pedra, casca ou folha por cima; no inverno a neve pousa em cima delas
+export function materialMundo({ rugoso = .85, neve = 1, dois = false, folhagem = false, brilho = 0, foto = 'pedra', forca = .6, relevo = .5, escala = .23, preso = false, deitado = false, copa = false } = {}) {
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rugoso, metalness: 0, side: dois ? THREE.DoubleSide : THREE.FrontSide, envMapIntensity: 1.1 }); if (copa) { m.colorWrite = m.depthWrite = false; }
   m.onBeforeCompile = s => {
-    Object.assign(s.uniforms, { uNeve: U.uNeve, uFolha: U.uFolha, uR: U.uR });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMun; varying vec3 vNor; uniform float uR;')
+    Object.assign(s.uniforms, { uNeve: U.uNeve, uFolha: U.uFolha, uR: U.uR, uCorte: U.uCorte, tF: TX[foto], tN: TX[foto + 'R'] });
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vMun; varying vec3 vNor; varying vec3 vPt; varying vec3 vNo; uniform float uR;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
       vec4 wq=vec4(position,1.); vec3 wn=objectNormal;
       #ifdef USE_INSTANCING
       wq=instanceMatrix*wq; wn=mat3(instanceMatrix)*wn;
       #endif
-      wq=modelMatrix*wq; vMun=wq.xyz; vNor=normalize(mat3(modelMatrix)*wn);
+      wq=modelMatrix*wq; vMun=wq.xyz; vNor=normalize(mat3(modelMatrix)*wn); vPt=${preso ? 'position' : 'wq.xyz'}; vNo=${preso ? 'objectNormal' : 'vNor'};
       ${folhagem ? 'transformed.y+=sin(uR*1.1+wq.x*.13+wq.z*.17)*.12;' : ''}`);
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMun; varying vec3 vNor; uniform float uNeve; uniform vec3 uFolha;' + GLSL_RUIDO)
+    const P = deitado ? 'vPt.yxz' : 'vPt', N = deitado ? 'vNo.yxz' : 'vNo';
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vMun; varying vec3 vNor; varying vec3 vPt; varying vec3 vNo; uniform float uNeve,uCorte; uniform vec3 uFolha; uniform sampler2D tF,tN;' + GLSL_RUIDO + GLSL_FOTO)
+      .replace('#include <clipping_planes_fragment>', '#include <clipping_planes_fragment>\n if(vMun.y>uCorte && smoothstep(uCorte,uCorte+7.,vMun.y)>qh(floor(gl_FragCoord.xy))*.98) discard;')
       .replace('#include <color_fragment>', `#include <color_fragment>
-      ${folhagem ? 'diffuseColor.rgb*=uFolha*1.5;' : ''}
-      float rr=qf(vMun.xz*.9+vMun.y*.7); diffuseColor.rgb*=.86+.28*rr;
-      float nv=uNeve*${neve.toFixed(2)}*smoothstep(.35,.7,vNor.y+(rr-.5)*.5); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.93,.96,1.),nv);`)
-      .replace('#include <emissivemap_fragment>', brilho ? `#include <emissivemap_fragment>\n totalEmissiveRadiance+=diffuseColor.rgb*${brilho.toFixed(2)};` : '#include <emissivemap_fragment>');
+      ${folhagem ? 'diffuseColor.rgb*=uFolha*.8;' : ''}
+      vec3 nW=normalize(vNo), pw=pesos(${deitado ? 'nW.yxz' : 'nW'}); float rr=qf(vMun.xz*.9+vMun.y*.7); vec3 fo=tripla(tF,${P},pw,${escala.toFixed(3)}); float fl=lum(fo);
+      diffuseColor.rgb*=mix(vec3(1.),${foto === 'casca' ? 'fo*vec3(2.2,1.8,1.45)' : 'vec3(fl*3.5)'},${forca.toFixed(2)})*(.84+.3*rr);
+      float nv=uNeve*${neve.toFixed(2)}*smoothstep(.35,.7,vNor.y+(rr-.5)*.5); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.86,.9,.96),nv);`)
+      .replace('#include <roughnessmap_fragment>', `float roughnessFactor=clamp(roughness*(1.18-fl*1.4),.08,1.);`)
+      .replace('#include <normal_fragment_maps>', `vec3 nT=triplaR(tN,${P},${N},pw,${escala.toFixed(3)},${relevo.toFixed(2)}*(1.-.6*nv)); ${deitado ? 'nT=nT.yxz;' : ''}
+        vec3 dn=nT-normalize(${'vNo'}); normal=normalize(normal+(viewMatrix*vec4(dn,0.)).xyz*${dois ? 'faceDirection' : '1.'});`)
+      .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>\n ${brilho ? `totalEmissiveRadiance+=diffuseColor.rgb*${brilho.toFixed(2)};` : folhagem || dois ? 'totalEmissiveRadiance+=diffuseColor.rgb*diffuseColor.rgb*.12;' : ''}`);
   };
-  m.customProgramCacheKey = () => 'mundo' + [neve, dois, folhagem, brilho]; return m;
+  m.customProgramCacheKey = () => 'mundo' + [neve, dois, folhagem, brilho, foto, forca, relevo, escala, preso, deitado]; return m;
 }
 export const MAT = {};
 export function preparaMateriais() {
-  MAT.mundo = materialMundo(); MAT.liso = materialMundo({ rugoso: .35 }); MAT.dentro = materialMundo({ neve: 0 }); MAT.dentroDois = materialMundo({ neve: 0, dois: true, rugoso: .6 });
-  MAT.folhagem = materialMundo({ folhagem: true, dois: true, neve: .8 }); MAT.dois = materialMundo({ dois: true, rugoso: .6 }); MAT.luz = materialMundo({ neve: 0, brilho: .9 });
+  MAT.mundo = materialMundo({ relevo: .8 }); MAT.liso = materialMundo({ rugoso: .42, forca: .22, relevo: .16, escala: .11 }); MAT.dentro = materialMundo({ neve: 0, relevo: .8 }); MAT.dentroDois = materialMundo({ neve: 0, dois: true, rugoso: .6, forca: .3, relevo: .3 });
+  MAT.casca = materialMundo({ foto: 'casca', forca: .92, relevo: 1.1, escala: .075 }); MAT.tronco = materialMundo({ foto: 'casca', forca: .92, relevo: 1.1, escala: .085, deitado: true });
+  MAT.folhagem = materialMundo({ folhagem: true, dois: true, neve: .8, rugoso: .62, forca: .3, relevo: .3 }); MAT.copa = materialMundo({ folhagem: true, dois: true, copa: true }); MAT.dois = materialMundo({ dois: true, rugoso: .6, forca: .22, relevo: .2 }); MAT.luz = materialMundo({ neve: 0, brilho: .1, rugoso: .5, forca: .25 });
+  MAT.coisa = materialMundo({ neve: 0, dois: true, rugoso: .55, preso: true, forca: .4, relevo: .45, escala: .6 });
 }
