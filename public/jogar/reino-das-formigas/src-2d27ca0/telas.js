@@ -1,5 +1,5 @@
 // As janelas do jogo e tudo o que aparece por cima do 3D.
-import { FORMIGAS, TIPOS, HABILIDADES, TALENTOS, BICHOS, ITENS, SALAS, OBRAS, MOVEIS, CHANCE, raridade, MAX_MOVEIS, NIVEL_OBRA, ESTACOES, DURACAO_ESTACAO, LUGARES, MISSOES, MELHORIAS, NIVEL_MAX, NIVEL_ESCALAR, xpDoNivel, nivelDe, vidaDoBicho, forcaDoBicho } from './dados.js';
+import { FORMIGAS, TIPOS, HABILIDADES, TALENTOS, BICHOS, ITENS, SALAS, OBRAS, MOVEIS, CHANCE, raridade, MAX_MOVEIS, NIVEL_OBRA, ESTACOES, DURACAO_ESTACAO, LUGARES, MISSOES, MELHORIAS, NIVEL_MAX, NIVEL_ESCALAR, xpDoNivel, nivelDe, vidaDoBicho, forcaDoBicho, TERRAS, TERRA_NOVA } from './dados.js';
 import { SALA, TAMANHOS, rende } from './toca.js';
 import { corpoDe, jeito } from './unica.js';
 import { nota, vidaMax } from './reino.js';
@@ -66,9 +66,10 @@ export class Telas {
   toca() { // tudo o que dá para aumentar na base
     const R = this.j.reino, J = R.J, l = J.salas.filter(s => s.prog >= 1 && !s.tunel), cav = J.salas.filter(s => s.prog < 1), onde = s => { const q = SALA[s.id], h = q.x < -8 ? 'à esquerda' : q.x > 8 ? 'à direita' : 'no meio'; return `${TAMANHOS[s.tam]?.nome || 'Sala'}, ${h}`; };
     this.abre('toca', `${this.cabeca('Minha toca', `${l.length} salas e ${J.segredos.length} segredos ainda escondidos na terra. Conforto dos enfeites: ${R.gosto}% mais trabalho.`)}<div class="linha" style="margin-bottom:14px"><button class="btn" data-cavar="1" data-foco>Cavar um lugar novo</button><button class="btn claro" data-obras="moveis">Enfeitar</button></div>
+      <h3 style="margin-bottom:8px">Cor da terra</h3><div class="terras">${Object.entries(TERRAS).map(([k, t]) => `<button id="btn-terra-${k}" data-terra="${k}" aria-pressed="${k === (J.conf.terra || TERRA_NOVA)}"><i style="background-color:${t.cor}"></i>${t.nome}</button>`).join('')}</div>
       ${cav.length ? `<h3 style="margin-bottom:8px">Cavando agora</h3><div class="lista">${cav.map(s => `<button data-cava="${s.id}" class="${s.cavando ? 'sim' : ''}">${this.img('escavadora')}<span><b>${s.cavando ? `Cavando: ${Math.round(s.prog * 100)}%` : `Parado: ${Math.round(s.prog * 100)}%`}</b><small>${onde(s)}</small></span></button>`).join('')}</div>` : ''}
       <h3 style="margin:16px 0 8px">Suas salas</h3><div class="tipos">${l.map(s => { if (!s.tipo) return `<button class="tipo" data-sala="${s.id}">${this.img(s.bicho ? 'sinalBicho' : 'pedrinha')}<h3>${s.bicho ? 'Sala com um bicho' : 'Sala vazia'}</h3><p>${s.bicho ? 'Mande ele embora para usar.' : 'Escolha o que construir aqui.'}</p></button>`; const D = SALAS[s.tipo], m = s.nivel >= D.max, p = R.precoSala(s.tipo, s.nivel + 1); return `<button class="tipo" data-sala="${s.id}">${this.icone(s.tipo)}<h3>${D.nome}</h3><p>${m ? 'Já está no nível máximo.' : `Nível ${s.nivel} de ${D.max}. Melhorar: ${this.preco('casca', p.casca, J.itens.casca)} ${this.preco('pedrinha', p.pedrinha, J.itens.pedrinha)}`}</p></button>`; }).join('')}</div>`,
-    d => { if (d.fecha) return this.fecha(); if (d.cavar) { this.fecha(); return this.j.comecaCava(); } if (d.obras) return this.obras(d.obras); if (d.cava) return this.cava(R.toca.sala(d.cava)); if (d.sala) this.sala(d.sala, true); });
+    d => { if (d.fecha) return this.fecha(); if (d.terra) { J.conf.terra = d.terra; this.j.aplicaConf(); R.salva(); this.fecha(); return this.aviso(`A toca agora é de ${TERRAS[d.terra].nome.toLowerCase()}!`, 'pedrinha'); } if (d.cavar) { this.fecha(); return this.j.comecaCava(); } if (d.obras) return this.obras(d.obras); if (d.cava) return this.cava(R.toca.sala(d.cava)); if (d.sala) this.sala(d.sala, true); });
   }
   icone(k) { return this.img(ICONE[k] === 'comida' ? this.j.reino.migalha : ICONE[k]); }
   // um lugar que ainda está sendo cavado

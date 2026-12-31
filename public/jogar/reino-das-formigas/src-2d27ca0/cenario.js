@@ -1,11 +1,11 @@
 // Liga a placa de vídeo, muda as cores conforme a estação e desenha a câmera pequena.
 import * as THREE from '../vendor/three/three.min.js';
-import { U, TX, MAT, preparaMateriais, carregaTexturas } from './molde.js';
+import { U, TX, MAT, LEVE, preparaMateriais, carregaTexturas } from './molde.js';
 import { UC } from './plantas.js';
 import { ESTACOES } from './dados.js';
 import { Imagem } from './imagem.js';
 
-export const leve = matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency || 8) <= 4;
+export const leve = LEVE;
 const C = c => new THREE.Color(c);
 // a foto 360° guarda o brilho comprimido; aqui ele volta ao normal e vira luz e reflexo
 function luzDoCeu(r) {
@@ -14,7 +14,7 @@ function luzDoCeu(r) {
 }
 export class Cenario {
   constructor(canvas) {
-    const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = .95; r.autoClear = false;
+    const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.CustomToneMapping; r.toneMappingExposure = 1.5; r.autoClear = false;
     this.maxDpr = Math.min(devicePixelRatio || 1, leve ? 1.5 : 2); this.dpr = this.maxDpr; this.lento = 0; this.rapido = 0; this.modo = 'auto'; this.q = leve ? 0 : 2; // q: 2 lindo, 1 médio, 0 leve
     this.alvoPip = new THREE.WebGLRenderTarget(480, 300, { type: THREE.HalfFloatType, samples: leve ? 0 : 4 });
     this.quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.quadCena = new THREE.Scene();
@@ -33,9 +33,9 @@ export class Cenario {
   prepara(cena) { cena.environment = this.env; cena.environmentIntensity = .8; }
   // muda as cores aos poucos (dt < 0: na hora)
   estacao(e, dt, cenas, dentro) {
-    const k = dt < 0 ? 1 : 1 - Math.exp(-dt * .7), mv = (u, v) => { u.value += (v - u.value) * k; }, mc = (u, v) => (u.value || u).lerp(v, k); const c = e._c ||= { g1: C(e.grama[0]), g2: C(e.grama[1]), f: C(e.folha), ch: C(e.chao), c1: C(e.ceu[0]), c2: C(e.ceu[1]), s: C(e.sol), d: C(e.dentro), f2: C('#1a100a') }; const sol = dentro ? c.d : c.s, nevoa = dentro ? c.f2 : c.c2;
+    this.nev = dentro ? 0 : e.nevoa; const k = dt < 0 ? 1 : 1 - Math.exp(-dt * .7), mv = (u, v) => { u.value += (v - u.value) * k; }, mc = (u, v) => (u.value || u).lerp(v, k); const c = e._c ||= { g1: C(e.grama[0]), g2: C(e.grama[1]), f: C(e.folha), ch: C(e.chao), c1: C(e.ceu[0]), c2: C(e.ceu[1]), s: C(e.sol), d: C(e.dentro), f2: C('#1a100a') }; const sol = dentro ? c.d : c.s, nevoa = dentro ? c.f2 : c.c2;
     mv(U.uNeve, e.neve * (dentro ? 0 : 1)); mv(U.uFlor, e.flor); mc(U.uGrama1, c.g1); mc(U.uGrama2, c.g2); mc(U.uFolha, c.f); mc(U.uChao, c.ch); mc(UC.uCeu1, c.c1); mc(UC.uCeu2, c.c2); mc(UC.uCorSol, c.s);
-    for (const o of cenas) { o.sol.color.lerp(sol, k); o.cena.fog.color.lerp(nevoa, k); o.sol.intensity += ((dentro ? 3.5 : e.forcaSol) - o.sol.intensity) * k; o.luz.intensity += ((dentro ? .62 : e.luz * .8) - o.luz.intensity) * k; o.cena.environmentIntensity = dentro ? .55 : .8; if (o.malhaFlores) { o.malhaFlores.visible = U.uFlor.value > .06; o.malhaFlores.scale.y = Math.min(1, .25 + U.uFlor.value); } if (o._cai !== e.id) { o._cai = e.id; o.caindo.estacao(e); } }
+    for (const o of cenas) { o.sol.color.lerp(sol, k); o.cena.fog.color.lerp(nevoa, k); o.sol.intensity += ((dentro ? 3.5 : e.forcaSol) - o.sol.intensity) * k; o.luz.intensity += ((dentro ? .62 : e.luz * .8) - o.luz.intensity) * k; o.cena.environmentIntensity = dentro ? .55 : .85 - .35 * e.neve; if (o.nevoa) { mc(o.nevoa.u.uCor, c.c2); mv(o.nevoa.u.uF, e.nevoa * .2); for (const q of o.nevoa.o) q.visible = !dentro; } if (o.malhaFlores) { o.malhaFlores.visible = U.uFlor.value > .06; o.malhaFlores.scale.y = Math.min(1, .25 + U.uFlor.value); } if (o._cai !== e.id) { o._cai = e.id; o.caindo.estacao(e); } }
   }
   // tira uma foto da paisagem lá de fora, para aparecer no buraco da saída
   fotografa(cena, cam) {
@@ -43,14 +43,14 @@ export class Cenario {
   }
   desenha(cena, cam, foco, pip) {
     const r = this.r; if (pip && this.n++ % (leve ? 7 : 3) === 0) { const w = Math.round(pip.w * Math.min(this.dpr, 1.5)), h = Math.round(pip.h * Math.min(this.dpr, 1.5)); if (this.alvoPip.width !== w || this.alvoPip.height !== h) this.alvoPip.setSize(w, h); U.uCam.value.copy(pip.cam.position); U.uCorte.value = pip.cam.userData.corte ?? 999; U.uJog.value.copy(pip.foco); pip.antes?.(); r.setRenderTarget(this.alvoPip); r.clear(); r.render(pip.cena, pip.cam); r.setRenderTarget(null); pip.depois?.(); }
-    U.uCam.value.copy(cam.position); U.uCorte.value = cam.userData.corte ?? 999; U.uJog.value.copy(foco); r.setViewport(0, 0, this.w, this.h); if (this.q) { const I = this.im ||= new Imagem(r); I.tamanho(Math.round(this.w * this.dpr), Math.round(this.h * this.dpr)); I.desenha(cena, cam, this.dist || 30, { dentro: this.dentro ? 1 : 0, frio: U.uNeve.value, simples: this.q < 2 }); r.setRenderTarget(null); } else { r.clear(); r.render(cena, cam); }
+    U.uCam.value.copy(cam.position); U.uCorte.value = cam.userData.corte ?? 999; U.uJog.value.copy(foco); r.setViewport(0, 0, this.w, this.h); if (this.q) { const I = this.im ||= new Imagem(r); I.tamanho(Math.round(this.w * this.dpr), Math.round(this.h * this.dpr)); I.desenha(cena, cam, this.dist || 30, { dentro: this.dentro ? 1 : 0, frio: U.uNeve.value, simples: this.q < 2, nevoa: this.dentro ? 0 : this.nev || 0, tempo: U.uR.value, corSol: UC.uCorSol.value, corNevoa: UC.uCeu2.value }); r.setRenderTarget(null); } else { r.clear(); r.render(cena, cam); }
     if (pip) { r.setViewport(pip.x, this.h - pip.y - pip.h, pip.w, pip.h); r.render(this.quadCena, this.quadCam); r.setViewport(0, 0, this.w, this.h); }
   }
 }
 // mostruário: um segundo desenho pequeno, para fotos de menu e para ver a formiga girando na ficha
 export class Mostruario {
   constructor() {
-    this.tela = document.createElement('canvas'); this.tela.className = 'mostruario'; const r = this.r = new THREE.WebGLRenderer({ canvas: this.tela, antialias: true, alpha: true, preserveDrawingBuffer: true }); r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = .85;
+    this.tela = document.createElement('canvas'); this.tela.className = 'mostruario'; const r = this.r = new THREE.WebGLRenderer({ canvas: this.tela, antialias: true, alpha: true, preserveDrawingBuffer: true }); r.toneMapping = THREE.CustomToneMapping; r.toneMappingExposure = 1.35;
     this.cena = new THREE.Scene(); this.cena.environment = luzDoCeu(r); this.cena.environmentIntensity = 1.3; this.cena.add(new THREE.HemisphereLight('#fff6e6', '#a98a60', 1.1)); const s = new THREE.DirectionalLight('#fff2d8', 3); s.position.set(3, 5, 4); this.cena.add(s); const t = new THREE.DirectionalLight('#bfe0ff', 1.4); t.position.set(-4, 2, -3); this.cena.add(t);
     this.cam = new THREE.PerspectiveCamera(28, 1, .1, 60); this.pivo = new THREE.Group(); this.cena.add(this.pivo); this.fotos = {}; this.ang = .7; this.tam(300, 300);
   }

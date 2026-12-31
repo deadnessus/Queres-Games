@@ -198,13 +198,13 @@ export const xpDoNivel = n => 60 + n * 75; // quanto falta juntar para passar do
 export const DURACAO_ESTACAO = 210; // segundos
 export const ESTACOES = [
   { id: 'primavera', dentro: '#ffe6bf', nome: 'Primavera', aviso: 'As flores abriram e tem comida por todo lado.', comida: 1, choca: 1.15,
-    grama: ['#3f6a24', '#86a848'], folha: '#6f9a48', flor: 1, chao: '#6d5a42', ceu: ['#8fb9d8', '#dfe8dc'], sol: '#fff3dc', forcaSol: 5.4, luz: 1.15, neve: 0, cai: 'petala', corCai: '#ffb7d0' },
+    grama: ['#3f6a24', '#86a848'], folha: '#6f9a48', flor: 1, chao: '#6d5a42', ceu: ['#a9bfcc', '#dfe5e0'], sol: '#fff0d6', forcaSol: 3.9, luz: 1.2, nevoa: .8, neve: 0, cai: 'petala', corCai: '#ecd3d8' },
   { id: 'verao', dentro: '#ffdca0', nome: 'Verão', aviso: 'Dias quentes: é a época com mais comida. Aproveite!', comida: 1.25, choca: 1.3,
-    grama: ['#2f5f20', '#7f9c38'], folha: '#4f7f34', flor: .7, chao: '#7a6240', ceu: ['#6fa8d0', '#f0e8d0'], sol: '#ffedc4', forcaSol: 6.4, luz: 1.15, neve: 0, cai: 'polen', corCai: '#ffe98a' },
+    grama: ['#2f5f20', '#7f9c38'], folha: '#4f7f34', flor: .7, chao: '#7a6240', ceu: ['#94b4c8', '#e6e6da'], sol: '#ffecc8', forcaSol: 4.4, luz: 1.2, nevoa: .5, neve: 0, cai: 'polen', corCai: '#ffe98a' },
   { id: 'outono', dentro: '#ffc88e', nome: 'Outono', aviso: 'As folhas estão caindo. Guarde comida: o inverno vem aí!', comida: .9, choca: 1,
-    grama: ['#6a5a26', '#b0934a'], folha: '#b8692a', flor: .15, chao: '#6b4c32', ceu: ['#c9a88a', '#f0e0c8'], sol: '#ffd9a4', forcaSol: 5, luz: 1, neve: 0, cai: 'folha', corCai: '#e07b2a' },
+    grama: ['#6a5a26', '#b0934a'], folha: '#b8692a', flor: .15, chao: '#6b4c32', ceu: ['#b9ab9c', '#e4dccd'], sol: '#ffd9a4', forcaSol: 3.7, luz: 1.1, nevoa: 1, neve: 0, cai: 'folha', corCai: '#e07b2a' },
   { id: 'inverno', dentro: '#d3e0f6', nome: 'Inverno', aviso: 'Está tudo gelado e a comida fica bem mais difícil de achar.', comida: .3, choca: .75,
-    grama: ['#5f6f60', '#a8b4a4'], folha: '#a3b0ae', flor: 0, chao: '#74706c', ceu: ['#a9bccf', '#e4eaf0'], sol: '#e6eeff', forcaSol: 3.2, luz: .8, neve: 1, cai: 'neve', corCai: '#ffffff' },
+    grama: ['#5f6f60', '#a8b4a4'], folha: '#a3b0ae', flor: 0, chao: '#74706c', ceu: ['#a9bccf', '#e4eaf0'], sol: '#e6eeff', forcaSol: 2.4, luz: .7, nevoa: .9, neve: 1, cai: 'neve', corCai: '#ffffff' },
 ];
 
 export const LUGARES = {
@@ -250,3 +250,13 @@ export const MISSOES = [
   { texto: 'Tenha 40 formigas e vire um Império', dica: 'ovo', feito: J => J.formigas.length >= 40, premio: { mel: 3 } },
 ];
 export const TITULOS = [[0, 'Ninho'], [12, 'Vila'], [20, 'Cidade'], [30, 'Reino'], [40, 'Império']];
+
+// cores da terra da toca: quatro camadas (de cima para baixo), o piso das salas e o tom dos grãozinhos soltos
+export const TERRAS = {
+  escura: { nome: 'Terra preta', cor: '#3b322d', camadas: [[.082, .07, .058], [.1, .082, .068], [.125, .098, .08], [.09, .085, .088]], piso: [[.5, .37, .2], [.35, .25, .14]], grao: '#8f857c' },
+  dourada: { nome: 'Areia dourada', cor: '#c99a4e', camadas: [[.3, .225, .115], [.42, .3, .14], [.48, .33, .15], [.4, .3, .18]], piso: [[.56, .43, .25], [.42, .31, .17]], grao: '#ffffff' },
+  cinza: { nome: 'Argila cinza', cor: '#7f8a8f', camadas: [[.15, .165, .165], [.2, .225, .235], [.24, .27, .285], [.17, .2, .225]], piso: [[.46, .43, .37], [.33, .31, .27]], grao: '#c2ccd4' },
+  roxa: { nome: 'Terra roxa', cor: '#74465c', camadas: [[.13, .088, .092], [.18, .105, .122], [.215, .115, .142], [.155, .105, .145]], piso: [[.48, .33, .27], [.34, .22, .19]], grao: '#c9a4b2' },
+  vermelha: { nome: 'Terra vermelha', cor: '#a4613c', camadas: [[.17, .125, .075], [.31, .2, .125], [.36, .2, .12], [.27, .215, .2]], piso: [[.5, .335, .21], [.36, .235, .145]], grao: '#ffffff' },
+};
+export const TERRA_NOVA = 'escura';

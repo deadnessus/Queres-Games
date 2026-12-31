@@ -17,12 +17,12 @@ export const JEITOS = [
 ];
 export const jeito = f => JEITOS[Math.floor(sorteio(f.id * 37 + 11)() * JEITOS.length)];
 export const tem = (f, k) => (f._jt ||= jeito(f).k) === k;
-const MARCAS = ['#f2dcb0', '#ffb347', '#e8e2d8', '#2a120a', '#d8593a', '#9fc46a'], ENFEITES = ['florinha1', 'florinha2', 'florinha3', 'folhinha', 'chapeuzinho', 'semente'];
+const MARCAS = ['#d9c49a', '#c08a48', '#cfc8ba', '#1c0d07', '#8a3a22', '#a89a6a'], ENFEITES = ['petala1', 'petala2', 'petala3', 'folhinha', 'terrinha', 'semente', 'orvalhinho'];
 
 export function corpoDe(f) {
   const r = sorteio(f.id * 7919 + 7), F = FORMIGAS[f.tipo], base = F.tam || (f.tipo === 'gigante' ? 1.12 : .82), o = (r(), r(), novoBicho)(f.tipo, base * (.88 + r() * .24) * (1 + (f.nivel - 1) * .014)), u = o.userData.u;
-  const claro = .6 + r() * .85, quente = (r() - .5) * .5; o.userData.tom = [claro * (1 + quente), claro, claro * (1 - quente)]; o.material.color.setRGB(...o.userData.tom); if (F.amigo) return o;
+  const claro = .62 + r() * .7, quente = (r() - .5) * .42; o.userData.tom = [claro * (1 + quente), claro, claro * (1 - quente)]; o.material.color.setRGB(...o.userData.tom); if (F.amigo) return o;
   u.uCorpo.value.set((r() - .5) * .42, (r() - .5) * .3); const tipo = Math.floor(r() * 6); u.uMarca.value.set(tipo, r() * 9, .55 + r() * .3); u.uCorMarca.value.set(MARCAS[Math.floor(r() * MARCAS.length)]);
-  if (r() < .4) { const n = ENFEITES[Math.floor(r() * ENFEITES.length)], q = novaCoisa(n, false), per = f.tipo === 'exploradora' || f.tipo === 'prateada' || f.tipo === 'costureira'; q.position.set(0, (per ? .61 : .47) + .2, .16); q.rotation.set(-.1, r() * 6, (r() - .5) * .4); if (n === 'semente') q.scale.setScalar(.24); o.add(q); o.userData.enfeite = q; }
+  if (r() < .4) { const n = ENFEITES[Math.floor(r() * ENFEITES.length)], q = novaCoisa(n, false), per = f.tipo === 'exploradora' || f.tipo === 'prateada' || f.tipo === 'costureira'; q.position.set(0, (per ? .61 : .47) + .2, .16); q.rotation.set(-.1, r() * 6, (r() - .5) * .4); if (n === 'semente') q.scale.setScalar(.24); if (n === 'orvalhinho') q.scale.setScalar(.8 + r() * .5); o.add(q); o.userData.enfeite = q; }
   return o;
 }

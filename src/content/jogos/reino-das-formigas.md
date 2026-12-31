@@ -1,6 +1,6 @@
 ---
 titulo: "Reino das Formigas"
-descricao: "Cuide de um formigueiro debaixo da terra: cave onde quiser, choque ovos surpresa, construa e defenda a toca. Cada formiga é diferente da outra!"
+descricao: "Cuide de um formigueiro numa natureza que parece de verdade: cave onde quiser, choque ovos surpresa, construa e defenda a toca dos outros bichos!"
 genero: "estratégia com formigas em 3D"
 status: jogavel
 autores: [jojo]
