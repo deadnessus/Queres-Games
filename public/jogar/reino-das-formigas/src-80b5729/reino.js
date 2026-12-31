@@ -8,6 +8,7 @@ import { larguraTronco } from './plantas.js';
 import { corpoDe, tem } from './unica.js';
 import { Rivais } from './rivais.js';
 import { Batalha } from './batalha.js';
+import { Conforto } from './conforto.js';
 import { novoBicho, novaCoisa } from './modelos.js';
 import { acaso, escolhe, limita, amortece, sorteio, TAU, suave } from './util.js';
 import { som } from './som.js';
@@ -187,7 +188,7 @@ export class Reino {
   // ---------- a cada quadro ----------
   passo(dt, ctrl, camAng) {
     const J = this.J; this.dt = dt; this.tempo(dt); this.andaOlhar(dt, ctrl, camAng); this.vidaRainha(dt);
-    for (const b of this.bichos) b._em.length = 0; for (const f of J.formigas) f._lug === 'toca' ? this.formigaToca(f, dt) : this.formigaFora(f, dt); for (let i = this.bichos.length - 1; i >= 0; i--) this.vidaBicho(this.bichos[i], dt); this.cuidaOvos(dt); this.escava(dt); this.separa(dt); this.vidaObras(dt); this.vidaCrescer(dt); this.vidaRivais(dt); this.vidaBatalha(dt); this.toca.vive(dt); this.toca.mostraItens(J);
+    for (const b of this.bichos) b._em.length = 0; for (const f of J.formigas) f._lug === 'toca' ? this.formigaToca(f, dt) : this.formigaFora(f, dt); for (let i = this.bichos.length - 1; i >= 0; i--) this.vidaBicho(this.bichos[i], dt); this.cuidaOvos(dt); this.escava(dt); this.separa(dt); this.vidaObras(dt); this.vidaCrescer(dt); this.vidaConforto(dt); this.vidaRivais(dt); this.vidaBatalha(dt); this.toca.vive(dt); this.toca.mostraItens(J);
     for (const n of [...this.nos, ...this.achados]) { n.t = Math.min(1, n.t + dt * 1.5); n.o.scale.setScalar(n.tam * n.t * (.45 + .55 * n.qtd / n.max)); if (n.classe === 'item') { n.o.position.y = n.p.y + .03; } } this.faiscas.toca.passo(dt);
     const m = MISSOES[J.missao]; if (m && m.feito(J)) { this.ganha(m.premio); this.ganhaXp(16); J.missao++; som('missao'); this.fala('missao', m); } if ((this.tSalva += dt) > 12) this.salva();
   }
@@ -373,7 +374,7 @@ export class Reino {
 function novoAnel() { const o = new THREE.Mesh(new THREE.RingGeometry(.965, 1, 56).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#fff3d6', transparent: true, opacity: .55, depthWrite: false, toneMapped: false })); o.visible = false; o.renderOrder = 3; return o; }
 const _p = V(), FEROZES = ['besouro', 'centopeia', 'vespa', 'aranha', 'louva', 'escorpiao'];
 const J0 = R => Math.min(3, Math.floor(R.J.ano / 2)); // quantas a mais defendem o formigueiro rival
-for (const M of [Rivais, Crescer, Batalha]) Object.defineProperties(Reino.prototype, Object.getOwnPropertyDescriptors(M));
+for (const M of [Rivais, Crescer, Batalha, Conforto]) Object.defineProperties(Reino.prototype, Object.getOwnPropertyDescriptors(M));
 let ultSom = 0; function som2(r, n, lug = 'toca') { if (r.vista !== lug) return; const t = performance.now(); if (t - ultSom < 90) return; ultSom = t; som(n); }
 
 // ---------- faíscas: estrelinhas, terra, corações ----------
