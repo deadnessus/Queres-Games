@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#3a2416">
+<meta name="description" content="Você é o espírito do reino das formigas: cuide da toca, peça ovos para a rainha, mande as formigas buscarem comida e explore um mundo gigante em 3D.">
+<title>Reino das Formigas</title>
+<link rel="stylesheet" href="style.css?v=85acc6a">
+</head>
+<body>
+<canvas id="tela" aria-label="Mundo do jogo em 3D"></canvas>
+<div id="rotulos"></div>
+<div id="hud" hidden>
+  <div id="recursos"></div>
+  <div id="epoca"></div>
+  <div id="canto"><button id="btn-toca" type="button" aria-label="Minha toca: deixar maior"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M3 33C6 17 12 8 20 8s14 9 17 25z" fill="#b9793f"/><path d="M8 33c3-13 7-19 12-19s9 6 12 19z" fill="#d99a55"/><path d="M14 33v-5a6 6 0 0 1 12 0v5z" fill="#2c1a0f"/><path d="M20 8V2l8 3-8 3" fill="#ffb52e"/></svg></button><button id="btn-reino" type="button" aria-label="Minhas formigas"></button><button id="btn-mochila" type="button" aria-label="Mochila de itens"></button><button id="btn-pausar" type="button" aria-label="Pausar"><i class="pausa"></i></button></div>
+  <div id="pip"><button id="btn-camera-fora" type="button"><span id="pip-nome"></span><kbd></kbd></button><button id="btn-outra-camera" type="button" aria-label="Ver outra formiga">›</button></div>
+  <div id="missao"></div>
+  <canvas id="mapa" width="240" height="240" aria-label="Mapinha"></canvas>
+  <div id="efeitos"></div>
+  <div id="observa" hidden></div>
+  <div id="acoes">
+    <button id="btn-acao" type="button"><b></b><span></span></button>
+    <button id="btn-chamar" type="button"><b></b><span></span></button>
+    <button id="btn-mandar" type="button"><b></b><span>Mandar</span></button>
+    <button id="btn-correr" type="button"><b></b><span>Correr</span></button>
+  </div>
+  <div id="alavanca"><i></i></div>
+</div>
+<div id="avisos" aria-live="polite"></div>
+<div id="faixa" hidden></div>
+<div id="fundo" hidden></div>
+<section id="painel" role="dialog" aria-modal="true" hidden></section>
+<section id="inicio">
+  <div class="marca"><h1>Reino das<br>Formigas</h1><p id="inicio-texto">Preparando a toca…</p></div>
+  <div id="inicio-botoes"></div>
+</section>
+<noscript>Este jogo precisa de JavaScript.</noscript>
+<script type="module" src="src-85acc6a/main.js"></script>
+</body>
+</html>
