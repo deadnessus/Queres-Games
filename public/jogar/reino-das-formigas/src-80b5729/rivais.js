@@ -28,7 +28,7 @@ export const Rivais = {
       if (J.salas.some(q => q.cavando && q.prog > .25 && SALA[q.id].pai === s.id)) this.acorda(b, s); }
   },
   // no inverno e com mirantes, as rivais demoram mais
-  get pressa() { return (this.est.neve ? .6 : 1) * (1 - Math.min(.45, this.valeObra('mirante') * .1)); },
+  get pressa() { return (this.J.conf.sossego ? .45 : 1) * (this.est.neve ? .6 : 1) * (1 - Math.min(.45, this.valeObra('mirante') * .1)); },
   vivos() { return this.J.rivais.filter(r => !r.vencido); },
   // quantas vêm no próximo ataque
   tamanhoAtaque() { const J = this.J; if (!J.saida) return 2 + Math.min(3, J.onda || 0) + Math.floor(Math.max(0, J.formigas.length - 15) / 6); return Math.min(26, 3 + Math.floor((J.onda || 0) * 1.1 + Math.max(0, J.formigas.length - 14) / 7) + (J.ano - 1) * 2); },
