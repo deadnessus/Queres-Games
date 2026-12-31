@@ -5,7 +5,7 @@ import { G, Bus } from './ctx.js';
 import { Audio } from '../core/audio.js';
 import { clamp, dampAngle, RNG } from '../core/utils.js';
 import { REFUGES, inRefuge, MAP } from '../world/layout.js';
-import { CAMP_SPOTS } from './npcs.js';
+import { CAMP_SPOTS, NPC_DEF } from './npcs.js';
 import { itemDef } from './items.js';
 
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -28,6 +28,8 @@ const WAVES = [
   [['rastejador', 'rastejador', 'retalhador', 'rastejador'], ['sentinela', 'sentinela', 'ferrao', 'ferrao'], ['ceifador', 'rastejador', 'rastejador', 'cuspidor', 'sentinela']],
   [['retalhador', 'retalhador', 'rastejador', 'rastejador'], ['incendiario', 'criogenico', 'sentinela', 'ferrao', 'ferrao'], ['colosso', 'ceifador', 'peconhento', 'rastejador', 'rastejador']],
 ];
+const NAMED = Object.keys(NPC_DEF); // refugiados com nome: a mesma ordem em todos os aparelhos
+const clock = () => performance.now() / 1000;
 const _a = new THREE.Vector3(), _b = new THREE.Vector3();
 
 export class War {
@@ -131,7 +133,7 @@ export class War {
     const to = a.p.clone().setY(a.p.y + a.def.height * 0.6); if (!hit) to.add(new THREE.Vector3((Math.random() - 0.5) * 3.4, Math.random() * 2 - 0.8, (Math.random() - 0.5) * 3.4));
     this.fx.tracer(from, to, 0xffd890, 0.035, 0.07, 0); this.fx.muzzle(from, _a.copy(to).sub(from).normalize(), 0xffc070, 0.7);
     Audio.play(w === 'shotgun' ? 'shotgun' : w === 'pistol' ? 'pistol' : 'rifle', { pos: from, vol: 0.5 }); n.recoil = 1;
-    if (hit) this.aliens.damage(a, g.d * (w === 'shotgun' && d > 14 ? 0.4 : 1), { part: 'body', from: n.p, kind: 'bullet', point: to, npc: n });
+    if (hit && !a.net) this.aliens.damage(a, g.d * (w === 'shotgun' && d > 14 ? 0.4 : 1), { part: 'body', from: n.p, kind: 'bullet', point: to, npc: n });
   }
   // procura um canto longe dos aliens e se encolhe lá
   flee(n, a, dt) {
@@ -157,7 +159,7 @@ export class War {
   }
   rise(n) { n.mode = 'idle'; n.hp = 100; n.hurtT = 0; n.war = 'flee'; n.calmT = 1; n.sitting = false; }
   lift(n) {
-    this.rise(n); n.cheer = 1.4; n.yaw = Math.atan2(-(this.P.p.x - n.p.x), -(this.P.p.z - n.p.z)); this.say(n, pick(LINES.thanks), 3.2); G.stats.lifts = (G.stats.lifts || 0) + 1; this.F.ajudas = (this.F.ajudas || 0) + 1; Bus.notify('Você levantou ' + n.name + '.', 'ok'); Audio.play('objective'); n.onLift?.(n); this.c.missions.onEvent('lift', { n });
+    this.rise(n); n.cheer = 1.4; n.yaw = Math.atan2(-(this.P.p.x - n.p.x), -(this.P.p.z - n.p.z)); this.say(n, pick(LINES.thanks), 3.2); G.stats.lifts = (G.stats.lifts || 0) + 1; this.F.ajudas = (this.F.ajudas || 0) + 1; Bus.notify('Você levantou ' + n.name + '.', 'ok'); Audio.play('objective'); n.onLift?.(n); this.c.missions.onEvent('lift', { n }); n.rfall = 0; n.liftT = clock(); if (NAMED.includes(n.id) && this.coop?.on) this.coop.sendLift(NAMED.indexOf(n.id));
   }
   // ---------- pontos de interação ----------
   interactables(P) {
@@ -222,38 +224,77 @@ export class War {
   level() { const M = this.c.missions; return M.isDone('m6') || M.isDone('m5') ? 2 : M.isDone('m3') ? 1 : 0; }
   // ---------- ataque a um refúgio ----------
   people(k) { const id = REFUGES[k].id; return this.npcs.list.filter((n) => n.present && !n.def.child && !n.spec && !n.level && !n.hostile && n.loc !== 'party' && n.mode !== 'ko' && !(n.def.safe && !n.victim) && (k === 0 && n.loc === 'camp' || n.loc === 'home' && n.refuge === id && Math.hypot(n.home.x - REFUGES[k].x, n.home.z - REFUGES[k].z) < 45)); }
+  // ---------- o mesmo ataque para a sala inteira ----------
+  get coop() { return this.c.missions?.c.coop; }
+  // ataque que o aparelho de um amigo está comandando neste refúgio (null se não tem)
+  remote(k) { const q = this.rem; return q && q.k === k && q.st < 2 && clock() - q.at < 5 ? q : null; }
+  onRemote(m, q) {
+    if (!REFUGES[q.k]) return; const r = this.raid, was = this.rem; q.id = m.id; q.name = m.name; q.at = clock();
+    if (r && !r.guest && q.st < 2) { // os dois chamaram o ataque: vale o que já começou ou o do amigo de número menor
+      if (r.k !== q.k || r.st !== 'warn' || (r.main && !q.main) || !(q.st === 1 || m.id < this.coop.room.id || (q.main && !r.main))) return; this.follow(r, q);
+    } else if (was && was.id !== q.id && was.id < q.id && q.st < 2 && this.remote(was.k)) return; // já sigo outro amigo
+    if (q.st >= 2 && !(r && r.guest && r.host === m.id)) { if (was && was.id === m.id) this.rem = null; return; }
+    this.rem = q;
+  }
+  follow(r, q) { r.guest = true; r.host = q.id; r.st = q.st ? 'fight' : 'warn'; r.wave = q.wave; r.n = q.n; r.t = q.t; r.groups = []; r.pend = 0; r.left = q.alive; r.seen = -1; }
+  // quem não comanda: copia a contagem, as ondas e quem caiu
+  updateGuest(r, dt) {
+    const q = this.rem, d = this.P.level ? 999 : Math.hypot(this.P.p.x - r.x, this.P.p.z - r.z), mine = q && q.id === r.host && q.k === r.k; r.t += r.st === 'fight' ? dt : -dt;
+    if (!mine || clock() - q.at > 5) { // o amigo saiu ou dormiu: eu assumo da onda em que parou
+      this.rem = null; if (!r.main) { this.raid = null; G.timerText = null; for (const n of r.people) { n.hide = null; if (n.mode === 'hurt') n.hurtT = 30; } return; }
+      r.guest = false; r.wave = Math.max(0, r.wave - 1); r.n = r.W.length; r.st = 'warn'; r.t = 5; r.groups = []; r.pend = 0; Bus.notify('Agora é você que segura o ataque!', 'warn'); return;
+    }
+    if (!r.main && d > 200) { this.raid = null; G.timerText = null; return; }
+    if (r.seen !== q.at) { r.seen = q.at; r.t = q.t; r.left = q.alive; r.n = q.n; this.mirror(r, q.down); }
+    if (q.wave > r.wave) { r.wave = q.wave; r.st = 'fight'; r.people = this.people(r.k); if (d < 200) { Bus.banner('Onda ' + r.wave + ' de ' + r.n, r.name); Audio.play('siren', { pos: _a.set(r.x, 6, r.z) }); Audio.play('alert'); } r.onWave?.(r.wave); } if (q.st === 1) r.st = 'fight';
+    if (q.st >= 2) { this.rem = null; this.endRaid(q.st === 2, q.st === 3); return; }
+    G.timerText = r.st === 'warn' ? 'O ataque chega em ' + Math.max(1, Math.ceil(r.t)) + ' s' : this.count(r);
+  }
+  count(r) { return 'Onda ' + r.wave + '/' + r.n + ' · aliens: ' + (r.guest ? r.left : this.raidAlive()) + ' · de pé: ' + this.standing() + '/' + r.people.length; }
+  // as mesmas pessoas caem e levantam nos dois aparelhos
+  who(i) { return this.npcs.get(NAMED[i]); }
+  mirror(r, down) { for (const i of down) { const n = this.who(i); if (n && r.people.includes(n) && n.mode !== 'hurt' && clock() - (n.liftT || -9) > 2) { n.rfall = 1; this.fall(n); } } for (const n of r.people) if (n.rfall && n.mode === 'hurt' && !down.includes(NAMED.indexOf(n.id))) { n.rfall = 0; this.rise(n); } }
+  onLifted(m, i) { const n = this.who(i); if (!n || n.mode !== 'hurt') return; n.rfall = 0; n.liftT = clock(); this.rise(n); n.cheer = 1.4; if (n.p.distanceTo(this.P.p) < 80) Bus.notify(m.name + ' levantou ' + n.name + '.', 'ok'); }
+  tell(st) { const r = this.raid, c = this.coop; if (!r || r.guest || !c || !c.on || c.alone) return; const down = []; for (const n of r.people) if (n.mode === 'hurt' && NAMED.includes(n.id)) down.push(NAMED.indexOf(n.id)); c.sendRaid({ k: r.k, st: st ?? (r.st === 'fight' ? 1 : 0), wave: r.wave, n: r.n, alive: this.raidAlive(), t: r.t, main: r.main, down }); r.telT = 0.5; }
   startRaid(o) {
-    if (this.raid) return this.raid; const R = REFUGES[o.k]; const W = o.waves || WAVES[this.level()];
+    const q = this.remote(o.k); if (this.raid && !(this.raid.guest && !this.raid.main && o.main)) return this.raid; const R = REFUGES[o.k]; const W = o.waves || WAVES[this.level()];
     this.raid = { ...o, x: R.x, z: R.z, name: R.name, W, n: W.length, wave: (o.from || 1) - 1, t: o.warn ?? 12, st: 'warn', groups: [], pend: 0, fell: 0, people: this.people(o.k), t0: G.time };
+    if (q && (!o.main || q.main)) { this.follow(this.raid, q); return this.raid; }
     Audio.play('siren', { pos: _a.set(R.x, 6, R.z) }); return this.raid;
   }
   standing() { const r = this.raid; return r ? r.people.filter((n) => n.mode !== 'hurt').length : 0; }
   raidAlive() { const r = this.raid; return r.pend + this.aliens.list.filter((a) => a.alive && !a.remove && r.groups.includes(a.group)).length; }
   sendWave(r) {
-    const L = r.W[r.wave].slice(), boss = r.boss && r.wave === r.n - 1 ? r.boss : null; r.wave++; r.st = 'fight'; r.t = 0; r.people = this.people(r.k); Bus.banner('Onda ' + r.wave + ' de ' + r.n, r.name); Audio.play('siren', { pos: _a.set(r.x, 6, r.z) }); Audio.play('alert');
+    const more = this.coop?.helpers(r.x, r.z, 150) || 0; // com amigos por perto vem mais alien e o chefe aguenta mais
+    const L = r.W[r.wave].slice(), boss = r.boss && r.wave === r.n - 1 ? { ...r.boss, hp: r.boss.hp * (1 + more * 0.6) } : null; for (let i = 0; i < more * 2; i++) L.push(i % 2 ? r.W[r.wave][1] : 'rastejador'); r.wave++; r.st = 'fight'; r.t = 0; r.people = this.people(r.k); Bus.banner('Onda ' + r.wave + ' de ' + r.n, r.name); Audio.play('siren', { pos: _a.set(r.x, 6, r.z) }); Audio.play('alert');
     const sides = r.wave % 2 ? [1, -1] : [-1, 1], per = Math.ceil(L.length / 2);
     for (let s = 0; s < 2; s++) { const sp = L.slice(s * per, s * per + per); if (!sp.length) continue; r.pend += sp.length; const z = r.z + this.rng.range(-14, 14), x = r.x + sides[s] * this.rng.range(47, 54); this.later(s * 1.6 + 0.2, () => { if (this.raid !== r) return; this.pod(x, z, sp, { raid: r.k + 1, hpk: 0.8 }, (g) => { r.pend -= sp.length; r.groups.push(g); }); }); }
     if (boss) { r.pend++; this.later(3, () => { if (this.raid !== r) return; const g = this.aliens.wave([boss.sp], r.x + 55, r.z, { raid: r.k + 1, boss }); r.pend--; r.groups.push(g); r.bossG = g; Bus.banner(boss.name, boss.sub || 'O líder do ataque'); Audio.play('roar', { pos: _a.set(r.x + 55, 2, r.z) }); }); }
   }
   updateRaid(dt, P) {
-    const r = this.raid; if (!r) return; const d = P.level ? 999 : Math.hypot(P.p.x - r.x, P.p.z - r.z); r.t += r.st === 'fight' ? dt : -dt;
+    const r = this.raid; if (!r) { this.offer(P); return; } if (r.guest) { this.updateGuest(r, dt); return; } r.telT = (r.telT || 0) - dt; if (r.telT <= 0) this.tell(); const d = P.level ? 999 : Math.hypot(P.p.x - r.x, P.p.z - r.z); r.t += r.st === 'fight' ? dt : -dt;
     if (P.dead) return;
     if (d > 170) { r.farT = (r.farT || 0) + dt; if (!r.main && r.farT > (r.wave ? 25 : 80)) { this.endRaid(false, true); return; } if (r.main && !r.told && r.farT > 12) { r.told = 1; r.farT = 0; Bus.radio('Marta', 'Soldado, cadê você? Precisamos de você no acampamento!', 4); } } else { r.farT = 0; r.told = 0; }
     r.sirT = (r.sirT || 0) - dt; if (r.sirT <= 0 && (r.st === 'warn' || r.t < 9)) { r.sirT = 6; Audio.play('siren', { pos: _a.set(r.x, 6, r.z) }); }
     if (r.st === 'warn') { G.timerText = d > 75 ? 'Ataque: ' + r.name + ' · ' + Math.round(d) + ' m' : 'O ataque chega em ' + Math.max(1, Math.ceil(r.t)) + ' s'; if (d > 75 && !r.main) { r.t = Math.max(r.t, 6); } else if (d > 90) r.t = Math.max(r.t, 5); if (r.t <= 0) this.sendWave(r); return; }
     if (r.st === 'fight') {
-      const n = this.raidAlive(); G.timerText = 'Onda ' + r.wave + '/' + r.n + ' · aliens: ' + n + ' · de pé: ' + this.standing() + '/' + r.people.length;
+      const n = this.raidAlive(); G.timerText = this.count(r);
       if (r.t > 5 && r.wave < r.n && (n <= 1 || r.t > 55)) { this.sendWave(r); r.onWave?.(r.wave); return; }
       if (r.t > 6 && n === 0) { this.endRaid(true); return; }
       if (r.t > 95) for (const a of this.aliens.list) if (a.alive && r.groups.includes(a.group) && !a.legend && (a.p.distanceTo(P.p) > 60 || Math.hypot(a.p.x - r.x, a.p.z - r.z) > 50)) { a.remove = true; a.alive = false; } // perdido longe do refúgio
     }
   }
+  // o amigo está defendendo um refúgio perto daqui: entro na defesa sem precisar da missão
+  offer(P) {
+    const q = this.rem; if (!q || q.st >= 2 || P.level || clock() - q.at > 3) return; const R = REFUGES[q.k]; if (Math.hypot(P.p.x - R.x, P.p.z - R.z) > 160) return;
+    this.startRaid({ k: q.k }); Bus.notify(q.name + ' está defendendo: ' + R.name + '. Ajude!', 'warn');
+  }
   endRaid(win, away) {
-    const r = this.raid; this.raid = null; G.timerText = null; for (const n of r.people) { n.hide = null; if (n.mode === 'hurt') n.hurtT = 60; }
+    if (this.raid && !this.raid.guest) this.tell(win ? 2 : 3); const r = this.raid; this.raid = null; G.timerText = null; for (const n of r.people) { n.hide = null; if (n.mode === 'hurt') n.hurtT = 60; }
     if (away) { for (const a of this.aliens.list) if (r.groups.includes(a.group)) { a.alive = false; a.remove = true; } for (const n of r.people) if (n.mode === 'hurt') this.rise(n); Bus.radio('Rafa', r.name + ' se defendeu sem você. Ninguém se machucou de verdade, mas eles perderam comida e remédio.', 6); r.onEnd?.(false, r); return; }
     const up = r.people.filter((n) => n.mode !== 'hurt').length, k = r.people.length ? up / r.people.length : 1, stars = 1 + (k >= 0.6 ? 1 : 0) + (k >= 1 ? 1 : 0); for (const n of r.people) if (n.mode !== 'hurt') { n.cheer = 4 + Math.random() * 2; this.say(n, pick(LINES.win), 3); }
     this.F.defesas = this.F.defesas || {}; this.F.defesas[REFUGES[r.k].id] = (this.F.defesas[REFUGES[r.k].id] || 0) + 1; G.stats.raids = (G.stats.raids || 0) + 1; r.up = up; r.stars = stars; Audio.play('objective');
-    if (!r.main) { const c = this.c.missions.c; c.inv.sucata += 30 + stars * 20; c.inv.changed(); this.c.missions.card?.({ sub: 'Refúgio defendido', title: r.name, stars, lines: [['De pé no fim', up + ' de ' + r.people.length], ['Tempo', mmss(G.time - r.t0)], ['Recompensa', (30 + stars * 20) + ' sucata' + (stars === 3 ? ' e uma caixa de ajuda' : '')]] }); if (stars === 3) this.later(7, () => this.crate(r.x + this.rng.range(-12, 12), r.z + this.rng.range(-12, 12))); }
+    if (!r.main) { const c = this.c.missions.c; c.inv.sucata += 30 + stars * 20; c.inv.changed(); this.c.missions.quests?.card({ sub: 'Refúgio defendido', title: r.name, stars, lines: [['De pé no fim', up + ' de ' + r.people.length], ['Tempo', mmss(G.time - r.t0)], ['Recompensa', (30 + stars * 20) + ' sucata' + (stars === 3 ? ' e uma caixa de ajuda' : '')]] }); if (stars === 3) this.later(7, () => this.crate(r.x + this.rng.range(-12, 12), r.z + this.rng.range(-12, 12))); }
     r.onEnd?.(true, r); this.raidT = 540 + Math.random() * 240; G.save?.('auto');
   }
   // ---------- gente comum pedindo socorro na rua ----------

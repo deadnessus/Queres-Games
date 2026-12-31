@@ -8,6 +8,7 @@ import { POI, REFUGES } from '../world/layout.js';
 import { INT_Y } from '../world/mothership.js';
 import { itemDef } from './items.js';
 import { mmss } from './war.js';
+import { BOSSES } from './aliens.js';
 import { NPC_DEF } from './npcs.js';
 
 const V3 = THREE.Vector3, ease = (k) => k * k * (3 - 2 * k), pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -35,9 +36,9 @@ const BONUS = {
 const PAR = { m1: 420, m2: 300, mn: 1500, m3: 1200, mc: 480, m4: 600, m5: 600, m6: 720, m7: 1200, m8: 600, m9: 420, mt: 1500, m10: 900 }; // tempo bom (s) para ganhar a 3ª estrela
 const PRIZE = { m1: ['granada', 3], m2: ['kit', 1], mn: ['capacete_tatico', 1, 1], m3: ['colete_tatico', 1, 1], mc: ['ar7', 1, 2], m4: ['calca_tatica', 1, 1], m5: ['armadura_noturna', 1, 1], m6: ['lancador', 1, 1], m7: ['capacete_alien', 1, 1], m8: ['calca_alien', 1, 1], m9: ['kit', 2], mt: ['adrenalina', 1], m10: ['cristal', 5] };
 const LEGENDS = {
-  rubra: { at: [-200, -290], sp: 'retalhador', o: { name: 'Rainha Rubra', scale: 1.75, hp: 850, run: 1.1, dmg: 1.3, glow: [3.2, 0.5, 0.3], tint: [1.35, 0.55, 0.5] }, mates: ['retalhador', 'rastejador', 'rastejador'], prize: ['espada', 1, 3], line: 'Uma vez por noite ela canta. Quem escuta, corre.' },
-  geada: { at: [330, 238], sp: 'criogenico', o: { name: 'Dama da Geada', scale: 1.7, hp: 950, run: 1.05, dmg: 1.2, glow: [0.8, 2.2, 3.4], tint: [0.75, 1.1, 1.45] }, mates: ['criogenico', 'ferrao', 'ferrao'], prize: ['armadura_branca', 1, 3], line: 'O chão congela por onde ela passa.' },
-  casca: { at: [318, -118], sp: 'colosso', o: { name: 'Casca-Velha', scale: 1.4, hp: 1300, run: 1, dmg: 1.2, glow: [2.6, 1.6, 0.3], tint: [0.7, 0.85, 0.5] }, mates: ['sentinela', 'cuspidor'], prize: ['escudo', 1, 3], line: 'É tão velho que nasceu planta nas costas dele.' },
+  rubra: { at: [-200, -290], sp: 'retalhador', o: BOSSES[2], mates: ['retalhador', 'rastejador', 'rastejador'], prize: ['espada', 1, 3], line: 'Uma vez por noite ela canta. Quem escuta, corre.' },
+  geada: { at: [330, 238], sp: 'criogenico', o: BOSSES[3], mates: ['criogenico', 'ferrao', 'ferrao'], prize: ['armadura_branca', 1, 3], line: 'O chão congela por onde ela passa.' },
+  casca: { at: [318, -118], sp: 'colosso', o: BOSSES[4], mates: ['sentinela', 'cuspidor'], prize: ['escudo', 1, 3], line: 'É tão velho que nasceu planta nas costas dele.' },
 };
 const DIARY = {
   m1: ['Dia 12, manhã', 'Acordei no porão com a cabeça estourando. Não lembro do ataque. Não lembro de quase nada. Lá fora a cidade acabou. Um rapaz chamado Téo quase virou comida de alien na minha frente. Ele disse que tem gente viva.'],
@@ -143,15 +144,16 @@ export class Quests {
     if (!this.M.isActive('mc')) return; const M = this.M, R = REFUGES[0], w = this.war, d = P.level ? 999 : Math.hypot(P.p.x - R.x, P.p.z - R.z);
     if (!M.done('mc', 'voltar')) { if (d < 55) { M.complete('mc', 'voltar', true); this.siegeScene(R); } return; }
     if (!M.done('mc', 'ondas')) {
-      if (w.raid || d > 75 || this.siegeT > 0) { if (this.siegeT > 0) this.siegeT -= dt; return; }
-      w.rescue = null; w.startRaid({ k: 0, main: true, warn: 7, from: this.F.cercoOnda || 1, waves: [['rastejador', 'rastejador', 'rastejador', 'rastejador'], ['rastejador', 'cuspidor', 'retalhador', 'rastejador', 'rastejador', 'ferrao'], ['sentinela', 'rastejador', 'rastejador', 'cuspidor']], boss: { sp: 'colosso', name: 'Quebra-Muros', sub: 'O colosso que lidera o cerco', scale: 1.28, hp: 860, glow: [3, 0.9, 0.3], tint: [1.2, 0.8, 0.7] },
+      const join = w.raid && w.raid.guest && !w.raid.main && w.remote(0)?.main; // eu já ajudava o amigo e agora o cerco também é meu
+      if (w.raid && !join || d > 75 || this.siegeT > 0) { if (this.siegeT > 0) this.siegeT -= dt; return; }
+      w.rescue = null; w.startRaid({ k: 0, main: true, warn: 7, from: this.F.cercoOnda || 1, waves: [['rastejador', 'rastejador', 'rastejador', 'rastejador'], ['rastejador', 'cuspidor', 'retalhador', 'rastejador', 'rastejador', 'ferrao'], ['sentinela', 'rastejador', 'rastejador', 'cuspidor']], boss: BOSSES[0],
         onWave: (k) => { this.F.cercoOnda = k; if (k === 2) Bus.radio('Seu Tonico', 'Tem mais vindo! Quem estiver de pé, atira! Quem caiu, grita!', 5); if (k === 3) { Bus.radio('Rafa', 'Tem uma coisa ENORME vindo com eles! Mira nas costas dele!', 5); } M.saveSoon(); },
         onEnd: (win, r) => { if (!win) return; this.F.cercoPe = r.up; this.F.cercoOnda = 0; M.complete('mc', 'ondas'); Bus.radio('Marta', 'Eles estão fugindo... ELES ESTÃO FUGINDO! Soldado, ajude quem caiu!', 6); for (const n of r.people) n.keepDown = true; } }); return;
     }
     if (!M.done('mc', 'curar')) { const L = w.people(0); if (!L.some((n) => n.mode === 'hurt')) { for (const n of L) n.keepDown = false; M.complete('mc', 'curar'); } else for (const n of L) if (n.mode === 'hurt') n.hurtT = Math.max(n.hurtT, 5); }
   }
   siegeScene(R) {
-    this.siegeT = 1.5; const a = new V3(), sirens = this.war; Audio.play('siren', { pos: a.set(R.x, 6, R.z).clone() }); for (let k = 0; k < 3; k++) sirens.later(0.4 + k * 0.9, () => sirens.pod(R.x + [52, -52, 56][k], R.z + [-10, 12, 16][k], ['rastejador'], { raid: 1, hpk: 0.7 }));
+    this.siegeT = 1.5; const a = new V3(), sirens = this.war; Audio.play('siren', { pos: a.set(R.x, 6, R.z).clone() }); if (!sirens.remote(0) && !this.c.coop?.senior(R.x, R.z, 110)) for (let k = 0; k < 3; k++) sirens.later(0.4 + k * 0.9, () => sirens.pod(R.x + [52, -52, 56][k], R.z + [-10, 12, 16][k], ['rastejador'], { raid: 1, hpk: 0.7 }));
     this.c.flyby(7.5, (cam, k) => { const e = ease(k); cam.position.set(R.x - 38 + e * 26, 17 - e * 5, R.z + 44 - e * 8); a.set(R.x + 30 * (0.4 + e), 9 - e * 5, R.z - 12); cam.lookAt(a); });
     Bus.radio('Marta', 'Todo mundo para trás da fogueira! Quem tem arma, comigo no portão! Eles não vão tirar a nossa casa de nós. HOJE NÃO!', 7);
   }
@@ -217,19 +219,21 @@ export class Quests {
   updShip(dt, P) {
     if (P.level !== 'ship' || !this.on('m8', 'plantar') || this.F.guardiao) return; const pp = this.c.ship.plantPoint; if (this.guard && this.aliens.list.some((a) => a.alive && a.group === this.guard)) return;
     if (this.guard && this.guardT === undefined) this.guardT = 1; if (Math.hypot(P.p.x - pp.x, P.p.z - pp.z) > 27) return; if (this.mate('ship')) { this.F.guardiao = 1; return; }
-    this.guard = this.aliens.wave(['ceifador'], pp.x, pp.z + 6, { level: 'ship', y: INT_Y, boss: { name: 'Guardião do Reator', scale: 1.55, hp: 1000, dmg: 1.2, run: 1.05, glow: [3, 2.2, 0.6], tint: [2.6, 2.1, 1.2] } }); this.showBoss('Guardião do Reator', 'Ele não ataca... ele protege', new V3(pp.x, INT_Y + 2, pp.z + 6), 13, this.guard);
+    this.guard = this.aliens.wave(['ceifador'], pp.x, pp.z + 6, { level: 'ship', y: INT_Y, boss: BOSSES[1] }); this.showBoss('Guardião do Reator', 'Ele não ataca... ele protege', new V3(pp.x, INT_Y + 2, pp.z + 6), 13, this.guard);
   }
   guardAlive() { return this.P.level === 'ship' && !this.F.guardiao; }
   // apresentação de um chefe: a câmera dá a volta nele
   showBoss(name, sub, at, R = 11, gr = null) { const B = gr && this.aliens.list.find((q) => q.group === gr && q.legend); if (B) B.hold = 3; Bus.banner(name, sub); Audio.play('roar', { pos: at }); const a0 = Math.atan2(this.P.p.x - at.x, this.P.p.z - at.z) - 0.5, col = this.world.col, eye = new V3(), dir = new V3(); this.c.flyby(3.4, (cam, k) => { if (B) at.set(B.p.x, B.p.y + (B.def.height || 3) * 0.5 * (B.B?.g?.scale?.x || 1), B.p.z); const a = a0 + ease(k) * 1; dir.set(Math.sin(a), 0.2, Math.cos(a)).normalize(); let r = R - k * 2; const h = col.raycast?.(at, dir, r, null, 'cam'); if (h && h.dist < r) r = Math.max(3, h.dist - 0.4); eye.copy(at).addScaledVector(dir, r); cam.position.copy(eye); cam.lookAt(at.x, at.y + 0.6, at.z); }); }
   // ----- caçada às lendas -----
   updLegends(dt, P) {
-    this.legendNear = false; if (!this.M.isActive('sl') || P.level || this.mate()) return;
-    for (const k in LEGENDS) { if (this.M.done('sl', k)) continue; const L = LEGENDS[k], s = this.legPos(k), d = Math.hypot(P.p.x - s.x, P.p.z - s.z), g = this.leg[k]; const a = g && this.aliens.list.find((q) => q.legend && q.group === g); if (a && a.alive) { this.legendNear = d < 70; if (a.p.distanceTo(P.p) > 190) { for (const q of this.aliens.list) if (q.group === g || q.group === this.leg[k + 'm']) { q.alive = false; q.remove = true; } this.leg[k] = null; } continue; }
-      if (d > 62) continue; const y = this.world.groundBase(s.x, s.z); this.leg[k] = this.aliens.wave([L.sp], s.x, s.z, { hunt: d < 30, boss: L.o }); this.leg[k + 'm'] = this.aliens.wave(L.mates, s.x + 5, s.z + 4, { hunt: d < 30 }); this.showBoss(L.o.name, L.line, new V3(s.x, y + 2, s.z), 13, this.leg[k]); this.legendNear = true; }
+    this.legendNear = false; if (!this.M.isActive('sl') || P.level) return;
+    for (const k in LEGENDS) { if (this.M.done('sl', k)) continue; const L = LEGENDS[k], s = this.legPos(k), d = Math.hypot(P.p.x - s.x, P.p.z - s.z), g = this.leg[k]; const a = g && this.aliens.list.find((q) => q.legend && q.group === g); if (a && a.alive && !a.net && this.c.coop?.on && this.aliens.list.some((q) => q.alive && q.net && q.legend === a.legend && q.net.owner < this.c.coop.room.id)) { for (const q of this.aliens.list) if (q.group === g || q.group === this.leg[k + 'm']) { q.alive = false; q.remove = true; } this.leg[k] = null; continue; } // os dois chamaram a mesma lenda: fica a do amigo de número menor
+      if (a && a.alive) { this.legendNear = d < 70; if (a.p.distanceTo(P.p) > 190) { for (const q of this.aliens.list) if (q.group === g || q.group === this.leg[k + 'm']) { q.alive = false; q.remove = true; } this.leg[k] = null; } continue; }
+      if (d > 62) continue; if (this.aliens.list.some((q) => q.alive && q.net && q.legend === L.o.name)) { this.legendNear = true; this.legW = 0; continue; } // o amigo já encontrou: é a mesma lenda
+      if (this.c.coop?.senior(s.x, s.z, 130) && (this.legW = (this.legW || 0) + dt) < 4) continue; this.legW = 0; const y = this.world.groundBase(s.x, s.z); this.leg[k] = this.aliens.wave([L.sp], s.x, s.z, { hunt: d < 30, boss: L.o }); this.leg[k + 'm'] = this.aliens.wave(L.mates, s.x + 5, s.z + 4, { hunt: d < 30 }); this.showBoss(L.o.name, L.line, new V3(s.x, y + 2, s.z), 13, this.leg[k]); this.legendNear = true; }
   }
   legPos(k) { const L = LEGENDS[k]; return L.pos || (L.pos = this.world.nav.nearestFree(L.at[0], L.at[1], 16) || { x: L.at[0], z: L.at[1] }); }
-  legendDown(k) { const L = LEGENDS[k]; if (this.M.done('sl', k)) return; this.M.complete('sl', k); this.leg[k] = null; Bus.banner(L.o.name + ' caiu', 'Uma lenda a menos'); setTimeout(() => { if (itemDef(L.prize[0])) this.M.give(L.prize[0], L.prize[1], L.prize[2]); this.M.give('cristal', 2); }, 1200); this.M.saveSoon(); }
+  legendDown(k) { const L = LEGENDS[k]; if (!this.M.isActive('sl') || this.M.done('sl', k)) return; this.M.complete('sl', k); this.leg[k] = null; Bus.banner(L.o.name + ' caiu', 'Uma lenda a menos'); setTimeout(() => { if (itemDef(L.prize[0])) this.M.give(L.prize[0], L.prize[1], L.prize[2]); this.M.give('cristal', 2); }, 1200); this.M.saveSoon(); }
   // ----- a caravana -----
   carPos() { return this._cp || (this._cp = this.world.nav.nearestFree(-240, -22, 12) || { x: -240, z: -22 }); }
   updCaravan(dt, P) {

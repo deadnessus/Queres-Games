@@ -539,6 +539,14 @@ function decorate(species, B, mat, glowMat, C, D) {
 const COWARDLESS = new Set(['colosso', 'ceifador', 'estrangulador', 'bombardeiro', 'incendiario']); // estes nunca fogem
 // ---------- Sistema ----------
 const MAX_ACTIVE = 26;
+// chefes com nome (a ordem não pode mudar: é ela que diz ao amigo qual chefe é)
+export const BOSSES = [
+  { sp: 'colosso', name: 'Quebra-Muros', sub: 'O colosso que lidera o cerco', scale: 1.28, hp: 860, glow: [3, 0.9, 0.3], tint: [1.2, 0.8, 0.7] },
+  { sp: 'ceifador', name: 'Guardião do Reator', scale: 1.55, hp: 1000, dmg: 1.2, run: 1.05, glow: [3, 2.2, 0.6], tint: [2.6, 2.1, 1.2] },
+  { sp: 'retalhador', name: 'Rainha Rubra', scale: 1.75, hp: 850, run: 1.1, dmg: 1.3, glow: [3.2, 0.5, 0.3], tint: [1.35, 0.55, 0.5] },
+  { sp: 'criogenico', name: 'Dama da Geada', scale: 1.7, hp: 950, run: 1.05, dmg: 1.2, glow: [0.8, 2.2, 3.4], tint: [0.75, 1.1, 1.45] },
+  { sp: 'colosso', name: 'Casca-Velha', scale: 1.4, hp: 1300, run: 1, dmg: 1.2, glow: [2.6, 1.6, 0.3], tint: [0.7, 0.85, 0.5] },
+];
 export class Aliens {
   constructor(scene, world, fx, plan) {
     this.scene = scene; this.world = world; this.fx = fx; this.rng = new RNG(1234);
@@ -558,12 +566,13 @@ export class Aliens {
       let x = g.x, z = g.z;
       for (let k = 0; k < 8; k++) { const a = this.rng.range(0, 6.28), r = this.rng.range(0, g.r * 0.5); const px = g.x + Math.cos(a) * r, pz = g.z + Math.sin(a) * r; if (g.level || this.world.nav.isFree(px, pz)) { x = px; z = pz; break; } }
       const a = this.spawn(g.species[i], x, z, g, i);
-      if (g.boss && i === 0) this.makeBoss(a, g.boss); if (g.hpk !== 1) { a.hp *= g.hpk; a.maxHp *= g.hpk; } a.blind = g.blind;
+      if (g.boss && i === 0) this.makeBoss(a, g.boss); const hk = g.hpk || 1; a.hp *= hk; a.maxHp *= hk; a.blind = g.blind;
       if (g.prey) this.setPrey(a, g.prey); else if (g.hunt) this.setAlert(a, this.player.p, false);
     });
   }
   // alien com nome próprio: maior, mais forte e com outra cor de brilho
   makeBoss(a, o) {
+    a.bossN = BOSSES.findIndex((b) => b.name === o.name) + 1; // número do chefe, para o aparelho do amigo desenhar igual
     const k = o.scale || 1.4, d = a.def; a.legend = o.name; a.def = { ...d, name: o.name, who: o.name, boss: true, radius: d.radius * Math.min(k, 1.5), height: d.height * k, eye: d.eye * k, reach: d.reach && d.reach * (1 + (k - 1) * 0.6), run: d.run * (o.run || 1), dmg: d.dmg * (o.dmg || 1.25), hits: d.hits.map((h) => [h[0] * k, h[1] * k, h[2] * k, h[3] * k, h[4]]) };
     a.hp = a.maxHp = (o.hp || d.hp * 4) * DIFF[G.diff].alienHp; if (d.shield) a.shield = d.shield * 2; a.bossK = k; a.B.root.scale.multiplyScalar(k);
     if (o.glow && a.B.glowMat) a.B.glowMat.color.setRGB(...o.glow); if (o.tint && a.B.mat && a.B.mat.color) a.B.mat.color.setRGB(...o.tint);
