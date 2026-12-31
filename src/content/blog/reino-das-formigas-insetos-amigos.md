@@ -16,6 +16,7 @@ O **Reino das Formigas**, do Jojô, ganhou muita coisa nova. Agora a aventura co
 - **Melhorias:** deixe todo mundo mais forte, mais rápido ou mais resistente. Também dá para treinar uma formiga só.
 - **Água:** agora o reino também bebe. Busque gotas ou construa uma fonte.
 - **Construções novas:** fonte de água, horta de raízes, enfermaria, coletor de orvalho, cerca de espinhos, pé de frutinhas e colmeia.
+- **Menos ataques:** os formigueiros rivais demoram bem mais para voltar, então dá tempo de cuidar do reino.
 - **Cuidado com o barulho:** tem bicho dormindo na toca. Se você cavar, construir ou passar perto, ele acorda com fome e vai atrás da sua comida! E, num ataque, o inimigo pega qualquer formiga que passar perto.
 
 ## Uma dica

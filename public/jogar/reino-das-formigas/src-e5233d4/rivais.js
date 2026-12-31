@@ -23,8 +23,8 @@ export const Rivais = {
     if (b._inv || b._est === 'foge' || (b._sono || 0) > 0) return; b._inv = { t: 0, fase: 'vai', quer: 'despensa', leva: 0 }; b._veio = s.id; b._lar = s.id; b._sala = s.id; b._rota = []; b._atraso = 1.2; this.faiscas.toca.solta(_a.copy(b._p).setY(b._p.y + 1.6), 'tonta', 6); this.fala('acordou', b, s);
   },
   vidaMoradores(dt) {
-    const J = this.J; for (const s of J.salas) { const b = s.bicho; if (!b || b._inv || b._est === 'foge' || !b._p) continue; b._sono = Math.max(0, (b._sono ?? 12) - dt); if (b.tipo !== 'escorpiao') b._fome = (b._fome ?? acaso(130, 200)) - dt; if (b._sono > 0) continue;
-      if (b._fome < 0) { b._fome = acaso(150, 220); this.acorda(b, s); continue; } if (J.formigas.some(f => f._lug === 'toca' && !f.tonta && f.missao !== 'atacar' && Math.hypot(f.x - SALA[s.id].x, f.y - SALA[s.id].y) < SALA[s.id].rx + 1.5)) { this.acorda(b, s); continue; }
+    const J = this.J; for (const s of J.salas) { const b = s.bicho; if (!b || b._inv || b._est === 'foge' || !b._p) continue; b._sono = Math.max(0, (b._sono ?? 12) - dt); if (b.tipo !== 'escorpiao') b._fome = (b._fome ?? acaso(280, 400)) - dt; if (b._sono > 0) continue;
+      if (b._fome < 0) { b._fome = acaso(300, 420); this.acorda(b, s); continue; } if (J.formigas.some(f => f._lug === 'toca' && !f.tonta && f.missao !== 'atacar' && Math.hypot(f.x - SALA[s.id].x, f.y - SALA[s.id].y) < SALA[s.id].rx + 1.5)) { this.acorda(b, s); continue; }
       if (J.salas.some(q => q.cavando && q.prog > .25 && SALA[q.id].pai === s.id)) this.acorda(b, s); }
   },
   vivos() { return this.J.rivais.filter(r => !r.vencido); },
@@ -33,10 +33,10 @@ export const Rivais = {
   vidaRivais(dt) {
     const J = this.J; J.tempo = (J.tempo || 0) + dt;
     // a saída só abre depois de um ano inteiro
-    if (!J.saida) { J.tSaida = J.ano > 1 ? 0 : (4 - J.estacao) * DURACAO_ESTACAO - J.tEst; if (J.tSaida <= 0) { J.saida = true; J.tAtaque = Math.max(J.tAtaque, 150); this.toca.abrindo = true; this.faiscas.toca.solta(_a.set(0, -1, OZ + 3), 'terra', 40, 1.8); som('vence'); this.fala('abriuSaida'); this.salva(); } }
+    if (!J.saida) { J.tSaida = J.ano > 1 ? 0 : (4 - J.estacao) * DURACAO_ESTACAO - J.tEst; if (J.tSaida <= 0) { J.saida = true; J.tAtaque = Math.max(J.tAtaque, 240); this.toca.abrindo = true; this.faiscas.toca.solta(_a.set(0, -1, OZ + 3), 'terra', 40, 1.8); som('vence'); this.fala('abriuSaida'); this.salva(); } }
     this.vidaMoradores(dt);
     // bichos que saem da terra, dentro da toca: dão comida
-    if ((this.tFundo = (this.tFundo ?? 14) - dt) < 0) { this.tFundo = J.saida ? acaso(70, 110) : acaso(26, 38); if (this.bichos.filter(b => b._solto && b._est !== 'foge').length < (J.saida ? 1 : 2)) this.saiDaTerra(); }
+    if ((this.tFundo = (this.tFundo ?? 14) - dt) < 0) { this.tFundo = J.saida ? acaso(130, 190) : acaso(65, 95); if (this.bichos.filter(b => b._solto && b._est !== 'foge').length < 1) this.saiDaTerra(); }
     // ataques
     const inv = this.bichos.filter(b => b._inv && b._est !== 'foge'); this.invasores = inv; const vv = this.vivos();
     if (vv.length && !inv.some(b => b._povo) && !this.toca.abrindo) { const a = J.tAtaque; J.tAtaque -= dt * (this.est.neve ? .6 : 1); if (a > 40 && J.tAtaque <= 40) { this.atacante = escolhe(vv); som('nao'); this.fala('alerta', this.atacante, this.tamanhoAtaque()); } if (J.tAtaque <= 0) this.ataque(this.atacante && !this.atacante.vencido ? this.atacante : escolhe(vv)); }
@@ -54,13 +54,13 @@ export const Rivais = {
     const b = { id: 'b' + J.prox++, tipo: t, nivel: nv, vida: vidaDoBicho(t, nv) }; this.corpoBicho(b, 'toca', s); b._solto = true; b._o.scale.multiplyScalar(.8); this.faiscas.toca.solta(b._p, 'terra', 26, .9); this.fala('saiuDaTerra', b, s);
   },
   ataque(r) {
-    if (!this.J.saida) return this.ataquePorBaixo(r); const J = this.J, n = this.tamanhoAtaque(), nv = limita(1 + Math.floor((J.onda || 0) / 2.5), 1, 12); J.onda = (J.onda || 0) + 1; J.tAtaque = Math.max(85, 150 - J.onda * 5); this.atacante = null;
+    if (!this.J.saida) return this.ataquePorBaixo(r); const J = this.J, n = this.tamanhoAtaque(), nv = limita(1 + Math.floor((J.onda || 0) / 2.5), 1, 12); J.onda = (J.onda || 0) + 1; J.tAtaque = Math.max(220, 330 - J.onda * 8); this.atacante = null;
     for (let i = 0; i < n; i++) { const b = { id: 'b' + J.prox++, tipo: 'rival', nivel: nv, vida: vidaDoBicho('rival', nv) }; this.corpoBicho(b, 'fora'); const a = i * 2.4; b._casa = V(r.x + Math.sin(a) * 3.6, 0, r.z + Math.cos(a) * 3.6); b._p.copy(b._casa); this.fora.empurra(b._p, .8); b._inv = { t: 0, fase: 'vai', quer: i % 3 === 2 ? 'despensa' : 'salao', leva: 0 }; b._povo = r; b._o.material.color.set(r.cor); b._atraso = i * .5; }
     som('estacao'); this.fala('ataque', r, n);
   },
   // enquanto a saída está fechada, as rivais cavam um túnel e aparecem numa sala longe da rainha
   ataquePorBaixo(r) {
-    const J = this.J, n = this.tamanhoAtaque(), l = J.salas.filter(s => s.prog >= 1 && !s.bicho && !['salao', 'bercario'].includes(s.tipo)).sort((a, b) => Math.hypot(SALA[b.id].x, SALA[b.id].y) - Math.hypot(SALA[a.id].x, SALA[a.id].y)), s = escolhe(l.slice(0, 3)), nv = 1 + Math.floor((J.onda || 0) / 2); J.tAtaque = 200; this.atacante = null; if (!s) return; J.onda = (J.onda || 0) + 1;
+    const J = this.J, n = this.tamanhoAtaque(), l = J.salas.filter(s => s.prog >= 1 && !s.bicho && !['salao', 'bercario'].includes(s.tipo)).sort((a, b) => Math.hypot(SALA[b.id].x, SALA[b.id].y) - Math.hypot(SALA[a.id].x, SALA[a.id].y)), s = escolhe(l.slice(0, 3)), nv = 1 + Math.floor((J.onda || 0) / 2); J.tAtaque = 360; this.atacante = null; if (!s) return; J.onda = (J.onda || 0) + 1;
     for (let i = 0; i < n; i++) { const b = { id: 'b' + J.prox++, tipo: 'rival', nivel: nv, vida: vidaDoBicho('rival', nv) }; this.corpoBicho(b, 'toca', s); b._inv = { t: 0, fase: 'vai', quer: i % 3 === 1 ? 'despensa' : 'salao', leva: 0 }; b._povo = r; b._o.material.color.set(r.cor); b._atraso = 1 + i * .7; b._veio = s.id; b._rota = []; this.faiscas.toca.solta(b._p, 'terra', 16, .8); }
     som('estacao'); this.fala('ataque', r, n, s);
   },
@@ -82,7 +82,7 @@ export const Rivais = {
       if (this.anda(b, 0, 0, dt, 1.6, D.veloz)) { b._lug = 'toca'; b.x = ENTRADA.x + acaso(-.3, .3); b.y = -.4; b._sala = 'entrada'; b._rota = []; this.toca.pousa(b.x, b.y, _s); b._p.copy(_s.p); this.avisoRaro('entrou', 'Tem formigas rivais dentro da toca!', 20); } return b._v || 0;
     }
     if (b._rota?.length) { v = D.veloz * .85; this.andaToca(b, v, dt); if (!b._rota.length) { b._sala = b._dest; if (b._sala === 'entrada') { b._lug = 'fora'; b._p.set(acaso(-1, 1), .5, -1.5); b._cam = null; } } return v; }
-    if (I.fase === 'volta') { const c = J.saida && !b._veio ? 'entrada' : b._veio; if (b._sala === c || !this.vaiPara(b, c, 'sair')) { if (b._lar) { b._inv = null; b._sono = 70; b._casa.set(b.x, this.toca.chaoDe(b._lar), OZ - b.y); b.y = OZ - b._casa.z; this.fala('voltou', b); return 0; } this.faiscas.toca.solta(b._p, 'terra', 10, .6); b._est = 'foge'; b._t = 1; } return 0; }
+    if (I.fase === 'volta') { const c = J.saida && !b._veio ? 'entrada' : b._veio; if (b._sala === c || !this.vaiPara(b, c, 'sair')) { if (b._lar) { b._inv = null; b._sono = 150; b._casa.set(b.x, this.toca.chaoDe(b._lar), OZ - b.y); b.y = OZ - b._casa.z; this.fala('voltou', b); return 0; } this.faiscas.toca.solta(b._p, 'terra', 10, .6); b._est = 'foge'; b._t = 1; } return 0; }
     const alvo = I.quer === 'despensa' ? this.salaDe('despensa', b) || 'salao' : 'salao'; if (b._sala !== alvo) { if (!this.vaiPara(b, alvo, 'x')) I.fase = 'volta'; return 0; }
     if (I.quer === 'despensa' && alvo !== 'salao') { if ((b._cd -= dt) < 0) { b._cd = 1; b._bote = 1; const q = Math.min(J.comida, 3); J.comida -= q; I.leva += q; this.fala('mais', _a.copy(b._p).setY(b._p.y + 1), '-' + Math.round(q)); if (I.leva >= 15 || J.comida <= 0) I.fase = 'volta'; } return 0; }
     // junto da rainha
