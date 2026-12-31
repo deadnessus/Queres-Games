@@ -61,7 +61,7 @@ export function materialChao() {
       .replace('#include <color_fragment>', `vec2 p=vMun.xz; float n1=qf(p*.07), n2=qf(p*.6), mis=smoothstep(.35,.65,qf(p*.21+4.)); vec2 rel; const float longe=1.;
         vec3 fT=foto(tT,p/17.,mis).rgb, fM=foto(tM,p/21.,mis).rgb;
         vec3 terra=fT*(uChao*2.6+.55)*(.8+.4*n2); vec3 mato=mix(vec3(lum(fM)),fM,.35)*mix(uG1,uG2,n1)*5.5*(.75+.5*n2);
-        float km=smoothstep(.4,.62,n1*.55+n2*.25+lum(fM)*.9)*(1.-vTipo.z)*longe; terra*=mix(.78,1.,longe); vec3 c=mix(terra,mato,km*.9); rel=mix((texture2D(tTn,p/17.).xy*2.-1.)*1.2,(texture2D(tMn,p/21.).xy*2.-1.)*1.3,km); float asp=1.;
+        float km=smoothstep(.4,.62,n1*.55+n2*.25+lum(fM)*.9)*(1.-vTipo.z)*longe; terra*=mix(.78,1.,longe); vec3 c=mix(terra,mato,km*.9); rel=mix((texture2D(tTn,p/17.).xy*2.-1.)*1.2,(texture2D(tMn,p/21.).xy*2.-1.)*1.3,km)*(1.-.6*mis); float asp=1.;
         float ka=smoothstep(.35,.65,vTipo.y+(n2-.5)*.35); if(ka>.01){ vec3 fA=mix(textureLod(tA,p/15.,8.).rgb,foto(tA,p/15.,mis).rgb,.22); float on=p.x*2.1+p.y*1.2+qf(p*.22)*13.; float gr=qh(floor(p*42.)); c=mix(c,fA*(.74+.44*gr)*(.94+.07*sin(on)+.1*(n2-.5)),ka); rel=mix(rel,(texture2D(tAn,p/15.).xy*2.-1.)*.2+vec2(.87,-.5)*cos(on)*.2+(gr-.5)*.22,ka); }
         float kp=smoothstep(.45,.55,vTipo.x); if(kp>.01){ vec2 lt=p/13.; vec2 f=abs(fract(lt)-.5); float junta=smoothstep(.476,.488,max(f.x,f.y)); vec2 lj=floor(lt); float q=qh(lj+3.); vec3 fP=texture2D(tP,p/19.+q*7.).rgb;
           vec3 piso=mix(vec3(.4,.2,.125),vec3(.46,.34,.235),step(.5,q))*(.4+lum(fP)*1.5); piso=mix(piso,fT*.9,junta); c=mix(c,piso,kp); rel=mix(rel,(texture2D(tPn,p/19.+q*7.).xy*2.-1.)*mix(.35,1.,junta),kp); asp=mix(1.,mix(.55,1.,junta),kp*(1.-uNeve)); }
@@ -89,7 +89,7 @@ export function arvore(casca, copa, x, z, y, r, alt, sem, folhas = 130) {
   const rr = sorteio(sem), pt = []; for (let i = 0; i <= 6; i++) { const t = i / 6; pt.push([x + (rr() - .5) * r * .5 * t, y - 1 + alt * t, z + (rr() - .5) * r * .5 * t]); }
   const cor = '#ffffff';
   casca.cano(pt, r, r * .5, cor, { seg: 18, lados: 28, meio: t => r * (.62 + .75 * Math.pow(1 - Math.min(1, t * 5), 2.2) - .25 * t) });
-  for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + rr(), L = r * (1.7 + rr() * 1.3); casca.cano([[x + Math.sin(a) * r * .7, y + r * .8, z + Math.cos(a) * r * .7], [x + Math.sin(a) * L * .75, y + r * .22, z + Math.cos(a) * L * .75], [x + Math.sin(a + .25) * L * 1.35, y - .7, z + Math.cos(a + .25) * L * 1.35]], r * .34, r * .06, '#ffffff', { seg: 8, lados: 9 }); }
+  for (let i = 0; i < 6; i++) { const a = i / 6 * TAU + rr(), L = r * (1.7 + rr() * 1.3); casca.cano([[x + Math.sin(a) * r * .32, y + r * 1.05, z + Math.cos(a) * r * .32], [x + Math.sin(a) * L * .75, y + r * .22, z + Math.cos(a) * L * .75], [x + Math.sin(a + .25) * L * 1.35, y - .7, z + Math.cos(a + .25) * L * 1.35]], r * .34, r * .06, '#ffffff', { seg: 8, lados: 9 }); }
   for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + rr(), h = alt * (.55 + i * .08), L = r * 5; casca.cano([[x, y + h, z], [x + Math.sin(a) * L * .5, y + h + L * .3, z + Math.cos(a) * L * .5], [x + Math.sin(a) * L, y + h + L * .4, z + Math.cos(a) * L]], r * .28, r * .06, '#ffffff', { seg: 6, lados: 7 }); }
   for (let i = 0; i < folhas; i++) { const a = rr() * TAU, d = Math.sqrt(rr()) * r * 6.5, h = alt * (.68 + rr() * .4); copa.junta(formas.folha(.25, .3, 6, .46), { pos: [x + Math.sin(a) * d, y + h + r * 1.5 - d * .12, z + Math.cos(a) * d], rot: [rr() * 1.2 - .3, rr() * TAU, rr() - .5], esc: r * (1.1 + rr()), cor: ['#ffffff', '#d4e0c4', '#f2f4d0'][i % 3] }); }
 }

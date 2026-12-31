@@ -7,24 +7,42 @@ export const HABILIDADES = {
 };
 
 export const FORMIGAS = {
-  operaria: { nome: 'Operária', plural: 'Operárias', comida: 15, vida: 40, forca: 2, veloz: 3, carga: 3, cavar: 3, cuidar: 2,
+  operaria: { nome: 'Operária', plural: 'Operárias', vida: 40, forca: 2, veloz: 3, carga: 3, cavar: 3, cuidar: 2,
     resumo: 'Faz um pouco de tudo.', melhor: 'Ajudar em qualquer trabalho' },
-  coletora: { nome: 'Coletora', plural: 'Coletoras', comida: 18, vida: 35, forca: 1, veloz: 4, carga: 5, cavar: 1, cuidar: 2,
+  coletora: { nome: 'Coletora', plural: 'Coletoras', vida: 35, forca: 1, veloz: 4, carga: 5, cavar: 1, cuidar: 2,
     resumo: 'Leva uma cestinha de folha nas costas e traz muita comida de uma vez.', melhor: 'Buscar comida e folhas' },
-  soldado: { nome: 'Soldado', plural: 'Soldados', comida: 28, vida: 80, forca: 5, veloz: 2, carga: 2, cavar: 2, cuidar: 1,
+  soldado: { nome: 'Soldado', plural: 'Soldados', vida: 80, forca: 5, veloz: 2, carga: 2, cavar: 2, cuidar: 1,
     resumo: 'Tem a cabeça grandona e pinças fortes.', melhor: 'Enfrentar outros bichos' },
-  exploradora: { nome: 'Exploradora', plural: 'Exploradoras', comida: 20, vida: 35, forca: 2, veloz: 5, carga: 2, cavar: 1, cuidar: 1,
+  exploradora: { nome: 'Exploradora', plural: 'Exploradoras', vida: 35, forca: 2, veloz: 5, carga: 2, cavar: 1, cuidar: 1,
     resumo: 'Pernas e antenas compridas para achar coisas longe.', melhor: 'Achar itens guardáveis' },
-  escavadora: { nome: 'Escavadora', plural: 'Escavadoras', comida: 22, vida: 55, forca: 3, veloz: 2, carga: 2, cavar: 5, cuidar: 1,
+  escavadora: { nome: 'Escavadora', plural: 'Escavadoras', vida: 55, forca: 3, veloz: 2, carga: 2, cavar: 5, cuidar: 1,
     resumo: 'Tem patas da frente largas como pás.', melhor: 'Aumentar a toca' },
-  baba: { nome: 'Babá', plural: 'Babás', comida: 18, vida: 35, forca: 1, veloz: 3, carga: 2, cavar: 1, cuidar: 5,
+  baba: { nome: 'Babá', plural: 'Babás', vida: 35, forca: 1, veloz: 3, carga: 2, cavar: 1, cuidar: 5,
     resumo: 'Clarinha e carinhosa, usa uma flor na cabeça.', melhor: 'Fazer os ovos nascerem mais rápido' },
-  cortadeira: { nome: 'Cortadeira', plural: 'Cortadeiras', nv: 3, comida: 26, vida: 45, forca: 3, veloz: 4, carga: 5, cavar: 2, cuidar: 1,
+  cortadeira: { nome: 'Cortadeira', plural: 'Cortadeiras', nv: 3, vida: 45, forca: 3, veloz: 4, carga: 5, cavar: 2, cuidar: 1,
     resumo: 'Corta folhas com uma tesoura na boca e traz o dobro de folhas.', melhor: 'Juntar folhas' },
-  curandeira: { nome: 'Curandeira', plural: 'Curandeiras', nv: 5, comida: 30, vida: 45, forca: 1, veloz: 3, carga: 2, cavar: 1, cuidar: 6,
+  curandeira: { nome: 'Curandeira', plural: 'Curandeiras', nv: 5, vida: 45, forca: 1, veloz: 3, carga: 2, cavar: 1, cuidar: 6,
     resumo: 'Com ela na toca, quem está cansado melhora bem mais rápido.', melhor: 'Curar as outras' },
-  gigante: { nome: 'Gigante', plural: 'Gigantes', nv: 9, comida: 60, vida: 170, forca: 6, veloz: 2, carga: 5, cavar: 3, cuidar: 1,
+  gigante: { nome: 'Gigante', plural: 'Gigantes', nv: 9, vida: 170, forca: 6, veloz: 2, carga: 5, cavar: 3, cuidar: 1,
     resumo: 'A maior de todas. Protege o reino inteiro.', melhor: 'Defender a rainha' },
+  saltadora: { nome: 'Saltadora', plural: 'Saltadoras', nv: 2, vida: 55, forca: 4, veloz: 5, carga: 2, cavar: 1, cuidar: 1,
+    resumo: 'Tem olhos enormes e pula em cima do inimigo.', melhor: 'Começar a luta com um pulo forte' },
+  aguadeira: { nome: 'Aguadeira', plural: 'Aguadeiras', nv: 2, vida: 40, forca: 1, veloz: 4, carga: 4, cavar: 2, cuidar: 2,
+    resumo: 'Sente o cheiro da água e traz gotinhas o tempo todo.', melhor: 'Dar água para o reino' },
+  jardineira: { nome: 'Jardineira', plural: 'Jardineiras', nv: 3, vida: 40, forca: 1, veloz: 3, carga: 3, cavar: 3, cuidar: 4,
+    resumo: 'Cuida de fungos e plantinhas e sempre tem um lanche.', melhor: 'Fazer comida dentro da toca' },
+  porteira: { nome: 'Porteira', plural: 'Porteiras', nv: 4, vida: 130, forca: 3, veloz: 2, carga: 2, cavar: 2, cuidar: 1,
+    resumo: 'A cabeça dela é chata e dura como uma porta. Quase nada a machuca.', melhor: 'Aguentar golpes na frente das outras' },
+  cuspideira: { nome: 'Cuspideira', plural: 'Cuspideiras', nv: 4, vida: 40, forca: 4, veloz: 3, carga: 2, cavar: 1, cuidar: 1,
+    resumo: 'Cospe gotas ardidas de longe, sem chegar perto do inimigo.', melhor: 'Lutar de longe' },
+  potedemel: { nome: 'Pote-de-mel', plural: 'Potes-de-mel', nv: 5, vida: 60, forca: 1, veloz: 1, carga: 6, cavar: 1, cuidar: 4,
+    resumo: 'A barriga dela é uma bola dourada cheia de mel.', melhor: 'Guardar mais comida no reino' },
+  costureira: { nome: 'Costureira', plural: 'Costureiras', nv: 6, vida: 50, forca: 3, veloz: 4, carga: 3, cavar: 3, cuidar: 2,
+    resumo: 'Verdinha. Costura folhas e ergue construções bem depressa.', melhor: 'Construir lá fora' },
+  prateada: { nome: 'Prateada', plural: 'Prateadas', nv: 7, vida: 50, forca: 3, veloz: 7, carga: 4, cavar: 1, cuidar: 1,
+    resumo: 'Brilha como prata e é a formiga mais rápida do mundo.', melhor: 'Ir longe e voltar num instante' },
+  dourada: { nome: 'Dourada', plural: 'Douradas', nv: 8, vida: 100, forca: 5, veloz: 5, carga: 5, cavar: 4, cuidar: 5,
+    resumo: 'Muito rara! Boa em tudo e faz o reino subir de nível mais rápido.', melhor: 'Tudo' },
   // insetos amigos: não nascem de ovo, você chama e eles vêm morar no reino
   tatubola: { nome: 'Tatu-bola', plural: 'Tatus-bola', amigo: true, nv: 2, comida: 30, item: ['folhas', 6], tam: .85, vida: 110, forca: 2, veloz: 2, carga: 3, cavar: 4, cuidar: 1,
     resumo: 'Casca dura como pedra. Aguenta muito e ajuda a cavar.', melhor: 'Ficar na frente e cavar' },
@@ -42,6 +60,11 @@ export const FORMIGAS = {
     resumo: 'Sua luzinha deixa os ovos quentinhos.', melhor: 'Cuidar dos ovos' },
 };
 export const TIPOS = Object.keys(FORMIGAS);
+
+// O ovo é surpresa! Quanto maior o número, mais vezes essa formiga nasce.
+export const CHANCE = { operaria: 22, coletora: 20, soldado: 18, exploradora: 12, escavadora: 13, baba: 10, cortadeira: 9, saltadora: 9, aguadeira: 8, jardineira: 8, porteira: 7, cuspideira: 8, curandeira: 6, potedemel: 6, costureira: 6, prateada: 5, gigante: 4, dourada: 1.6 };
+export const PRECO_OVO = 22;
+export const raridade = t => (CHANCE[t] >= 10 ? 'Comum' : CHANCE[t] >= 5 ? 'Diferente' : 'Muito rara');
 
 export const TALENTOS = {
   forca: 'Pinça de ferro', veloz: 'Pernas ligeiras', carga: 'Costas fortes', cavar: 'Patas de pá', cuidar: 'Coração quentinho',
@@ -68,7 +91,7 @@ export const BICHOS = {
   escorpiao: { nome: 'Escorpião', forca: 10, vida: 190, veloz: 2, raio: 1.9, resumo: 'O guardião do fundo da terra.', premio: { comida: 60 }, item: 'espinho' },
   louva: { nome: 'Louva-a-deus', forca: 11, vida: 230, veloz: 2.4, raio: 2, resumo: 'O bicho mais forte de todo o jardim.', premio: { comida: 80 }, item: 'petala' },
 };
-export const vidaDoBicho = (t, n) => Math.round(BICHOS[t].vida * (1 + (n - 1) * .42));
+export const vidaDoBicho = (t, n) => Math.round(BICHOS[t].vida * 1.6 * (1 + (n - 1) * .42));
 export const forcaDoBicho = (t, n) => BICHOS[t].forca * (1 + (n - 1) * .34);
 
 export const nivelDe = o => o.nv || 1;
@@ -84,15 +107,29 @@ export const ITENS = {
 };
 
 export const SALAS = {
-  salao: { nome: 'Salão da Rainha', resumo: 'O trono de plantas onde a rainha mora.', casca: 5, pedrinha: 4, max: 3, efeito: n => n > 1 ? `Reino maior: mais ${(n - 1) * 6} formigas` : 'O coração da toca' },
-  despensa: { nome: 'Despensa', resumo: 'Guarda comida.', casca: 3, pedrinha: 1, max: 3, efeito: n => `Cabem mais ${n * 120} de comida` },
-  bercario: { nome: 'Berçário', resumo: 'Onde ficam os ovos.', casca: 2, pedrinha: 2, max: 3, efeito: n => `Cabem ${n * 3} ovos` },
-  dormitorio: { nome: 'Dormitório', resumo: 'Caminhas para as formigas.', casca: 3, pedrinha: 2, max: 3, efeito: n => `Lugar para mais ${n * 10} formigas` },
-  jardim: { nome: 'Jardim de Cogumelos', resumo: 'Troca folhas por comida, até no inverno.', casca: 4, pedrinha: 2, max: 3, efeito: n => `1 folha vira 3 de comida (${n} de cada vez)` },
-  fonte: { nome: 'Fonte de água', resumo: 'A água da terra pinga aqui o tempo todo.', casca: 2, pedrinha: 3, max: 3, efeito: n => `${n * 12} de água por minuto e cabem mais ${n * 60}` },
-  raizal: { nome: 'Horta de raízes', resumo: 'Raízes doces crescem sozinhas aqui dentro. Bebe um pouco de água.', nv: 3, casca: 4, pedrinha: 3, max: 3, efeito: n => `${n * 14} de comida por minuto` },
-  enfermaria: { nome: 'Enfermaria', resumo: 'Caminhas de musgo para quem está cansado.', nv: 4, casca: 4, pedrinha: 2, max: 3, efeito: n => `As formigas melhoram ${n + 1} vezes mais rápido` },
-  quartel: { nome: 'Quartel', resumo: 'Treina todas as formigas para enfrentar bichos.', casca: 4, pedrinha: 4, max: 3, efeito: n => `Formigas ${n * 20}% mais fortes` },
+  salao: { luz: '#ffb347', nome: 'Salão da Rainha', resumo: 'O trono de plantas onde a rainha mora.', casca: 5, pedrinha: 4, max: 5, efeito: n => n > 1 ? `Reino maior: mais ${(n - 1) * 6} formigas` : 'O coração da toca' },
+  despensa: { luz: '#ffb870', nome: 'Despensa', resumo: 'Guarda comida.', casca: 3, pedrinha: 1, max: 5, efeito: n => `Cabem mais ${n * 120} de comida` },
+  bercario: { luz: '#ff9f86', nome: 'Berçário', resumo: 'Onde ficam os ovos.', casca: 2, pedrinha: 2, max: 3, efeito: n => `Cabem ${n * 3} ovos` },
+  dormitorio: { luz: '#c9b06a', nome: 'Dormitório', resumo: 'Caminhas para as formigas.', casca: 3, pedrinha: 2, max: 5, efeito: n => `Lugar para mais ${n * 10} formigas` },
+  jardim: { luz: '#4fe0c0', nome: 'Jardim de Cogumelos', resumo: 'Troca folhas por comida, até no inverno.', casca: 4, pedrinha: 2, max: 5, efeito: n => `1 folha vira 3 de comida (${n} de cada vez)` },
+  fonte: { luz: '#4aa8ff', nome: 'Fonte de água', resumo: 'A água da terra pinga aqui o tempo todo.', casca: 2, pedrinha: 3, max: 5, efeito: n => `${n * 12} de água por minuto e cabem mais ${n * 60}` },
+  raizal: { luz: '#e8c25a', nome: 'Horta de raízes', resumo: 'Raízes doces crescem sozinhas aqui dentro. Bebe um pouco de água.', nv: 3, casca: 4, pedrinha: 3, max: 5, efeito: n => `${n * 14} de comida por minuto` },
+  enfermaria: { luz: '#a6e87a', nome: 'Enfermaria', resumo: 'Caminhas de musgo para quem está cansado.', nv: 4, casca: 4, pedrinha: 2, max: 5, efeito: n => `As formigas melhoram ${n + 1} vezes mais rápido` },
+  quartel: { luz: '#ff7a48', nome: 'Quartel', resumo: 'Treina todas as formigas para enfrentar bichos.', casca: 4, pedrinha: 4, max: 5, efeito: n => `Formigas ${n * 20}% mais fortes` },
+  cozinha: { luz: '#ff9d4a', nome: 'Cozinha', resumo: 'As formigas picam folhas e raízes. Nada se perde!', nv: 2, casca: 4, pedrinha: 2, max: 5, efeito: n => `O reino gasta ${n * 7}% menos comida` },
+  oficina: { luz: '#ffc36a', nome: 'Oficina', resumo: 'Aqui elas cortam casca e quebram pedra o dia todo.', nv: 3, casca: 5, pedrinha: 4, max: 5, efeito: n => `1 casca ou pedrinha a cada ${Math.round(50 / n)} segundos` },
+  chocadeira: { luz: '#ff8f7a', nome: 'Sala quentinha', resumo: 'Musgo seco que esquenta a toca inteira.', nv: 4, casca: 5, pedrinha: 3, max: 5, efeito: n => `Os ovos nascem ${n * 18}% mais rápido` },
+  melaria: { luz: '#ffb020', nome: 'Sala do mel', resumo: 'Potinhos de barro cheios de mel.', nv: 5, casca: 5, pedrinha: 4, max: 5, efeito: n => `1 gota de mel a cada ${Math.round(100 / n)} segundos` },
+  pista: { luz: '#8fd8ff', nome: 'Pista de corrida', resumo: 'Um caminho redondo para treinar as pernas.', nv: 5, casca: 3, pedrinha: 6, max: 5, efeito: n => `Todo mundo anda ${n * 6}% mais rápido` },
+  escola: { luz: '#ffe08a', nome: 'Escolinha', resumo: 'As mais velhas ensinam as mais novas.', nv: 6, casca: 6, pedrinha: 5, max: 5, efeito: n => `Quem está na toca aprende sozinho (${n} de velocidade)` },
+  armadilhas: { luz: '#ff5a48', nome: 'Sala das armadilhas', resumo: 'Espinhos escondidos no chão. Só espetam inimigos!', nv: 6, casca: 5, pedrinha: 7, max: 5, efeito: n => `Machuca inimigos que passam perto (força ${n})` },
+  composteira: { luz: '#9ccf4a', nome: 'Canteiro de folhas', resumo: 'Plantinhas que crescem com pouca luz.', nv: 7, casca: 5, pedrinha: 4, max: 5, efeito: n => `${n * 7} folhas por minuto` },
+  pulgoes: { luz: '#b8e86a', nome: 'Fazendinha de pulgões', resumo: 'Pulgões mansinhos que dão caldo doce.', nv: 8, casca: 7, pedrinha: 5, max: 5, efeito: n => `${n * 24} de comida por minuto` },
+  tesouro: { luz: '#ffd84a', nome: 'Sala do tesouro', resumo: 'Tudo o que brilha vem parar aqui.', nv: 9, casca: 8, pedrinha: 8, max: 5, efeito: n => `1 item raro a cada ${Math.round(120 / n)} segundos` },
+  cristais: { luz: '#a878ff', nome: 'Gruta de cristais', resumo: 'Pedras que brilham no escuro e dão ideias.', nv: 10, casca: 6, pedrinha: 12, max: 5, efeito: n => `O reino sobe de nível ${n * 12}% mais rápido` },
+  festa: { luz: '#ff86c8', nome: 'Salão de festa', resumo: 'Tambores de semente e pista de dança.', nv: 11, casca: 10, pedrinha: 6, max: 5, efeito: n => `Todos trabalham e lutam ${n * 5}% melhor` },
+  lago: { luz: '#38c8ff', nome: 'Lago subterrâneo', resumo: 'Um lago azul no meio da terra.', nv: 12, casca: 6, pedrinha: 14, max: 5, efeito: n => `${n * 30} de água por minuto e cabem mais ${n * 120}` },
+  real: { luz: '#ffcf70', nome: 'Quarto real', resumo: 'O cantinho mais confortável, só para a rainha.', nv: 14, casca: 14, pedrinha: 12, max: 5, efeito: n => `A rainha aguenta ${n * 15}% mais e cabem mais ${n * 5} formigas` },
 };
 
 // o que dá para construir lá fora. "preco" é o da primeira; as seguintes custam mais
@@ -106,7 +143,45 @@ export const OBRAS = {
   espinheira: { nome: 'Cerca de espinhos', resumo: 'Espinhos cruzados no caminho. Quem vem atacar se espeta e fica fraco.', efeito: 'Machuca muito quem ataca', nv: 4, preco: { espinho: 1, casca: 3 }, max: 4, raio: 1.9, trabalho: 30, vida: 220 },
   pomar: { nome: 'Pé de frutinhas', resumo: 'Um arbusto carregado. Dá mais comida que a plantação e aguenta o frio.', efeito: 'Nasce muita comida, até no inverno', nv: 6, preco: { semente: 3, folhas: 12 }, max: 3, raio: 2.3, trabalho: 44, vida: 90 },
   colmeia: { nome: 'Colmeia', resumo: 'As abelhas amigas moram aqui e fazem mel.', efeito: '6 de comida a cada 10 segundos e 1 gota de mel por minuto', nv: 7, preco: { mel: 1, casca: 5 }, max: 2, raio: 2, trabalho: 50, vida: 90 },
+  celeiro: { nome: 'Celeiro', resumo: 'Uma casca enorme cheia de grãos.', efeito: 'Cabem mais 80 de comida', nv: 2, preco: { casca: 4, pedrinha: 2 }, max: 4, raio: 2.2, trabalho: 34, vida: 110 },
+  laguinho: { nome: 'Laguinho', resumo: 'Uma poça com beirada de pedra que nunca seca.', efeito: '4 de água a cada 10 segundos', nv: 3, preco: { pedrinha: 5 }, max: 3, raio: 2.3, trabalho: 34, vida: 120 },
+  estufa: { nome: 'Estufa de folhas', resumo: 'Mudinhas protegidas do vento.', efeito: '1 folha a cada 7 segundos, até no inverno', nv: 3, preco: { casca: 3, semente: 1 }, max: 3, raio: 2.2, trabalho: 34, vida: 70 },
+  pedreira: { nome: 'Pedreira', resumo: 'As formigas tiram pedrinhas de uma pedra grande.', efeito: '1 pedrinha a cada 45 segundos', nv: 4, preco: { casca: 5 }, max: 3, raio: 2.1, trabalho: 38, vida: 160 },
+  cascaria: { nome: 'Toco de casca', resumo: 'Um toco velho que solta lascas.', efeito: '1 casca a cada 45 segundos', nv: 4, preco: { pedrinha: 5 }, max: 3, raio: 2.1, trabalho: 38, vida: 140 },
+  mirante: { nome: 'Mirante', resumo: 'Lá de cima dá para ver longe. As rivais pensam duas vezes!', efeito: 'Os ataques demoram mais para chegar', nv: 5, preco: { casca: 6, folhas: 6 }, max: 3, raio: 1.9, trabalho: 44, vida: 120 },
+  muralha: { nome: 'Muralha', resumo: 'Um muro de pedras bem grosso. As inimigas batem nele primeiro.', efeito: 'Aguenta muita pancada', nv: 5, preco: { pedrinha: 8 }, max: 6, raio: 2.2, trabalho: 40, vida: 620 },
+  rede: { nome: 'Rede de descanso', resumo: 'Folhas amarradas para tirar uma soneca.', efeito: 'Quem está perto recupera energia', nv: 5, preco: { folhas: 10, casca: 2 }, max: 3, raio: 2, trabalho: 30, vida: 60, alcance: 14 },
+  trilha: { nome: 'Marco cheiroso', resumo: 'O cheirinho mostra o caminho certo.', efeito: 'Formigas 25% mais rápidas por perto', nv: 6, preco: { petala: 1, pedrinha: 3 }, max: 4, raio: 1.7, trabalho: 26, vida: 70, alcance: 16 },
+  viveiro: { nome: 'Viveiro de sementes', resumo: 'Uma espiga que nunca acaba.', efeito: '1 semente a cada 70 segundos', nv: 6, preco: { semente: 2, folhas: 8 }, max: 3, raio: 2, trabalho: 40, vida: 80 },
+  cogumelal: { nome: 'Roda de cogumelos', resumo: 'Cogumelos que nascem em roda, no frio e no calor.', efeito: '7 de comida a cada 10 segundos', nv: 7, preco: { casca: 4, folhas: 14 }, max: 3, raio: 2.4, trabalho: 46, vida: 90 },
+  lancador: { nome: 'Lança-sementes', resumo: 'Um galho torto que atira sementes nas inimigas.', efeito: 'Acerta quem ataca, de longe', nv: 8, preco: { casca: 6, semente: 2, pedrinha: 4 }, max: 4, raio: 2, trabalho: 54, vida: 150, alcance: 16 },
+  floreira: { nome: 'Jardim da sorte', resumo: 'Flores raras que soltam pétalas mágicas.', efeito: '1 pétala da sorte a cada 2 minutos', nv: 8, preco: { petala: 1, folhas: 14 }, max: 2, raio: 2.2, trabalho: 46, vida: 60 },
+  acampamento: { nome: 'Acampamento', resumo: 'Casinhas de folha para quem mora do lado de fora.', efeito: 'Cabem mais 6 formigas', nv: 9, preco: { casca: 8, folhas: 14 }, max: 3, raio: 2.5, trabalho: 56, vida: 110 },
+  lanterna: { nome: 'Lanterna de vaga-lumes', resumo: 'Uma luz bonita que ajuda a achar coisas.', efeito: 'Aparecem mais itens lá fora', nv: 10, preco: { mel: 1, casca: 5 }, max: 3, raio: 1.7, trabalho: 40, vida: 70 },
+  areia: { nome: 'Funil de areia', resumo: 'Igual ao da formiga-leão: quem pisa escorrega.', efeito: 'Inimigas andam bem devagar por perto', nv: 11, preco: { pedrinha: 9, espinho: 1 }, max: 3, raio: 2.3, trabalho: 44, vida: 260, alcance: 7 },
+  estatua: { nome: 'Estátua da rainha', resumo: 'Todo mundo trabalha mais feliz perto dela.', efeito: 'O reino sobe de nível 10% mais rápido', nv: 12, preco: { pedrinha: 14, mel: 1 }, max: 3, raio: 2, trabalho: 70, vida: 300 },
+  castelo: { nome: 'Castelo de terra', resumo: 'O maior orgulho do reino: torres e mais torres.', efeito: 'Cabem mais 12 formigas e 150 de comida', nv: 15, preco: { casca: 20, pedrinha: 20, mel: 2 }, max: 2, raio: 3.4, trabalho: 120, vida: 700 },
 };
+export const NIVEL_OBRA = 3; // cada construção pode subir até este nível
+
+// enfeites para pôr onde quiser dentro da toca. "gosto" é o conforto: cada ponto faz o reino trabalhar 1% melhor
+export const MOVEIS = {
+  luminaria: { nome: 'Luminária de cogumelo', gosto: 1, nv: 1, preco: { folhas: 3 } },
+  almofada: { nome: 'Almofada de musgo', gosto: 1, nv: 1, preco: { folhas: 4 } },
+  banquinho: { nome: 'Banquinho de cogumelo', gosto: 1, nv: 1, preco: { casca: 1 } },
+  mesinha: { nome: 'Mesa de pedra', gosto: 1, nv: 2, preco: { pedrinha: 2 } },
+  vasinho: { nome: 'Flor na casca', gosto: 1, nv: 2, preco: { folhas: 4, casca: 1 } },
+  tapete: { nome: 'Tapete de pétalas', gosto: 2, nv: 3, preco: { folhas: 8 } },
+  bandeirinha: { nome: 'Bandeira de folha', gosto: 1, nv: 3, preco: { folhas: 3, casca: 1 } },
+  bolona: { nome: 'Bola de brincar', gosto: 2, nv: 4, preco: { semente: 1 } },
+  tambor: { nome: 'Tambor de semente', gosto: 2, nv: 5, preco: { semente: 1, casca: 1 } },
+  potinho: { nome: 'Pote de mel', gosto: 2, nv: 6, preco: { mel: 1 } },
+  cristalzinho: { nome: 'Cristal brilhante', gosto: 3, nv: 7, preco: { pedrinha: 5 } },
+  fontinha: { nome: 'Fontinha', gosto: 3, nv: 9, preco: { pedrinha: 6, folhas: 4 } },
+  arco: { nome: 'Arco de raiz florido', gosto: 3, nv: 10, preco: { casca: 5, petala: 1 } },
+  estatuinha: { nome: 'Estatueta da rainha', gosto: 4, nv: 12, preco: { pedrinha: 9 } },
+};
+export const MAX_MOVEIS = 60, GOSTO_MAX = 30;
 
 // coisas que valem para o reino todo. Cada uma melhora até 3 vezes; "nv" é o nível do reino para a primeira
 export const MELHORIAS = {
@@ -117,8 +192,8 @@ export const MELHORIAS = {
   ninhos: { nome: 'Ninhos quentinhos', resumo: 'Os ovos nascem mais rápido.', efeito: '+15% de rapidez nos ovos', icone: 'ovo-operaria', nv: 3, preco: { comida: 40, pena: 1 } },
   fome: { nome: 'Comer sem desperdício', resumo: 'O reino gasta menos comida e água.', efeito: '-10% de gasto', icone: 'raiz', nv: 5, preco: { comida: 80, semente: 2 } },
 };
-export const NIVEL_MAX = 20, NIVEL_ESCALAR = 8;
-export const xpDoNivel = n => 60 + n * 70; // quanto falta juntar para passar do nível n
+export const NIVEL_MAX = 30, NIVEL_ESCALAR = 8;
+export const xpDoNivel = n => 60 + n * 75; // quanto falta juntar para passar do nível n
 
 export const DURACAO_ESTACAO = 210; // segundos
 export const ESTACOES = [
@@ -145,8 +220,10 @@ export const MISSOES = [
   { texto: 'Vença um bicho debaixo da terra', dica: 'fundo', feito: J => J.marcas.venceu >= 1, premio: { casca: 2, pedrinha: 1 } },
   { texto: 'Olhe o que tem na despensa', dica: 'despensa', feito: J => J.marcas.despensa >= 1, premio: { comida: 10 } },
   { texto: 'Ache 2 itens para guardar', dica: 'item', feito: J => J.marcas.itens >= 2, premio: { casca: 2 } },
-  { texto: 'Cave um lugar novo na toca', dica: 'cavar', feito: J => J.marcas.cavou >= 1, premio: { casca: 3, pedrinha: 2 } },
+  { texto: 'Escolha um lugar da terra e cave', dica: 'cavar', feito: J => J.marcas.cavou >= 1, premio: { casca: 3, pedrinha: 2 } },
   { texto: 'Construa uma sala nova', dica: 'sala', feito: J => J.marcas.construiu >= 1, premio: { mel: 1 } },
+  { texto: 'Ponha um enfeite na toca', dica: 'movel', feito: J => (J.moveis || []).length >= 1, premio: { comida: 15, casca: 1 } },
+  { texto: 'Ache um segredo escondido na terra', dica: 'segredo', feito: J => J.marcas.segredos >= 1, premio: { semente: 1, folhas: 6 } },
   { texto: 'Deixe 2 formigas de guarda', dica: 'guarda', feito: J => J.formigas.filter(f => f.missao === 'guardar').length >= 2 || J.marcas.defendeu >= 1, premio: { pedrinha: 2 } },
   { texto: 'Chegue ao nível 2 do reino', dica: 'nivel', feito: J => J.nv >= 2, premio: { espinho: 1, folhas: 6 } },
   { texto: 'Faça uma melhoria', dica: 'nivel', feito: J => Object.keys(J.melhora || {}).length >= 1, premio: { comida: 30 } },
@@ -160,12 +237,15 @@ export const MISSOES = [
   { texto: 'Mande uma formiga comer uma folha', dica: 'folha', feito: J => J.marcas.folhas >= 1, premio: { pedrinha: 1 } },
   { texto: 'Construa algo lá fora para ajudar', dica: 'obra', feito: J => (J.obras || []).some(o => o.prog >= 1), premio: { semente: 1, pedrinha: 2 } },
   { texto: 'Tenha 4 construções lá fora', dica: 'obra', feito: J => (J.obras || []).filter(o => o.prog >= 1).length >= 4, premio: { mel: 1, casca: 2 } },
+  { texto: 'Suba uma construção de nível', dica: 'obra2', feito: J => (J.obras || []).some(o => o.nv >= 2), premio: { pedrinha: 3, casca: 3 } },
   { texto: 'Vença 8 bichos', dica: 'bicho', feito: J => J.marcas.venceu >= 8, premio: { espinho: 2 } },
   { texto: 'Vença um formigueiro rival', dica: 'rival', feito: J => J.marcas.bases >= 1, premio: { mel: 2, espinho: 1 } },
   { texto: 'Tenha 9 salas na toca', dica: 'sala', feito: J => J.salas.filter(s => s.tipo).length >= 9, premio: { pedrinha: 4 } },
   { texto: 'Chegue ao nível 8 e mande subir numa árvore', dica: 'arvore', feito: J => J.marcas.subiu >= 1, premio: { mel: 1, petala: 1 } },
   { texto: 'Vença o Escorpião no fundo da terra', dica: 'cavar', feito: J => J.marcas.escorpiao >= 1, premio: { petala: 2 } },
   { texto: 'Vença o Louva-a-deus lá fora', dica: 'bicho', feito: J => J.marcas.louva >= 1, premio: { petala: 3 } },
+  { texto: 'Ache 10 segredos na terra', dica: 'segredo', feito: J => J.marcas.segredos >= 10, premio: { petala: 2, mel: 1 } },
+  { texto: 'Chegue ao nível 15 e faça um castelo', dica: 'obra', feito: J => (J.obras || []).some(o => o.tipo === 'castelo' && o.prog >= 1), premio: { mel: 3 } },
   { texto: 'Abra 18 lugares: uma toca gigante!', dica: 'toca', feito: J => J.salas.filter(s => s.prog >= 1).length >= 18, premio: { mel: 2, petala: 2 } },
   { texto: 'Tenha 40 formigas e vire um Império', dica: 'ovo', feito: J => J.formigas.length >= 40, premio: { mel: 3 } },
 ];
