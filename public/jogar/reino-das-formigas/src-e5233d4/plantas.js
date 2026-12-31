@@ -58,24 +58,24 @@ export function materialChao() {
     Object.assign(s.uniforms, { uNeve: U.uNeve, uG1: U.uGrama1, uG2: U.uGrama2, uChao: U.uChao, tT: TX.terra, tTn: TX.terraR, tM: TX.musgo, tMn: TX.musgoR, tA: TX.areia, tAn: TX.areiaR, tP: TX.pedra, tPn: TX.pedraR });
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aTipo; varying vec3 vTipo; varying vec3 vMun;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vTipo=aTipo; vMun=(modelMatrix*vec4(position,1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vTipo; varying vec3 vMun; uniform float uNeve; uniform vec3 uG1,uG2,uChao; uniform sampler2D tT,tTn,tM,tMn,tA,tAn,tP,tPn;' + GLSL_RUIDO + GLSL_FOTO)
-      .replace('#include <color_fragment>', `vec2 p=vMun.xz; { float bd=.3+1.9*qf(p*.55)+.5*qn(p*3.); if(abs(p.x)<43.-bd && p.y>3.9+bd*.8 && p.y<55.-bd) discard; } float n1=qf(p*.07), n2=qf(p*.6), mis=smoothstep(.35,.65,qf(p*.21+4.)); vec2 rel; float db=max(abs(p.x)-43.,max(4.-p.y,p.y-55.)), longe=smoothstep(-.5,5.5,db+(n2-.5)*5.);
+      .replace('#include <color_fragment>', `vec2 p=vMun.xz; float n1=qf(p*.07), n2=qf(p*.6), mis=smoothstep(.35,.65,qf(p*.21+4.)); vec2 rel; const float longe=1.;
         vec3 fT=foto(tT,p/17.,mis).rgb, fM=foto(tM,p/21.,mis).rgb;
         vec3 terra=fT*(uChao*2.6+.55)*(.8+.4*n2); vec3 mato=mix(vec3(lum(fM)),fM,.35)*mix(uG1,uG2,n1)*5.5*(.75+.5*n2);
         float km=smoothstep(.4,.62,n1*.55+n2*.25+lum(fM)*.9)*(1.-vTipo.z)*longe; terra*=mix(.78,1.,longe); vec3 c=mix(terra,mato,km*.9); rel=mix((texture2D(tTn,p/17.).xy*2.-1.)*1.2,(texture2D(tMn,p/21.).xy*2.-1.)*1.3,km); float asp=1.;
         float ka=smoothstep(.35,.65,vTipo.y+(n2-.5)*.35); if(ka>.01){ vec3 fA=mix(textureLod(tA,p/15.,8.).rgb,foto(tA,p/15.,mis).rgb,.22); float on=p.x*2.1+p.y*1.2+qf(p*.22)*13.; float gr=qh(floor(p*42.)); c=mix(c,fA*(.74+.44*gr)*(.94+.07*sin(on)+.1*(n2-.5)),ka); rel=mix(rel,(texture2D(tAn,p/15.).xy*2.-1.)*.2+vec2(.87,-.5)*cos(on)*.2+(gr-.5)*.22,ka); }
         float kp=smoothstep(.45,.55,vTipo.x); if(kp>.01){ vec2 lt=p/13.; vec2 f=abs(fract(lt)-.5); float junta=smoothstep(.476,.488,max(f.x,f.y)); vec2 lj=floor(lt); float q=qh(lj+3.); vec3 fP=texture2D(tP,p/19.+q*7.).rgb;
-          vec3 piso=mix(vec3(.62,.36,.25),vec3(.72,.62,.5),step(.5,q))*(.45+lum(fP)*1.95); piso=mix(piso,fT*.9,junta); c=mix(c,piso,kp); rel=mix(rel,(texture2D(tPn,p/19.+q*7.).xy*2.-1.)*mix(.35,1.,junta),kp); asp=mix(1.,mix(.55,1.,junta),kp*(1.-uNeve)); }
+          vec3 piso=mix(vec3(.4,.2,.125),vec3(.46,.34,.235),step(.5,q))*(.4+lum(fP)*1.5); piso=mix(piso,fT*.9,junta); c=mix(c,piso,kp); rel=mix(rel,(texture2D(tPn,p/19.+q*7.).xy*2.-1.)*mix(.35,1.,junta),kp); asp=mix(1.,mix(.55,1.,junta),kp*(1.-uNeve)); }
         float nv=uNeve*smoothstep(.2,.44,n1*.45+n2*.45+.24-lum(c)*.1)*(1.-.35*vTipo.x); nv=mix(uNeve*smoothstep(.3,.55,qf(p*.4)+.12),nv,longe); c=mix(c,vec3(.82,.87,.95)*(.9+.12*n2),nv); rel*=1.-.75*nv; diffuseColor.rgb=c;`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(asp,.75,nv);')
       .replace('#include <normal_fragment_maps>', 'normal=normalize(normal+(viewMatrix*vec4(rel.x,0.,-rel.y,0.)).xyz*.9);');
   };
-  m.customProgramCacheKey = () => 'chao3'; return m;
+  m.customProgramCacheKey = () => 'chao4'; return m;
 }
 
 // folhas secas caídas: foto recortada numa folhinha enrolada
 export function folhasSecas(cena, pontos, r) {
   const m = new THREE.MeshStandardMaterial({ map: TX.folhas.value, alphaTest: .5, side: THREE.DoubleSide, roughness: .75 });
-  m.onBeforeCompile = s => { s.uniforms.uNeve = U.uNeve; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPm;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPm=(instanceMatrix*vec4(position,1.)).xz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vPm; uniform float uNeve;' + GLSL_RUIDO).replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb*(.8+.4*qn(vPm*.3)),vec3(.82,.87,.95),uNeve*.6*smoothstep(.3,.7,qf(vPm*.8)));'); };
+  m.onBeforeCompile = s => { s.uniforms.uNeve = U.uNeve; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec2 vPm;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvPm=(instanceMatrix*vec4(position,1.)).xz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec2 vPm; uniform float uNeve;' + GLSL_RUIDO).replace('#include <map_fragment>', '#include <map_fragment>\n diffuseColor.rgb=mix(diffuseColor.rgb*(.8+.4*qn(vPm*.3)),vec3(.82,.87,.95),uNeve*.85*smoothstep(.52,.6,qf(vPm*1.6)));'); };
   const M = new THREE.Matrix4(), q = new THREE.Quaternion(), e = new THREE.Euler(), a = new THREE.Vector3(), b = new THREE.Vector3();
   for (let k = 0; k < 4; k++) {
     const l = pontos.filter((p, i) => i % 4 === k); if (!l.length) continue; const g = new THREE.PlaneGeometry(1, 1, 8, 8); g.rotateX(-Math.PI / 2); const P = g.attributes.position, uv = g.attributes.uv;
@@ -93,6 +93,8 @@ export function arvore(casca, copa, x, z, y, r, alt, sem, folhas = 130) {
   for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + rr(), h = alt * (.55 + i * .08), L = r * 5; casca.cano([[x, y + h, z], [x + Math.sin(a) * L * .5, y + h + L * .3, z + Math.cos(a) * L * .5], [x + Math.sin(a) * L, y + h + L * .4, z + Math.cos(a) * L]], r * .28, r * .06, '#ffffff', { seg: 6, lados: 7 }); }
   for (let i = 0; i < folhas; i++) { const a = rr() * TAU, d = Math.sqrt(rr()) * r * 6.5, h = alt * (.68 + rr() * .4); copa.junta(formas.folha(.25, .3, 6, .46), { pos: [x + Math.sin(a) * d, y + h + r * 1.5 - d * .12, z + Math.cos(a) * d], rot: [rr() * 1.2 - .3, rr() * TAU, rr() - .5], esc: r * (1.1 + rr()), cor: ['#ffffff', '#d4e0c4', '#f2f4d0'][i % 3] }); }
 }
+// largura do tronco em cada altura (para as formigas subirem)
+export const larguraTronco = (r, alt, h) => r * (.62 + .75 * Math.pow(1 - Math.min(1, Math.max(0, (h + 1) / alt) * 5), 2.2) - .25 * h / alt);
 export function cogumelo(m, x, z, y, t, cor = '#d94a3a') {
   m.cano([[x, y - .2, z], [x + t * .06, y + t * .5, z], [x, y + t, z]], t * .2, t * .13, '#cdbb9b', { seg: 6, lados: 14 });
   m.junta(formas.bola(24, 12), { pos: [x, y + t * .92, z], esc: [t * .62, t * .42, t * .62], cor: (a, b, c) => (b < -.05 ? '#d9bd94' : mix(mix(cor, '#4a2a18', .35), cor, .5 + .5 * Math.sin(a * 5 + c * 4))) });

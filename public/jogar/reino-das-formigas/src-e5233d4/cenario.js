@@ -30,10 +30,14 @@ export class Cenario {
   }
   prepara(cena) { cena.environment = this.env; cena.environmentIntensity = .8; }
   // muda as cores aos poucos (dt < 0: na hora)
-  estacao(e, dt, cenas) {
-    const k = dt < 0 ? 1 : 1 - Math.exp(-dt * .7), mv = (u, v) => { u.value += (v - u.value) * k; }, mc = (u, v) => (u.value || u).lerp(v, k); const c = e._c ||= { g1: C(e.grama[0]), g2: C(e.grama[1]), f: C(e.folha), ch: C(e.chao), c1: C(e.ceu[0]), c2: C(e.ceu[1]), s: C(e.sol) };
-    mv(U.uNeve, e.neve); mv(U.uFlor, e.flor); mc(U.uGrama1, c.g1); mc(U.uGrama2, c.g2); mc(U.uFolha, c.f); mc(U.uChao, c.ch); mc(UC.uCeu1, c.c1); mc(UC.uCeu2, c.c2); mc(UC.uCorSol, c.s);
-    for (const o of cenas) { o.sol.color.lerp(c.s, k); o.cena.fog.color.lerp(c.c2, k); o.sol.intensity += (e.forcaSol - o.sol.intensity) * k; o.luz.intensity += (e.luz * .8 - o.luz.intensity) * k; if (o.malhaFlores) { o.malhaFlores.visible = U.uFlor.value > .06; o.malhaFlores.scale.y = Math.min(1, .25 + U.uFlor.value); } if (o._cai !== e.id) { o._cai = e.id; o.caindo.estacao(e); } }
+  estacao(e, dt, cenas, dentro) {
+    const k = dt < 0 ? 1 : 1 - Math.exp(-dt * .7), mv = (u, v) => { u.value += (v - u.value) * k; }, mc = (u, v) => (u.value || u).lerp(v, k); const c = e._c ||= { g1: C(e.grama[0]), g2: C(e.grama[1]), f: C(e.folha), ch: C(e.chao), c1: C(e.ceu[0]), c2: C(e.ceu[1]), s: C(e.sol), d: C(e.dentro), f2: C('#1a100a') }; const sol = dentro ? c.d : c.s, nevoa = dentro ? c.f2 : c.c2;
+    mv(U.uNeve, e.neve * (dentro ? 0 : 1)); mv(U.uFlor, e.flor); mc(U.uGrama1, c.g1); mc(U.uGrama2, c.g2); mc(U.uFolha, c.f); mc(U.uChao, c.ch); mc(UC.uCeu1, c.c1); mc(UC.uCeu2, c.c2); mc(UC.uCorSol, c.s);
+    for (const o of cenas) { o.sol.color.lerp(sol, k); o.cena.fog.color.lerp(nevoa, k); o.sol.intensity += ((dentro ? 3.5 : e.forcaSol) - o.sol.intensity) * k; o.luz.intensity += ((dentro ? .62 : e.luz * .8) - o.luz.intensity) * k; o.cena.environmentIntensity = dentro ? .55 : .8; if (o.malhaFlores) { o.malhaFlores.visible = U.uFlor.value > .06; o.malhaFlores.scale.y = Math.min(1, .25 + U.uFlor.value); } if (o._cai !== e.id) { o._cai = e.id; o.caindo.estacao(e); } }
+  }
+  // tira uma foto da paisagem lá de fora, para aparecer no buraco da saída
+  fotografa(cena, cam) {
+    const r = this.r; this.foto ||= new THREE.WebGLRenderTarget(leve ? 384 : 640, leve ? 312 : 520, { type: THREE.HalfFloatType, samples: leve ? 0 : 4 }); U.uCam.value.copy(cam.position); U.uCorte.value = 999; U.uJog.value.set(0, -99, 0); r.setRenderTarget(this.foto); r.clear(); r.render(cena, cam); r.setRenderTarget(null); return this.foto.texture;
   }
   desenha(cena, cam, foco, pip) {
     const r = this.r; if (pip && this.n++ % (leve ? 7 : 3) === 0) { const w = Math.round(pip.w * Math.min(this.dpr, 1.5)), h = Math.round(pip.h * Math.min(this.dpr, 1.5)); if (this.alvoPip.width !== w || this.alvoPip.height !== h) this.alvoPip.setSize(w, h); U.uCam.value.copy(pip.cam.position); U.uCorte.value = pip.cam.userData.corte ?? 999; U.uJog.value.copy(pip.foco); pip.antes?.(); r.setRenderTarget(this.alvoPip); r.clear(); r.render(pip.cena, pip.cam); r.setRenderTarget(null); pip.depois?.(); }

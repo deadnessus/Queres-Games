@@ -38,7 +38,7 @@ export const PLANTA = [
 // quanto uma sala cresce em cada nível
 export const cresce = s => 1 + ((s.nivel || 1) - 1) * .1;
 export const SALA = Object.fromEntries(PLANTA.map(s => [s.id, s]));
-export const ENTRADA = { x: 0, y: -.2 }, OZ = 4;
+export const ENTRADA = { x: 0, y: -.2 }, OZ = 500;
 const PROF_SALA = 3.1, PROF_TUNEL = 2.3, RAIO_TUNEL = 1.15;
 
 function curva(a, b, c, d, n = 14) { const l = []; for (let i = 0; i <= n; i++) { const t = i / n, u = 1 - t; l.push([u * u * u * a[0] + 3 * u * u * t * b[0] + 3 * u * t * t * c[0] + t * t * t * d[0], u * u * u * a[1] + 3 * u * u * t * b[1] + 3 * u * t * t * c[1] + t * t * t * d[1]]); } return l; }
@@ -47,17 +47,17 @@ function tunelEntre(A, B) { // sai da beirada de uma sala e entra na beirada da 
   return curva(a, [a[0] + ux * l * .2 - uy * w, a[1] + uy * l * .2 + ux * w], [d[0] - ux * l * .2 + uy * w, d[1] - uy * l * .2 - ux * w], d);
 }
 const LIGA = []; // túneis: de, para, pontos
-{ const S = SALA.salao; LIGA.push({ de: 'entrada', para: 'salao', pts: curva([ENTRADA.x, .7], [.5, -2], [-.5, -4.5], [S.x, S.y + S.ry * .7]) }); }
+{ const S = SALA.salao; LIGA.push({ de: 'salao', para: 'entrada', pts: curva([S.x, S.y + S.ry * .7], [-.5, -4.5], [.5, -2], [ENTRADA.x, .7]) }); }
 for (const s of PLANTA) { if (s.pai) LIGA.push({ de: s.pai, para: s.id, pts: tunelEntre(SALA[s.pai], s) }); if (s.par) LIGA.push({ de: s.par, para: s.id, pts: tunelEntre(SALA[s.par], s), extra: true }); }
 for (const l of LIGA) { l.cx = [Math.min(...l.pts.map(p => p[0])) - 3, Math.max(...l.pts.map(p => p[0])) + 3, Math.min(...l.pts.map(p => p[1])) - 3, Math.max(...l.pts.map(p => p[1])) + 3]; }
 export { LIGA };
 const dSeg = (x, y, a, b) => { const dx = b[0] - a[0], dy = b[1] - a[1], t = limita(((x - a[0]) * dx + (y - a[1]) * dy) / (dx * dx + dy * dy), 0, 1); return Math.hypot(x - a[0] - dx * t, y - a[1] - dy * t); };
 
-// buraco: terra que escurece até o fundo
-export const escuro = f => new THREE.ShaderMaterial({ uniforms: { f: { value: f } }, vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform float f; varying vec2 v; void main(){ float d=length(v-vec2(.5,.62))*2.; gl_FragColor=vec4(mix(vec3(.05,.03,.02),vec3(.33,.22,.14),smoothstep(.12,f*1.7,d)),1.); }' });
+const POCA = new THREE.SphereGeometry(1, 36, 14); POCA.userData.fixo = true;
+const AGUA = new THREE.MeshPhysicalMaterial({ color: '#3f8fb4', roughness: .06, clearcoat: 1, transparent: true, opacity: .85, envMapIntensity: 1.8 });
 export class Toca {
-  constructor(lugar, salas, leve, cena) {
-    this.lugar = lugar; this.salas = salas; this.leve = leve; this.cena = cena; this.enfeites = {}; this.r = sorteio(77); this.terra(); this.recheio(); this.porta(); for (const q of salas) this.arruma(q);
+  constructor(lugar, salas, leve, cena, saida = true) {
+    this.abre = saida ? 1 : 0; this.lugar = lugar; this.salas = salas; this.leve = leve; this.cena = cena; this.enfeites = {}; this.r = sorteio(77); this.terra(); this.envolta(); this.recheio(); this.porta(); for (const q of salas) this.arruma(q);
   }
   sala(id) { return this.salas.find(s => s.id === id); }
   // quão fundo é a terra no ponto (x, y): 0 na frente, negativo dentro das salas
@@ -71,9 +71,10 @@ export class Toca {
       if (x < l.cx[0] || x > l.cx[1] || y < l.cx[2] || y > l.cx[3]) continue; const a = this.aberto(l); if (a <= 0) continue; const n = (l.pts.length - 1) * a;
       for (let i = 0; i < n; i++) { let A = l.pts[i], B = l.pts[i + 1]; if (i + 1 > n) B = [mistura(A[0], B[0], n - i), mistura(A[1], B[1], n - i)]; const d = dSeg(x, y, A, B) - RAIO_TUNEL; if (d < dT) dT = d; }
     }
+    if (this.abre > 0 && y > -6 && Math.abs(x) < 7) { const d = (Math.hypot(x / 3.9, (y + 2.3) / 3) - 1) * 3 + (1 - this.abre) * 3; if (d < dT) dT = d; } // a boca da saída é mais larga
     return Math.min(-PROF_SALA * suave(.45, -.7, dS + ru), -PROF_TUNEL * suave(.35, -.6, dT + ru * .8));
   }
-  aberto(l) { if (l.de === 'entrada') return 1; const a = this.sala(l.de), b = this.sala(l.para); if (!a || !b) return 0; if (l.extra) return a.prog >= 1 && b.prog >= 1 ? 1 : 0; return a.prog >= 1 ? limita(b.prog / .5, 0, 1) : 0; }
+  aberto(l) { if (l.para === 'entrada') return this.abre; const a = this.sala(l.de), b = this.sala(l.para); if (!a || !b) return 0; if (l.extra) return a.prog >= 1 && b.prog >= 1 ? 1 : 0; return a.prog >= 1 ? limita(b.prog / .5, 0, 1) : 0; }
   terra() {
     const P = this.passo = this.leve ? .4 : .3; this.x0 = -43; this.y0 = -51; const nx = this.nx = Math.round(86 / P) + 1, ny = this.ny = Math.round(51.6 / P) + 1; this.z = new Float32Array(nx * ny); this.ru = new Float32Array(nx * ny);
     const g = new THREE.BufferGeometry(), pos = new Float32Array(nx * ny * 3), nor = new Float32Array(nx * ny * 3), idx = new Uint32Array((nx - 1) * (ny - 1) * 6); let k = 0;
@@ -88,7 +89,7 @@ export class Toca {
         vec3 tom=mix(fora,parede,smoothstep(.03,.2,pf)); tom=mix(tom,chao,smoothstep(.55,.85,pf)); vec3 c=tom*mix(vec3(lum(fo)),fo,.4)*3.1*(.72+.5*n2);
         c*=1.-.42*smoothstep(.12,.4,pf)*(1.-smoothstep(.62,.95,pf)); float nv=uNeve*smoothstep(.3,.55,qf(vW.xz*.4)+.12)*(1.-smoothstep(.02,.12,pf)); c=mix(c,vec3(.82,.87,.95),nv); diffuseColor.rgb=c;`)
       .replace('#include <normal_fragment_maps>', `vec3 nT=triplaR(tTn,vW,nb,pw,.075,1.7*(1.-kp)), nP=triplaR(tPn,vW,nb,pw,.06,1.4*kp); normal=normalize(normal+(viewMatrix*vec4((nT-nb)+(nP-nb),0.)).xyz*(1.-.7*nv));`); };
-    const o = this.malhaTerra = new THREE.Mesh(g, m); o.receiveShadow = true; o.castShadow = true; o.frustumCulled = false; this.cena.add(o);
+    this.matTerra = m; const o = this.malhaTerra = new THREE.Mesh(g, m); o.receiveShadow = true; o.castShadow = true; o.frustumCulled = false; this.cena.add(o);
   }
   refaz(area) {
     const { nx, ny, x0, y0, passo: P, z, ru, geo: g } = this, p = g.attributes.position.array, n = g.attributes.normal.array;
@@ -98,6 +99,8 @@ export class Toca {
     if (!area) for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) if (!i || !j || i === nx - 1 || j === ny - 1) n[(j * nx + i) * 3 + 1] = 1;
     g.attributes.position.needsUpdate = g.attributes.normal.needsUpdate = true;
   }
+  // onde a luz da saída fica no mundo
+  get pontoSaida() { return new THREE.Vector3(ENTRADA.x, -.5, OZ + .5); }
   areaDe(id) { const s = SALA[id]; let a = [s.x - s.rx - 2, s.x + s.rx + 2, s.y - s.ry - 2, s.y + s.ry + 3]; for (const l of LIGA) if (l.para === id || l.de === id) a = [Math.min(a[0], l.cx[0]), Math.max(a[1], l.cx[1]), Math.min(a[2], l.cx[2]), Math.max(a[3], l.cx[3])]; return a; }
   profundidade(x, y) { const i = (x - this.x0) / this.passo, j = (y - this.y0) / this.passo, a = Math.floor(i), b = Math.floor(j); if (a < 0 || b < 0 || a >= this.nx - 1) return 0; if (b >= this.ny - 1) return Math.abs(x - ENTRADA.x) < 1 ? -PROF_TUNEL : 0; const q = b * this.nx + a, f = i - a, h = j - b, z = this.z; return mistura(mistura(z[q], z[q + 1], f), mistura(z[q + this.nx], z[q + this.nx + 1], f), h); }
   // onde uma formiga pisa: a posição no mundo e a inclinação do chão
@@ -113,14 +116,46 @@ export class Toca {
   salaEm(x, y) { return this.salas.find(s => { const q = SALA[s.id]; return s.prog >= 1 && Math.abs(x - q.x) < q.rx && Math.abs(y - q.y) < q.ry; }); }
   salaPerto(x, y) { let m, d = 1e9; for (const s of this.salas) if (s.prog >= 1) { const q = SALA[s.id], k = Math.hypot(x - q.x, (y - q.y) * 1.3); if (k < d) { d = k; m = s; } } return m; }
 
-  porta() { // o túnel que passa por baixo da grama, e a pedra que fecha a saída no começo
-    const e = new THREE.Mesh(new THREE.PlaneGeometry(3.4, 3), escuro(.62)); e.position.set(ENTRADA.x, -1.3, OZ + .02); this.cena.add(e);
-    const m = new Molde(); m.junta(formas.pedra(3), { pos: [.1, -1.1, OZ + .5], esc: [1.25, 1.35, .8], cor: '#9a9184' }); m.junta(formas.pedra(6), { pos: [-.8, -1.7, OZ + 1.1], esc: [.6, .55, .5], cor: '#857c70' }); m.junta(formas.pedra(8), { pos: [.9, -1.8, OZ + 1.1], esc: [.5, .45, .5], cor: '#a59c8e' }); const p = this.pedraPorta = new THREE.Mesh(m.geometria(false), MAT.dentro); p.castShadow = p.receiveShadow = true; this.cena.add(p);
+  // terra dos quatro lados: daqui de dentro só se vê terra
+  envolta() {
+    const X = 43, A = OZ - .6, B = OZ + 51, F = 90;
+    for (const [x0, x1, z0, z1] of [[-X - F, X + F, A - F, A], [-X - F, X + F, B - .4, B + F], [-X - F, -X, A, B], [X, X + F, A, B]]) {
+      const nx = Math.ceil((x1 - x0) / 2), nz = Math.ceil((z1 - z0) / 2), g = new THREE.PlaneGeometry(x1 - x0, z1 - z0, nx, nz).rotateX(-Math.PI / 2); g.translate((x0 + x1) / 2, 0, (z0 + z1) / 2); const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) { const x = p.getX(i), z = p.getZ(i), d = Math.hypot(Math.max(0, Math.abs(x) - X), Math.max(0, A - z, z - B)); p.setY(i, suave(0, 6, d) * (nuvem(x * .16 + 9, z * .16) * 2.6 - .4) + suave(4, 40, d) * 9 - .012); } g.computeVertexNormals();
+      const o = new THREE.Mesh(g, this.matTerra); o.receiveShadow = o.castShadow = true; this.cena.add(o);
+    }
+  }
+  // a saída: um buraco sem porta, com a paisagem lá de fora e a luz do sol entrando
+  porta() {
+    const G = this.portal = new THREE.Group(), m = new Molde(), c = new Molde(), r = sorteio(12); G.position.set(ENTRADA.x, -2.3, OZ + 2); G.rotation.x = -.75;
+    this.uSaida = { t: { value: null }, f: { value: 0 }, r: { value: 0 } };
+    const v = this.vista = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 5.2), new THREE.ShaderMaterial({ transparent: true, uniforms: this.uSaida, vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader: `uniform sampler2D t; uniform float f,r; varying vec2 v; ${GLSL_RUIDO}
+        void main(){ vec2 p=(v-vec2(.5,.46))*vec2(2.,2.); float a=atan(p.y,p.x), d=length(p)+.09*sin(a*3.+1.)+.05*sin(a*7.)+.03*sin(a*13.); if(d>.97) discard; vec3 c=texture2D(t,v).rgb*.85; float b=smoothstep(.35,.95,d);
+        c+=vec3(1.,.82,.5)*(.07+.03*sin(r*1.6))*(1.-b*.5); c=mix(c,vec3(1.5,1.12,.62),b*b*.55); c*=1.-.85*smoothstep(.86,.97,d); gl_FragColor=vec4(c,f*smoothstep(.97,.93,d));
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
+        }` })); v.position.y = 2.35; G.add(v);
+    for (let i = 0; i < 34; i++) { const a = i / 34 * TAU, k = 1 + (r() - .5) * .16, t = .3 + r() * .42; m.junta(formas.pedra(i % 8 + 1), { pos: [Math.sin(a) * 3.15 * k, 2.2 + Math.cos(a) * 2.6 * k, .02 + r() * .2], rot: [r() * 3, i, r()], esc: [t, t * .8, t * .8], cor: ['#8a6f52', '#756050', '#9a8468', '#5f4a38'][i % 4] }); }
+    for (let i = 0; i < 90; i++) { const a = r() * TAU, k = 1.02 + r() * .3; m.junta(formas.bola(7, 5), { pos: [Math.sin(a) * 3.15 * k, 2.2 + Math.cos(a) * 2.6 * k, r() * .4], esc: .1 + r() * .15, cor: ['#8a6a48', '#6e5238', '#a5845c'][i % 3] }); }
+    for (let i = 0; i < 9; i++) { const a = -1.2 + i * .3, x = Math.sin(a) * 2.9, y = 2.2 + Math.cos(a) * 2.5, L = .6 + r() * 1.1; c.cano([[x * 1.1, y + .3, .1], [x, y - L * .4, .4], [x + (r() - .5) * .5, y - L, .35]], .07 + r() * .04, .015, '#e8cfae', { seg: 7, lados: 5 }); }
+    for (const [k, mt] of [[m, MAT.dentro], [c, MAT.casca]]) { const o = new THREE.Mesh(k.geometria(false), mt); o.castShadow = o.receiveShadow = true; G.add(o); }
+    // raios de luz caindo no túnel
+    const R = new THREE.ShaderMaterial({ transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide, uniforms: this.uSaida, vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'uniform float f,r; varying vec2 v; void main(){ float x=abs(v.x-.5)*2., l=smoothstep(1.,.2,x)*pow(v.y,1.6)*smoothstep(1.,.72,v.y), q=.65+.35*sin(v.x*23.+sin(r*.5)*2.)*sin(v.x*9.-r*.3); gl_FragColor=vec4(vec3(1.,.83,.52)*l*q*f*.34,1.); }' });
+    const raio = this.raio = new THREE.Mesh(new THREE.PlaneGeometry(4.6, 8.5).rotateX(-Math.PI / 2 + .12), R); raio.position.set(ENTRADA.x, -.3, OZ + 5.4); raio.renderOrder = 4; this.cena.add(raio, G); this.uSaida.f.value = this.abre; this.luzSaida();
+  }
+  luzSaida() { const f = this.uSaida.f.value; this.portal.visible = this.raio.visible = f > .01; this.portal.scale.setScalar(.4 + .6 * f); }
+  // um quadro da toca: abre o túnel da saída aos poucos e faz a luz pulsar
+  vive(dt) {
+    this.uSaida.r.value += dt; if (this.abrindo) { this.abre = Math.min(1, this.abre + dt / 3); if ((this._tA = (this._tA || 0) + dt) > .1 || this.abre >= 1) { this._tA = 0; this.refaz([-7, 7, LIGA[0].cx[2], .6]); } if (this.abre >= 1) this.abrindo = false; }
+    if (this.abre >= 1 && this.uSaida.f.value < 1) { this.uSaida.f.value = Math.min(1, this.uSaida.f.value + dt / 1.6); this.luzSaida(); }
   }
   recheio() { // pedras, raízes e coisas esquecidas em cima da terra que ainda não foi cavada
     const m = new Molde(), c = new Molde(), r = this.r, longe = (x, y, d) => Math.abs(x) < 41 - d && y < -1.5 - d && y > -49 + d && PLANTA.every(s => Math.hypot((x - s.x) / (s.rx * 1.25 + d), (y - s.y) / (s.ry * 1.25 + d)) > 1) && LIGA.every(l => l.pts.every(p => Math.hypot(p[0] - x, p[1] - y) > d + 1.5));
     for (let i = 0; i < 420; i++) { const x = (r() - .5) * 84, y = -1.5 - r() * 48, t = .1 + r() * r() * r() * 1.5; if (longe(x, y, t)) m.junta(formas.pedra(i % 8 + 1), { pos: [x, t * .18, OZ - y], rot: [r(), i, 0], esc: [t, t * .7, t * .85], cor: ['#8a857c', '#9a8a74', '#786f66'][i % 3] }); }
     for (let i = 0; i < 46; i++) { let x = (r() - .5) * 78, y = -4 - r() * 43, a = r() * TAU; const p = []; for (let k = 0; k < 6; k++) { if (!longe(x, y, .15)) break; p.push([x, .06 + Math.sin(k * 2 + i) * .06, OZ - y]); a += (r() - .5) * 1.1; x += Math.cos(a) * 1.1; y += Math.sin(a) * 1.1; } if (p.length > 2) c.cano(p, .11 + r() * .07, .02, '#e8cfae', { seg: 14, lados: 6 }); }
+    for (let i = 0; i < 16; i++) { const lado = i % 2 ? 1 : -1, z = OZ + r() * 50, p = []; let x = lado * (62 - r() * 6), k = z; for (let q = 0; q < 9; q++) { if (Math.abs(x) < 40 && !longe(x, OZ - k, .5)) break; p.push([x, .1 + Math.sin(q * 1.7 + i) * .22, k]); x -= lado * (2.2 + r() * 1.6); k += (r() - .5) * 3.4; } if (p.length > 3) { c.cano(p, .5 + r() * .5, .07, '#d9bd98', { seg: 26, lados: 8 }); for (let q = 2; q < p.length - 1; q += 2) c.cano([p[q], [p[q][0] - lado, .1, p[q][2] + (r() > .5 ? 1.6 : -1.6)], [p[q][0] - lado * 2.4, .02, p[q][2] + (r() - .5) * 5]].filter(([a, , b], n) => !n || longe(a, OZ - b, .2) || Math.abs(a) > 42), .16, .03, '#e8cfae', { seg: 8, lados: 5 }); } } // raízes grossas que vêm das plantas lá de cima
+    for (let i = 0; i < 150; i++) { const a = r() * 4 | 0, x = a < 2 ? (a ? 1 : -1) * (44 + r() * 26) : (r() - .5) * 130, z = a < 2 ? OZ - 20 + r() * 90 : a === 2 ? OZ - 2 - r() * 26 : OZ + 52 + r() * 24, t = .2 + r() * r() * 2.2; m.junta(formas.pedra(i % 8 + 1), { pos: [x, .3 + t * .2, z], rot: [r(), i, 0], esc: [t, t * .7, t * .85], cor: ['#8a857c', '#9a8a74', '#786f66'][i % 3] }); }
     for (const [k, mt] of [[m, MAT.mundo], [c, MAT.casca]]) { const o = new THREE.Mesh(k.geometria(false), mt); o.castShadow = o.receiveShadow = true; this.cena.add(o); }
   }
 
@@ -142,6 +177,13 @@ export class Toca {
       for (let i = 0; i < 4 + n; i++) { const x = -3.3 + (i % 5) * 1.65, z = i < 5 ? -3.6 : -1.6; d.junta(formas.folha(-.15, .55, 8, .5), { pos: [x, .16, z - .75], esc: [1.3, 1, 1.6], cor: (a, b, c) => mix('#5a6e34', '#8f8f50', c) }); m.bola([x, .12, z], [.7, .14, .8], '#7f7a45'); }
     } else if (s.tipo === 'jardim') {
       m.bola([0, .02, -2.6], [3.3, .3, 1.5], '#6a7a34'); for (let i = 0; i < 8 + n * 7; i++) { const a = r() * TAU, k = Math.sqrt(r()); brilha(Math.sin(a) * k * 3, -2.6 + Math.cos(a) * k * 1.3, .45 + r() * .8, ['#8ff0d8', '#c9f59a', '#a8d8ff'][i % 3], .1); } for (let i = 0; i < 8; i++) d.junta(formas.folha(.15, .3), { pos: [(r() - .5) * 5, .22, -1.4 - r() * 2.4], rot: [0, r() * TAU, 0], esc: .8, cor: '#5a7a34' });
+    } else if (s.tipo === 'fonte') { // poça de água com pedrinhas molhadas e raízes pingando
+      m.bola([0, .02, -2.7], [2.5, .12, 1.35], '#4a3a2c', { a: 30, b: 10 }); const N = 26; for (let i = 0; i < N; i++) { const a = i / N * TAU, t = .2 + r() * .22; m.junta(formas.pedra(i % 8 + 1), { pos: [Math.sin(a) * 2.45, .12, -2.7 + Math.cos(a) * 1.35], rot: [r(), i, 0], esc: [t, t * .7, t], cor: ['#6f767a', '#858c8c', '#5a6062'][i % 3] }); }
+      const ag = new THREE.Mesh(POCA, AGUA); ag.position.set(0, .1, -2.7); ag.scale.set(2.3, .13, 1.22); ag.receiveShadow = true; g.add(ag); for (let i = 0; i < 3 + n * 3; i++) { const o = novaCoisa('gota', false); o.scale.setScalar(.35 + r() * .3); o.position.set((r() - .5) * 5.4, .06, -.9 - r() * 3.4); g.add(o); } for (let i = 0; i < 5; i++) d.junta(formas.folha(-.1, .4, 8, .5), { pos: [-2.4 + i * 1.2, .15, -4], rot: [-.5, (r() - .5), 0], esc: 1, cor: '#4f7a3c' });
+    } else if (s.tipo === 'raizal') { // canteirinhos com raízes doces saindo da terra
+      for (let l = 0; l < 1 + n; l++) { const z = -3.9 + l * 1.05; m.bola([0, .02, z], [2.9, .24, .4], (x, y) => mix('#4a3320', '#6e5034', y * .5 + Math.sin(x * 14) * .2), { a: 24, b: 10 }); for (let i = 0; i < 6; i++) { const x = -2.3 + i * .92 + (r() - .5) * .2; m.bola([x, .24, z], [.2, .24, .2], (a, y) => mix('#a4562a', '#e8a868', y * .5 + .5), { a: 14, b: 10 }); for (let k = 0; k < 4; k++) d.junta(formas.folha(-.1, .5, 6, .42), { pos: [x, .44, z], rot: [-.9, k * 1.57 + i, 0], esc: .5, cor: mix('#5f8a38', '#93b25c', r()) }); } }
+    } else if (s.tipo === 'enfermaria') { // caminhas de musgo e flores
+      for (let i = 0; i < 2 + n; i++) { const x = -2.8 + i * 1.45; m.bola([x, .1, -3.2], [.62, .2, .9], (a, y) => mix('#5a7a34', '#a3bc62', y * .5 + .5), { a: 18, b: 12 }); d.junta(formas.folha(-.1, .4, 10, .5), { pos: [x, .22, -3.5], rot: [-.05, 0, 0], esc: [1, 1, 1.25], cor: '#d9b0a8' }); } for (const [x, z, c] of [[-3.3, -2, '#ffffff'], [3.2, -2.1, '#ff9ab0'], [0, -4.4, '#ffe08a']]) flor(d, x, z, .05, .7, c, '#f0a92a', .42);
     } else if (s.tipo === 'quartel') { // pedras para empurrar e espinhos guardados
       for (const x of [-2.4, 2.4]) { m.junta(formas.pedra(x > 0 ? 4 : 7), { pos: [x, .55, -2.9], esc: [.85, .7, .8], cor: '#9a9287' }); m.junta(formas.pedra(2), { pos: [x + .7, .25, -2.1], esc: .35, cor: '#857d72' }); }
       for (let i = 0; i < 4 + n * 3; i++) { const x = -1.3 + i * (2.6 / (3 + n * 3)); m.cano([[x, 0, -3.6], [x + .05, .9, -4], [x + .02, 1.9 + (i % 3) * .3, -4.5]], .12, .01, i % 2 ? '#7a452a' : '#8f5c36', { seg: 6, lados: 7 }); }
