@@ -22,7 +22,7 @@ export function ruido(x, y) {
   return mistura(mistura(h(xi, yi), h(xi + 1, yi), fx), mistura(h(xi, yi + 1), h(xi + 1, yi + 1), fx), fy);
 }
 export const nuvem = (x, y) => ruido(x, y) * .55 + ruido(x * 2.1 + 7, y * 2.1 + 3) * .3 + ruido(x * 4.3 + 1, y * 4.3 + 9) * .15;
-// barulhinho em GLSL, usado nos materiais (o jogo não usa imagens de textura)
+// barulhinho em GLSL, usado nos materiais
 export const GLSL_RUIDO = `
 float qh(vec2 p){ p=fract(p*vec2(123.34,456.21)); p+=dot(p,p+45.32); return fract(p.x*p.y); }
 float qn(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f);

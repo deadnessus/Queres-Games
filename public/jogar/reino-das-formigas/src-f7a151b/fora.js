@@ -2,10 +2,14 @@
 import * as THREE from '../vendor/three/three.min.js';
 import { Molde, formas, MAT, U } from './molde.js';
 import { mix } from './modelos.js';
-import { novoCeu, grama, materialChao, arvore, cogumelo, flor, samambaia, pedra, Caindo, UC } from './plantas.js';
+import { novoCeu, folhasSecas, grama, materialChao, arvore, cogumelo, flor, samambaia, pedra, Caindo, UC } from './plantas.js';
 import { nuvem, suave, sorteio, TAU, limita } from './util.js';
 
 export const RAIO_MUNDO = 72;
+// a toca fica num buraco aberto no chão, logo abaixo da entrada: x de -43 a 43, z de 4 a 55
+export const FOSSO = { x: 43, z0: 4, z1: 55 };
+export const noFosso = (x, z, r = 0) => Math.abs(x) < FOSSO.x + r && z > FOSSO.z0 - r && z < FOSSO.z1 + r;
+const longeFosso = (x, z) => Math.hypot(Math.max(0, Math.abs(x) - FOSSO.x), Math.max(0, FOSSO.z0 - z, z - FOSSO.z1));
 const caixa = (m, p, e, cor, o = {}) => m.junta(formas.cubo(), { pos: p, esc: e, cor, ...o });
 const cil = (m, p, r, h, cor, o = {}) => m.junta(formas.tubo(1, o.r2 ?? 1, o.n || 28, o.aberto), { pos: p, esc: [r, h, r], cor, ...o });
 
@@ -14,11 +18,18 @@ export class Fora {
     this.lugar = lugar; this.leve = leve; this.cena = new THREE.Scene(); this.obst = []; this.r = sorteio({ casa: 11, floresta: 23, parquinho: 37 }[lugar]);
     this.cena.fog = new THREE.Fog('#dff0ea', 45, 190); this.ceu = novoCeu(); this.cena.add(this.ceu);
     this.luz = new THREE.HemisphereLight('#dff1ff', '#8a7a4c', 1.1); this.cena.add(this.luz);
-    const s = this.sol = new THREE.DirectionalLight('#fff0d0', 2.6); s.castShadow = true; s.shadow.mapSize.setScalar(leve ? 1024 : 2048); const c = s.shadow.camera; c.left = c.bottom = -26; c.right = c.top = 26; c.near = 1; c.far = 130; s.shadow.bias = -.0006; s.shadow.normalBias = .05; s.shadow.radius = 3; this.cena.add(s, s.target);
-    this.pecas = { mundo: new Molde(), liso: new Molde(), dois: new Molde(), folhagem: new Molde(), flores: new Molde() };
-    this[lugar](); this.ninho(); this.chao(); this.vegetacao(); this.flores();
-    for (const k in this.pecas) if (this.pecas[k].i.length) { const o = new THREE.Mesh(this.pecas[k].geometria(false), k === 'flores' ? MAT.dois : MAT[k]); o.castShadow = o.receiveShadow = true; this.cena.add(o); if (k === 'flores') this.malhaFlores = o; }
+    const s = this.sol = new THREE.DirectionalLight('#fff0d0', 2.6); s.castShadow = true; s.shadow.mapSize.setScalar(leve ? 1024 : 2048); const c = s.shadow.camera; c.left = c.bottom = -26; c.right = c.top = 26; c.near = 1; c.far = 160; s.shadow.bias = -.0006; s.shadow.normalBias = .05; s.shadow.radius = 3; this.cena.add(s, s.target);
+    this.pecas = { mundo: new Molde(), liso: new Molde(), dois: new Molde(), folhagem: new Molde(), flores: new Molde(), casca: new Molde(), tronco: new Molde(), copa: new Molde() };
+    this[lugar](); this.ninho(); this.chao(); this.vegetacao(); this.flores(); this.solo();
+    for (const k in this.pecas) if (this.pecas[k].i.length) { const o = new THREE.Mesh(this.pecas[k].geometria(false), k === 'flores' ? MAT.dois : MAT[k]); o.castShadow = o.receiveShadow = true; if (k === 'casca' || k === 'copa') o.frustumCulled = false; this.cena.add(o); if (k === 'flores') this.malhaFlores = o; }
     this.caindo = new Caindo(this.cena, leve ? 140 : 300);
+  }
+  // o que fica jogado no chão: folhas secas, gravetos e pedrinhas
+  solo() {
+    const r = this.r, mata = this.lugar === 'floresta', l = [], n = (mata ? 420 : 110) * (this.leve ? .5 : 1), c = this.pecas.casca, m = this.pecas.mundo; const p = (a, b) => { const g = r() * TAU, d = Math.sqrt(a * a + r() * (b * b - a * a)); return [Math.sin(g) * d, Math.cos(g) * d]; };
+    for (let i = 0; i < n; i++) { const [x, z] = p(6.5, 78), t = this.tipo(x, z); if (!mata && (t[0] > .3 || t[1] > .3) && r() > .25) continue; if (noFosso(x, z, 1) || (!this.livre(x, z, .8) && Math.hypot(x, z) < 66)) continue; l.push([x, this.altura(x, z) + .03, z, 2 + r() * (mata ? 3.6 : 2.4)]); } folhasSecas(this.cena, l, r);
+    for (let i = 0; i < (mata ? 80 : 24); i++) { const [x, z] = p(7, 70), a = r() * TAU, L = 1.2 + r() * 3.4, w = .05 + r() * .1, P = k => { const X = x + Math.sin(a + k * .3) * L * k, Z = z + Math.cos(a + k * .3) * L * k; return [X, this.altura(X, Z) + w * .7, Z]; }; if (this.tipo(x, z)[0] > .3 || noFosso(x, z, 3)) continue; c.cano([P(-1), P(-.3), P(.3), P(1)], w, w * .5, '#d9c4a8', { seg: 6, lados: 6 }); if (r() > .5) c.cano([P(.2), [P(.5)[0] + .3, P(.5)[1] + .1, P(.5)[2] + .4]], w * .6, w * .2, '#d9c4a8', { seg: 3, lados: 5 }); }
+    for (let i = 0; i < (this.leve ? 260 : 620); i++) { const [x, z] = p(5, 66), t = .06 + r() * r() * .3; if (noFosso(x, z, .5)) continue; m.junta(formas.pedra(i % 9 + 1), { pos: [x, this.altura(x, z) + t * .3, z], rot: [r(), r() * 6, 0], esc: [t, t * .75, t * .9], cor: ['#8a8478', '#9c8f7c', '#6e675d', '#a8a090'][i % 4] }); }
   }
   // tipo de chão em cada lugar: [piso, areia, terra]
   tipo(x, z) {
@@ -32,16 +43,17 @@ export class Fora {
     const d = Math.hypot(x, z), plano = suave(6, 22, d), forca = this.lugar === 'floresta' ? 5 : 3; let h = (nuvem(x * .035 + 11, z * .035 + 5) - .5) * forca * plano + (nuvem(x * .13, z * .13) - .5) * .7 * plano;
     if (this.lugar === 'casa') h = h * suave(-24, -14, z) + .25 * suave(-25.4, -26.6, z);
     if (this.lugar === 'parquinho') { const a = Math.hypot(x - 32, z + 22), q = 1 - suave(20, 24, a); h = h * (1 - q) + q * ((nuvem(x * .12 + 40, z * .12) - .5) * 2.2 + Math.sin(x * .7 + z * .3) * .07); }
+    h = h * suave(0, 9, longeFosso(x, z)) + .16 * (1 - suave(1, 7, longeFosso(x, z)));
     h += .9 * Math.exp(-Math.pow((d - 3.1) / 1.05, 2)) - .55 * Math.exp(-d * d / 2.2); // montinho da entrada
     if (d > RAIO_MUNDO - 4 && !(this.lugar === 'casa' && z < -20)) h += Math.pow((d - RAIO_MUNDO + 4) * .16, 1.6);
     return h;
   }
   bloqueia(x, z, r) { this.obst.push({ x, z, r }); }
-  livre(x, z, r = 1) { if (Math.hypot(x, z) > RAIO_MUNDO - 6) return false; return !this.obst.some(o => Math.hypot(o.x - x, o.z - z) < o.r + r); }
+  livre(x, z, r = 1) { if (Math.hypot(x, z) > RAIO_MUNDO - 6 || noFosso(x, z, r + .8)) return false; return !this.obst.some(o => Math.hypot(o.x - x, o.z - z) < o.r + r); }
   // caminho que dá a volta nos obstáculos: lista de pontos (vazia = dá para ir reto)
-  reto(ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz || 1; return !this.obst.some(o => { const t = limita(((o.x - ax) * dx + (o.z - az) * dz) / l, 0, 1), r = o.r + .5; return (ax + dx * t - o.x) ** 2 + (az + dz * t - o.z) ** 2 < r * r; }); }
+  reto(ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, l = dx * dx + dz * dz || 1, n = Math.ceil(Math.sqrt(l) / 1.5); for (let i = 1; i < n; i++) if (noFosso(ax + dx * i / n, az + dz * i / n, .2)) return false; return !this.obst.some(o => { const t = limita(((o.x - ax) * dx + (o.z - az) * dz) / l, 0, 1), r = o.r + .5; return (ax + dx * t - o.x) ** 2 + (az + dz * t - o.z) ** 2 < r * r; }); }
   rota(ax, az, bx, bz) {
-    if (this.reto(ax, az, bx, bz)) return []; const L = 1.5, N = 98, h = N / 2; if (!this.grade) { this.grade = new Uint8Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = (i - h + .5) * L, z = (j - h + .5) * L; this.grade[j * N + i] = Math.hypot(x, z) > RAIO_MUNDO - 3 || this.obst.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < (o.r + .55) ** 2) ? 1 : 0; } }
+    if (this.reto(ax, az, bx, bz)) return []; const L = 1.5, N = 98, h = N / 2; if (!this.grade) { this.grade = new Uint8Array(N * N); for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const x = (i - h + .5) * L, z = (j - h + .5) * L; this.grade[j * N + i] = Math.hypot(x, z) > RAIO_MUNDO - 3 || noFosso(x, z, .5) || this.obst.some(o => (o.x - x) ** 2 + (o.z - z) ** 2 < (o.r + .55) ** 2) ? 1 : 0; } }
     const G = this.grade, cel = (x, z) => { const i = limita(Math.floor(x / L + h), 0, N - 1), j = limita(Math.floor(z / L + h), 0, N - 1); for (let r = 0; r < 7; r++) { let m = -1, d = 1e9; for (let b = -r; b <= r; b++) for (let a = -r; a <= r; a++) { if (Math.max(Math.abs(a), Math.abs(b)) !== r) continue; const p = i + a, q = j + b; if (p < 0 || q < 0 || p >= N || q >= N || G[q * N + p]) continue; const e = ((p - h + .5) * L - x) ** 2 + ((q - h + .5) * L - z) ** 2; if (e < d) { d = e; m = q * N + p; } } if (m >= 0) return m; } return -1; };
     const ini = cel(ax, az), fim = cel(bx, bz); if (ini < 0 || fim < 0) return []; const custo = new Float32Array(N * N).fill(1e9), de = new Int32Array(N * N).fill(-1), fi = fim % N, fj = Math.floor(fim / N), pilha = [[0, ini]]; custo[ini] = 0; // A*, com uma fila simples em forma de monte
     const poe = e => { let i = pilha.push(e) - 1; while (i) { const p = (i - 1) >> 1; if (pilha[p][0] <= e[0]) break; pilha[i] = pilha[p]; i = p; } pilha[i] = e; }, tira = () => { const t = pilha[0], u = pilha.pop(); if (pilha.length) { let i = 0; for (;;) { let k = i * 2 + 1; if (k >= pilha.length) break; if (k + 1 < pilha.length && pilha[k + 1][0] < pilha[k][0]) k++; if (pilha[k][0] >= u[0]) break; pilha[i] = pilha[k]; i = k; } pilha[i] = u; } return t; };
@@ -51,6 +63,7 @@ export class Fora {
   // empurra alguém para fora dos obstáculos e das bordas do mundo
   empurra(p, r = .5) {
     for (const o of this.obst) { const dx = p.x - o.x, dz = p.z - o.z, d = Math.hypot(dx, dz), m = o.r + r; if (d < m && d > .001) { p.x = o.x + dx / d * m; p.z = o.z + dz / d * m; } }
+    if (noFosso(p.x, p.z, r)) { const a = FOSSO.x + r - Math.abs(p.x), b = p.z - FOSSO.z0 + r; if (b < a) p.z = FOSSO.z0 - r; else p.x = Math.sign(p.x) * (FOSSO.x + r); }
     const d = Math.hypot(p.x, p.z), M = RAIO_MUNDO - 3; if (d > M) { p.x *= M / d; p.z *= M / d; }
   }
   chao() {
@@ -58,26 +71,26 @@ export class Fora {
     for (let i = 0; i < p.count; i++) { // mais detalhe no meio
       let x = p.getX(i) / (L / 2), z = p.getZ(i) / (L / 2); x = Math.sign(x) * Math.pow(Math.abs(x), 1.55) * L / 2; z = Math.sign(z) * Math.pow(Math.abs(z), 1.55) * L / 2; p.setXYZ(i, x, this.altura(x, z), z); t.set(this.tipo(x, z), i * 3); }
     g.setAttribute('aTipo', new THREE.BufferAttribute(t, 3)); g.computeVertexNormals(); const o = new THREE.Mesh(g, materialChao()); o.receiveShadow = true; this.cena.add(o);
-    const b = new THREE.Mesh(new THREE.CircleGeometry(1.25, 28).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: '#1d120b' })); b.position.y = -.38; this.cena.add(b);
+    const b = new THREE.Mesh(new THREE.CircleGeometry(1.25, 28).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 v; void main(){ gl_FragColor=vec4(mix(vec3(.06,.035,.02),vec3(.4,.28,.19),smoothstep(.05,.85,length(v-.5)*2.)),1.); }' })); b.position.y = -.38; this.cena.add(b);
   }
   ninho() {
-    const m = this.pecas.mundo; for (let i = 0; i < 46; i++) { const a = this.r() * TAU, d = 1.7 + this.r() * 2.6, x = Math.sin(a) * d, z = Math.cos(a) * d; m.junta(formas.pedra(i % 7 + 1), { pos: [x, this.altura(x, z) + .02, z], esc: .1 + this.r() * .17, cor: ['#8a6844', '#a5835a', '#6d4f34'][i % 3] }); }
+    const m = this.pecas.mundo; for (let i = 0; i < 46; i++) { const a = this.r() * TAU, d = 1.7 + this.r() * 2.6, x = Math.sin(a) * d, z = Math.cos(a) * d; m.junta(formas.pedra(i % 7 + 1), { pos: [x, this.altura(x, z) + .02, z], esc: .1 + this.r() * .17, cor: ['#7d6a50', '#94836a', '#5f4e3a'][i % 3] }); }
   }
   vegetacao() {
-    const r = this.r, n = this.leve ? 5200 : 13000, G = 5, blocos = Array.from({ length: G * G }, () => []);
+    const r = this.r, n = this.leve ? 7000 : 19000, G = 5, blocos = Array.from({ length: G * G }, () => []);
     for (let i = 0; i < n; i++) {
-      const a = r() * TAU, d = 8.5 + Math.pow(r(), .72) * 92, x = Math.sin(a) * d, z = Math.cos(a) * d, t = this.tipo(x, z); if (t[0] > .3 || t[1] > .3) continue;
-      const q = nuvem(x * .055 + 20, z * .055 + 9); if (q < .43 && r() > .1) continue; if (d < RAIO_MUNDO && !this.livre(x, z, .1)) continue;
-      const h = (1.2 + (q - .38) * 13 * (.6 + r() * .6)) * suave(7, 17, d) * (this.lugar === 'floresta' ? .85 : 1) + .7; const k = limita(Math.floor((x + 100) / 200 * G), 0, G - 1) + G * limita(Math.floor((z + 100) / 200 * G), 0, G - 1); blocos[k].push([x, this.altura(x, z), z, Math.min(h, 6.5)]);
+      const a = r() * TAU, d = 8.5 + Math.pow(r(), .72) * 92, x = Math.sin(a) * d, z = Math.cos(a) * d, t = this.tipo(x, z); if (t[0] > .3 || t[1] > .3 || noFosso(x, z, -1.1)) continue;
+      const q = nuvem(x * .055 + 20, z * .055 + 9); if (q < .46 && r() > .22) continue; if (d < RAIO_MUNDO && this.obst.some(o => Math.hypot(o.x - x, o.z - z) < o.r + .1)) continue;
+      const h = (.5 + (q - .38) * 7 * (.5 + r() * .7)) * suave(7, 17, d) * (this.lugar === 'floresta' ? .85 : 1) + .4; const k = limita(Math.floor((x + 100) / 200 * G), 0, G - 1) + G * limita(Math.floor((z + 100) / 200 * G), 0, G - 1); blocos[k].push([x, this.altura(x, z), z, Math.min(h, 3)]);
     }
-    blocos.forEach(b => grama(this.cena, b, r, .21));
+    blocos.forEach(b => grama(this.cena, b, r));
     const f = this.pecas.folhagem; // trevos
     for (let i = 0; i < (this.leve ? 60 : 130); i++) { const x = (r() - .5) * 130, z = (r() - .5) * 130, t = this.tipo(x, z); if (t[0] > .2 || t[1] > .2 || Math.hypot(x, z) < 7 || !this.livre(x, z, .5)) continue; const y = this.altura(x, z), h = 1 + r() * 1.6; f.cano([[x, y, z], [x + .1, y + h * .6, z], [x + .15, y + h, z + .1]], .06, .045, '#cfe0a0', { seg: 4, lados: 5 }); for (let k = 0; k < 3; k++) f.junta(formas.folha(.05, .25, 6, .5), { pos: [x + .15, y + h, z + .1], rot: [-.1, k / 3 * TAU + i, 0], esc: .75 + h * .2, cor: (a, b, c) => mix('#c9d6a8', '#ffffff', c) }); }
     for (let i = 0; i < 34; i++) { const x = (r() - .5) * 135, z = (r() - .5) * 135; if (Math.hypot(x, z) < 9 || !this.livre(x, z, 1.5) || this.tipo(x, z)[0] > .2) continue; const t = .5 + r() * r() * 2.6; pedra(this.pecas.mundo, x, z, this.altura(x, z), t, i); if (t > .8) this.bloqueia(x, z, t * .9); }
   }
   flores() {
-    const r = this.r, cores = ['#ff7fa6', '#ffffff', '#ffc93f', '#b58cf0', '#ff9a56', '#7fb6ff'];
-    for (let i = 0; i < 64; i++) { const a = r() * TAU, d = i < 10 ? 6 + r() * 4 : 10 + r() * 56, x = Math.sin(a) * d, z = Math.cos(a) * d, t = this.tipo(x, z); if (t[0] > .2 || t[1] > .2 || (d < 13 && z > 3 && Math.abs(x) < 7) || !this.livre(x, z, .6)) continue; flor(this.pecas.flores, x, z, this.altura(x, z), 2 + r() * 3.6, cores[i % 6], i % 6 === 2 ? '#a8622a' : '#ffd34d', .7 + r() * .7); }
+    const r = this.r, cores = ['#c9607f', '#e6e2da', '#d9a62e', '#8a68b8', '#cf7340', '#6688c4'];
+    for (let i = 0; i < 64; i++) { const a = r() * TAU, d = 11 + r() * 55, x = Math.sin(a) * d, z = Math.cos(a) * d, t = this.tipo(x, z); if (t[0] > .2 || t[1] > .2 || (d < 13 && z > 3 && Math.abs(x) < 7) || !this.livre(x, z, .6)) continue; flor(this.pecas.flores, x, z, this.altura(x, z), 1.3 + r() * 2, cores[i % 6], i % 6 === 2 ? '#a8622a' : '#ffd34d', .55 + r() * .45); }
   }
   arbustosDeFundo(n = 26) { for (let i = 0; i < n; i++) { const a = i / n * TAU + this.r() * .2, d = 92 + this.r() * 22, x = Math.sin(a) * d, z = Math.cos(a) * d; if (this.lugar === 'casa' && z < -50) continue; const R = 9 + this.r() * 9; for (let k = 0; k < 46; k++) { const b = this.r() * TAU, c = this.r() * 1.5; this.pecas.folhagem.junta(formas.folha(.2, .3, 4, .48), { pos: [x + Math.sin(c) * Math.sin(b) * R, Math.cos(c) * R * .9, z + Math.sin(c) * Math.cos(b) * R], rot: [c - .6, b, 0], esc: R * .55, cor: ['#ffffff', '#b9c9a0', '#dfe8c8'][k % 3] }); } } }
 
@@ -92,15 +105,15 @@ export class Fora {
     // potinho do cachorro
     cil(l, [-34, 1.7, -38], 6.4, 3, '#3f8fd0', { r2: 1.18, n: 36 }); m.junta(formas.rosca(.13, 10, 40), { pos: [-34, 3.2, -38], rot: [Math.PI / 2, 0, 0], esc: [5.3, 5.3, 6], cor: '#62abe6' }); for (let i = 0; i < 26; i++) { const a = r() * TAU, q = Math.sqrt(r()) * 4.3; m.bola([-34 + Math.sin(a) * q, 3.1 + r() * .6, -38 + Math.cos(a) * q], [.85, .6, .85], mix('#8f5a30', '#c98d52', r()), { a: 10, b: 7 }); } this.bloqueia(-34, -38, 7.2);
     // prato com bolo e colher
-    cil(l, [14, .55, -38], 9, .5, '#ffffff', { n: 44 }); m.junta(formas.rosca(.05, 8, 44), { pos: [14, .8, -38], rot: [Math.PI / 2, 0, 0], esc: [8.8, 8.8, 9], cor: '#6fb6d8' }); this.bolo(14, .8, -38); this.bloqueia(14, -38, 5.2);
+    cil(l, [14, .55, -38], 9, .5, '#ffffff', { n: 44 }); l.junta(formas.rosca(.05, 8, 44), { pos: [14, .8, -38], rot: [Math.PI / 2, 0, 0], esc: [8.8, 8.8, 9], cor: '#6fb6d8' }); this.bolo(14, .8, -38); this.bloqueia(14, -38, 5.2);
     l.cano([[27, .8, -30], [34, 1.3, -31.5], [41, 1, -33]], .5, .7, '#cfd6dc', { seg: 10, lados: 10 }); l.bola([24.4, 1, -29.4], [3, .55, 2], '#dfe5ea'); this.bloqueia(24.4, -29.4, 2.2); for (let i = 0; i < 4; i++) this.bloqueia(29 + i * 3.6, -30.4 - i * .7, .7);
     // tênis
-    const tx = 44, tz = 22, M = new THREE.Matrix4().compose(new THREE.Vector3(tx, this.altura(tx, tz) - .2, tz), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -.8, 0)), new THREE.Vector3(1.25, 1.25, 1.25)), o = { matriz: M };
+    const tx = 57, tz = -4, M = new THREE.Matrix4().compose(new THREE.Vector3(tx, this.altura(tx, tz) - .2, tz), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, -.8, 0)), new THREE.Vector3(1.25, 1.25, 1.25)), o = { matriz: M };
     for (const [z, w, k] of [[6, 4.1, 5.2], [0, 3.6, 5], [-6, 3.7, 4.6]]) m.junta(formas.tubo(1, 1, 28), { pos: [0, .8, z], esc: [w, 1.6, k], cor: '#ffffff', ...o }); m.bola([0, 2.3, 6.4], [3.8, 2.6, 4.8], '#f7f7f2', o); m.bola([0, 3.5, 0], [3.5, 3.8, 6], '#e5484d', o); m.bola([0, 4.8, -5.6], [3.5, 5.2, 4.4], '#c93a40', o); m.junta(formas.rosca(.24, 8, 24), { pos: [0, 9, -5], rot: [Math.PI / 2 + .2, 0, 0], esc: [2.6, 3.2, 3], cor: '#ffffff', ...o }); for (let i = 0; i < 4; i++) m.cano([[-2.3, 4.5 + i * .85, 4 - i * 1.7], [0, 5.9 + i * .9, 4.2 - i * 1.7], [2.3, 4.5 + i * .85, 4 - i * 1.7]], .3, .3, '#ffffff', { ...o, seg: 8, lados: 7 }); for (const [a, b] of [[0, 4], [-4.6, -.3], [4.6, 8]]) this.bloqueia(tx + a * .9, tz - a * .9, 5);
     // regador e mangueira
-    const y1 = this.altura(-40, 26); cil(l, [-40, y1 + 5, 26], 6, 10, '#5fae9a', { r2: 1.08, n: 36 }); m.junta(formas.rosca(.09, 8, 30, Math.PI), { pos: [-40, y1 + 9.6, 26], esc: [5, 6, 6], cor: '#3f8a78' }); l.cano([[-34.5, y1 + 2.5, 26], [-28, y1 + 5.5, 26], [-24, y1 + 11, 26]], 1.3, .8, '#5fae9a'); l.junta(formas.tubo(1, .4, 20), { pos: [-23.4, y1 + 12, 26], rot: [0, 0, -.5], esc: [2.4, 1.8, 2.4], cor: '#f2b632' }); this.bloqueia(-40, 26, 6.6);
-    for (let i = 0; i < 4; i++) l.junta(formas.rosca(.1, 8, 48), { pos: [8, this.altura(8, 46) + .6 + i * .95, 46], rot: [Math.PI / 2, 0, i], esc: [7.6 - i * .25, 7.6 - i * .25, 6], cor: '#3fa35a' }); this.bloqueia(8, 46, 8.4);
-    for (let i = 0; i < 6; i++) { const x = -20 + i * 4 + r() * 3, z = 34 + r() * 24; cogumelo(this.pecas.mundo, x, z, this.altura(x, z), 1.6 + r() * 2, '#e2a24d'); this.bloqueia(x, z, .8); }
+    const y1 = this.altura(-57, -4); cil(l, [-57, y1 + 5, -4], 6, 10, '#5fae9a', { r2: 1.08, n: 36 }); m.junta(formas.rosca(.09, 8, 30, Math.PI), { pos: [-57, y1 + 9.6, -4], esc: [5, 6, 6], cor: '#3f8a78' }); l.cano([[-51.5, y1 + 2.5, -4], [-45, y1 + 5.5, -4], [-41, y1 + 11, -4]], 1.3, .8, '#5fae9a'); l.junta(formas.tubo(1, .4, 20), { pos: [-40.4, y1 + 12, -4], rot: [0, 0, -.5], esc: [2.4, 1.8, 2.4], cor: '#f2b632' }); this.bloqueia(-57, -4, 6.6);
+    for (let i = 0; i < 4; i++) l.junta(formas.rosca(.1, 8, 48), { pos: [-27, this.altura(-27, -14) + .6 + i * .95, -14], rot: [Math.PI / 2, 0, i], esc: [7.6 - i * .25, 7.6 - i * .25, 6], cor: '#3fa35a' }); this.bloqueia(-27, -14, 8.4);
+    for (let i = 0; i < 6; i++) { const x = 14 + i * 5 + r() * 3, z = -12 - r() * 9; cogumelo(this.pecas.mundo, x, z, this.altura(x, z), 1.6 + r() * 2, '#e2a24d'); this.bloqueia(x, z, .8); }
   }
   bolo(x, y, z) {
     const { mundo: m, liso: l } = this.pecas, f = (y0, h, cor, e = 1) => { const s = new THREE.Shape(); s.moveTo(-4.6 * e, 0); s.lineTo(3.6 * e, 2.7 * e); s.quadraticCurveTo(4.8 * e, 0, 3.6 * e, -2.7 * e); s.lineTo(-4.6 * e, 0); const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: true, bevelSize: .18, bevelThickness: .15, bevelSegments: 2, curveSegments: 10 }); g.rotateX(-Math.PI / 2); m.junta(g, { pos: [x, y + y0, z], cor }); };
@@ -108,18 +121,18 @@ export class Fora {
   }
   floresta() {
     const { mundo: m, folhagem: f } = this.pecas, r = this.r;
-    [[-22, -26, 5], [27, -34, 6], [44, 12, 5.5], [-46, 8, 6], [-20, 44, 5], [22, 46, 6.2], [-6, -56, 6], [58, -22, 5], [-56, -34, 5.5], [60, 40, 6], [-50, 44, 6]].forEach(([x, z, R], i) => { arvore(m, f, x, z, this.altura(x, z), R, 52 + r() * 12, i + 3); this.bloqueia(x, z, R * 1.12); });
-    for (let i = 0; i < 20; i++) { const a = i / 20 * TAU + r() * .2, d = 92 + r() * 34; arvore(m, f, Math.sin(a) * d, Math.cos(a) * d, 2, 5 + r() * 3, 60, i + 40, 45); }
+    [[-22, -26, 5], [27, -34, 6], [57, 6, 5.5], [-57, 4, 6], [-35, -51, 5], [24, -62, 6.2], [-6, -56, 6], [58, -22, 5], [-56, -34, 5.5], [62, 32, 6], [-61, 32, 6]].forEach(([x, z, R], i) => { arvore(this.pecas.casca, this.pecas.copa, x, z, this.altura(x, z), R, 52 + r() * 12, i + 3, 70); this.bloqueia(x, z, R * 1.12); });
+    for (let i = 0; i < 20; i++) { const a = i / 20 * TAU + r() * .2, d = 92 + r() * 34; arvore(this.pecas.casca, this.pecas.copa, Math.sin(a) * d, Math.cos(a) * d, 2, 5 + r() * 3, 60, i + 40, 0); }
     // tronco caído
-    const T = t => [-2 + t * 34, 2.6, 29 - t * 5]; m.cano([T(0), T(.33), T(.66), T(1)], 3.1, 2.5, (x, y, z) => mix('#6a4a33', '#9c7a55', .5 + .5 * Math.sin(y * 4 + z * .7)), { seg: 14, lados: 26 }); m.junta(formas.tubo(1, 1, 26), { pos: T(0), rot: [0, .146, Math.PI / 2], esc: [3, .3, 3], cor: '#e0b983' }); m.junta(formas.tubo(1, 1, 26), { pos: T(1), rot: [0, .146, Math.PI / 2], esc: [2.45, .3, 2.45], cor: '#e0b983' }); for (let i = 0; i <= 8; i++) { const p = T(i / 8); this.bloqueia(p[0], p[2], 2.9); }
-    for (let i = 0; i < 90; i++) { const p = T(r()), a = (r() - .5) * 1.7; m.bola([p[0], p[1] + Math.cos(a) * 2.75, p[2] + Math.sin(a) * 2.75], [.35 + r() * .35, .42, .35 + r() * .35], mix('#4f8f2f', '#8cc24a', r()), { a: 10, b: 7 }); }
-    [[-14, 10, 5], [-17, 13, 3.4], [16, -12, 6], [19.5, -14.5, 3.6], [-34, -12, 7], [34, 30, 6], [-8, 34, 4], [-8, -36, 5.5], [6, -24, 3]].forEach(([x, z, t], i) => { cogumelo(m, x, z, this.altura(x, z), t, ['#d94a3a', '#e08a3a', '#b0563a'][i % 3]); this.bloqueia(x, z, t * .24); });
+    const T = t => [14 + t * 34, 2.6, -45 - t * 5]; this.pecas.tronco.cano([T(0), T(.33), T(.66), T(1)], 3.1, 2.5, '#ffffff', { seg: 14, lados: 26 }); m.junta(formas.tubo(1, 1, 26), { pos: T(0), rot: [0, .146, Math.PI / 2], esc: [3, .3, 3], cor: '#b08c5e' }); m.junta(formas.tubo(1, 1, 26), { pos: T(1), rot: [0, .146, Math.PI / 2], esc: [2.45, .3, 2.45], cor: '#b08c5e' }); for (let i = 0; i <= 8; i++) { const p = T(i / 8); this.bloqueia(p[0], p[2], 2.9); }
+    for (let i = 0; i < 90; i++) { const p = T(r()), a = (r() - .5) * 1.7; m.bola([p[0], p[1] + Math.cos(a) * 2.75, p[2] + Math.sin(a) * 2.75], [.35 + r() * .35, .42, .35 + r() * .35], mix('#3f5a22', '#6f8638', r()), { a: 10, b: 7 }); }
+    [[-14, -8, 5], [-17, -11, 3.4], [16, -12, 6], [19.5, -14.5, 3.6], [-34, -12, 7], [52, -8, 6], [-50, -16, 4], [-8, -36, 5.5], [6, -24, 3]].forEach(([x, z, t], i) => { cogumelo(m, x, z, this.altura(x, z), t, ['#8f3226', '#a8682f', '#7a4a33'][i % 3]); this.bloqueia(x, z, t * .24); });
     for (let i = 0; i < 16; i++) { const a = r() * TAU, d = 20 + r() * 44, x = Math.sin(a) * d, z = Math.cos(a) * d; if (this.livre(x, z, 2)) { samambaia(f, x, z, this.altura(x, z), 5 + r() * 4, r); this.bloqueia(x, z, .7); } }
-    for (const [x, z, t] of [[-30, 26, 6], [40, -10, 5], [2, 58, 7]]) { pedra(m, x, z, this.altura(x, z), t, Math.round(t)); this.bloqueia(x, z, t * .93); }
+    for (const [x, z, t] of [[-42, -30, 6], [38, -10, 5], [9, -42, 4.4]]) { pedra(m, x, z, this.altura(x, z), t, Math.round(t)); this.bloqueia(x, z, t * .93); }
   }
   parquinho() {
     const { mundo: m, liso: l } = this.pecas, r = this.r; this.arbustosDeFundo(30);
-    const ar = [32, -22]; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, x = ar[0] + Math.sin(a) * 22, z = ar[1] + Math.cos(a) * 22; if (i % 8 === 5) continue; m.junta(formas.tubo(1, 1, 14), { pos: [x, .9, z], rot: [0, a, Math.PI / 2], esc: [1.35, 5.4, 1.35], cor: ['#e8574a', '#f5b52e', '#3f9ed8', '#62b858'][i % 4] }); this.bloqueia(x - Math.cos(a) * 1.3, z + Math.sin(a) * 1.3, 1.7); this.bloqueia(x + Math.cos(a) * 1.3, z - Math.sin(a) * 1.3, 1.7); }
+    const ar = [32, -22]; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, x = ar[0] + Math.sin(a) * 22, z = ar[1] + Math.cos(a) * 22; if (i % 8 === 5) continue; l.junta(formas.tubo(1, 1, 14), { pos: [x, .9, z], rot: [0, a, Math.PI / 2], esc: [1.35, 5.4, 1.35], cor: ['#e8574a', '#f5b52e', '#3f9ed8', '#62b858'][i % 4] }); this.bloqueia(x - Math.cos(a) * 1.3, z + Math.sin(a) * 1.3, 1.7); this.bloqueia(x + Math.cos(a) * 1.3, z - Math.sin(a) * 1.3, 1.7); }
     // balde, pazinha e castelo de areia
     cil(l, [38, 4.2, -26], 4.2, 7.6, '#e8574a', { r2: .74, rot: [0, 0, 0], n: 34 }); m.junta(formas.rosca(.09, 8, 34), { pos: [38, 7.9, -26], rot: [Math.PI / 2, 0, 0], esc: [4.3, 4.3, 6], cor: '#ffffff' }); m.junta(formas.rosca(.045, 6, 30, Math.PI), { pos: [38, 7.8, -26], rot: [0, .5, .15], esc: [4.3, 5.2, 5], cor: '#f5b52e' }); this.bloqueia(38, -26, 4.4);
     l.cano([[20, 1.4, -30], [23, 2, -27], [26, 2.4, -24]], .6, .6, '#3f9ed8'); l.bola([18, 1.3, -32], [2.6, .5, 3.2], '#3f9ed8', { rot: [0, .75, 0] }); this.bloqueia(18, -32, 2.6);
@@ -127,16 +140,17 @@ export class Fora {
     // escorregador
     const X = -36, Z = -30; for (const s of [-1, 1]) { l.cano([[X + s * 4, 34, Z - 12], [X + s * 4, 30, Z - 6], [X + s * 4, 12, Z + 10], [X + s * 4, 2.6, Z + 24], [X + s * 4, 2, Z + 30]], .8, .8, '#f5b52e', { seg: 24, lados: 10 }); for (const z of [-24, -13]) { l.cano([[X + s * 4.5, 0, Z + z], [X + s * 4.5, 46, Z + z]], .8, .8, '#3f9ed8', { seg: 2, lados: 12 }); this.bloqueia(X + s * 4.5, Z + z, 1.4); } } { const pt = [[34, -13], [32.6, -9], [24, -1], [13, 9], [5, 19], [2, 25], [1.4, 30]]; for (let i = 0; i < pt.length - 1; i++) { const [y1, z1] = pt[i], [y2, z2] = pt[i + 1], L = Math.hypot(y2 - y1, z2 - z1); caixa(l, [X, (y1 + y2) / 2, Z + (z1 + z2) / 2], [7.6, .5, L + .3], i % 2 ? '#e8574a' : '#ee6a5c', { rot: [Math.atan2(y1 - y2, z2 - z1), 0, 0] }); } } caixa(l, [X, 34, Z - 18.5], [10, 1, 12], '#62b858'); for (let i = 0; i < 8; i++) caixa(l, [X, 3.5 + i * 4, Z - 24.4], [8.4, .8, 1], '#ffffff'); this.bloqueia(X - 2, Z + 22, 3); this.bloqueia(X + 2, Z + 22, 3); this.bloqueia(X - 2, Z + 27, 3.4); this.bloqueia(X + 2, Z + 27, 3.4);
     // balanço
-    const Bx = -12, Bz = 48; for (const s of [-1, 1]) for (const q of [-1, 1]) { l.cano([[Bx + s * 24, 42, Bz], [Bx + s * 26, 0, Bz + q * 12]], .9, .9, '#8a5fd0', { seg: 2, lados: 12 }); this.bloqueia(Bx + s * 26, Bz + q * 12, 1.5); } l.cano([[Bx - 26, 42, Bz], [Bx + 26, 42, Bz]], 1, 1, '#8a5fd0', { seg: 2, lados: 12 }); for (const c of [-11, 11]) { for (const s of [-1, 1]) m.cano([[Bx + c + s * 4.4, 42, Bz], [Bx + c + s * 4.4, 11, Bz]], .22, .22, '#c9d0d6', { seg: 2, lados: 6 }); caixa(l, [Bx + c, 11, Bz], [10.5, .9, 4.6], c < 0 ? '#e8574a' : '#3f9ed8'); }
+    const Bx = 0, Bz = -63; for (const s of [-1, 1]) for (const q of [-1, 1]) { l.cano([[Bx + s * 24, 42, Bz], [Bx + s * 26, 0, Bz + q * 12]], .9, .9, '#8a5fd0', { seg: 2, lados: 12 }); this.bloqueia(Bx + s * 26, Bz + q * 12, 1.5); } l.cano([[Bx - 26, 42, Bz], [Bx + 26, 42, Bz]], 1, 1, '#8a5fd0', { seg: 2, lados: 12 }); for (const c of [-11, 11]) { for (const s of [-1, 1]) m.cano([[Bx + c + s * 4.4, 42, Bz], [Bx + c + s * 4.4, 11, Bz]], .22, .22, '#c9d0d6', { seg: 2, lados: 6 }); caixa(l, [Bx + c, 11, Bz], [10.5, .9, 4.6], c < 0 ? '#e8574a' : '#3f9ed8'); }
     // bola, pirulito, suquinho e saco de pipoca
-    const fz = (x, z) => this.altura(x, z); l.junta(formas.bola(36, 26), { pos: [44, fz(44, 26) + 7.6, 26], rot: [.5, 0, .4], esc: 8, cor: (x, y, z) => (Math.abs(y) > .9 ? '#ffffff' : ['#e8574a', '#ffffff', '#3f9ed8', '#ffffff', '#f5b52e', '#ffffff'][Math.floor((Math.atan2(x, z) / TAU + .5) * 5.999)]) }); this.bloqueia(44, 26, 6.4);
-    { const y = fz(-26, 12); l.junta(formas.tubo(1, 1, 40), { pos: [-26, y + 1.2, 12], rot: [.12, 0, .06], esc: [4.4, 1.6, 4.4], cor: '#ff7fa6' }); for (let k = 0; k < 2; k++) { const pt = []; for (let i = 0; i < 26; i++) { const a = i * .42 + k * Math.PI, q = .3 + i * .15; pt.push([-26 + Math.sin(a) * q, y + 2 - q * Math.cos(a) * .12 - q * Math.sin(a) * .0, 12 + Math.cos(a) * q]); } l.cano(pt, .3, .3, '#ffffff', { seg: 50, lados: 6 }); } l.cano([[-21.8, y + 1, 12], [-9, y + .7, 13]], .42, .42, '#ffffff', { seg: 3, lados: 10 }); this.bloqueia(-26, 12, 4.6); for (let i = 0; i < 5; i++) this.bloqueia(-20.5 + i * 2.7, 12.2 + i * .2, .5); }
-    { const y = fz(12, 24); caixa(l, [12, y + 3, 24], [6.4, 10, 6.4], '#ff9a3f', { rot: [Math.PI / 2 - .05, 0, .5] }); caixa(l, [12, y + 3.1, 24], [6.6, 3.6, 6.6], '#fff3d6', { rot: [Math.PI / 2 - .05, 0, .5] }); l.cano([[15, y + 4, 29.4], [16.4, y + 4.6, 32], [18.4, y + 7, 33.6]], .4, .4, '#e8574a', { seg: 6, lados: 9 }); this.bloqueia(10.6, 21.8, 3.7); this.bloqueia(13.4, 26.4, 3.7); }
+    const fz = (x, z) => this.altura(x, z); l.junta(formas.bola(36, 26), { pos: [56, fz(56, 14) + 7.6, 14], rot: [.5, 0, .4], esc: 8, cor: (x, y, z) => (Math.abs(y) > .9 ? '#ffffff' : ['#e8574a', '#ffffff', '#3f9ed8', '#ffffff', '#f5b52e', '#ffffff'][Math.floor((Math.atan2(x, z) / TAU + .5) * 5.999)]) }); this.bloqueia(56, 14, 6.4);
+    { const y = fz(-26, -7); l.junta(formas.tubo(1, 1, 40), { pos: [-26, y + 1.2, -7], rot: [.12, 0, .06], esc: [4.4, 1.6, 4.4], cor: '#ff7fa6' }); for (let k = 0; k < 2; k++) { const pt = []; for (let i = 0; i < 26; i++) { const a = i * .42 + k * Math.PI, q = .3 + i * .15; pt.push([-26 + Math.sin(a) * q, y + 2 - q * Math.cos(a) * .12 - q * Math.sin(a) * .0, -7 + Math.cos(a) * q]); } l.cano(pt, .3, .3, '#ffffff', { seg: 50, lados: 6 }); } l.cano([[-21.8, y + 1, -7], [-9, y + .7, -6]], .42, .42, '#ffffff', { seg: 3, lados: 10 }); this.bloqueia(-26, -7, 4.6); for (let i = 0; i < 5; i++) this.bloqueia(-20.5 + i * 2.7, -6.8 + i * .2, .5); }
+    { const y = fz(6, -46); caixa(l, [6, y + 3, -46], [6.4, 10, 6.4], '#ff9a3f', { rot: [Math.PI / 2 - .05, 0, .5] }); caixa(l, [6, y + 3.1, -46], [6.6, 3.6, 6.6], '#fff3d6', { rot: [Math.PI / 2 - .05, 0, .5] }); l.cano([[9, y + 4, -40.6], [10.4, y + 4.6, -38], [12.4, y + 7, -36.4]], .4, .4, '#e8574a', { seg: 6, lados: 9 }); this.bloqueia(4.6, -48.2, 3.7); this.bloqueia(7.4, -43.6, 3.7); }
     { const y = fz(-14, -14); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; m.junta(formas.cubo(), { pos: [-14 + Math.sin(a) * 2.7, y + 2.7, -14 + Math.cos(a) * 2.7], rot: [.12, a, 0], esc: [1.5, 5.6, .18], cor: i % 2 ? '#ffffff' : '#e8574a' }); } for (let i = 0; i < 40; i++) { const a = r() * TAU, q = Math.sqrt(r()) * 2.8; m.bola([-14 + Math.sin(a) * q, y + 5.2 + r() * 1.3, -14 + Math.cos(a) * q], .55 + r() * .3, i % 4 ? '#fffaf0' : '#ffe08a', { a: 9, b: 7 }); } this.bloqueia(-14, -14, 3.3); }
   }
   // o sol e as folhas que caem acompanham quem está sendo visto
-  segue(alvo, camera) {
-    this.sol.target.position.set(alvo.x, 0, alvo.z); const d = UC.uSol.value; this.sol.position.set(alvo.x + d.x * 60, d.y * 60, alvo.z + d.z * 60); this.ceu.position.copy(camera.position);
-    this.caindo.u.uCentro.value.set(alvo.x, alvo.y + 6, alvo.z);
+  segue(alvo, camera, d = 26) {
+    const c = this.sol.shadow.camera, L = Math.ceil(limita(d * 1.05, 14, 48) / 4) * 4; if (c.right !== L) { c.left = c.bottom = -L; c.right = c.top = L; c.updateProjectionMatrix(); }
+    this.sol.target.position.set(alvo.x, 0, alvo.z); const s = UC.uSol.value; this.sol.position.set(alvo.x + s.x * 80, s.y * 80, alvo.z + s.z * 80); this.ceu.position.copy(camera.position);
+    this.caindo.u.uCentro.value.set(alvo.x, 6, alvo.z);
   }
 }

@@ -42,6 +42,8 @@ export const BICHOS = {
   centopeia: { nome: 'Centopeia', forca: 7, vida: 80, veloz: 3, raio: 1.5, resumo: 'Muitas pernas, muita pressa.', premio: { comida: 34 }, item: 'espinho' },
   vespa: { nome: 'Vespa', forca: 8, vida: 62, veloz: 3.6, raio: 1.2, resumo: 'Voa rápido e bate forte, mas aguenta pouco.', premio: { comida: 30 }, item: 'mel' },
   aranha: { nome: 'Aranha', forca: 8, vida: 100, veloz: 2.6, raio: 1.6, resumo: 'Peluda e mal-humorada. Leve soldados!', premio: { comida: 40 }, item: 'pena' },
+  rival: { nome: 'Formiga rival', forca: 3.4, vida: 24, veloz: 3.3, raio: .9, resumo: 'Veio de outro formigueiro para atacar o seu.', premio: { comida: 5 }, item: 'semente' },
+  ninho: { nome: 'Formigueiro rival', forca: 15, vida: 620, veloz: 0, raio: 2.9, resumo: 'De lá saem os ataques. Se você vencer, os ataques param por um bom tempo!', premio: { comida: 60 }, item: 'mel' },
   escorpiao: { nome: 'Escorpião', forca: 10, vida: 190, veloz: 2, raio: 1.9, resumo: 'O guardião do fundo da terra.', premio: { comida: 60 }, item: 'espinho' },
   louva: { nome: 'Louva-a-deus', forca: 11, vida: 230, veloz: 2.4, raio: 2, resumo: 'O bicho mais forte de todo o jardim.', premio: { comida: 80 }, item: 'petala' },
 };
@@ -67,16 +69,25 @@ export const SALAS = {
   quartel: { nome: 'Quartel', resumo: 'Treina todas as formigas para enfrentar bichos.', casca: 4, pedrinha: 4, max: 3, efeito: n => `Formigas ${n * 20}% mais fortes` },
 };
 
+// o que dá para construir lá fora. "preco" é o da primeira; as seguintes custam mais
+export const OBRAS = {
+  deposito: { nome: 'Depósito de comida', resumo: 'As formigas largam a comida aqui, sem voltar até a toca. Ponha longe, perto da comida.', efeito: 'Comida chega bem mais rápido', preco: { casca: 2, pedrinha: 2 }, max: 4, raio: 2.1, trabalho: 26, vida: 60 },
+  canteiro: { nome: 'Plantação', resumo: 'As formigas plantam sementes. Nasce comida aqui do lado o tempo todo, menos no inverno.', efeito: 'Nasce comida sozinha', preco: { semente: 1, pedrinha: 2 }, max: 4, raio: 2.4, trabalho: 30, vida: 45 },
+  curral: { nome: 'Curral de pulgões', resumo: 'Pulgões fazem um caldinho doce. Formigas de verdade também cuidam deles!', efeito: '5 de comida a cada 10 segundos, até no inverno', preco: { casca: 4, folhas: 10 }, max: 3, raio: 2.1, trabalho: 40, vida: 60 },
+  posto: { nome: 'Posto de guarda', resumo: 'Um monte de pedras com espinhos. Espeta as rivais que passam, os bichos se afastam e as suas formigas lutam melhor. Ponha no caminho dos ataques.', efeito: 'Formigas 50% mais fortes por perto', preco: { casca: 2, pedrinha: 4 }, max: 3, raio: 2, trabalho: 40, vida: 170, alcance: 17 },
+  abrigo: { nome: 'Abrigo de folhas', resumo: 'Um telhado de folhas secas. Cabem mais formigas no reino e todas gastam menos comida no inverno.', efeito: 'Mais 5 formigas e inverno mais fácil', preco: { casca: 3, folhas: 12 }, max: 3, raio: 2.2, trabalho: 36, vida: 80 },
+};
+
 export const DURACAO_ESTACAO = 210; // segundos
 export const ESTACOES = [
   { id: 'primavera', nome: 'Primavera', aviso: 'As flores abriram e tem comida por todo lado.', comida: 1, choca: 1.15,
-    grama: ['#4f8f2f', '#a9d75a'], folha: '#86c95a', flor: 1, chao: '#6d5a3a', ceu: ['#8fd0f7', '#e9f7e4'], sol: '#fff0d0', forcaSol: 2.7, luz: 1.05, neve: 0, cai: 'petala', corCai: '#ffb7d0' },
+    grama: ['#3f6a24', '#86a848'], folha: '#6f9a48', flor: 1, chao: '#6d5a42', ceu: ['#8fb9d8', '#dfe8dc'], sol: '#fff3dc', forcaSol: 5.4, luz: 1.15, neve: 0, cai: 'petala', corCai: '#ffb7d0' },
   { id: 'verao', nome: 'Verão', aviso: 'Dias quentes: é a época com mais comida. Aproveite!', comida: 1.25, choca: 1.3,
-    grama: ['#2f7f2c', '#8fcf3f'], folha: '#4fa53a', flor: .7, chao: '#7a6238', ceu: ['#4fb2f2', '#fff3cf'], sol: '#ffe3a0', forcaSol: 3.2, luz: 1.1, neve: 0, cai: 'polen', corCai: '#ffe98a' },
+    grama: ['#2f5f20', '#7f9c38'], folha: '#4f7f34', flor: .7, chao: '#7a6240', ceu: ['#6fa8d0', '#f0e8d0'], sol: '#ffedc4', forcaSol: 6.4, luz: 1.15, neve: 0, cai: 'polen', corCai: '#ffe98a' },
   { id: 'outono', nome: 'Outono', aviso: 'As folhas estão caindo. Guarde comida: o inverno vem aí!', comida: .9, choca: 1,
-    grama: ['#86702c', '#d6b04a'], folha: '#dd7a26', flor: .15, chao: '#6b4a2c', ceu: ['#e8b98a', '#ffe9c9'], sol: '#ffc682', forcaSol: 2.6, luz: .95, neve: 0, cai: 'folha', corCai: '#e07b2a' },
+    grama: ['#6a5a26', '#b0934a'], folha: '#b8692a', flor: .15, chao: '#6b4c32', ceu: ['#c9a88a', '#f0e0c8'], sol: '#ffd9a4', forcaSol: 5, luz: 1, neve: 0, cai: 'folha', corCai: '#e07b2a' },
   { id: 'inverno', nome: 'Inverno', aviso: 'Está tudo gelado e a comida fica bem mais difícil de achar.', comida: .3, choca: .75,
-    grama: ['#6f8a83', '#dfeaf0'], folha: '#b9cdd3', flor: 0, chao: '#8b8f98', ceu: ['#a9c2dc', '#eef4fa'], sol: '#dfeaff', forcaSol: 2.1, luz: 1.1, neve: 1, cai: 'neve', corCai: '#ffffff' },
+    grama: ['#5f6f60', '#a8b4a4'], folha: '#a3b0ae', flor: 0, chao: '#74706c', ceu: ['#a9bccf', '#e4eaf0'], sol: '#e6eeff', forcaSol: 3.2, luz: .8, neve: 1, cai: 'neve', corCai: '#ffffff' },
 ];
 
 export const LUGARES = {
@@ -88,17 +99,23 @@ export const LUGARES = {
 // Missões que ensinam o jogo. "feito" olha o jogo J e diz se já conseguiu.
 export const MISSOES = [
   { texto: 'Bote o seu primeiro ovo', dica: 'ovo', feito: J => J.marcas.ovos >= 1, premio: { comida: 15 } },
+  { texto: 'Vença um bicho debaixo da terra', dica: 'fundo', feito: J => J.marcas.venceu >= 1, premio: { casca: 2, pedrinha: 1 } },
+  { texto: 'Olhe o que tem na despensa', dica: 'despensa', feito: J => J.marcas.despensa >= 1, premio: { comida: 10 } },
+  { texto: 'Espere a saída abrir e olhe lá fora', dica: 'sair', feito: J => J.marcas.saiu >= 1, premio: { comida: 15 } },
   { texto: 'Mande formigas buscarem comida', dica: 'mandar', feito: J => J.marcas.mandou >= 1, premio: { casca: 1 } },
-  { texto: 'Voe até lá fora para ver o mundo', dica: 'sair', feito: J => J.marcas.saiu >= 1, premio: { comida: 10 } },
+  { texto: 'Deixe 2 formigas de guarda', dica: 'guarda', feito: J => J.formigas.filter(f => f.missao === 'guardar').length >= 2 || J.marcas.defendeu >= 1, premio: { pedrinha: 2 } },
   { texto: 'Mande uma formiga comer uma folha', dica: 'folha', feito: J => J.marcas.folhas >= 1, premio: { pedrinha: 1 } },
   { texto: 'Ache 2 itens para guardar', dica: 'item', feito: J => J.marcas.itens >= 2, premio: { casca: 2 } },
-  { texto: 'Vença um bicho de nível verde', dica: 'bicho', feito: J => J.marcas.venceu >= 1, premio: { petala: 1 } },
+  { texto: 'Construa algo lá fora para ajudar', dica: 'obra', feito: J => (J.obras || []).some(o => o.prog >= 1), premio: { semente: 1, pedrinha: 2 } },
+  { texto: 'Aguente um ataque das rivais', dica: 'guarda', feito: J => J.marcas.defendeu >= 1, premio: { petala: 1, semente: 1 } },
   { texto: 'Cave um lugar novo na toca', dica: 'cavar', feito: J => J.marcas.cavou >= 1, premio: { casca: 3, pedrinha: 2 } },
   { texto: 'Construa uma sala nova', dica: 'sala', feito: J => J.marcas.construiu >= 1, premio: { mel: 1 } },
   { texto: 'Tenha 14 formigas no reino', dica: 'ovo', feito: J => J.formigas.length >= 14, premio: { semente: 2 } },
+  { texto: 'Tenha 4 construções lá fora', dica: 'obra', feito: J => (J.obras || []).filter(o => o.prog >= 1).length >= 4, premio: { mel: 1, casca: 2 } },
   { texto: 'Passe por um inverno inteiro', dica: 'inverno', feito: J => J.marcas.invernos >= 1, premio: { petala: 1, mel: 1 } },
   { texto: 'Vença 8 bichos', dica: 'bicho', feito: J => J.marcas.venceu >= 8, premio: { espinho: 2 } },
   { texto: 'Deixe uma sala maior', dica: 'toca', feito: J => J.salas.some(s => s.nivel >= 2), premio: { casca: 2, pedrinha: 2 } },
+  { texto: 'Vença um formigueiro rival', dica: 'rival', feito: J => J.marcas.bases >= 1, premio: { mel: 2, espinho: 1 } },
   { texto: 'Tenha 9 salas na toca', dica: 'sala', feito: J => J.salas.filter(s => s.tipo).length >= 9, premio: { pedrinha: 4 } },
   { texto: 'Vença o Escorpião no fundo da terra', dica: 'cavar', feito: J => J.marcas.escorpiao >= 1, premio: { petala: 2 } },
   { texto: 'Vença o Louva-a-deus lá fora', dica: 'bicho', feito: J => J.marcas.louva >= 1, premio: { petala: 3 } },

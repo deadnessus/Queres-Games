@@ -1,7 +1,7 @@
 ---
 titulo: "Reino das Formigas"
-descricao: "Você é o espírito de um reino de formigas em 3D. Cuide da rainha e dos ovos, comande as formigas, deixe a toca gigante e guarde comida para o inverno."
-genero: "reino de formigas em 3D"
+descricao: "Olhe o formigueiro de cima e cuide de tudo: escolha o ninho dos ovos, cave, construa, defenda a toca dos formigueiros rivais e guarde comida para o inverno."
+genero: "estratégia com formigas em 3D"
 status: jogavel
 autores: [jojo]
 ordem: 28
