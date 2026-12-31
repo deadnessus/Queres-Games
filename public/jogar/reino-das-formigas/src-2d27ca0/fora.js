@@ -1,8 +1,9 @@
 // O mundo lá fora, visto do tamanho de uma formiga: Casa, Floresta ou Parquinho.
 import * as THREE from '../vendor/three/three.min.js';
-import { Molde, formas, MAT, U } from './molde.js';
+import { MAT, Molde, U, formas, materialAgua } from './molde.js';
+import { galho, tanchagem, denteDeLeao, trevo, bolota, pinha, copias, moldeMusgo, moldeEspiga, Nevoa } from './natureza.js';
 import { mix } from './modelos.js';
-import { novoCeu, folhasSecas, grama, materialChao, arvore, cogumelo, flor, samambaia, pedra, Caindo, UC } from './plantas.js';
+import { novoCeu, folhasSecas, grama, detalheGrama, materialChao, arvore, cogumelo, flor, samambaia, pedra, Caindo, UC } from './plantas.js';
 import { nuvem, suave, sorteio, TAU, limita } from './util.js';
 
 export const RAIO_MUNDO = 72;
@@ -16,21 +17,36 @@ const cil = (m, p, r, h, cor, o = {}) => m.junta(formas.tubo(1, o.r2 ?? 1, o.n |
 export class Fora {
   constructor(lugar, leve) {
     this.lugar = lugar; this.leve = leve; this.cena = new THREE.Scene(); this.obst = []; this.arvores = []; this.r = sorteio({ casa: 11, floresta: 23, parquinho: 37 }[lugar]);
-    this.cena.fog = new THREE.Fog('#dff0ea', 45, 190); this.ceu = novoCeu(); this.cena.add(this.ceu);
+    this.cena.fog = new THREE.Fog('#dfe6e2', leve ? 34 : 48, leve ? 120 : 170); this.ceu = novoCeu(); this.cena.add(this.ceu);
     this.luz = new THREE.HemisphereLight('#dff1ff', '#8a7a4c', 1.1); this.cena.add(this.luz);
-    const s = this.sol = new THREE.DirectionalLight('#fff0d0', 2.6); s.castShadow = true; s.shadow.mapSize.setScalar(leve ? 1024 : 2048); const c = s.shadow.camera; c.left = c.bottom = -26; c.right = c.top = 26; c.near = 1; c.far = 160; s.shadow.bias = -.0006; s.shadow.normalBias = .05; s.shadow.radius = 3; this.cena.add(s, s.target);
-    this.pecas = { mundo: new Molde(), liso: new Molde(), dois: new Molde(), folhagem: new Molde(), flores: new Molde(), casca: new Molde(), tronco: new Molde(), copa: new Molde() };
-    this[lugar](); this.ninho(); this.chao(); this.vegetacao(); this.flores(); this.solo();
-    for (const k in this.pecas) if (this.pecas[k].i.length) { const o = new THREE.Mesh(this.pecas[k].geometria(false), k === 'flores' ? MAT.dois : MAT[k]); o.castShadow = o.receiveShadow = true; if (k === 'casca' || k === 'copa') o.frustumCulled = false; this.cena.add(o); if (k === 'flores') this.malhaFlores = o; }
-    this.caindo = new Caindo(this.cena, leve ? 140 : 300); this.partes = this.cena.children.filter(o => !o.isLight && o !== s.target);
+    const s = this.sol = new THREE.DirectionalLight('#fff0d0', 2.6); s.castShadow = true; s.shadow.mapSize.setScalar(leve ? 1024 : 2048); const c = s.shadow.camera; c.left = c.bottom = -26; c.right = c.top = 26; c.near = 1; c.far = 160; s.shadow.bias = -.0006; s.shadow.normalBias = .05; s.shadow.radius = leve ? 3 : 7; this.cena.add(s, s.target);
+    this.pecas = { mundo: new Molde(), liso: new Molde(), dois: new Molde(), folhagem: new Molde(), flores: new Molde(), casca: new Molde(true), tronco: new Molde(true), copa: new Molde(), gotas: new Molde() };
+    this[lugar](); this.ninho(); this.chao(); this.vegetacao(); this.flores(); this.solo(); this.mata();
+    for (const k in this.pecas) if (this.pecas[k].i.length) { const o = this.fatia(this.pecas[k].geometria(false), k === 'flores' ? MAT.dois : k === 'gotas' ? materialAgua(.22) : MAT[k], k !== 'gotas'); this.cena.add(o); if (k === 'flores') this.malhaFlores = o; } this.pecas = null;
+    if (leve) this.nevoa = new Nevoa(this.cena); this.caindo = new Caindo(this.cena, leve ? 140 : 300); this.partes = this.cena.children.filter(o => !o.isLight && o !== s.target);
     this.brilho = new THREE.PointLight('#fff0c4', 0, 26, 1.4); this.cena.add(this.brilho); // a luz que entra pela saída da toca
+  }
+  // divide uma malha grande em quadrados: a placa de vídeo só desenha os que aparecem na tela
+  fatia(g, mat, sombra) {
+    const L = 24, I = g.index.array, P = g.attributes.position.array, q = new Map(), G = new THREE.Group(); for (let i = 0; i < I.length; i += 3) { const a = I[i] * 3, k = Math.floor(limita(P[a], -96, 95) / L) * 100 + Math.floor(limita(P[a + 2], -96, 95) / L); let l = q.get(k); if (!l) q.set(k, l = []); l.push(I[i], I[i + 1], I[i + 2]); }
+    const c = new THREE.Box3(), v = new THREE.Vector3(); for (const l of q.values()) { const o = new THREE.BufferGeometry(); for (const n in g.attributes) o.setAttribute(n, g.attributes[n]); o.setIndex(l); c.makeEmpty(); for (const i of l) c.expandByPoint(v.fromArray(P, i * 3)); o.boundingSphere = c.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(o, mat); m.castShadow = sombra; m.receiveShadow = true; G.add(m); } return G;
   }
   // o que fica jogado no chão: folhas secas, gravetos e pedrinhas
   solo() {
     const r = this.r, mata = this.lugar === 'floresta', l = [], n = (mata ? 420 : 110) * (this.leve ? .5 : 1), c = this.pecas.casca, m = this.pecas.mundo; const p = (a, b) => { const g = r() * TAU, d = Math.sqrt(a * a + r() * (b * b - a * a)); return [Math.sin(g) * d, Math.cos(g) * d]; };
     for (let i = 0; i < n; i++) { const [x, z] = p(6.5, 78), t = this.tipo(x, z); if (!mata && (t[0] > .3 || t[1] > .3) && r() > .25) continue; if (noFosso(x, z, 1) || (!this.livre(x, z, .8) && Math.hypot(x, z) < 66)) continue; l.push([x, this.altura(x, z) + .03, z, 2 + r() * (mata ? 3.6 : 2.4)]); } folhasSecas(this.cena, l, r);
-    for (let i = 0; i < (mata ? 80 : 24); i++) { const [x, z] = p(7, 70), a = r() * TAU, L = 1.2 + r() * 3.4, w = .05 + r() * .1, P = k => { const X = x + Math.sin(a + k * .3) * L * k, Z = z + Math.cos(a + k * .3) * L * k; return [X, this.altura(X, Z) + w * .7, Z]; }; if (this.tipo(x, z)[0] > .3 || noFosso(x, z, 3)) continue; c.cano([P(-1), P(-.3), P(.3), P(1)], w, w * .5, '#d9c4a8', { seg: 6, lados: 6 }); if (r() > .5) c.cano([P(.2), [P(.5)[0] + .3, P(.5)[1] + .1, P(.5)[2] + .4]], w * .6, w * .2, '#d9c4a8', { seg: 3, lados: 5 }); }
-    for (let i = 0; i < (this.leve ? 260 : 620); i++) { const [x, z] = p(5, 66), t = .06 + r() * r() * .3; if (noFosso(x, z, .5)) continue; m.junta(formas.pedra(i % 9 + 1), { pos: [x, this.altura(x, z) + t * .3, z], rot: [r(), r() * 6, 0], esc: [t, t * .75, t * .9], cor: ['#8a8478', '#9c8f7c', '#6e675d', '#a8a090'][i % 4] }); }
+    for (let i = 0; i < (mata ? 110 : 46) * (this.leve ? .5 : 1); i++) { const [x, z] = p(6.5, 66), L = 1 + r() * r() * 5.5; if (this.tipo(x, z)[0] > .3 || noFosso(x, z, 3) || !this.livre(x, z, 1)) continue; galho(c, x, z, r() * TAU, L, .035 + L * .017 + r() * .035, r, (X, Z) => this.altura(X, Z)); }
+    for (let i = 0; i < (this.leve ? 260 : 620); i++) { const [x, z] = p(5, 66), t = .06 + r() * r() * .3; if (noFosso(x, z, .5)) continue; m.junta(formas.pedra(i % 9 + 1, t < .16 || this.leve ? 1 : 2), { pos: [x, this.altura(x, z) + t * .3, z], rot: [r(), r() * 6, 0], esc: [t, t * .75, t * .9], cor: ['#85705a', '#9a8264', '#6b5744', '#a8947a'][i % 4] }); }
+  }
+  // o que faz a mata parecer mata: galhos grandes, plantinhas rasteiras, musgo, capim com semente, pinhas e bolotas
+  mata() {
+    const r = this.r, mt = this.lugar === 'floresta', q = this.leve ? .5 : 1, H = (x, z) => this.altura(x, z), { folhagem: f, dois: d, casca: c, gotas: g, mundo: m } = this.pecas, acha = (n, a, b, R, faz) => { for (let i = 0, t = 0; i < n && t < n * 6; t++) { const an = r() * TAU, k = Math.sqrt(a * a + r() * (b * b - a * a)), x = Math.sin(an) * k, z = Math.cos(an) * k, T = this.tipo(x, z); if (T[0] > .2 || T[1] > .2 || (z > 3 && Math.abs(x) < 6 && k < 13) || !this.livre(x, z, R)) continue; faz(x, z, i); i++; } };
+    acha(mt ? 8 : 4, 17, 58, 3, (x, z) => { const p = galho(c, x, z, r() * TAU, 8 + r() * 7, .32 + r() * .3, r, H); for (const e of p) this.bloqueia(e[0], e[2], .45); });
+    acha((mt ? 34 : 26) * q, 9, 60, 1.2, (x, z) => tanchagem(f, x, z, H(x, z), 1.5 + r() * 1.5, r, H, g)); acha((mt ? 10 : 26) * q, 10, 58, 1, (x, z, i) => denteDeLeao(f, d, x, z, H(x, z), 1.5 + r() * 1.1, r, i % 3 === 0));
+    acha((mt ? 26 : 20) * q, 8, 58, .8, (x, z) => { const n = 5 + r() * 9; for (let i = 0; i < n; i++) { const X = x + (r() - .5) * 3.6, Z = z + (r() - .5) * 3.6; if (this.livre(X, Z, .3)) trevo(f, X, Z, H(X, Z), .5 + r() * 1.1, r); } });
+    acha((mt ? 14 : 5) * q, 9, 55, 1, (x, z) => { const n = 2 + r() * 4; for (let i = 0; i < n; i++) { const X = x + (r() - .5) * 2.4, Z = z + (r() - .5) * 2.4; cogumelo(m, X, Z, H(X, Z), .5 + r() * 1, ['#8d5a32', '#b08a5a', '#6e4a34', '#a8743c'][i % 4]); } });
+    if (mt) { acha(16 * q, 8, 52, .8, (x, z) => bolota(m, [x, H(x, z) + .3, z], .62 + r() * .2, r)); acha(8 * q, 13, 54, 1.6, (x, z) => { pinha(m, [x, H(x, z) + .8, z], 1.7 + r() * .6, r); this.bloqueia(x, z, 1.1); }); }
+    const mu = [], es = []; for (const a of this.arvores) for (let i = 0; i < 26 * q; i++) { const an = r() * TAU, k = a.R * (1.05 + r() * r() * 1.5), x = a.x + Math.sin(an) * k, z = a.z + Math.cos(an) * k; mu.push([x, H(x, z), z, .45 + r() * .7, r() * TAU]); } acha((mt ? 60 : 22) * q, 8, 60, .2, (x, z) => { const n = 3 + r() * 7; for (let i = 0; i < n; i++) { const g = r() * TAU, k = Math.sqrt(r()) * 1.7, X = x + Math.sin(g) * k, Z = z + Math.cos(g) * k; mu.push([X, H(X, Z), Z, .3 + r() * .65, r() * TAU]); } }); acha((mt ? 90 : 240) * q, 10, 62, .4, (x, z) => es.push([x, H(x, z), z, .7 + r() * .7, r() * TAU, (r() - .5) * .3])); copias(this.cena, moldeMusgo(), MAT.dois, mu); copias(this.cena, moldeEspiga(), MAT.folhagem, es, true);
   }
   // tipo de chão em cada lugar: [piso, areia, terra]
   tipo(x, z) {
@@ -74,26 +90,24 @@ export class Fora {
     for (let i = 0; i < p.count; i++) { // mais detalhe no meio
       let x = p.getX(i) / (L / 2), z = p.getZ(i) / (L / 2); x = Math.sign(x) * Math.pow(Math.abs(x), 1.55) * L / 2; z = Math.sign(z) * Math.pow(Math.abs(z), 1.55) * L / 2; p.setXYZ(i, x, this.altura(x, z), z); t.set(this.tipo(x, z), i * 3); }
     g.setAttribute('aTipo', new THREE.BufferAttribute(t, 3)); g.computeVertexNormals(); const o = new THREE.Mesh(g, materialChao()); o.receiveShadow = true; this.cena.add(o);
-    const b = new THREE.Mesh(new THREE.CircleGeometry(1.25, 28).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', fragmentShader: 'varying vec2 v; void main(){ gl_FragColor=vec4(mix(vec3(.06,.035,.02),vec3(.4,.28,.19),smoothstep(.05,.85,length(v-.5)*2.)),1.); }' })); b.position.y = -.38; this.cena.add(b);
+    const b = new THREE.Mesh(new THREE.CircleGeometry(1.25, 28).rotateX(-Math.PI / 2), new THREE.ShaderMaterial({ vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }', transparent: true, depthWrite: false, fragmentShader: 'varying vec2 v; void main(){ float d=length(v-.5)*2.; gl_FragColor=vec4(.012,.007,.004,1.-smoothstep(.3,1.,d));}' })); b.position.y = -.36; this.cena.add(b);
   }
   ninho() {
     const m = this.pecas.mundo; for (let i = 0; i < 46; i++) { const a = this.r() * TAU, d = 1.7 + this.r() * 2.6, x = Math.sin(a) * d, z = Math.cos(a) * d; m.junta(formas.pedra(i % 7 + 1), { pos: [x, this.altura(x, z) + .02, z], esc: .1 + this.r() * .17, cor: ['#7d6a50', '#94836a', '#5f4e3a'][i % 3] }); }
   }
   vegetacao() {
-    const r = this.r, n = this.leve ? 7000 : 19000, G = 5, blocos = Array.from({ length: G * G }, () => []);
+    const r = this.r, n = this.leve ? 7000 : 19000, G = 10, blocos = Array.from({ length: G * G }, () => []);
     for (let i = 0; i < n; i++) {
       const a = r() * TAU, d = 8.5 + Math.pow(r(), .72) * 92, x = Math.sin(a) * d, z = Math.cos(a) * d, t = this.tipo(x, z); if (t[0] > .3 || t[1] > .3 || noFosso(x, z, -1.1)) continue;
       const q = nuvem(x * .055 + 20, z * .055 + 9); if (q < .46 && r() > .22) continue; if (d < RAIO_MUNDO && this.obst.some(o => Math.hypot(o.x - x, o.z - z) < o.r + .1)) continue;
       const h = (.5 + (q - .38) * 7 * (.5 + r() * .7)) * suave(7, 17, d) * (this.lugar === 'floresta' ? .85 : 1) + .4; const k = limita(Math.floor((x + 100) / 200 * G), 0, G - 1) + G * limita(Math.floor((z + 100) / 200 * G), 0, G - 1); blocos[k].push([x, this.altura(x, z), z, Math.min(h, 3)]);
     }
-    blocos.forEach(b => grama(this.cena, b, r));
-    const f = this.pecas.folhagem; // trevos
-    for (let i = 0; i < (this.leve ? 60 : 130); i++) { const x = (r() - .5) * 130, z = (r() - .5) * 130, t = this.tipo(x, z); if (t[0] > .2 || t[1] > .2 || Math.hypot(x, z) < 7 || !this.livre(x, z, .5)) continue; const y = this.altura(x, z), h = 1 + r() * 1.6; f.cano([[x, y, z], [x + .1, y + h * .6, z], [x + .15, y + h, z + .1]], .06, .045, '#cfe0a0', { seg: 4, lados: 5 }); for (let k = 0; k < 3; k++) f.junta(formas.folha(.05, .25, 6, .5), { pos: [x + .15, y + h, z + .1], rot: [-.1, k / 3 * TAU + i, 0], esc: .75 + h * .2, cor: (a, b, c) => mix('#c9d6a8', '#ffffff', c) }); }
+    this.gramas = blocos.map(b => grama(this.cena, b, r)).filter(Boolean);
     for (let i = 0; i < 34; i++) { const x = (r() - .5) * 135, z = (r() - .5) * 135; if (Math.hypot(x, z) < 9 || !this.livre(x, z, 1.5) || this.tipo(x, z)[0] > .2) continue; const t = .5 + r() * r() * 2.6; pedra(this.pecas.mundo, x, z, this.altura(x, z), t, i); if (t > .8) this.bloqueia(x, z, t * .9); }
   }
   flores() {
-    const r = this.r, cores = ['#c9607f', '#e6e2da', '#d9a62e', '#8a68b8', '#cf7340', '#6688c4'];
-    for (let i = 0; i < 64; i++) { const a = r() * TAU, d = 11 + r() * 55, x = Math.sin(a) * d, z = Math.cos(a) * d, t = this.tipo(x, z); if (t[0] > .2 || t[1] > .2 || (d < 13 && z > 3 && Math.abs(x) < 7) || !this.livre(x, z, .6)) continue; flor(this.pecas.flores, x, z, this.altura(x, z), 1.3 + r() * 2, cores[i % 6], i % 6 === 2 ? '#a8622a' : '#ffd34d', .55 + r() * .45); }
+    const r = this.r, cores = ['#b8708a', '#dedad0', '#d2a93a', '#8676a8', '#e2ddd2', '#7f93b8'];
+    for (let i = 0; i < 64; i++) { const a = r() * TAU, d = 11 + r() * 55, x = Math.sin(a) * d, z = Math.cos(a) * d, t = this.tipo(x, z); if (t[0] > .2 || t[1] > .2 || (d < 13 && z > 3 && Math.abs(x) < 7) || !this.livre(x, z, .6)) continue; flor(this.pecas.flores, x, z, this.altura(x, z), 1.3 + r() * 2, cores[i % 6], i % 6 === 2 ? '#8a5220' : '#d9a62a', .55 + r() * .45); }
   }
   arbustosDeFundo(n = 26) { for (let i = 0; i < n; i++) { const a = i / n * TAU + this.r() * .2, d = 92 + this.r() * 22, x = Math.sin(a) * d, z = Math.cos(a) * d; if (this.lugar === 'casa' && z < -50) continue; const R = 9 + this.r() * 9; for (let k = 0; k < 46; k++) { const b = this.r() * TAU, c = this.r() * 1.5; this.pecas.folhagem.junta(formas.folha(.2, .3, 4, .48), { pos: [x + Math.sin(c) * Math.sin(b) * R, Math.cos(c) * R * .9, z + Math.sin(c) * Math.cos(b) * R], rot: [c - .6, b, 0], esc: R * .55, cor: ['#ffffff', '#b9c9a0', '#dfe8c8'][k % 3] }); } } }
 
@@ -116,22 +130,22 @@ export class Fora {
     // regador e mangueira
     const y1 = this.altura(-57, -4); cil(l, [-57, y1 + 5, -4], 6, 10, '#5fae9a', { r2: 1.08, n: 36 }); m.junta(formas.rosca(.09, 8, 30, Math.PI), { pos: [-57, y1 + 9.6, -4], esc: [5, 6, 6], cor: '#3f8a78' }); l.cano([[-51.5, y1 + 2.5, -4], [-45, y1 + 5.5, -4], [-41, y1 + 11, -4]], 1.3, .8, '#5fae9a'); l.junta(formas.tubo(1, .4, 20), { pos: [-40.4, y1 + 12, -4], rot: [0, 0, -.5], esc: [2.4, 1.8, 2.4], cor: '#f2b632' }); this.bloqueia(-57, -4, 6.6);
     for (let i = 0; i < 4; i++) l.junta(formas.rosca(.1, 8, 48), { pos: [-27, this.altura(-27, -14) + .6 + i * .95, -14], rot: [Math.PI / 2, 0, i], esc: [7.6 - i * .25, 7.6 - i * .25, 6], cor: '#3fa35a' }); this.bloqueia(-27, -14, 8.4);
-    for (let i = 0; i < 6; i++) { const x = 14 + i * 5 + r() * 3, z = -12 - r() * 9; cogumelo(this.pecas.mundo, x, z, this.altura(x, z), 1.6 + r() * 2, '#e2a24d'); this.bloqueia(x, z, .8); }
+    for (let i = 0; i < 6; i++) { const x = 14 + i * 5 + r() * 3, z = -12 - r() * 9; cogumelo(this.pecas.mundo, x, z, this.altura(x, z), 1.6 + r() * 2, '#b98a52'); this.bloqueia(x, z, .8); }
   }
   // árvores do quintal e do parquinho
-  pes(l) { for (const [x, z, R] of l) { arvore(this.pecas.casca, this.pecas.copa, x, z, this.altura(x, z), R, 60, Math.round(R * 9 + x), 80); this.bloqueia(x, z, R * 1.12); this.arvores.push({ x, z, R, alt: 60 }); } }
+  pes(l) { for (const [x, z, R] of l) { arvore(this.pecas.casca, this.pecas.copa, x, z, this.altura(x, z), R, 60, Math.round(R * 9 + x), 80, (X, Z) => this.altura(X, Z)); this.bloqueia(x, z, R * 1.12); this.arvores.push({ x, z, R, alt: 60 }); } }
   bolo(x, y, z) {
     const { mundo: m, liso: l } = this.pecas, f = (y0, h, cor, e = 1) => { const s = new THREE.Shape(); s.moveTo(-4.6 * e, 0); s.lineTo(3.6 * e, 2.7 * e); s.quadraticCurveTo(4.8 * e, 0, 3.6 * e, -2.7 * e); s.lineTo(-4.6 * e, 0); const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: true, bevelSize: .18, bevelThickness: .15, bevelSegments: 2, curveSegments: 10 }); g.rotateX(-Math.PI / 2); m.junta(g, { pos: [x, y + y0, z], cor }); };
     f(.2, 1.7, '#e5a95a'); f(2.1, .4, '#fff3dd'); f(2.7, 1.6, '#e5a95a'); f(4.5, .7, '#ff9fb8', 1.04); l.bola([x + 1.4, y + 6.3, z], [1.3, 1.3, 1.3], '#d8263a'); m.cano([[x + 1.4, y + 7.4, z], [x + 1.8, y + 8.6, z], [x + 2.8, y + 9.2, z]], .12, .1, '#5a8f3a');
   }
   floresta() {
-    const { mundo: m, folhagem: f } = this.pecas, r = this.r;
-    [[-22, -26, 5], [27, -34, 6], [57, 6, 5.5], [-57, 4, 6], [-35, -51, 5], [24, -62, 6.2], [-6, -56, 6], [58, -22, 5], [-56, -34, 5.5], [62, 32, 6], [-61, 32, 6]].forEach(([x, z, R], i) => { arvore(this.pecas.casca, this.pecas.copa, x, z, this.altura(x, z), R, 60, i + 3, 70); this.bloqueia(x, z, R * 1.12); this.arvores.push({ x, z, R, alt: 60 }); });
+    const { mundo: m, folhagem: f, dois: d } = this.pecas, r = this.r;
+    [[-22, -26, 5], [27, -34, 6], [57, 6, 5.5], [-57, 4, 6], [-35, -51, 5], [24, -62, 6.2], [-6, -56, 6], [58, -22, 5], [-56, -34, 5.5], [62, 32, 6], [-61, 32, 6]].forEach(([x, z, R], i) => { arvore(this.pecas.casca, this.pecas.copa, x, z, this.altura(x, z), R, 60, i + 3, 70, (X, Z) => this.altura(X, Z)); this.bloqueia(x, z, R * 1.12); this.arvores.push({ x, z, R, alt: 60 }); });
     for (let i = 0; i < 20; i++) { const a = i / 20 * TAU + r() * .2, d = 92 + r() * 34; arvore(this.pecas.casca, this.pecas.copa, Math.sin(a) * d, Math.cos(a) * d, 2, 5 + r() * 3, 60, i + 40, 0); }
     // tronco caído
-    const T = t => [14 + t * 34, 2.6, -45 - t * 5]; this.pecas.tronco.cano([T(0), T(.33), T(.66), T(1)], 3.1, 2.5, '#ffffff', { seg: 14, lados: 26 }); m.junta(formas.tubo(1, 1, 26), { pos: T(0), rot: [0, .146, Math.PI / 2], esc: [3, .3, 3], cor: '#b08c5e' }); m.junta(formas.tubo(1, 1, 26), { pos: T(1), rot: [0, .146, Math.PI / 2], esc: [2.45, .3, 2.45], cor: '#b08c5e' }); for (let i = 0; i <= 8; i++) { const p = T(i / 8); this.bloqueia(p[0], p[2], 2.9); }
+    const T = t => [14 + t * 34, 2.6, -45 - t * 5]; this.pecas.tronco.madeira([T(0), T(.33), T(.66), T(1)], 3.1, 2.5, '#ffffff', { seg: this.leve ? 24 : 60, lados: this.leve ? 30 : 72 }); for (let i = 0; i <= 8; i++) { const p = T(i / 8); this.bloqueia(p[0], p[2], 2.9); }
     for (let i = 0; i < 90; i++) { const p = T(r()), a = (r() - .5) * 1.7; m.bola([p[0], p[1] + Math.cos(a) * 2.75, p[2] + Math.sin(a) * 2.75], [.35 + r() * .35, .42, .35 + r() * .35], mix('#3f5a22', '#6f8638', r()), { a: 10, b: 7 }); }
-    [[-14, -8, 5], [-17, -11, 3.4], [16, -12, 6], [19.5, -14.5, 3.6], [-34, -12, 7], [52, -8, 6], [-50, -16, 4], [-8, -36, 5.5], [6, -24, 3]].forEach(([x, z, t], i) => { cogumelo(m, x, z, this.altura(x, z), t, ['#8f3226', '#a8682f', '#7a4a33'][i % 3]); this.bloqueia(x, z, t * .24); });
+    [[-14, -8, 5], [-17, -11, 3.4], [16, -12, 6], [19.5, -14.5, 3.6], [-34, -12, 7], [52, -8, 6], [-50, -16, 4], [-8, -36, 5.5], [6, -24, 3]].forEach(([x, z, t], i) => { cogumelo(m, x, z, this.altura(x, z), t, ['#6b3a26', '#96693c', '#6d4c38'][i % 3]); this.bloqueia(x, z, t * .24); });
     for (let i = 0; i < 16; i++) { const a = r() * TAU, d = 20 + r() * 44, x = Math.sin(a) * d, z = Math.cos(a) * d; if (this.livre(x, z, 2)) { samambaia(f, x, z, this.altura(x, z), 5 + r() * 4, r); this.bloqueia(x, z, .7); } }
     for (const [x, z, t] of [[-42, -30, 6], [38, -10, 5], [9, -42, 4.4]]) { pedra(m, x, z, this.altura(x, z), t, Math.round(t)); this.bloqueia(x, z, t * .93); }
   }
@@ -156,6 +170,6 @@ export class Fora {
   segue(alvo, camera, d = 26) {
     const c = this.sol.shadow.camera, L = Math.ceil(limita(d * 1.05, 14, 48) / 4) * 4; if (c.right !== L) { c.left = c.bottom = -L; c.right = c.top = L; c.updateProjectionMatrix(); }
     this.sol.target.position.set(alvo.x, 0, alvo.z); const s = UC.uSol.value; this.sol.position.set(alvo.x + s.x * 80, s.y * 80, alvo.z + s.z * 80); this.ceu.position.copy(camera.position);
-    this.caindo.u.uCentro.value.set(alvo.x, 6, alvo.z);
+    this.caindo.u.uCentro.value.set(alvo.x, 6, alvo.z); const D = 20 + d * .25; for (const o of this.gramas) { const c = o.boundingSphere.center; detalheGrama(o, d < 40 && Math.hypot(c.x - alvo.x, c.z - alvo.z) < D); }
   }
 }

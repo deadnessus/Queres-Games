@@ -1,7 +1,8 @@
 // Os modelos 3D das formigas, dos bichos, dos itens e das comidas. Tudo é feito por código.
 // Todos olham para +Z, com os pés no chão (y = 0). Uma formiga tem mais ou menos 1,8 de comprimento.
 import * as THREE from '../vendor/three/three.min.js';
-import { Molde, formas, PERNA, ANTENA, PINCA, ASA, ONDA, RABO, materialBicho, MAT } from './molde.js';
+import { insetos } from './insetos.js';
+import { Molde, formas, PERNA, ANTENA, PINCA, ASA, ONDA, RABO, materialBicho, materialAgua, MAT, LEVE } from './molde.js';
 import { TAU, sorteio } from './util.js';
 
 const _c1 = new THREE.Color(), _c2 = new THREE.Color();
@@ -10,77 +11,103 @@ const claroEmCima = (cor, claro) => (x, y) => mix(cor, claro, y * .5 + .35);
 const listras = (a, b, n = 3, fino = .3) => (x, y, z) => (Math.abs(((z * .5 + .5) * n) % 1 - .5) < fino / 2 + .001 ? b : mix(a, '#ffffff', Math.max(0, y) * .12));
 
 // olho de inseto: escuro e brilhante (o brilho vem do reflexo do céu)
-function olho(m, x, y, z, r) { m.bola([x * .98, y, z - r * .15], [r * .62, r * .74, r * .7], '#0b0908', { a: 14, b: 10 }); }
-function perna(m, lado, z, y, { alto = .62, longe = .95, abre = 0, gros = .055, cor = '#3a1f14', pe = 0, x = .16, fase = 0, tipo = PERNA } = {}) {
-  const s = lado, p0 = [s * x, y, z], p1 = [s * (x + longe * .42), alto, z + abre * .45], p2 = [s * (x + longe * .82), alto * .3, z + abre * .85], p3 = [s * (x + longe), .02 + pe, z + abre * 1.02 + .06];
-  m.cano([p0, p1, p2, p3], 0, 0, cor, { seg: 9, lados: 6, anim: tipo, pivo: p0, fase, meio: t => gros * (1.25 - .85 * t + .25 * Math.max(0, 1 - Math.abs(t - .35) * 8)) });
+function olho(m, x, y, z, r) { m.bola([x * .98, y, z - r * .15], [r * .62, r * .74, r * .7], '#080706', { a: 22, b: 16 }); }
+function perna(m, lado, z, y, { alto = .62, longe = .95, abre = 0, gros = .055, cor = '#3a1f14', pe = 0, x = .16, fase = 0, tipo = PERNA, espinho = 3, pelos = 8, pelo: cp } = {}) {
+  const s = lado, q = [s * x * .8, y, z], c = mix(cor, '#ffffff', .1), e = mix(cor, '#000000', .35); membro(m, s, [q, [s * (x + longe * .4), alto, z + abre * .42], [s * (x + longe * .78), .14 + pe + gros, z + abre * .82], [s * (x + longe * 1.06), .016 + pe, z + abre * 1.1 + .04]], gros * .8, { corpo: cor, perna: cor, junta: c, canela: (a, b) => mix(c, cor, .5 + b), pe: c, garra: e, pelo: cp || mix(cor, '#d8b890', .45) }, { anim: tipo, pivo: q, fase }, { pelos, espinho });
 }
 
 // ---------- formigas ----------
 // Cada tipo tem o corpo de uma formiga de verdade: cintura fina, antena em cotovelo, seis pernas no peito.
 const VISUAL = {
-  operaria: { cor: '#5b2814', claro: '#8a4524', aneis: '#a8683a', perna: '#4a2010', cab: 1, abd: 1, per: 1, ant: 1, pin: 1 },
-  coletora: { cor: '#8f4a1c', claro: '#bf7430', aneis: '#dba055', perna: '#6e3815', cab: 1.02, abd: 1.02, per: 1.08, ant: 1.05, pin: 1.1 },
-  soldado: { cor: '#3a120c', claro: '#7a2a18', aneis: '#6a3220', perna: '#2c0f0a', cab: 1.62, abd: .98, per: 1.05, ant: .85, pin: 2 },
-  exploradora: { cor: '#17171b', claro: '#34363e', aneis: '#5a5c62', perna: '#121215', cab: .88, abd: .86, per: 1.42, ant: 1.5, pin: .85 },
-  escavadora: { cor: '#45331f', claro: '#6f5434', aneis: '#8d7350', perna: '#35271a', cab: 1.22, abd: .96, per: .94, ant: .82, pin: 1.55, terra: true },
-  baba: { cor: '#b5803e', claro: '#dcb270', aneis: '#efd6a2', perna: '#94632d', cab: .94, abd: 1.12, per: .92, ant: 1, pin: .75 },
-  cortadeira: { cor: '#7a2f14', claro: '#b3562a', aneis: '#e0a070', perna: '#5e2410', cab: 1.32, abd: .92, per: 1.3, ant: 1.1, pin: 2.3 },
-  curandeira: { cor: '#6d7f3a', claro: '#a9b868', aneis: '#e8efc0', perna: '#55632c', cab: .95, abd: 1.2, per: .95, ant: 1.2, pin: .7 },
-  gigante: { cor: '#1f1512', claro: '#5a3626', aneis: '#c98a4a', perna: '#1a100d', cab: 1.75, abd: 1.35, per: 1.25, ant: .95, pin: 2.2 },
-  saltadora: { cor: '#6b4a1a', claro: '#b98a35', aneis: '#f0cf7a', perna: '#55380f', cab: 1.12, abd: .82, per: 1.28, ant: .9, pin: 2.1, olho: 1.75 },
-  aguadeira: { cor: '#16303e', claro: '#3a6a7e', aneis: '#8fc0cf', perna: '#1c3946', cab: .96, abd: 1.18, per: 1.1, ant: 1.3, pin: .8 },
-  jardineira: { cor: '#6a3f2a', claro: '#a87850', aneis: '#a9cf6a', perna: '#503020', cab: 1.02, abd: 1.02, per: .98, ant: 1.05, pin: .95, musgo: true },
-  porteira: { cor: '#2a1d1a', claro: '#5d4238', aneis: '#8f7060', perna: '#201513', cab: 1.42, abd: .95, per: .9, ant: .6, pin: .7, porta: true },
-  cuspideira: { cor: '#5a150c', claro: '#94301c', aneis: '#e0934a', perna: '#5a160c', cab: 1, abd: 1.25, per: 1.05, ant: 1, pin: 1 },
-  potedemel: { cor: '#6b3d12', claro: '#a86a22', aneis: '#ffd873', perna: '#56300e', cab: .92, abd: 1.35, per: .98, ant: .95, pin: .8, pote: true },
-  costureira: { cor: '#2c4a18', claro: '#587a30', aneis: '#a9bf6a', perna: '#8a6a24', cab: 1, abd: .92, per: 1.34, ant: 1.2, pin: 1.4 },
-  prateada: { cor: '#4a4f56', claro: '#8b939b', aneis: '#e8eef2', perna: '#3a3d42', cab: .92, abd: .9, per: 1.38, ant: 1, pin: 1 },
-  dourada: { cor: '#7a4604', claro: '#c08a1e', aneis: '#ffe08a', perna: '#7d4e06', cab: 1.12, abd: 1.1, per: 1.15, ant: 1.15, pin: 1.3 },
-  rival: { cor: '#7c5a48', claro: '#b08a72', aneis: '#d8b89c', perna: '#6a4a3a', cab: 1.2, abd: .98, per: 1.05, ant: .95, pin: 1.5 },
-  rainha: { cor: '#46190c', claro: '#7d3417', aneis: '#d09a4e', perna: '#3a140a', cab: 1.08, abd: 1.95, per: 1.12, ant: 1.05, pin: .9, rainha: true },
+  operaria: { cor: '#4e2717', claro: '#774128', aneis: '#8d664b', perna: '#432114', cab: 1, abd: 1, per: 1, ant: 1, pin: 1 },
+  coletora: { cor: '#7b4622', claro: '#a46a36', aneis: '#b89467', perna: '#63371b', cab: 1.02, abd: 1.02, per: 1.08, ant: 1.05, pin: 1.1 },
+  soldado: { pelo: '#a8683c', cor: '#32130e', claro: '#692b1d', aneis: '#59372c', perna: '#28100c', cab: 1.62, abd: .98, per: 1.05, ant: .85, pin: 2 },
+  exploradora: { pelo: '#8d8a84', cor: '#141417', claro: '#2e2f35', aneis: '#4d4f52', perna: '#101013', cab: .88, abd: .86, per: 1.42, ant: 1.5, pin: .85 },
+  escavadora: { cor: '#3b2d1e', claro: '#5f4b32', aneis: '#766752', perna: '#30241a', cab: 1.22, abd: .96, per: .94, ant: .82, pin: 1.55, terra: true },
+  baba: { pelo: '#ecd9ac', cor: '#9c7340', claro: '#bd9d6a', aneis: '#c9ba9a', perna: '#855e32', cab: .94, abd: 1.12, per: .92, ant: 1, pin: .75 },
+  cortadeira: { cor: '#692f1a', claro: '#9a5230', aneis: '#bc9578', perna: '#552615', cab: 1.32, abd: .92, per: 1.3, ant: 1.1, pin: 2.3 },
+  curandeira: { cor: '#5f6d38', claro: '#939e60', aneis: '#c5c9ac', perna: '#4e592d', cab: .95, abd: 1.2, per: .95, ant: 1.2, pin: .7 },
+  gigante: { gp: 1.25, pelo: '#8a5a34', cor: '#1b1311', claro: '#4d3225', aneis: '#a9835c', perna: '#170f0d', cab: 1.75, abd: 1.35, per: 1.25, ant: .95, pin: 2.2 },
+  saltadora: { cor: '#5c421d', claro: '#9f7b39', aneis: '#cab682', perna: '#4c3514', cab: 1.12, abd: .82, per: 1.28, ant: .9, pin: 2.1, olho: 1.75 },
+  aguadeira: { cor: '#162a35', claro: '#385d6c', aneis: '#87a5ae', perna: '#1d343f', cab: .96, abd: 1.18, per: 1.1, ant: 1.3, pin: .8 },
+  jardineira: { cor: '#5b3a2a', claro: '#906b4c', aneis: '#97ae71', perna: '#482e21', cab: 1.02, abd: 1.02, per: .98, ant: 1.05, pin: .95, musgo: true },
+  porteira: { cor: '#241a18', claro: '#503b33', aneis: '#78655c', perna: '#1d1412', cab: 1.42, abd: .95, per: .9, ant: .6, pin: .7, porta: true },
+  cuspideira: { cor: '#4d1811', claro: '#7f3222', aneis: '#bc8e61', perna: '#511a12', cab: 1, abd: 1.25, per: 1.05, ant: 1, pin: 1 },
+  potedemel: { cor: '#5c3817', claro: '#906029', aneis: '#d6bf82', perna: '#4d2f13', cab: .92, abd: 1.35, per: .98, ant: .95, pin: .8, pote: true },
+  costureira: { cor: '#284019', claro: '#4f6930', aneis: '#93a06d', perna: '#7c622a', cab: 1, abd: .92, per: 1.34, ant: 1.2, pin: 1.4 },
+  prateada: { peludo: 1.7, pelo: '#dfe6ea', cor: '#41454a', claro: '#797f85', aneis: '#c5c9cb', perna: '#35373b', cab: .92, abd: .9, per: 1.38, ant: 1, pin: 1 },
+  dourada: { peludo: 1.7, pelo: '#e6b44a', cor: '#69410e', claro: '#a57b28', aneis: '#d6c38f', perna: '#704a10', cab: 1.12, abd: 1.1, per: 1.15, ant: 1.15, pin: 1.3 },
+  rival: { cor: '#6b5042', claro: '#977a67', aneis: '#b5a291', perna: '#5f4539', cab: 1.2, abd: .98, per: 1.05, ant: .95, pin: 1.5 },
+  rainha: { pelo: '#c79a5c', cor: '#3c190f', claro: '#6c331d', aneis: '#af8e60', perna: '#34150d', cab: 1.08, abd: 1.95, per: 1.12, ant: 1.05, pin: .9, rainha: true },
 };
-const pelo = (m, p, n, t, cor, o) => m.junta(formas.cone(3), { pos: [p[0] + n[0] * t * .5, p[1] + n[1] * t * .5, p[2] + n[2] * t * .5], rot: [Math.atan2(n[2], n[1]), 0, -Math.asin(Math.max(-1, Math.min(1, n[0])))], esc: [.006, t, .006], cor, ...o });
-function pernaF(m, s, z, y, v, abre, k, fase) { // quadril, coxa grossa, canela fina e pé comprido
-  const L = v.per, p0 = [s * .1, y - .04, z], alto = (.62 + (L > 1.3 ? .16 : 0)) * (k === 2 ? 1.06 : 1), D = .84 * L * (k === 2 ? 1.18 : 1), a = abre, o = { anim: PERNA, pivo: p0, fase };
-  const joelho = [s * (.1 + D * .4), alto, z + a * D * .42], torno = [s * (.1 + D * .82), .14, z + a * D * .86], pe = [s * (.1 + D * 1.08), .015, z + a * D * 1.12 + .03];
-  m.bola([s * .11, y - .05, z], [.065, .08, .07], v.cor, { a: 10, b: 8, ...o });
-  m.cano([p0, [s * (.1 + D * .19), (y + alto) * .5 + .03, z + a * D * .2], joelho], 0, 0, v.perna, { seg: 8, lados: 7, ...o, meio: t => .026 + .026 * Math.sin(Math.PI * Math.min(1, t * .92 + .1)) });
-  m.bola(joelho, .029, v.claro, { a: 7, b: 6, ...o });
-  m.cano([joelho, [(joelho[0] + torno[0]) / 2 + s * .02, (joelho[1] + torno[1]) / 2 + .03, (joelho[2] + torno[2]) / 2], torno], 0, 0, (x, yy) => mix(v.claro, v.perna, .5 + yy), { seg: 7, lados: 6, ...o, meio: t => .021 + .01 * Math.sin(Math.PI * t) - .004 * t });
-  m.cano([torno, [(torno[0] + pe[0]) / 2, .055, (torno[2] + pe[2]) / 2], pe], .015, .008, v.claro, { seg: 7, lados: 5, ...o, meio: t => .0145 - .006 * t + .003 * Math.sin(t * 25) });
-  if (k === 0 || L > 1) for (let i = 1; i < 5; i++) { const t = i / 5; pelo(m, [joelho[0] + (torno[0] - joelho[0]) * t, joelho[1] + (torno[1] - joelho[1]) * t, joelho[2] + (torno[2] - joelho[2]) * t], [s * .75, .25, .6], .06, v.aneis, o); }
+// pelinho: fino, curvo e com a ponta sumindo
+const FIO = (() => { const p = [], n = [], x = []; for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) { const a = j / 3 * TAU, w = [1, .72, .06][i], t = i / 2; p.push(Math.sin(a) * w, t, Math.cos(a) * w + t * t * 16); n.push(Math.sin(a), 0, Math.cos(a)); if (i < 2) { const q = i * 3 + j, r = i * 3 + (j + 1) % 3; x.push(q, r, q + 3, r, r + 3, q + 3); } } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setIndex(x); return g; })();
+const _y = new THREE.Vector3(0, 1, 0), _d = new THREE.Vector3(), _qq = new THREE.Quaternion(), _ee = new THREE.Euler();
+const pelo = (m, p, n, t, cor, o = {}) => { _ee.setFromQuaternion(_qq.setFromUnitVectors(_y, _d.set(...n).normalize())); const w = o.gros || .0034; m.junta(FIO, { rot: [_ee.x, _ee.y, _ee.z], esc: [w, t, w], cor, ...o, pos: p, pivo: o.pivo || p }); };
+// bola esculpida: f(x, y, z) devolve o ponto novo
+function esculpe(a, b, f) {
+  const p = [], x = [], w = a + 1; for (let j = 0; j <= b; j++) for (let i = 0; i <= a; i++) { const t = j / b * Math.PI, g = (i % a) / a * TAU, s = Math.sin(t); p.push(...f(Math.sin(g) * s, Math.cos(t), Math.cos(g) * s)); }
+  for (let j = 0; j < b; j++) for (let i = 0; i < a; i++) { const q = j * w + i; x.push(q, q + w, q + 1, q + 1, q + w, q + w + 1); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setIndex(x); g.computeVertexNormals(); const n = g.attributes.normal, N = new THREE.Vector3();
+  for (let j = 0; j <= b; j++) { const l = j === 0 || j === b ? Array.from({ length: w }, (_, i) => j * w + i) : [j * w, j * w + a]; N.set(0, 0, 0); for (const q of l) N.add(_d.fromBufferAttribute(n, q)); N.normalize(); for (const q of l) n.setXYZ(q, N.x, N.y, N.z); } return g;
+}
+const sua = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, gau = (x, c, l) => Math.exp(-(((x - c) / l) ** 2));
+const linha = (P, t) => { for (let i = 1; i < P.length; i++) if (t <= P[i][0]) { const [a, u] = P[i - 1], [b, v] = P[i]; return u + (v - u) * sua(a, b, t); } return P[P.length - 1][1]; };
+const D = LEVE ? .62 : 1, nn = v => Math.max(4, Math.round(v * D)); // menos pontinhos no celular
+// perna de inseto de verdade: quadril, anelzinho, coxa gorda, canela com espinhos, esporão, cinco dedinhos e duas garras
+function membro(m, s, P, g, c, o, { pelos = 7, espinho = 0, garra = 1 } = {}) {
+  const [q, j, t, p] = P, me = (a, b, k) => a.map((v, i) => v + (b[i] - v) * k), dir = (a, b) => { const v = b.map((x, i) => x - a[i]), l = Math.hypot(...v) || 1; return v.map(x => x / l); };
+  m.cano([q, me(q, j, .1), me(q, j, .2)], g * 1.9, g * 1.1, c.corpo, { seg: 5, lados: nn(9), ...o }); m.bola(me(q, j, .21), g * 1.05, c.junta, { a: nn(9), b: nn(7), ...o });
+  const f0 = me(q, j, .23), f1 = me(q, j, .6); f1[1] += g * 1.3; m.cano([f0, f1, j], 0, 0, (x, y) => c.perna, { seg: nn(12), lados: nn(10), ...o, meio: u => g * (.72 + .75 * Math.sin(Math.PI * Math.min(1, u * .86 + .08)) ** 1.2) });
+  m.bola(j, [g * .92, g * .92, g * 1.0], c.junta, { a: nn(9), b: nn(7), ...o }); const m1 = me(j, t, .5); m1[1] += g * .8; m.cano([j, m1, t], 0, 0, c.canela, { seg: nn(10), lados: nn(8), ...o, meio: u => g * (.6 + .34 * sua(0, .55, u) - .16 * sua(.6, 1, u)) });
+  const dt = dir(j, t), dp = dir(t, p), L = Math.hypot(...p.map((v, i) => v - t[i])); m.cano([t, me(t, p, .12).map((v, i) => v + (i === 1 ? g * .3 : 0)), me(t, p, .3)], g * .16, g * .02, c.garra, { seg: 3, lados: 4, ...o });
+  let u = 0; for (let i = 0; i < 5; i++) { const l = [.42, .19, .15, .11, .13][i], a = me(t, p, u), b = me(t, p, u + l * .97); m.cano([a, me(a, b, .5), b], 0, 0, c.pe, { seg: 3, lados: nn(6), ...o, meio: v => g * (.34 - i * .02 + .13 * v) }); u += l; }
+  if (garra) for (const w of [-1, 1]) { const lat = [dp[2] * w, 0, -dp[0] * w]; m.cano([p, p.map((v, i) => v + (dp[i] * .6 + lat[i] * .6) * g * 1.3 + (i === 1 ? g * .25 : 0)), p.map((v, i) => v + (dp[i] * 1.1 + lat[i] * .8) * g * 1.5 - (i === 1 ? g * .35 : 0))], g * .17, g * .03, c.garra, { seg: 3, lados: 4, ...o }); }
+  for (let i = 0; i < pelos * D; i++) { const v = (i + .5) / (pelos * D), a = i * 2.4, n = [Math.sin(a) + dt[0] * .8, Math.cos(a) * .8 + .1, Math.cos(a * 1.7) + dt[2] * .8], b = me(j, t, v), e = me(f0, j, v); pelo(m, b, n, g * 2.1, c.pelo, o); if (i % 2) pelo(m, e, n, g * 2.3, c.pelo, o); }
+  for (let i = 0; i < espinho; i++) for (const w of [-1, 1]) { const b = me(j, t, .3 + i / espinho * .62), n = [dt[2] * w + dt[0] * .7, -.15, -dt[0] * w + dt[2] * .7]; m.cano([b, b.map((v, k) => v + n[k] * g * 1.2), b.map((v, k) => v + n[k] * g * 2.2)], g * .2, g * .02, c.garra, { seg: 2, lados: 4, ...o }); } void L;
+}
+function pernaF(m, s, z, y, v, abre, k, fase) {
+  const L = v.per, q = [s * .085, y - .045, z], alto = (.62 + (L > 1.3 ? .16 : 0)) * (k === 2 ? 1.06 : 1), W = .84 * L * (k === 2 ? 1.18 : 1), a = abre, o = { anim: PERNA, pivo: q, fase };
+  membro(m, s, [q, [s * (.1 + W * .4), alto, z + a * W * .42], [s * (.1 + W * .8), .13, z + a * W * .84], [s * (.1 + W * 1.12), .012, z + a * W * 1.16 + .03]], .032 * (v.gp || 1), { corpo: v.cor, perna: v.perna, junta: v.claro, canela: (x, yy) => mix(v.claro, v.perna, .45 + yy), pe: v.claro, garra: '#140a06', pelo: v.pelo || v.aneis }, o, { pelos: k ? 9 : 12, espinho: 2 });
 }
 function formiga(tipo) {
-  const v = VISUAL[tipo], m = new Molde(), y = .47 * (v.per > 1.3 ? 1.3 : 1), cc = (x, yy) => mix(v.cor, v.claro, yy * .45 + .4), r = sorteio(tipo.length * 7 + 3), Q = v.rainha ? 1.32 : 1;
-  // peito em três partes
-  m.bola([0, y + .075 * Q, .19], [.155 * Q, .16 * Q, .19 * Q], cc, { a: 20, b: 16 }); m.bola([0, y + .045 * Q, -.01], [.125 * Q, .135 * Q, .16], cc, { a: 18, b: 14 }); m.bola([0, y + .01, -.17], [.125 * Q, .13 * Q, .17], cc, { a: 18, b: 14 }); m.bola([0, y + .02, .345], [.075, .08, .09], v.cor);
-  // cintura: dois nozinhos
-  m.cano([[0, y - .03, -.28], [0, y - .035, -.52]], .042, .042, v.cor, { seg: 3, lados: 9 }); m.bola([0, y + .035, -.38], [.075, .115, .05], cc); m.bola([0, y + .005, -.475], [.075, .085, .05], cc);
+  const v = VISUAL[tipo], m = new Molde(), y = .47 * (v.per > 1.3 ? 1.3 : 1), cc = (x, yy) => mix(v.cor, v.claro, yy * .4 + .32), r = sorteio(tipo.length * 7 + 3), Q = v.rainha ? 1.3 : 1, cp = v.pelo || v.aneis;
+  // peito inteiriço: pescoço, costas altas, emendas e a rampinha de trás
+  const pt = [[0, .062], [.1, .09], [.3, .156 * Q], [.43, .147 * Q], [.5, .136 * Q], [.6, .134 * Q], [.69, .105], [.8, .124 * Q], [.92, .1], [1, .05]], rp = t => linha(pt, t) - .012 * gau(t, .455, .012) - .012 * gau(t, .685, .016) - .005 * gau(t, .57, .01), cam = [[0, y + .02, .37], [0, y + .065 * Q, .22], [0, y + .06 * Q, .04], [0, y + .015, -.14], [0, y - .03, -.3]];
+  m.cano(cam, 0, 0, (x, yy, z) => mix(v.cor, v.claro, .12 + Math.max(0, yy - y) * 2.4 - (gau(z, .075, .015) + gau(z, -.075, .02)) * .3), { seg: nn(52), lados: nn(26), meio: rp, esc: [.94, 1, 1] });
+  for (const s of [-1, 1]) { m.bola([s * .105 * Q, y + .015, .05], [.045, .085 * Q, .085], cc, { a: nn(12), b: nn(9) }); m.bola([s * .112, y + .03, -.19], [.014, .02, .02], '#0c0604', { a: 8, b: 6 }); } // flancos e o furinho de respirar
+  // cintura: a escaminha em pé
+  m.cano([[0, y - .035, -.27], [0, y - .03, -.4], [0, y - .02, -.53]], .036, .04, v.cor, { seg: 5, lados: nn(10) }); m.junta(esculpe(nn(16), nn(12), (a, b, c) => [a * (.085 - .02 * Math.max(0, b)), b * .125 + .01 * Math.abs(a), c * (.052 - .018 * b)]), { pos: [0, y + .03, -.385], rot: [-.12, 0, 0], cor: cc }); m.bola([0, y + .0, -.475], [.06, .068, .045], cc, { a: nn(12), b: nn(9) });
   // abdômen: placas que se encaixam, com a pele clara aparecendo entre elas
-  const a = v.abd, z0 = -.5, C = .78 * a, R = .255 * Math.pow(a, .62), yb = y + .03 + (a - 1) * .1, o = { anim: RABO, pivo: [0, y, -.47] }, N = v.rainha ? 5 : 4, forma = t => R * Math.pow(Math.sin(Math.PI * (.05 + .95 * Math.pow(t, .8))), .62), dentes = t => { const q = (t * N * .97) % 1; return q > .84 ? -.018 * a : .016 * a * q; };
-  m.cano([[0, yb, z0], [0, yb + .05 * a, z0 - C * .4], [0, yb - .02, z0 - C]], 0, 0, (x, yy, z) => { const t = (z0 - z) / C, q = (t * N * .97) % 1; return q > .82 && t < .97 ? mix(v.aneis, v.claro, (q - .82) * 2) : mix(v.cor, v.claro, .15 + .6 * Math.max(0, (yy - yb) / R) - q * .12); }, { seg: 44, lados: 24, ...o, meio: t => Math.max(.002, forma(t) + dentes(t)) });
-  m.cano([[0, y - .01, -.44], [0, (y + yb) / 2, z0 - .03 * a], [0, yb, z0 - .1 * a]], .05, .07 + .06 * a, cc, { seg: 6, lados: 12, ...o });
-  for (let i = 0; i < (v.rainha ? 150 : 90); i++) { const t = .12 + r() * .85, b = (r() - .5) * 4, n = [Math.sin(b), Math.cos(b), -.55], k = forma(t); pelo(m, [n[0] * k, yb + .04 * a * Math.sin(Math.PI * t) + n[1] * k, z0 - C * t], n.map(q => q / 1.14), .055 + r() * .045, v.aneis, o); }
-  // cabeça em forma de coração, com testa, mandíbulas dentadas e antenas em cotovelo
-  const c = v.cab, zc = .42 + .2 * c, yc = y + .06 + (c - 1) * .06, hc = (x, yy, z) => mix(v.cor, v.claro, .3 + yy * .3 + z * .28);
-  m.bola([0, yc, zc], [.215 * c, .175 * c, .235 * c], hc, { a: 24, b: 18 }); for (const s of [-1, 1]) m.bola([s * .095 * c, yc + .015, zc - .1 * c], [.13 * c, .15 * c, .15 * c], hc, { a: 18, b: 14 }); m.bola([0, yc - .035 * c, zc + .16 * c], [.13 * c, .1 * c, .1 * c], hc, { a: 16, b: 12 });
+  const a = v.abd, z0 = -.5, C = .78 * a, R = .255 * Math.pow(a, .62), yb = y + .03 + (a - 1) * .1, o = { anim: RABO, pivo: [0, y, -.47] }, N = v.rainha ? 5 : 4, forma = t => R * Math.pow(Math.sin(Math.PI * (.05 + .95 * Math.pow(t, .8))), .62), dentes = t => { const q = (t * N * .97) % 1; return q > .86 ? -.02 * a : .013 * a * q; };
+  m.cano([[0, yb, z0], [0, yb + .05 * a, z0 - C * .4], [0, yb - .02, z0 - C]], 0, 0, (x, yy, z) => { const t = (z0 - z) / C, q = (t * N * .97) % 1; return q > .85 && t < .97 ? mix(v.aneis, v.cor, .25 + (q - .85) * 3) : mix(v.cor, v.claro, .08 + .5 * Math.max(0, (yy - yb) / R) + .34 * sua(.55, .85, q) - .1 * (1 - q)); }, { seg: nn(72), lados: nn(32), ...o, meio: t => Math.max(.002, forma(t) + dentes(t)) });
+  m.cano([[0, y - .01, -.44], [0, (y + yb) / 2, z0 - .03 * a], [0, yb, z0 - .1 * a]], .045, .07 + .06 * a, cc, { seg: 6, lados: nn(14), ...o });
+  for (let i = 0; i < (v.rainha ? 420 : 300) * D * (v.peludo || 1); i++) { const t = .1 + r() * .88, b = (r() - .5) * 4.4, e = r() < .22, n = [Math.sin(b), Math.cos(b), e ? -.5 : -1.7], k = forma(t) + dentes(t) - .003; pelo(m, [Math.sin(b) * k, yb + .04 * a * Math.sin(Math.PI * t) + Math.cos(b) * k, z0 - C * t], n, e ? .06 + r() * .05 : .035 + r() * .025, cp, { ...o, gros: e ? .0036 : .0024 }); }
+  // cabeça em forma de coração: nuca funda, testa com risco, focinho estreito
+  const c = v.cab, zc = .42 + .2 * c, yc = y + .06 + (c - 1) * .06, larg = tipo === 'soldado' || tipo === 'gigante' || tipo === 'cortadeira' ? .245 : .222;
+  const cab = esculpe(nn(48), nn(34), (x, yy, z) => { const w = 1.04 - .33 * sua(-.1, 1, z) + .06 * gau(z, -.45, .35), nuca = .3 * gau(x, 0, .42) * sua(-.35, -1, z), topo = yy > 0 ? 1 : .82; let X = x * w * larg * c, Y = yy * topo * .175 * c * (1 - .2 * sua(.2, 1, z)), Z = (z + nuca) * .262 * c; if (yy > 0) Y -= .012 * c * gau(x, 0, .045) * sua(-.8, -.3, z) * sua(.75, .4, z); for (const s of [-1, 1]) Y -= .02 * c * gau(x, s * .3, .1) * gau(z, .55, .16) * (yy > 0 ? 1 : 0); Z += .012 * c * gau(yy, -.05, .22) * sua(.75, 1, z); return [X, Y, Z]; });
+  m.junta(cab, { pos: [0, yc, zc], rot: [.12, 0, 0], cor: (x, yy, z) => mix(v.cor, v.claro, .22 + yy / c * 1.3 + z / c * .9 - .3 * gau(x / c, 0, .012) * (yy > 0 ? 1 : 0)) });
   for (const s of [-1, 1]) {
-    m.bola([s * .188 * c, yc + .05 * c, zc + .045 * c], [.036 * Math.sqrt(c) * (v.olho || 1), .055 * Math.sqrt(c) * (v.olho || 1), .064 * Math.sqrt(c) * (v.olho || 1)], '#080706', { a: 14, b: 10 });
-    const L = v.ant, pb = [s * .075 * c, yc + .07 * c, zc + .17 * c], cot = [s * (.2 * c + .16 * L), yc + .1 * c + .25 * L, zc + .17 * c + .17 * L], q = { anim: ANTENA, fase: s, pivo: pb }; m.bola(pb, .034 * c, v.claro, { a: 8, b: 6, ...q });
-    m.cano([pb, [(pb[0] + cot[0]) / 2 + s * .03, (pb[1] + cot[1]) / 2 + .03, (pb[2] + cot[2]) / 2], cot], .019, .022, v.perna, { seg: 7, lados: 6, ...q }); m.cano([cot, [cot[0] + s * .05 * L, cot[1] - .03 * L, cot[2] + .2 * L], [cot[0] + s * .02 * L, cot[1] - .17 * L, cot[2] + .43 * L]], 0, 0, v.claro, { seg: 20, lados: 6, ...q, meio: t => .017 + .011 * t + .0045 * Math.sin(t * 58) });
-    const p = v.pin, pp = [s * .1 * c, yc - .075 * c, zc + .2 * c], w = { anim: PINCA, fase: -s, pivo: pp }, ponta = [s * .012, yc - .1 * c, zc + .24 * c + .2 * p]; m.cano([pp, [s * (.11 * c + .045 * p), yc - .085 * c, zc + .23 * c + .09 * p], ponta], 0, 0, mix(v.cor, '#0c0503', .45), { seg: 9, lados: 8, ...w, meio: t => (.044 * (1 - t) + .008) * Math.sqrt(p) });
-    for (let i = 1; i < 4; i++) { const t = .35 + i * .17; m.junta(formas.cone(4), { pos: [s * (.11 * c + .045 * p) * (1 - t) * 1.1, yc - .09 * c, zc + .22 * c + .2 * p * t], rot: [Math.PI / 2, 0, s * 1.1], esc: [.012 * p, .045 * p, .012 * p], cor: '#120805', ...w }); }
-    [[.2, .85], [.02, .06], [-.15, -.95]].forEach(([z, ab], k) => pernaF(m, s, z, y, v, ab, k, (k % 2 ? Math.PI : 0) + (s > 0 ? Math.PI : 0)));
-    if (v.rainha) { for (const z of [.12, -.04]) m.bola([s * .15, y + .16, z], [.03, .04, .055], '#1d0a05', { a: 8, b: 6 }); } // marcas de onde ficavam as asas
-    if (v.terra) for (let i = 0; i < 5; i++) m.junta(formas.pedra(i + 2), { pos: [s * r() * .17 * c, yc + .1 * c - r() * .05, zc - .05 + r() * .22], esc: .018 + r() * .022, cor: ['#8a6f4c', '#6d5436'][i % 2] });
+    const eo = Math.sqrt(c) * (v.olho || 1); m.bola([s * .186 * c, yc + .055 * c, zc + .035 * c], [.032 * eo, .05 * eo, .06 * eo], '#080706', { a: nn(20), b: nn(16), rot: [0, s * .25, s * -.35] });
+    const L = v.ant, pb = [s * .068 * c, yc + .088 * c, zc + .135 * c], cot = [s * (.2 * c + .17 * L), yc + .1 * c + .24 * L, zc + .15 * c + .16 * L], q = { anim: ANTENA, fase: s, pivo: pb }; m.bola(pb, .026 * c, v.claro, { a: nn(10), b: nn(8), ...q });
+    m.cano([pb, [(pb[0] + cot[0]) / 2 + s * .035, (pb[1] + cot[1]) / 2 + .03, (pb[2] + cot[2]) / 2], cot], 0, 0, v.perna, { seg: nn(9), lados: nn(8), ...q, meio: t => .0135 + .006 * t }); const A = [cot, [cot[0] + s * .05 * L, cot[1] - .035 * L, cot[2] + .2 * L], [cot[0] + s * .02 * L, cot[1] - .17 * L, cot[2] + .43 * L]]; m.cano(A, 0, 0, (x, yy, z) => mix(v.perna, v.claro, .35 + .6 * sua(cot[2], cot[2] + .4 * L, z)), { seg: LEVE ? 24 : 48, lados: nn(8), ...q, meio: t => (.0125 + .0085 * t) * (.74 + .3 * Math.abs(Math.sin(t * Math.PI * 11)) ** .5) * (t > .985 ? .6 : 1) });
+    for (let i = 0; i < 26 * D; i++) { const t = r(), g = r() * TAU, e = t < .5 ? A[0].map((V, k) => V + (A[1][k] - V) * t * 2) : A[1].map((V, k) => V + (A[2][k] - V) * (t * 2 - 1)); pelo(m, e, [Math.sin(g), Math.cos(g), .7], .034, cp, { ...q, gros: .0022 }); }
+    // mandíbula: lâmina larga com dentes por dentro
+    const p = v.pin, pp = [s * .098 * c, yc - .07 * c, zc + .185 * c], w = { anim: PINCA, fase: -s, pivo: pp }, pr = Math.sqrt(p), ponta = [s * .01, yc - .105 * c, zc + .225 * c + .2 * p], cm = (x, yy, z) => mix(mix(v.cor, v.claro, .3), '#0b0503', sua(zc + .2 * c, zc + .22 * c + .16 * p, z)); m.cano([pp, [s * (.112 * c + .05 * p), yc - .085 * c, zc + .225 * c + .08 * p], [s * (.06 * c + .035 * p), yc - .1 * c, zc + .23 * c + .165 * p], ponta], 0, 0, cm, { seg: nn(16), lados: nn(10), ...w, meio: t => (.043 * (1 - t) ** .8 + .006) * pr });
+    for (let i = 0; i < 5; i++) { const t = i / 5, x0 = s * ((.075 * c + .03 * p) * (1 - t * .75)), z1 = zc + .225 * c + .2 * p * (.38 + t * .55); m.junta(formas.cone(6), { pos: [x0 - s * .018 * pr, yc - .098 * c, z1], rot: [Math.PI / 2, 0, s * 1.25], esc: [.0095 * pr * (1.2 - t * .4), .05 * pr * (1.1 - t * .5), .0095 * pr], cor: '#0c0604', ...w }); }
+    m.cano([[s * .04 * c, yc - .1 * c, zc + .17 * c], [s * .055 * c, yc - .17 * c, zc + .24 * c], [s * .045 * c, yc - .19 * c, zc + .31 * c]], .009, .006, v.claro, { seg: 5, lados: 5, ...w, fase: 0 }); // palpos
+    [[.19, .85], [.03, .06], [-.13, -.95]].forEach(([z, ab], k) => pernaF(m, s, z, y, v, ab, k, (k % 2 ? Math.PI : 0) + (s > 0 ? Math.PI : 0)));
+    if (v.rainha) { for (const z of [.12, -.02]) m.junta(formas.bola(10, 8), { pos: [s * .15, y + .14, z], rot: [0, 0, s * .5], esc: [.02, .035, .05], cor: '#150804' }); } // marcas de onde ficavam as asas
+    if (v.terra) for (let i = 0; i < 9; i++) m.junta(formas.pedra(i + 2), { pos: [s * r() * .16 * c, yc + .13 * c - r() * .03, zc - .1 + r() * .22], esc: .01 + r() * .016, cor: ['#8a6f4c', '#6d5436'][i % 2] });
   }
-  for (let i = 0; i < 30; i++) { const b = (r() - .5) * 2.4, n = [Math.sin(b), Math.cos(b), .1], z = -.28 + r() * .6; pelo(m, [n[0] * .13 * Q, y + .05 + n[1] * .14 * Q, z], n, .04 + r() * .035, v.aneis); }
-  if (v.pote) m.bola([0, yb + .1, z0 - C * .52], [.5, .47, .5], (x, yy, z) => mix('#b8690c', '#ffc94a', .5 + yy * .5 + (Math.abs(((z * .5 + .5) * 4) % 1 - .5) < .07 ? -.45 : 0)), { a: 30, b: 24, ...o }); // barriga cheia de mel
-  if (v.porta) { m.bola([0, yc + .06, zc + .17 * c], [.27 * c, .25 * c, .06 * c], (x, yy) => mix('#6d4a34', '#b08a68', .5 + .5 * Math.sin(Math.hypot(x, yy) * 15)), { a: 30, b: 16 }); } // cabeça em forma de porta
-  if (v.musgo) for (let i = 0; i < 22; i++) { const a = r() * TAU, d = Math.sqrt(r()) * .13; m.junta(formas.pedra(i % 6 + 1), { pos: [Math.sin(a) * d, y + .2 + r() * .025 - d * .3, .12 + Math.cos(a) * d], esc: .02 + r() * .022, cor: ['#6f9a3c', '#8fbd55', '#557a2c'][i % 3] }); }
-  if (!v.rainha) for (const s of [-1, 1]) m.junta(formas.cone(6), { pos: [s * .06, y + .13, -.3], rot: [-1.05, 0, -s * .3], esc: [.02, .11, .02], cor: v.cor });
-  for (let i = 0; i < 34; i++) { const b = (r() - .5) * 2.2, z = zc - .12 * c + r() * .26 * c, n = [Math.sin(b), Math.cos(b), .25]; pelo(m, [n[0] * .19 * c, yc + n[1] * .16 * c, z], n, .05, v.aneis); }
+  m.bola([0, yc + .005 * c, zc + .235 * c], [.075 * c, .05 * c, .03 * c], cc, { a: nn(16), b: nn(10) }); // focinho
+  if (v.rainha || v.olho) for (const [x, z] of [[0, 0], [-.03, -.04], [.03, -.04]]) m.bola([x * c, yc + .158 * c, zc - .05 * c + z * c], .012 * c, '#080706', { a: 8, b: 6 });
+  for (let i = 0; i < 90 * D * (v.peludo || 1); i++) { const t = .08 + r() * .86, b = (r() - .5) * 2.8, k = rp(t) - .003, u = t * 4, j = Math.min(3, u | 0), P = cam[j].map((V, h) => V + (cam[j + 1][h] - V) * (u - j)), e = r() < .4; pelo(m, [Math.sin(b) * k * .94, P[1] + Math.cos(b) * k, P[2]], [Math.sin(b), Math.cos(b), e ? .1 : -1], e ? .05 + r() * .045 : .03, cp, { gros: e ? .0034 : .0024 }); }
+  for (let i = 0; i < 110 * D * (v.peludo || 1); i++) { const b = (r() - .5) * 2.7, u = r() * 1.7 - .95, q = Math.sqrt(Math.max(.05, 1 - u * u)), w = 1.04 - .33 * sua(-.1, 1, u), e = r() < .35; pelo(m, [Math.sin(b) * q * w * larg * c * .97, yc + Math.cos(b) * q * .172 * c * (1 - .2 * sua(.2, 1, u)) - u * .03 * c, zc + u * .25 * c], [Math.sin(b), Math.cos(b), e ? .3 : 1.2], e ? .045 + r() * .03 : .026, cp, { gros: e ? .0032 : .0022 }); }
+  if (v.pote) m.bola([0, yb + .1, z0 - C * .52], [.5, .47, .5], (x, yy, z) => mix('#7d4406', '#e0a02a', .45 + yy * .5 + (Math.abs(((z * .5 + .5) * 4) % 1 - .5) < .07 && Math.abs(x) < .5 ? -.5 : 0)), { a: 40, b: 30, ...o }); // barriga cheia de mel
+  if (v.porta) m.junta(esculpe(nn(40), nn(18), (x, yy, z) => [x * .27 * c, yy * .24 * c, z * .055 * c + .006 * Math.sin(Math.hypot(x, yy) * 26) * (z > 0 ? 1 : 0)]), { pos: [0, yc + .05, zc + .17 * c], rot: [-.25, 0, 0], cor: (x, yy) => mix('#4d3426', '#86664c', .5 + .4 * Math.sin(x * 40) * Math.sin(yy * 43)) }); // cabeça em forma de porta
+  if (v.musgo) for (let i = 0; i < 70 * D; i++) { const g = r() * TAU, d = Math.sqrt(r()) * .12; pelo(m, [Math.sin(g) * d, y + .2 - d * d * 3, .1 + Math.cos(g) * d], [Math.sin(g) * .6, 1, Math.cos(g) * .6], .035 + r() * .04, ['#5b7f2e', '#7da144', '#46662a'][i % 3], { gros: .008 }); }
+  if (!v.rainha && c > 1.1) for (const s of [-1, 1]) m.cano([[s * .055, y + .1, -.2], [s * .075, y + .17, -.25], [s * .085, y + .2, -.32]], .018, .002, v.cor, { seg: 4, lados: 6 });
   return m.geometria();
 }
 function florzinha(m, p, r, petala, miolo, n = 6, opc = {}) {
@@ -91,122 +118,18 @@ function florzinha(m, p, r, petala, miolo, n = 6, opc = {}) {
 // ---------- bichos ----------
 const seis = (m, y, o, zs = [.45, .05, -.35]) => { for (const s of [-1, 1]) zs.forEach((z, k) => perna(m, s, z, y, { abre: [.5, 0, -.55][k] * (o.ab || 1), fase: (k % 2 ? Math.PI : 0) + (s > 0 ? Math.PI : 0), ...o })); };
 const FEITO = {
-  joaninha(m) {
-    m.bola([0, .52, -.1], [.62, .56, .74], (x, y, z) => { if (Math.abs(x) < .035 && y > 0) return '#1a0d0a'; for (const [a, b] of [[.45, .35], [.52, -.25], [.3, -.68], [.2, .72]]) if (Math.hypot(Math.abs(x) - a, z - b) < .17) return '#17100e'; return mix('#a3150f', '#f0402a', y * .6 + .3); }, { a: 40, b: 28 }); m.bola([0, .5, .62], [.4, .34, .26], (x, y, z) => (Math.abs(Math.abs(x) - .6) < .22 && z > 0 ? '#f4ead8' : '#1b1310'), { a: 24, b: 16 }); m.bola([0, .44, .86], [.24, .2, .18], '#1b1310');
-    for (const s of [-1, 1]) { olho(m, s * .17, .5, .96, .09); m.cano([[s * .08, .56, .95], [s * .2, .74, 1.1], [s * .3, .7, 1.24]], .022, .03, '#2a1c16', { anim: ANTENA, fase: s }); } seis(m, .32, { cor: '#1c1411', longe: .5, alto: .4, gros: .05, x: .38 });
-  },
-  tatubola(m) {
-    for (let i = 0; i < 10; i++) { const t = i / 9, r = .34 + .36 * Math.sin(Math.PI * (t * .85 + .1)); m.bola([0, .34, .8 - t * 1.6], [r * 1.05, r * 1.05, .19], (x, y) => mix('#7a5230', i % 2 ? '#e0b070' : '#cf9a58', y * .7 + .2), { a: 24, b: 12 }); } m.bola([0, .36, .94], [.34, .3, .22], '#a87444');
-    for (const s of [-1, 1]) { olho(m, s * .2, .46, 1.08, .12); m.cano([[s * .12, .42, 1.1], [s * .4, .58, 1.35], [s * .55, .34, 1.6]], .035, .02, '#6b4526', { anim: ANTENA, fase: s }); for (let k = 0; k < 6; k++) perna(m, s, .6 - k * .24, .25, { alto: .25, longe: .34, x: .45, gros: .04, cor: '#7c5533', fase: k * 1.1 + (s > 0 ? Math.PI : 0) }); }
-  },
-  grilo(m) {
-    m.bola([0, .62, -.45], [.3, .3, .95], (x, y, z) => (Math.abs(((z + 1) * 4) % 1 - .5) < .12 ? '#2c1c10' : mix('#4a2f18', '#9a6c3a', y * .5 + .4)), { a: 22, b: 30 }); m.bola([0, .7, .5], [.34, .34, .32], (x, y) => mix('#3f2814', '#8a5e32', y * .5 + .4)); m.bola([0, .74, .88], [.29, .3, .24], (x, y) => mix('#4a2f18', '#a87a44', y * .5 + .4));
-    for (const s of [-1, 1]) { olho(m, s * .22, .86, .96, .13); m.cano([[s * .08, .95, 1], [s * .4, 1.5, 1.2], [s * .7, 1.5, .2], [s * .8, 1.2, -.9]], .022, .008, '#6b4726', { anim: ANTENA, fase: s, seg: 14 }); m.junta(formas.bola(14, 10), { pos: [s * .15, .84, -.4], rot: [-.05, 0, s * .4], esc: [.06, .22, .95], cor: '#7a5430' });
-      m.cano([[s * .3, .6, .05], [s * .55, 1.15, -.6], [s * .6, 1.45, -1.15]], .17, .06, '#8a5e32', { anim: PERNA, fase: s, pivo: [s * .3, .6, .05] }); m.cano([[s * .6, 1.45, -1.15], [s * .7, .7, -1.05], [s * .74, .04, -.8]], .05, .03, '#5a3a1e', { anim: PERNA, fase: s, pivo: [s * .3, .6, .05] }); perna(m, s, .7, .58, { alto: .55, longe: .55, abre: .4, cor: '#6b4726', x: .22, fase: s }); perna(m, s, .35, .58, { alto: .55, longe: .65, cor: '#6b4726', x: .22, fase: -s }); m.cano([[s * .12, .6, -1.3], [s * .22, .6, -1.75]], .03, .008, '#5a3a1e'); }
-  },
-  besourao(m) {
-    m.bola([0, .74, -.42], [.76, .66, 1], (x, y, z) => (Math.abs(x) < .03 && y > 0 ? '#1c0a04' : mix('#3a1608', '#a8541e', y * .6 + z * .12 + .15)), { a: 36, b: 24 }); m.bola([0, .72, .6], [.6, .52, .42], (x, y) => mix('#2a0f06', '#7a3512', y * .5 + .35)); m.bola([0, .56, 1.02], [.33, .29, .3], '#2a120a');
-    m.cano([[0, .7, 1.18], [0, .95, 1.7], [0, 1.5, 1.95], [0, 1.85, 1.8]], .16, .04, '#1c0c06', { seg: 12, lados: 10 }); for (const s of [-1, 1]) { m.cano([[s * .3, 1, .8], [s * .42, 1.3, 1.1], [s * .34, 1.5, 1.4]], .1, .02, '#1c0c06'); olho(m, s * .28, .66, 1.14, .11); m.cano([[s * .15, .5, 1.27], [s * .4, .6, 1.52], [s * .52, .75, 1.62]], .04, .06, '#c9742f', { anim: ANTENA, fase: s }); } seis(m, .5, { cor: '#241008', longe: .78, alto: .68, gros: .095, x: .52, ab: 1.3 });
-  },
-  abelha(m) {
-    const Y = .62, r = sorteio(9); m.bola([0, Y, .15], [.36, .36, .38], (x, y) => mix('#8a5a1c', '#e8b04a', y * .5 + .5)); m.bola([0, Y - .06, -.6], [.38, .37, .6], listras('#f0ae2a', '#241a12', 3.4, .46), { a: 24, b: 30, anim: RABO, pivo: [0, Y, -.2] }); m.bola([0, Y, .62], [.29, .28, .22], '#3a2818');
-    for (let i = 0; i < 110; i++) { const a = r() * TAU, b = r() * 1.5, n = [Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)]; pelo(m, [n[0] * .35, Y + n[1] * .35, .15 + n[2] * .37], n, .1 + r() * .06, '#f2cf86'); }
-    for (const s of [-1, 1]) { olho(m, s * .2, Y + .05, .7, .16); m.cano([[s * .08, Y + .2, .75], [s * .2, Y + .42, .92], [s * .34, Y + .36, 1.12]], .03, .024, '#241a12', { anim: ANTENA, fase: s }); const pv = [s * .16, Y + .3, .15]; for (const [q, t] of [[1, 1.35], [.5, .95]]) m.junta(formas.folha(0, .04, 8, .34), { pos: pv, rot: [.12, Math.PI - s * q, 0], esc: [.95, 1, t], cor: '#e6f4fb', anim: ASA, fase: s, pivo: pv }); } seis(m, .42, { cor: '#2c1e12', longe: .42, alto: .4, gros: .05, x: .24 });
-  },
-  aranhinha(m) {
-    const r = sorteio(15); m.bola([0, .52, -.55], [.46, .42, .55], (x, y, z) => (y > .3 && Math.abs(Math.abs(x) - .28 - z * .1) < .1 ? '#e8d8b8' : mix('#3a3a44', '#7c7c8a', y * .5 + .4)), { a: 26, b: 20 }); m.bola([0, .54, .25], [.46, .4, .46], (x, y) => mix('#33333c', '#8a8a98', y * .5 + .35), { a: 24, b: 18 });
-    for (let i = 0; i < 130; i++) { const a = r() * TAU, b = r() * 1.5, n = [Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)], t = i % 2; pelo(m, t ? [n[0] * .45, .52 + n[1] * .41, -.55 + n[2] * .54] : [n[0] * .45, .54 + n[1] * .39, .25 + n[2] * .45], n, .09 + r() * .05, '#c9c4bc'); }
-    for (const s of [-1, 1]) { olho(m, s * .15, .62, .68, .22); olho(m, s * .36, .68, .52, .12); m.bola([s * .13, .36, .68], [.1, .14, .09], '#4fc9a8', { a: 12, b: 10 }); [[.42, 1], [.2, .3], [-.02, -.4], [-.18, -1]].forEach(([z, ab], k) => perna(m, s, z, .48, { alto: .72, longe: .78, abre: ab, gros: .085, cor: k % 2 ? '#5c5c68' : '#44444e', x: .3, fase: (k % 2 ? Math.PI : 0) + (s > 0 ? Math.PI : 0) })); }
-  },
-  vagalume(m) {
-    m.bola([0, .5, -.25], [.36, .3, .72], (x, y) => (Math.abs(x) < .04 && y > 0 ? '#120d0a' : mix('#2a1c14', '#6b4a30', y * .5 + .35)), { a: 26, b: 20 }); m.bola([0, .44, -.85], [.29, .25, .34], '#f6ff8a', { a: 20, b: 14 }); m.bola([0, .52, .48], [.36, .26, .26], (x, y, z) => (Math.abs(x) < .4 ? '#d9582a' : '#e8c07a')); m.bola([0, .46, .74], [.2, .18, .16], '#1c1410');
-    for (const s of [-1, 1]) { olho(m, s * .15, .52, .82, .11); m.cano([[s * .07, .56, .84], [s * .25, .8, 1.05], [s * .42, .74, 1.3]], .026, .018, '#241a14', { anim: ANTENA, fase: s }); const pv = [s * .16, .76, .1]; m.junta(formas.folha(0, .04, 8, .32), { pos: pv, rot: [.12, Math.PI - s * .95, 0], esc: [.9, 1, 1.4], cor: '#dfeef2', anim: ASA, fase: s, pivo: pv }); } seis(m, .36, { cor: '#241a14', longe: .42, alto: .38, gros: .042, x: .24 });
-  },
   ninho(m) { // monte de terra peneirada, com galhinhos e a boca no alto
     const r = sorteio(41); m.bola([0, .1, 0], [2.75, 1.32, 2.75], (x, y, z) => mix('#6e5238', '#a5835a', y * .5 + .4 + Math.sin(x * 9 + z * 7) * .14), { a: 40, b: 20 });
     for (let i = 0; i < 420; i++) { const a = r() * TAU, d = Math.pow(r(), .6) * 2.9, t = .05 + r() * .13; m.junta(formas.pedra(i % 8 + 1), { pos: [Math.sin(a) * d, Math.max(.03, .1 + 1.32 * Math.sqrt(Math.max(0, 1 - d * d / 7.6))), Math.cos(a) * d], esc: t, cor: ['#a5825a', '#87674a', '#c7a377', '#6d533c'][i % 4] }); }
     m.bola([0, 1.38, .1], [.52, .16, .46], '#120a06'); for (let i = 0; i < 12; i++) { const a = r() * TAU, d = .9 + r() * 1.6, h = 1.45 - d * .5; m.cano([[Math.sin(a) * d, h, Math.cos(a) * d], [Math.sin(a + .5) * (d + .3), h + .06, Math.cos(a + .5) * (d + .3)]], .05, .03, '#6b4c30', { seg: 3, lados: 5 }); }
   },
-  pulgao(m) {
-    m.bola([0, .55, -.25], [.52, .5, .72], (x, y, z) => mix('#6fbf4a', '#c9ef8e', y * .5 + .4), { a: 24, b: 18 }); m.bola([0, .5, .5], [.3, .29, .28], '#8fd460');
-    for (const s of [-1, 1]) { olho(m, s * .19, .58, .66, .13, '#33203f'); m.cano([[s * .1, .72, .6], [s * .3, 1.02, .7], [s * .42, .95, 1.1]], .03, .02, '#3f7a30', { anim: ANTENA, fase: s }); m.cano([[s * .28, .85, -.6], [s * .36, 1.05, -.78], [s * .38, 1.16, -.95]], .05, .035, '#3f7a30'); }
-    m.bola([0, .78, -.7], [.1, .06, .1], '#e6ffb8'); seis(m, .42, { cor: '#4f8f3a', longe: .55, alto: .45, gros: .045, x: .28 });
-  },
-  larva(m) {
-    for (let i = 0; i < 8; i++) { const t = i / 7, r = .46 * Math.sin(.6 + t * 2.1) + .08; m.bola([0, r * .95, .95 - t * 2], [r, r, r * .72], (x, y) => mix('#e9d9b0', '#fff8e2', y * .5 + .5), { anim: ONDA, pivo: [0, r, .95 - t * 2], a: 18, b: 12 }); }
-    m.bola([0, .5, 1.22], [.32, .32, .27], '#d98b45'); for (const s of [-1, 1]) { olho(m, s * .16, .58, 1.4, .1); m.cano([[s * .1, .38, 1.4], [s * .17, .34, 1.58], [s * .03, .33, 1.66]], .05, .02, '#6b3514', { anim: PINCA, fase: -s }); }
-    for (const s of [-1, 1]) for (let k = 0; k < 3; k++) perna(m, s, .8 - k * .28, .3, { alto: .3, longe: .3, gros: .045, cor: '#c98a4d', fase: k * 2 + s, x: .3 });
-  },
-  tatuzinho(m) {
-    for (let i = 0; i < 9; i++) { const t = i / 8, r = .35 + .33 * Math.sin(Math.PI * (t * .85 + .1)); m.bola([0, .32, .78 - t * 1.55], [r * 1.05, r * 1.02, .19], (x, y) => mix('#56657a', '#a9bccd', y * .7 + .2), { a: 20, b: 10 }); }
-    m.bola([0, .36, .92], [.34, .3, .22], '#77889c'); for (const s of [-1, 1]) { olho(m, s * .2, .44, 1.05, .1); m.cano([[s * .12, .4, 1.1], [s * .4, .55, 1.35], [s * .55, .3, 1.6]], .035, .02, '#3d4a5a', { anim: ANTENA, fase: s }); for (let k = 0; k < 6; k++) perna(m, s, .6 - k * .24, .25, { alto: .25, longe: .34, x: .45, gros: .04, cor: '#46525f', fase: k * 1.1 + (s > 0 ? Math.PI : 0) }); }
-  },
-  minhoca(m) {
-    for (let i = 0; i < 16; i++) { const t = i / 15, z = 1.6 - t * 3.4, r = .34 * (t < .12 ? .65 + t * 3 : 1 - Math.max(0, t - .7) * 2.2); m.bola([0, r + .02, z], [r, r, .2], i > 3 && i < 7 ? '#f7a59a' : (x, y) => mix('#c9685f', '#f2a497', y * .5 + .4), { anim: ONDA, pivo: [0, r, z], a: 16, b: 10 }); }
-    for (const s of [-1, 1]) m.bola([s * .15, .36, 1.7], .09, '#1a1210', { anim: ONDA, pivo: [0, .3, 1.6] });
-    for (const s of [-1, 1]) m.bola([s * .17, .41, 1.76], .035, '#ffffff', { anim: ONDA, pivo: [0, .3, 1.6], a: 6, b: 5 });
-  },
-  caracol(m) {
-    m.bola([0, .2, .05], [.42, .22, 1.5], (x, y) => mix('#b3966a', '#ead4a4', y * .5 + .4)); m.bola([0, .5, 1.12], [.3, .42, .34], '#dcc08c');
-    for (const s of [-1, 1]) { m.cano([[s * .14, .8, 1.2], [s * .24, 1.15, 1.32], [s * .28, 1.38, 1.4]], .06, .045, '#dcc08c', { anim: ANTENA, fase: s }); m.bola([s * .28, 1.45, 1.42], .12, '#fff', { anim: ANTENA, fase: s, pivo: [s * .14, .8, 1.2] }); m.bola([s * .29, 1.46, 1.51], .065, '#1a1210', { anim: ANTENA, fase: s, pivo: [s * .14, .8, 1.2] }); }
-    const pts = [], N = 40; for (let i = 0; i <= N; i++) { const t = i / N, a = -.9 + t * 13, r = .86 * Math.pow(1 - t, .85); pts.push([.0 + t * .46, 1.02 + Math.sin(a) * r, -.35 + Math.cos(a) * r]); }
-    for (const s of [-1, 1]) m.junta(formas.cano(pts, .42, .05, 70, 12), { esc: [s, 1, 1], cor: (x, y, z) => mix('#b5502f', '#f7c06a', .5 + .5 * Math.sin(Math.atan2(y - 1.02, z + .35) * 7)) });
-  },
-  gafanhoto(m) {
-    m.bola([0, .75, -.6], [.27, .3, 1.15], (x, y) => mix('#5f9a35', '#b7e069', y * .5 + .4)); m.bola([0, .85, .45], [.33, .36, .42], '#79b843'); m.bola([0, .98, .98], [.26, .36, .27], '#9ad257');
-    for (const s of [-1, 1]) {
-      olho(m, s * .22, 1.12, 1.05, .15, '#5a2b1a'); m.cano([[s * .08, 1.3, 1.1], [s * .25, 1.8, 1.3], [s * .4, 1.9, 1.95]], .03, .015, '#4a7528', { anim: ANTENA, fase: s });
-      m.junta(formas.bola(12, 10), { pos: [s * .17, .98, -.6], rot: [-.08, 0, s * .4], esc: [.06, .22, 1.25], cor: '#4f8a2e' });
-      m.cano([[s * .3, .75, .05], [s * .55, 1.35, -.7], [s * .62, 1.75, -1.35]], .16, .07, '#8fc94f', { anim: PERNA, fase: s, pivo: [s * .3, .75, .05] }); m.cano([[s * .62, 1.75, -1.35], [s * .72, .8, -1.15], [s * .75, .05, -.9]], .06, .04, '#c9693a', { anim: PERNA, fase: s, pivo: [s * .3, .75, .05] });
-      perna(m, s, .7, .7, { alto: .65, longe: .6, abre: .4, cor: '#6aa33a', x: .24, fase: s }); perna(m, s, .35, .7, { alto: .65, longe: .7, abre: 0, cor: '#6aa33a', x: .24, fase: -s });
-    }
-  },
-  besouro(m) {
-    m.bola([0, .72, -.4], [.72, .62, .98], (x, y, z) => (Math.abs(x) < .035 && y > 0 ? '#0d2b33' : mix('#0f5a63', '#46d3b4', y * .6 + z * .15 + .15)), { a: 32, b: 22 }); m.bola([0, .7, .58], [.56, .48, .4], (x, y) => mix('#123f58', '#3aa0b5', y * .5 + .3)); m.bola([0, .55, 1], [.32, .28, .3], '#16394a');
-    m.cano([[0, .72, 1.15], [0, 1.05, 1.6], [0, 1.6, 1.72]], .15, .04, '#20303a'); m.cano([[0, 1.05, .8], [0, 1.4, 1.02], [0, 1.6, 1.25]], .11, .03, '#20303a');
-    for (const s of [-1, 1]) { olho(m, s * .27, .64, 1.12, .11); m.cano([[s * .15, .5, 1.25], [s * .4, .6, 1.5], [s * .52, .75, 1.6]], .04, .06, '#c9742f', { anim: ANTENA, fase: s }); }
-    seis(m, .5, { cor: '#142b33', longe: .75, alto: .66, gros: .085, x: .5, ab: 1.3 });
-  },
-  centopeia(m) {
-    for (let i = 0; i < 13; i++) { const z = 1.55 - i * .27, r = .33 - Math.max(0, i - 8) * .03, pv = [0, .4, z], f = i * .7;
-      m.bola([0, .42, z], [r, r * .72, .2], (x, y) => mix(i % 2 ? '#b8451f' : '#d9652c', '#ffb066', y * .5 + .2), { anim: ONDA, pivo: pv, a: 16, b: 10 });
-      for (const s of [-1, 1]) perna(m, s, z, .36, { alto: .42, longe: .5, x: .25, gros: .04, cor: '#f4b942', fase: f + (s > 0 ? Math.PI : 0), abre: -.12 }); }
-    m.bola([0, .46, 1.85], [.36, .29, .32], '#8f2f18'); for (const s of [-1, 1]) { olho(m, s * .22, .58, 2, .115); m.cano([[s * .14, .62, 2.05], [s * .5, .9, 2.4], [s * .8, .8, 2.9]], .04, .02, '#7a2712', { anim: ANTENA, fase: s }); m.cano([[s * .2, .36, 2.05], [s * .3, .3, 2.3], [s * .05, .28, 2.42]], .07, .02, '#3f1208', { anim: PINCA, fase: -s }); m.cano([[s * .1, .4, -1.75], [s * .3, .45, -2.2], [s * .45, .3, -2.6]], .04, .02, '#7a2712'); }
-  },
-  vespa(m) {
-    const Y = 1.15; m.bola([0, Y, .15], [.34, .34, .42], (x, y) => mix('#2b2118', '#6b4a1e', y)); m.bola([0, Y - .12, -.85], [.36, .36, .72], listras('#ffca2e', '#2b2118', 4, .42), { a: 22, b: 30, anim: RABO, pivo: [0, Y, -.25] }); m.bola([0, Y - .02, -.26], .1, '#2b2118'); m.junta(formas.cone(8), { pos: [0, Y - .16, -1.68], rot: [-Math.PI / 2, 0, 0], esc: [.06, .3, .06], cor: '#2b2118', anim: RABO, pivo: [0, Y, -.25] });
-    m.bola([0, Y + .02, .75], [.31, .3, .26], '#ffd34d');
-    for (const s of [-1, 1]) { olho(m, s * .22, Y + .08, .86, .15, '#241018'); m.cano([[s * .08, Y + .26, .9], [s * .22, Y + .55, 1.05], [s * .4, Y + .5, 1.35]], .035, .025, '#2b2118', { anim: ANTENA, fase: s });
-      const pv = [s * .16, Y + .28, .1]; m.junta(formas.folha(0, .04, 8, .3), { pos: pv, rot: [.12, Math.PI - s * 1.0, 0], esc: [1.1, 1, 1.75], cor: '#dff4ff', anim: ASA, fase: s, pivo: pv }); m.junta(formas.folha(0, .04, 8, .3), { pos: pv, rot: [.05, Math.PI - s * .55, 0], esc: [.9, 1, 1.25], cor: '#c6e8fa', anim: ASA, fase: s, pivo: pv });
-      [.35, .1, -.12].forEach((z, k) => m.cano([[s * .2, Y - .22, z], [s * .5, Y - .3, z + .1 - k * .15], [s * .42, Y - .85, z - .1 - k * .15]], .045, .025, '#e9a92a', { anim: ANTENA, fase: k + s })); }
-  },
-  aranha(m) {
-    m.bola([0, .95, -.75], [.82, .76, .92], (x, y, z) => (Math.abs(x) < .2 && y > .3 && Math.abs(((z + 1) * 2.4) % 1 - .5) < .22 ? '#b99a68' : mix('#3a2a1c', '#7a5c3c', y * .5 + .3)), { a: 30, b: 24, anim: RABO, pivo: [0, .8, .1] }); m.bola([0, .8, .4], [.5, .44, .52], (x, y) => mix('#35261a', '#6e5236', y * .5 + .3));
-    for (const s of [-1, 1]) { olho(m, s * .2, 1, .8, .19); olho(m, s * .42, .98, .62, .1); olho(m, s * .12, 1.24, .66, .08); m.cano([[s * .13, .62, .85], [s * .2, .5, 1.1], [s * .08, .34, 1.12]], .09, .025, '#1b120b', { anim: PINCA, fase: -s });
-      [[.55, 1.15], [.3, .4], [.05, -.35], [-.15, -1.15]].forEach(([z, ab], k) => perna(m, s, z, .75, { alto: 1.35, longe: 1.65, abre: ab, gros: .085, cor: k % 2 ? '#4b3826' : '#33261a', x: .35, fase: (k % 2 ? Math.PI : 0) + (s > 0 ? Math.PI : 0) })); }
-    const r = sorteio(4); for (let i = 0; i < 46; i++) { const a = r() * TAU, b = r() * 1.3, n = [Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)]; m.junta(formas.cone(4), { pos: [n[0] * .85, .95 + n[1] * .78, -.75 + n[2] * .95], rot: [n[2] * 1.2, 0, -n[0] * 1.2], esc: [.025, .2, .025], cor: '#9a8468', anim: RABO, pivo: [0, .8, .1] }); }
-  },
-  escorpiao(m) {
-    const A = '#8a5a1f', B = '#e0a24a', cc = (x, y) => mix(A, B, y * .5 + .35);
-    for (let i = 0; i < 6; i++) m.bola([0, .55, .5 - i * .3], [.52 - i * .03, .32, .23], cc, { a: 20, b: 12 }); m.bola([0, .56, .85], [.46, .3, .4], cc);
-    const cauda = []; for (let i = 0; i < 7; i++) { const a = i / 6 * 2.75; cauda.push([0, .62 + (1 - Math.cos(a)) * 1.02, -1.35 - Math.sin(a) * .8 + i * .05]); } cauda.forEach((p, i) => m.bola(p, .23 - i * .012, cc, { anim: RABO, pivo: [0, .6, -1.2], a: 14, b: 10 })); const u = cauda[6]; m.bola([0, u[1] + .02, u[2] + .22], [.2, .2, .24], '#c96a2a', { anim: RABO, pivo: [0, .6, -1.2] }); m.cano([[0, u[1], u[2] + .4], [0, u[1] - .12, u[2] + .62], [0, u[1] - .36, u[2] + .7]], .1, .02, '#5a2410', { anim: RABO, pivo: [0, .6, -1.2] });
-    for (const s of [-1, 1]) { olho(m, s * .16, .84, 1.08, .12); const pv = [s * .38, .55, .95]; m.cano([pv, [s * .95, .6, 1.25], [s * .95, .55, 1.85]], .12, .14, A, { anim: PINCA, fase: -s * .4 }); m.bola([s * .92, .55, 2.1], [.27, .2, .36], cc, { anim: PINCA, fase: -s * .4, pivo: pv });
-      for (const k of [-1, 1]) m.cano([[s * .92 + k * .12, .55, 2.35], [s * .92 + k * .22, .55, 2.62], [s * .92 + k * .03, .55, 2.85]], .1, .03, '#6b3a12', { anim: PINCA, fase: -s * .4, pivo: pv });
-      [.6, .25, -.1, -.45].forEach((z, k) => perna(m, s, z, .5, { alto: .8, longe: .95, abre: .7 - k * .5, gros: .065, cor: A, x: .4, fase: (k % 2 ? Math.PI : 0) + (s > 0 ? Math.PI : 0) })); }
-  },
-  louva(m) {
-    const cc = (x, y) => mix('#4f9440', '#c4ec84', y * .5 + .4);
-    m.bola([0, 1.05, -1.1], [.4, .36, 1.35], cc, { a: 22, b: 18 }); m.cano([[0, 1.15, -.1], [0, 1.75, .5], [0, 2.5, .8]], .24, .17, '#7fc254'); m.junta(formas.bola(20, 14), { pos: [0, 2.72, .95], rot: [.3, 0, 0], esc: [.36, .3, .3], cor: '#9ad768' }); m.junta(formas.cone(10), { pos: [0, 2.52, 1.12], rot: [2.6, 0, 0], esc: [.2, .4, .16], cor: '#9ad768' });
-    for (const s of [-1, 1]) { olho(m, s * .33, 2.86, 1.05, .2, '#4a1f3f'); m.cano([[s * .1, 2.98, 1.05], [s * .35, 3.5, 1.25], [s * .6, 3.6, 1.8]], .035, .015, '#3f7a30', { anim: ANTENA, fase: s });
-      const pv = [s * .2, 2.1, .75]; m.cano([pv, [s * .5, 1.75, 1.2], [s * .52, 1.35, 1.6]], .11, .13, '#6fb347', { anim: PINCA, fase: -s * .8 }); m.cano([[s * .52, 1.35, 1.6], [s * .5, 2.05, 2.05], [s * .45, 2.4, 2.1]], .13, .09, '#8fd05a', { anim: PINCA, fase: -s * .8, pivo: pv }); m.cano([[s * .45, 2.4, 2.1], [s * .45, 2.1, 2.45], [s * .42, 1.6, 2.4]], .08, .02, '#e8f5b0', { anim: PINCA, fase: -s * .8, pivo: pv });
-      m.junta(formas.folha(.05, .2), { pos: [s * .12, 1.42, -.1], rot: [-.1, Math.PI - s * .1, s * .25], esc: [1, .6, 2.3], cor: '#5fae48' }); perna(m, s, -.2, 1, { alto: 1.2, longe: 1.25, abre: .8, gros: .07, cor: '#5fa544', x: .2, fase: s }); perna(m, s, -.6, 1, { alto: 1.25, longe: 1.3, abre: -.9, gros: .07, cor: '#5fa544', x: .2, fase: -s }); }
-  },
 };
 
+{ const I = insetos({ mix, esculpe, pelo, membro, sua, gau, linha, nn }); for (const k in I) if (k[0] !== '_') FEITO[k] = m => I[k](m); }
 // ---------- itens e comidas ----------
 const pedraCor = (a, b) => (x, y) => mix(a, b, y * .5 + .5);
 const COISAS = {
-  gota(m) { m.bola([0, .4, 0], [.46, .4, .46], (x, y) => mix('#0f6fb0', '#6cc4f0', y * .5 + .35), { a: 30, b: 22 }); m.bola([.5, .16, .24], [.18, .15, .18], '#58b2e0', { a: 14, b: 10 }); m.bola([-.38, .1, .42], [.12, .1, .12], '#6fc0e8', { a: 12, b: 8 }); m.bola([.15, .62, .2], [.09, .06, .06], '#ffffff', { a: 8, b: 6 }); },
+  gota(m) { m.bola([0, .4, 0], [.46, .4, .46], (x, y) => mix('#2f6f8f', '#a9d3e2', y * .5 + .35), { a: 30, b: 22 }); m.bola([.5, .16, .24], [.18, .15, .18], '#8fc3d6', { a: 18, b: 12 }); m.bola([-.38, .1, .42], [.12, .1, .12], '#a5d0de', { a: 14, b: 10 }); },
   fruto(m) { m.bola([0, .42, 0], [.42, .42, .42], (x, y, z) => mix('#8a1f14', '#e8823a', y * .4 + .5 + Math.sin(Math.atan2(x, z) * 5) * .08), { a: 24, b: 18 }); m.cano([[0, .78, 0], [.05, .95, 0], [.16, 1.1, .02]], .035, .03, '#5a3d22'); m.junta(formas.folha(.2, .3), { pos: [.05, .92, 0], rot: [0, .9, 0], esc: .55, cor: '#6d9a3c' }); },
   raiz(m) { m.cano([[-.75, .2, .1], [-.3, .36, 0], [.25, .34, .06], [.8, .16, -.1]], .1, .05, (x, y) => mix('#a4562a', '#e0a060', y * 2), { seg: 18, lados: 14, meio: t => .06 + .3 * Math.sin(Math.PI * Math.min(1, t * 1.05)) }); const r = sorteio(6); for (let i = 0; i < 9; i++) { const x = -.6 + i * .16, s = i % 2 ? 1 : -1; m.cano([[x, .25, s * .2], [x + .1, .16, s * .5], [x + (r() - .5) * .4, .03, s * (.65 + r() * .3)]], .03, .008, '#d8b48a', { seg: 5, lados: 5 }); } },
   fungo(m) { const r = sorteio(8); for (let i = 0; i < 7; i++) { const a = i * 2.4, d = i ? .3 + r() * .28 : 0, x = Math.sin(a) * d, z = Math.cos(a) * d, h = .75 - d * .6 + r() * .2, t = .26 - d * .12; m.cano([[x * .7, 0, z * .7], [x, h * .6, z], [x, h, z]], .08, .06, '#f0e4cc', { seg: 5, lados: 8 }); m.bola([x, h, z], [t, t * .62, t], (p, y) => mix('#e9d3ac', '#b9743c', y * .6 + .45), { a: 14, b: 10 }); } },
@@ -276,9 +199,10 @@ Object.assign(COISAS, {
   bandeirinha(m) { graveto(m, [0, -.05, 0], [.04, 1.7, 0], .05); folhona(m, [.04, 1.5, 0], [-.15, 1.45, .1], [.8, 1, 1], '#b8402a', '#f0943a', .2, .42); m.junta(formas.pedra(2), { pos: [0, .08, 0], esc: [.24, .14, .24], cor: '#8b8780' }); },
   bolona(m) { m.bola([0, .46, 0], .46, (x, y, z) => (Math.sin(Math.atan2(x, z) * 3 + y * 2) > 0 ? mix('#a8341f', '#e8703a', y * .5 + .5) : mix('#d9b56a', '#fff0c4', y * .5 + .5)), { a: 40, b: 26 }); },
   tambor(m) { m.junta(formas.tubo(1, .82, 24), { pos: [0, .38, 0], esc: [.5, .72, .5], cor: (x, y, z) => (Math.abs(y) > .36 ? '#d9a54a' : Math.sin(Math.atan2(x, z) * 8) > .2 ? '#8a3a26' : '#a8552e') }); m.junta(formas.tubo(1, 1, 24), { pos: [0, .76, 0], esc: [.47, .05, .47], cor: '#f0e2c2' }); for (const s of [-1, 1]) graveto(m, [s * .1, .84, -.1], [s * .55, 1, .35], .035, '#8a6640'); },
-  florinha1(m) { florzinha(m, [0, 0, 0], .15, '#f2a0bd', '#f0b53a', 6); }, florinha2(m) { florzinha(m, [0, 0, 0], .14, '#f7f1e2', '#f0a92a', 8); }, florinha3(m) { florzinha(m, [0, 0, 0], .13, '#a98be0', '#ffe08a', 5); },
-  folhinha(m) { m.junta(formas.folha(.2, .3, 6, .5), { pos: [0, .02, -.1], rot: [-.15, .4, 0], esc: [.3, .3, .36], cor: '#6fa03c' }); },
-  chapeuzinho(m) { m.bola([0, .03, 0], [.15, .1, .15], (x, y) => mix('#8a3a22', '#c8603c', y * .5 + .5), { a: 16, b: 10 }); for (let i = 0; i < 5; i++) { const a = i * 1.3; m.bola([Math.sin(a) * .085, .1, Math.cos(a) * .085], .018, '#efe2c8', { a: 6, b: 5 }); } },
+  petala1(m) { m.junta(formas.folha(.16, .35, 10, .5), { pos: [0, .01, -.16], rot: [-.12, .5, 0], esc: [.32, .3, .36], cor: (x, y, z) => mix('#c9788f', '#f0cfd6', z) }); }, petala2(m) { m.junta(formas.folha(.12, .3, 10, .42), { pos: [0, .01, -.17], rot: [-.1, .3, 0], esc: [.3, .3, .38], cor: (x, y, z) => mix('#c9b26a', '#f3ecd6', z) }); }, petala3(m) { m.junta(formas.folha(.18, .4, 10, .46), { pos: [0, .01, -.15], rot: [-.12, -.4, 0], esc: [.28, .3, .34], cor: (x, y, z) => mix('#6f5a9c', '#b9a8d6', z) }); },
+  folhinha(m) { m.junta(formas.folha(.2, .3, 10, .5), { pos: [0, .02, -.14], rot: [-.15, .4, 0], esc: [.3, .3, .38], cor: (x, y, z) => (Math.abs(x) < .02 ? '#93a35e' : mix('#3f6127', '#6f8c3c', z)) }); },
+  terrinha(m) { const r = sorteio(6); for (let i = 0; i < 26; i++) { const a = r() * TAU, d = Math.sqrt(r()) * .11, t = .012 + r() * .022; m.junta(formas.pedra(i % 8 + 1), { pos: [Math.sin(a) * d, t * .5 - d * .25, Math.cos(a) * d * 1.3], rot: [r() * 3, i, 0], esc: [t, t * .8, t], cor: ['#6b523a', '#86694a', '#a5937a', '#54402e'][i % 4] }); } },
+  orvalhinho(m) { m.bola([0, .035, 0], [.075, .062, .075], '#eef6f8', { a: 20, b: 14 }); m.bola([.08, .015, .07], [.032, .028, .032], '#eef6f8', { a: 14, b: 10 }); },
   potinho(m, L) { m.junta(formas.tubo(.72, 1, 20, true), { pos: [0, .36, 0], esc: [.46, .72, .46], cor: (x, y) => mix('#7a4a26', '#b98350', y + .4 + Math.sin(y * 26) * .1) }); L.bola([0, .7, 0], [.33, .12, .33], '#ffb52a', { a: 16, b: 8 }); m.cano([[.3, .7, .12], [.38, .45, .2], [.4, .2, .22]], .07, .035, '#ffb937', { seg: 5, lados: 7 }); },
   cristalzinho(m, L) { m.junta(formas.pedra(3), { pos: [0, .1, 0], esc: [.6, .2, .5], cor: '#5d5560' }); for (const [x, z, h, t, c] of [[0, 0, 1.2, .05, '#8a5cff'], [.28, .1, .75, .35, '#5cb8ff'], [-.26, .06, .85, -.3, '#c86aff'], [.05, .28, .5, .1, '#6ae0ff']]) { L.junta(formas.tubo(.62, 1, 6), { pos: [x + t * h * .3, h * .42 + .1, z], rot: [0, x * 9, -t], esc: [h * .16, h * .84, h * .16], cor: (a, y) => mix(c, '#ffffff', y * .35 + .1) }); L.junta(formas.cone(6), { pos: [x + t * h * .66, h * .95 + .1, z], rot: [0, x * 9, -t], esc: [h * .105, h * .26, h * .105], cor: mix(c, '#ffffff', .45) }); } },
   fontinha(m, L, A) { pedrinhas(m, .7, 11, .22); m.bola([0, .04, 0], [.66, .1, .66], '#4d4a46', { a: 20, b: 8 }); A.bola([0, .16, 0], [.62, .08, .62], (x, y, z) => mix('#2a86b0', '#a8e2f4', Math.hypot(x, z) * .5), { a: 26, b: 8 }); for (let k = 0; k < 3; k++) m.junta(formas.pedra(k + 3), { pos: [0, .3 + k * .24, 0], esc: [.3 - k * .06, .17, .28 - k * .06], cor: '#8b8780' }); for (let i = 0; i < 6; i++) { const a = i * 1.05; A.cano([[0, .98, 0], [Math.sin(a) * .3, .85, Math.cos(a) * .3], [Math.sin(a) * .48, .2, Math.cos(a) * .48]], .05, .03, '#bfeaf8', { seg: 8, lados: 6 }); } },
@@ -339,15 +263,15 @@ export function novaCoisa(nome, sombra = true) {
   if (nome.startsWith('ovo-')) return novoOvo(nome.slice(4));
   if (nome === 'mel') matPorCoisa.mel ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .12, emissive: '#7a4300', emissiveIntensity: .35 });
   if (nome === 'ovo') matPorCoisa.ovo ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .3, emissive: '#7a5a3a', emissiveIntensity: .3 });
-  if (nome === 'gota') matPorCoisa.gota ||= new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .02, clearcoat: 1, clearcoatRoughness: .02, transparent: true, opacity: .74, envMapIntensity: 1.25, emissive: '#0b4a78', emissiveIntensity: .35 });
+  if (nome === 'gota' || nome === 'orvalhinho') matPorCoisa[nome] ||= materialAgua(nome === 'gota' ? .2 : .16);
   const o = new THREE.Mesh(geo(nome), matPorCoisa[nome] || MAT.coisa); o.castShadow = sombra; o.receiveShadow = true;
-  if (extras[nome + 'luz']) o.add(new THREE.Mesh(extras[nome + 'luz'], MAT.lampada)); if (extras[nome + 'agua']) { const q = new THREE.Mesh(extras[nome + 'agua'], matPorCoisa.agua ||= new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .06, clearcoat: 1, clearcoatRoughness: .03, transparent: true, opacity: .86, envMapIntensity: 1.7 })); q.receiveShadow = true; o.add(q); }
+  if (extras[nome + 'luz']) o.add(new THREE.Mesh(extras[nome + 'luz'], MAT.lampada)); if (extras[nome + 'agua']) { const q = new THREE.Mesh(extras[nome + 'agua'], matPorCoisa.agua ||= materialAgua(.62)); q.receiveShadow = true; o.add(q); }
   return o;
 }
 // um bicho pronto para andar: malha + os números que mexem as pernas
 export function novoBicho(nome, tam = 1) {
   const mat = materialBicho(['besouro', 'escorpiao', 'soldado', 'rainha', 'exploradora', 'joaninha', 'besourao', 'gigante', 'vagalume'].includes(nome) ? .26 : ['aranha', 'escavadora'].includes(nome) ? .7 : .4);
-  const o = new THREE.Mesh(geo(nome), mat); if (['vespa', 'louva', 'abelha', 'vagalume'].includes(nome)) mat.side = THREE.DoubleSide;
+  const o = new THREE.Mesh(geo(nome), mat); if (['vespa', 'louva', 'abelha', 'vagalume'].includes(nome)) { mat.side = THREE.DoubleSide; mat.alphaToCoverage = true; }
   o.castShadow = o.receiveShadow = true; o.scale.setScalar(tam); o.userData.u = mat.userData.u; o.frustumCulled = true; return o;
 }
 export { mix, florzinha };
