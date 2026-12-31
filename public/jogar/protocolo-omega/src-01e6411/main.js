@@ -253,7 +253,7 @@ function createGame() {
   Bus.event = (type, d) => { missions.onEvent(type, d); };
   war = new War({ npcs, aliens, fx, world, combat, player: P, scene, missions, inv, loot, plan }); missions.c.war = war; hud.c.war = war; missions.quests = new Quests(missions);
   missions.buildCocoons();
-  coop = new Coop({ scene, camera, player: P, aliens, combat, loot, hud, ui, npcs, ship, sky, fx, vehicles, plan, world, src: mateSrc, fade, respawn }, Room); missions.c.coop = coop; if (space) space.c.coop = coop;
+  coop = new Coop({ scene, camera, player: P, aliens, combat, loot, hud, ui, npcs, ship, sky, fx, vehicles, plan, world, src: mateSrc, fade, respawn }, Room); missions.c.coop = coop; coop.war = war; if (space) space.c.coop = coop;
   G.save = (kind) => saveGame(kind);
   for (const o of [invasion, overpasses, playg, fair]) for (const k of ['group', 'g', 'root']) if (o && o[k] && o[k].isObject3D) leanTree(o[k]);
   freeTextures([scene]);

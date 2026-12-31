@@ -8,7 +8,7 @@ import { G, Bus } from './ctx.js';
 import { Audio } from '../core/audio.js';
 import { clamp, damp, lerp, dampAngle, angDiff } from '../core/utils.js';
 import { WEAPONS, ITEMS } from './items.js';
-import { SPECIES } from './aliens.js';
+import { SPECIES, BOSSES } from './aliens.js';
 import { buildHuman, animateHuman, buildGun, setGear } from './humans.js';
 import { attachSkin } from './skin.js';
 import { FPMelee, SWING } from './fpmelee.js';
@@ -21,11 +21,12 @@ const ACTS = ['bite', 'charge', 'claws', 'dive', 'flame', 'flee', 'fuse', 'gas',
 const XK = ['pounce', 'tail', 'acid', 'roar', 'spines'], XDUR = [1.2, 0.75, 0.55, 1.1, 0.7];
 const STYLES = ['jab', 'stab', 'swing', 'overhead', 'butt'], PARTS = ['body', 'head', 'weak'], KINDS = ['bullet', 'melee', 'explosion', 'plasma'], FX = ['poison', 'bleed', 'burn', 'frost'], THROWS = ['bolinha', 'granada', 'pem'];
 const WID = Object.keys(WEAPONS), ARMOR = Object.keys(ITEMS).filter((k) => ['body', 'head', 'legs'].includes(ITEMS[k].type)), TOOLS = Object.keys(ITEMS).filter(isTool), SP = Object.keys(SPECIES);
-const E = { HURT: 1, HIT: 2, KILL: 3, PROJ: 4, THROW: 5, STUN: 6, TAKE: 7, SIGNAL: 8, REVIVE: 9, GAS: 10, GEN: 11 };
+const E = { HURT: 1, HIT: 2, KILL: 3, PROJ: 4, THROW: 5, STUN: 6, TAKE: 7, SIGNAL: 8, REVIVE: 9, GAS: 10, GEN: 11, RAID: 12, LIFT: 13 };
 export const SIGNALS = ['👋 Oi!', '🏃 Vem comigo!', '🆘 Socorro!', '👽 Alien aqui!', '🤫 Fica quieto!', '👍 Valeu!'];
 const F = { crouch: 1, sprint: 2, ground: 4, aim: 8, dead: 16, block: 32, light: 64, away: 128, slide: 256, reload: 512, tired: 1024, heal: 2048, under: 4096, work: 8192, noGun: 16384 };
 const COLORS = ['#6fd3ff', '#ffb35c', '#b98cff', '#7dff9a', '#ff8fb8', '#ffe066'];
 const r1 = (v) => Math.round(v * 10) / 10, r2 = (v) => Math.round(v * 100) / 100, num = (v, d = 0) => (typeof v === 'number' && isFinite(v) ? v : d);
+const fin = (l) => { for (let i = 0; i < l.length; i++) if (!Number.isFinite(l[i])) l[i] = 0; return l; }; // o servidor recusa a mensagem inteira se um número vier estragado
 const now = () => performance.now() / 1000;
 const V3 = (x, y, z) => new THREE.Vector3(num(x), num(y), num(z));
 const GROUP_R = 240, SHOW_R = 150; // até onde os aliens são mandados / desenhados
@@ -137,7 +138,7 @@ export class Coop {
   constructor(c, room) {
     Object.assign(this, c); this.room = room; this.mates = new Map(); this.near = []; this.evs = []; this.hits = new Map(); this.sendT = 0; this.tmpN = 0; this.last = ''; this.spawned = 0; this.lastFrame = now(); this.built = 0; this.dirty = false;
     this.n = { shot: 0, punch: 0, thr: 0, roll: 0, hurt: 0 }; this.hitAt = new THREE.Vector3(); this.prev = { punch: 0, kick: 0, thr: 0, roll: null };
-    this.version = 1e4 + this.aliens.groups.length * 10 + 1; // muda quando a cidade muda: versões diferentes do jogo não se misturam
+    this.version = 1e4 + this.aliens.groups.length * 10 + 2; // muda quando a cidade muda: versões diferentes do jogo não se misturam
     this.aliens.coop = this; this.combat.coop = this; this.loot.coop = this; this.hud.c.coop = this; this.ui.c.coop = this;
     // os aliens também enxergam os amigos da sala
     const me = this, base = this.npcs, wrap = Object.create(base); wrap.active = () => (me.near.length ? base.active().concat(me.near.filter((m) => !m.dead)) : base.active()); wrap.explosion = (...a) => base.explosion(...a); wrap.meleeTarget = (...a) => base.meleeTarget(...a); this.aliens.companions = wrap; this.combat.companions = wrap;
@@ -156,6 +157,13 @@ export class Coop {
   ev(...a) { if (this.on && !this.alone && this.evs.length < 60) this.evs.push(a.map((v) => num(v))); }
   // quem puxa as coisas de todos (hora do dia, caçadores da noite): o soldado acordado com o menor número
   leads() { if (!this.on) return true; for (const m of this.mates.values()) if (m.id < this.room.id && m.s && !m.asleep && !m.other && (m.level === this.player.level)) return false; return true; }
+  // tem um amigo de número menor perto deste lugar? (é o aparelho dele que chama os aliens das missões)
+  senior(x, z, r) { if (!this.on) return null; for (const m of this.mates.values()) if (m.id < this.room.id && this.around(m, x, z, r)) return m; return null; }
+  around(m, x, z, r) { return !!m.s && !m.asleep && !m.other && m.level === null && Math.hypot(m.p.x - x, m.p.z - z) < r; }
+  helpers(x, z, r) { let n = 0; if (this.on) for (const m of this.mates.values()) if (this.around(m, x, z, r)) n++; return n; }
+  // o ataque a um refúgio é um só para a sala: quem comanda conta aos outros como ele está
+  sendRaid(q) { this.ev(E.RAID, 0, q.k, q.st, q.wave, q.n, q.alive, r1(q.t), q.main ? 1 : 0, ...q.down.slice(0, 24)); }
+  sendLift(i) { this.ev(E.LIFT, 0, i); }
   hear(m, r, kind) { const n = { x: m.p.x, y: m.p.y, z: m.p.z, r, kind, src: null, mate: m, t: G.time }; this.heard = this.heard || []; this.heard.push(n); }
   shot(at) { if (this.shotF !== this.frame) { this.shotF = this.frame; this.n.shot++; } this.hitAt.copy(at); this.dirty = true; }
   // ---------- mandar ----------
@@ -178,7 +186,7 @@ export class Coop {
     const P = this.player, A = P.anim, n = this.n, V = this.vehicles, v = V.driven(), e = P.inv.equip, w = P.gunMesh ? e[P.curSlot] : null;
     const I = (l, id) => (id ? l.indexOf(id) + 1 : 0), y = P.model.root.position.y;
     const f = (P.crouch ? F.crouch : 0) | (P.sprint ? F.sprint : 0) | (P.onGround ? F.ground : 0) | (P.aim > 0.5 ? F.aim : 0) | (P.dead ? F.dead : 0) | (A.block ? F.block : 0) | (P.light ? F.light : 0) | (P.away ? F.away : 0) | (P.slide ? F.slide : 0) | (A.reload > 0 ? F.reload : 0) | (P.tired ? F.tired : 0) | (A.heal > 0 ? F.heal : 0) | (P.under ? F.under : 0) | (A.work > 0 ? F.work : 0) | (P.carry || P.fishT > 0 || A.talk ? F.noGun : 0);
-    return [this.version, Math.max(0, LEVELS.indexOf(P.level || null)), r2(P.p.x), r2(y), r2(P.p.z), r2(P.yaw), r2(P.bodyYaw), r2(P.pitch || 0), Math.max(0, MODES.indexOf(P.mode)), f, r1(P.speedNow || 0), w ? I(WID, w.id) : 0, w ? w.r || 0 : 0, I(ARMOR, e.body?.id), I(ARMOR, e.head?.id), I(ARMOR, e.legs?.id), P.toolShown() || (P.toolQuick() ? P.toolId : null) ? I(TOOLS, P.toolId) : 0, 0, Math.max(0, Math.round(P.hp / P.maxHp * 100)), v ? V.list.indexOf(v) : -1, v ? r1(v.v) : 0, v ? r2(v.steer || 0) : 0, v ? r2(v.lean || 0) : 0, r2(this.sky.time), r2(clamp(P.vis ?? 1, 0.1, 3)), n.shot, r1(this.hitAt.x), r1(this.hitAt.y), r1(this.hitAt.z), n.punch, Math.max(0, STYLES.indexOf(A.punchStyle)), n.kick ? 2 : num(A.punchSide, 1), n.thr, n.roll, P.roll ? (P.roll.side === 'flip' ? 2 : num(P.roll.side)) : 0, n.hurt, 0, 0];
+    return fin([this.version, Math.max(0, LEVELS.indexOf(P.level || null)), r2(P.p.x), r2(y), r2(P.p.z), r2(P.yaw), r2(P.bodyYaw), r2(P.pitch || 0), Math.max(0, MODES.indexOf(P.mode)), f, r1(P.speedNow || 0), w ? I(WID, w.id) : 0, w ? w.r || 0 : 0, I(ARMOR, e.body?.id), I(ARMOR, e.head?.id), I(ARMOR, e.legs?.id), P.toolShown() || (P.toolQuick() ? P.toolId : null) ? I(TOOLS, P.toolId) : 0, 0, Math.max(0, Math.round(P.hp / P.maxHp * 100)), v ? V.list.indexOf(v) : -1, v ? r1(v.v) : 0, v ? r2(v.steer || 0) : 0, v ? r2(v.lean || 0) : 0, r2(this.sky.time), r2(clamp(P.vis ?? 1, 0.1, 3)), n.shot, r1(this.hitAt.x), r1(this.hitAt.y), r1(this.hitAt.z), n.punch, Math.max(0, STYLES.indexOf(A.punchStyle)), n.kick ? 2 : num(A.punchSide, 1), n.thr, n.roll, P.roll ? (P.roll.side === 'flip' ? 2 : num(P.roll.side)) : 0, n.hurt, 0, 0]);
   }
   // conta golpes, rolamentos e pancadas olhando a animação do soldado
   watch() {
@@ -190,7 +198,7 @@ export class Coop {
     for (const a of this.aliens.list) {
       if (!a.alive || a.net || a.remove || (a.level || null) !== (P.level || null)) continue; let ok = false; for (const m of this.near) if (Math.hypot(m.p.x - a.p.x, m.p.z - a.p.z) < GROUP_R) { ok = true; break; } if (!ok) continue;
       const tg = a.state === 'alert' ? (a.tgt === P ? this.room.id : a.tgt && a.tgt.remote ? a.tgt.id : 0) : 0;
-      out.push([this.idOf(a), SP.indexOf(a.species), r2(a.p.x), r2(a.p.y), r2(a.p.z), r2(a.yaw), Math.max(0, STATES.indexOf(a.state)), a.act ? ACTS.indexOf(a.act) + 1 : 0, r2(a.actT || 0), Math.round(a.hp), r1(Math.max(0, a.stun)), a.x ? XK.indexOf(a.x.k) + 1 : 0, a.x ? r2(a.x.t) : 0, tg, r2(a.aw)]);
+      out.push(fin([this.idOf(a), SP.indexOf(a.species), r2(a.p.x), r2(a.p.y), r2(a.p.z), r2(a.yaw), Math.max(0, STATES.indexOf(a.state)), a.act ? ACTS.indexOf(a.act) + 1 : 0, r2(a.actT || 0), Math.round(a.hp), r1(Math.max(0, a.stun)), a.x ? XK.indexOf(a.x.k) + 1 : 0, a.x ? r2(a.x.t) : 0, tg, r2(a.aw), a.bossN || 0]));
       if (out.length >= 60) break;
     }
     return out;
@@ -224,7 +232,7 @@ export class Coop {
       if (!a) {
         if (Math.hypot(r[2] - P.p.x, r[4] - P.p.z) > SHOW_R || this.spawned >= 2 || A.list.length > 44) continue; this.spawned++;
         const ix = g ? id % 20 : 0, gr = g || { id: 'r' + id, temp: true, members: [{ alive: true }], x: r[2], z: r[4], y: r[3], r: 6, level: P.level, species: [sp] }; if (g && !g.members[ix]) continue; g && (g.members[ix].alive = true);
-        a = A.spawn(sp, r[2], r[4], gr, ix); a.p.set(r[2], r[3], r[4]); a.yaw = r[5]; this.puppetize(a, m.id, t); a.net.id = id;
+        a = A.spawn(sp, r[2], r[4], gr, ix); a.p.set(r[2], r[3], r[4]); a.yaw = r[5]; if (BOSSES[r[15] - 1]) { const o = BOSSES[r[15] - 1]; A.makeBoss(a, o); a.maxHp = Math.max(a.maxHp, r[9]); if (this.met !== o.name || t - this.metT > 60) { Bus.banner(o.name, o.sub || 'Um chefe apareceu'); Audio.play('roar', { pos: a.p }); } this.met = o.name; this.metT = t; } this.puppetize(a, m.id, t); a.net.id = id;
       }
       const n = a.net, gap = clamp(t - n.t, 0.05, 0.6); n.owner = m.id; n.vx = clamp((r[2] - n.x) / gap, -30, 30); n.vy = clamp((r[3] - n.y) / gap, -20, 20); n.vz = clamp((r[4] - n.z) / gap, -30, 30); n.x = r[2]; n.y = r[3]; n.z = r[4]; n.yaw = r[5]; n.t = t;
       const st = STATES[r[6]] || 'patrol'; if (st === 'alert' && a.state !== 'alert') { a.pop = 0.4; Audio.play('alienVoice', { kind: a.species, pos: a.p }); } a.state = st; a.aw = r[14];
@@ -252,7 +260,7 @@ export class Coop {
     const P = this.player, A = this.aliens, C = this.combat, same = m.level === P.level;
     switch (e[0]) {
       case E.HURT: { if (P.dead) return; const sp = SPECIES[SP[e[3] - 1]], from = V3(e[4], e[5], e[6]), am = clamp(e[2], 0, 160); P.damage(am, { from, who: sp ? sp.who : 'um alien', melee: !!e[7], effect: fxObj(e, 8) }); if (e[7]) { Audio.play('hitFlesh', { pos: P.p }); if (am > 22) { const dx = P.p.x - from.x, dz = P.p.z - from.z, L = Math.hypot(dx, dz) || 1; P.vel.x += dx / L * 6; P.vel.z += dz / L * 6; P.vel.y = Math.max(P.vel.y, 3); P.onGround = false; } } break; }
-      case E.HIT: { const a = this.find(e[2]); if (!a || a.net) return; A.damage(a, clamp(e[3], 0, 2500), { part: PARTS[e[4]] || 'body', kind: KINDS[e[5]] || 'bullet', from: V3(e[6], e[7], e[8]), knock: clamp(e[9], 0, 16) || undefined, heavy: !!e[10], point: V3(e[11], e[12], e[13]), mate: m }); break; }
+      case E.HIT: { const a = this.find(e[2]); if (!a || a.net) return; const h = A.damage(a, clamp(e[3], 0, 2500), { part: PARTS[e[4]] || 'body', kind: KINDS[e[5]] || 'bullet', from: V3(e[6], e[7], e[8]), knock: clamp(e[9], 0, 16) || undefined, heavy: !!e[10], point: V3(e[11], e[12], e[13]), mate: m }); if (h && h.kill && a.p.distanceTo(P.p) < 60) this.killMsg(m, a); break; }
       case E.TAKE: { const a = this.find(e[2]); if (a && !a.net) { a.hp = 0; A.kill(a, { silent: true, from: m.p, mate: m }); } break; }
       case E.STUN: { const a = this.find(e[2]); if (a && !a.net) A.stun(a, clamp(e[3], 0, 6), !!e[4]); break; }
       case E.KILL: { const id = e[2], g = this.groupOf(id), a = this.find(id); if (a && a.net) { A.kill(a, { silent: !!e[4], net: true }); if (e[8] === m.id && a.p.distanceTo(P.p) < 60) this.killMsg(m, a); } else if (g && !a) { const ix = id % 20; if (g.members[ix]) { g.members[ix].alive = false; A.dead.add(g.id + ':' + ix); } } break; }
@@ -262,6 +270,8 @@ export class Coop {
       case E.SIGNAL: if (SIGNALS[e[2]]) { m.sig = SIGNALS[e[2]]; m.sigT = now(); Bus.notify(m.name + ': ' + m.sig, 'ok'); Audio.play('beep', { vol: 0.5 }); } break;
       case E.REVIVE: if (P.dead) { this.respawn(P.p.x, P.p.y, P.p.z, P.level, 45); Bus.notify(m.name + ' levantou você!', 'ok'); } break;
       case E.GEN: if (this.ship.gens && this.ship.gens[e[2]]) { this.remoteGen = true; try { this.ship.damageGenerator(e[2], clamp(e[3], 0, 2000)); } finally { this.remoteGen = false; } } break;
+      case E.RAID: this.war?.onRemote(m, { k: e[2], st: e[3], wave: e[4], n: e[5], alive: e[6], t: e[7], main: !!e[8], down: e.slice(9, 33) }); break;
+      case E.LIFT: this.war?.onLifted(m, e[2]); break;
       default:
     }
   }
