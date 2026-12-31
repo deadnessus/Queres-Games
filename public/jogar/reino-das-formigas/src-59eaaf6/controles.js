@@ -1,11 +1,11 @@
 // Teclado, mouse, toque na tela e controle de PlayStation 4, PlayStation 5 e Xbox.
-const TECLAS = { KeyE: 'acao', Enter: 'acao', KeyQ: 'mandar', KeyR: 'chamar', Space: 'correr', KeyF: 'painel', KeyM: 'mochila', KeyC: 'reino', KeyT: 'toca', KeyG: 'construir', KeyV: 'cameraFora', KeyB: 'outraCamera', Escape: 'pausa', KeyP: 'pausa' };
+const TECLAS = { KeyE: 'acao', Enter: 'acao', KeyQ: 'mandar', KeyR: 'chamar', Space: 'correr', KeyF: 'painel', KeyM: 'mochila', KeyC: 'reino', KeyT: 'toca', KeyG: 'construir', KeyN: 'nivel', KeyV: 'cameraFora', KeyB: 'outraCamera', Escape: 'pausa', KeyP: 'pausa' };
 const NAVEGA = { ArrowUp: 'cima', ArrowDown: 'baixo', ArrowLeft: 'esq', ArrowRight: 'dir', KeyW: 'cima', KeyS: 'baixo', KeyA: 'esq', KeyD: 'dir', Enter: 'ok', Space: 'ok', KeyE: 'ok', Escape: 'fecha' };
 //             0 A/✕    1 B/○      2 X/□     3 Y/△     4 L1            5 R1     6 L2 7 R2 8 Select      9 Start  10 L3 11 R3        12 cima   13 baixo     14 esq         15 dir
-const BOTOES = ['acao', 'correr', 'mandar', 'chamar', 'outraCamera', 'painel', null, null, 'cameraFora', 'pausa', 'toca', 'centro', 'reino', 'cameraFora', 'mochila', 'construir'];
+const BOTOES = ['acao', 'correr', 'mandar', 'chamar', 'outraCamera', 'painel', null, null, 'nivel', 'pausa', 'toca', 'centro', 'reino', 'cameraFora', 'mochila', 'construir'];
 const BNAV = ['ok', 'fecha', null, null, 'abaEsq', 'abaDir', null, null, null, 'fecha', null, null, 'cima', 'baixo', 'esq', 'dir'];
 const DESENHO = {
-  teclado: { acao: 'E', mandar: 'Q', chamar: 'R', correr: 'Espaço', painel: 'F', mochila: 'M', construir: 'G', reino: 'C', cameraFora: 'V', outraCamera: 'B', pausa: 'Esc' },
+  teclado: { nivel: 'N', acao: 'E', mandar: 'Q', chamar: 'R', correr: 'Espaço', painel: 'F', mochila: 'M', construir: 'G', reino: 'C', cameraFora: 'V', outraCamera: 'B', pausa: 'Esc' },
   ps: { acao: '✕', mandar: '□', chamar: '△', correr: '○', painel: 'R1', mochila: '←', construir: '→', reino: '↑', cameraFora: '↓', outraCamera: 'L1', pausa: 'Options' },
   xbox: { acao: 'A', mandar: 'X', chamar: 'Y', correr: 'B', painel: 'RB', mochila: '←', construir: '→', reino: '↑', cameraFora: '↓', outraCamera: 'LB', pausa: '☰' },
 };

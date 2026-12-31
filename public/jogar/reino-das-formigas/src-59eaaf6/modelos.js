@@ -25,6 +25,9 @@ const VISUAL = {
   exploradora: { cor: '#17171b', claro: '#34363e', aneis: '#5a5c62', perna: '#121215', cab: .88, abd: .86, per: 1.42, ant: 1.5, pin: .85 },
   escavadora: { cor: '#45331f', claro: '#6f5434', aneis: '#8d7350', perna: '#35271a', cab: 1.22, abd: .96, per: .94, ant: .82, pin: 1.55, terra: true },
   baba: { cor: '#b5803e', claro: '#dcb270', aneis: '#efd6a2', perna: '#94632d', cab: .94, abd: 1.12, per: .92, ant: 1, pin: .75 },
+  cortadeira: { cor: '#7a2f14', claro: '#b3562a', aneis: '#e0a070', perna: '#5e2410', cab: 1.32, abd: .92, per: 1.3, ant: 1.1, pin: 2.3 },
+  curandeira: { cor: '#6d7f3a', claro: '#a9b868', aneis: '#e8efc0', perna: '#55632c', cab: .95, abd: 1.2, per: .95, ant: 1.2, pin: .7 },
+  gigante: { cor: '#1f1512', claro: '#5a3626', aneis: '#c98a4a', perna: '#1a100d', cab: 1.75, abd: 1.35, per: 1.25, ant: .95, pin: 2.2 },
   rival: { cor: '#7c5a48', claro: '#b08a72', aneis: '#d8b89c', perna: '#6a4a3a', cab: 1.2, abd: .98, per: 1.05, ant: .95, pin: 1.5 },
   rainha: { cor: '#46190c', claro: '#7d3417', aneis: '#d09a4e', perna: '#3a140a', cab: 1.08, abd: 1.95, per: 1.12, ant: 1.05, pin: .9, rainha: true },
 };
@@ -76,6 +79,37 @@ function florzinha(m, p, r, petala, miolo, n = 6, opc = {}) {
 // ---------- bichos ----------
 const seis = (m, y, o, zs = [.45, .05, -.35]) => { for (const s of [-1, 1]) zs.forEach((z, k) => perna(m, s, z, y, { abre: [.5, 0, -.55][k] * (o.ab || 1), fase: (k % 2 ? Math.PI : 0) + (s > 0 ? Math.PI : 0), ...o })); };
 const FEITO = {
+  joaninha(m) {
+    m.bola([0, .52, -.1], [.62, .56, .74], (x, y, z) => { if (Math.abs(x) < .035 && y > 0) return '#1a0d0a'; for (const [a, b] of [[.45, .35], [.52, -.25], [.3, -.68], [.2, .72]]) if (Math.hypot(Math.abs(x) - a, z - b) < .17) return '#17100e'; return mix('#a3150f', '#f0402a', y * .6 + .3); }, { a: 40, b: 28 }); m.bola([0, .5, .62], [.4, .34, .26], (x, y, z) => (Math.abs(Math.abs(x) - .6) < .22 && z > 0 ? '#f4ead8' : '#1b1310'), { a: 24, b: 16 }); m.bola([0, .44, .86], [.24, .2, .18], '#1b1310');
+    for (const s of [-1, 1]) { olho(m, s * .17, .5, .96, .09); m.cano([[s * .08, .56, .95], [s * .2, .74, 1.1], [s * .3, .7, 1.24]], .022, .03, '#2a1c16', { anim: ANTENA, fase: s }); } seis(m, .32, { cor: '#1c1411', longe: .5, alto: .4, gros: .05, x: .38 });
+  },
+  tatubola(m) {
+    for (let i = 0; i < 10; i++) { const t = i / 9, r = .34 + .36 * Math.sin(Math.PI * (t * .85 + .1)); m.bola([0, .34, .8 - t * 1.6], [r * 1.05, r * 1.05, .19], (x, y) => mix('#7a5230', i % 2 ? '#e0b070' : '#cf9a58', y * .7 + .2), { a: 24, b: 12 }); } m.bola([0, .36, .94], [.34, .3, .22], '#a87444');
+    for (const s of [-1, 1]) { olho(m, s * .2, .46, 1.08, .12); m.cano([[s * .12, .42, 1.1], [s * .4, .58, 1.35], [s * .55, .34, 1.6]], .035, .02, '#6b4526', { anim: ANTENA, fase: s }); for (let k = 0; k < 6; k++) perna(m, s, .6 - k * .24, .25, { alto: .25, longe: .34, x: .45, gros: .04, cor: '#7c5533', fase: k * 1.1 + (s > 0 ? Math.PI : 0) }); }
+  },
+  grilo(m) {
+    m.bola([0, .62, -.45], [.3, .3, .95], (x, y, z) => (Math.abs(((z + 1) * 4) % 1 - .5) < .12 ? '#2c1c10' : mix('#4a2f18', '#9a6c3a', y * .5 + .4)), { a: 22, b: 30 }); m.bola([0, .7, .5], [.34, .34, .32], (x, y) => mix('#3f2814', '#8a5e32', y * .5 + .4)); m.bola([0, .74, .88], [.29, .3, .24], (x, y) => mix('#4a2f18', '#a87a44', y * .5 + .4));
+    for (const s of [-1, 1]) { olho(m, s * .22, .86, .96, .13); m.cano([[s * .08, .95, 1], [s * .4, 1.5, 1.2], [s * .7, 1.5, .2], [s * .8, 1.2, -.9]], .022, .008, '#6b4726', { anim: ANTENA, fase: s, seg: 14 }); m.junta(formas.bola(14, 10), { pos: [s * .15, .84, -.4], rot: [-.05, 0, s * .4], esc: [.06, .22, .95], cor: '#7a5430' });
+      m.cano([[s * .3, .6, .05], [s * .55, 1.15, -.6], [s * .6, 1.45, -1.15]], .17, .06, '#8a5e32', { anim: PERNA, fase: s, pivo: [s * .3, .6, .05] }); m.cano([[s * .6, 1.45, -1.15], [s * .7, .7, -1.05], [s * .74, .04, -.8]], .05, .03, '#5a3a1e', { anim: PERNA, fase: s, pivo: [s * .3, .6, .05] }); perna(m, s, .7, .58, { alto: .55, longe: .55, abre: .4, cor: '#6b4726', x: .22, fase: s }); perna(m, s, .35, .58, { alto: .55, longe: .65, cor: '#6b4726', x: .22, fase: -s }); m.cano([[s * .12, .6, -1.3], [s * .22, .6, -1.75]], .03, .008, '#5a3a1e'); }
+  },
+  besourao(m) {
+    m.bola([0, .74, -.42], [.76, .66, 1], (x, y, z) => (Math.abs(x) < .03 && y > 0 ? '#1c0a04' : mix('#3a1608', '#a8541e', y * .6 + z * .12 + .15)), { a: 36, b: 24 }); m.bola([0, .72, .6], [.6, .52, .42], (x, y) => mix('#2a0f06', '#7a3512', y * .5 + .35)); m.bola([0, .56, 1.02], [.33, .29, .3], '#2a120a');
+    m.cano([[0, .7, 1.18], [0, .95, 1.7], [0, 1.5, 1.95], [0, 1.85, 1.8]], .16, .04, '#1c0c06', { seg: 12, lados: 10 }); for (const s of [-1, 1]) { m.cano([[s * .3, 1, .8], [s * .42, 1.3, 1.1], [s * .34, 1.5, 1.4]], .1, .02, '#1c0c06'); olho(m, s * .28, .66, 1.14, .11); m.cano([[s * .15, .5, 1.27], [s * .4, .6, 1.52], [s * .52, .75, 1.62]], .04, .06, '#c9742f', { anim: ANTENA, fase: s }); } seis(m, .5, { cor: '#241008', longe: .78, alto: .68, gros: .095, x: .52, ab: 1.3 });
+  },
+  abelha(m) {
+    const Y = .62, r = sorteio(9); m.bola([0, Y, .15], [.36, .36, .38], (x, y) => mix('#8a5a1c', '#e8b04a', y * .5 + .5)); m.bola([0, Y - .06, -.6], [.38, .37, .6], listras('#f0ae2a', '#241a12', 3.4, .46), { a: 24, b: 30, anim: RABO, pivo: [0, Y, -.2] }); m.bola([0, Y, .62], [.29, .28, .22], '#3a2818');
+    for (let i = 0; i < 110; i++) { const a = r() * TAU, b = r() * 1.5, n = [Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)]; pelo(m, [n[0] * .35, Y + n[1] * .35, .15 + n[2] * .37], n, .1 + r() * .06, '#f2cf86'); }
+    for (const s of [-1, 1]) { olho(m, s * .2, Y + .05, .7, .16); m.cano([[s * .08, Y + .2, .75], [s * .2, Y + .42, .92], [s * .34, Y + .36, 1.12]], .03, .024, '#241a12', { anim: ANTENA, fase: s }); const pv = [s * .16, Y + .3, .15]; for (const [q, t] of [[1, 1.35], [.5, .95]]) m.junta(formas.folha(0, .04, 8, .34), { pos: pv, rot: [.12, Math.PI - s * q, 0], esc: [.95, 1, t], cor: '#e6f4fb', anim: ASA, fase: s, pivo: pv }); } seis(m, .42, { cor: '#2c1e12', longe: .42, alto: .4, gros: .05, x: .24 });
+  },
+  aranhinha(m) {
+    const r = sorteio(15); m.bola([0, .52, -.55], [.46, .42, .55], (x, y, z) => (y > .3 && Math.abs(Math.abs(x) - .28 - z * .1) < .1 ? '#e8d8b8' : mix('#3a3a44', '#7c7c8a', y * .5 + .4)), { a: 26, b: 20 }); m.bola([0, .54, .25], [.46, .4, .46], (x, y) => mix('#33333c', '#8a8a98', y * .5 + .35), { a: 24, b: 18 });
+    for (let i = 0; i < 130; i++) { const a = r() * TAU, b = r() * 1.5, n = [Math.sin(b) * Math.cos(a), Math.cos(b), Math.sin(b) * Math.sin(a)], t = i % 2; pelo(m, t ? [n[0] * .45, .52 + n[1] * .41, -.55 + n[2] * .54] : [n[0] * .45, .54 + n[1] * .39, .25 + n[2] * .45], n, .09 + r() * .05, '#c9c4bc'); }
+    for (const s of [-1, 1]) { olho(m, s * .15, .62, .68, .22); olho(m, s * .36, .68, .52, .12); m.bola([s * .13, .36, .68], [.1, .14, .09], '#4fc9a8', { a: 12, b: 10 }); [[.42, 1], [.2, .3], [-.02, -.4], [-.18, -1]].forEach(([z, ab], k) => perna(m, s, z, .48, { alto: .72, longe: .78, abre: ab, gros: .085, cor: k % 2 ? '#5c5c68' : '#44444e', x: .3, fase: (k % 2 ? Math.PI : 0) + (s > 0 ? Math.PI : 0) })); }
+  },
+  vagalume(m) {
+    m.bola([0, .5, -.25], [.36, .3, .72], (x, y) => (Math.abs(x) < .04 && y > 0 ? '#120d0a' : mix('#2a1c14', '#6b4a30', y * .5 + .35)), { a: 26, b: 20 }); m.bola([0, .44, -.85], [.29, .25, .34], '#f6ff8a', { a: 20, b: 14 }); m.bola([0, .52, .48], [.36, .26, .26], (x, y, z) => (Math.abs(x) < .4 ? '#d9582a' : '#e8c07a')); m.bola([0, .46, .74], [.2, .18, .16], '#1c1410');
+    for (const s of [-1, 1]) { olho(m, s * .15, .52, .82, .11); m.cano([[s * .07, .56, .84], [s * .25, .8, 1.05], [s * .42, .74, 1.3]], .026, .018, '#241a14', { anim: ANTENA, fase: s }); const pv = [s * .16, .76, .1]; m.junta(formas.folha(0, .04, 8, .32), { pos: pv, rot: [.12, Math.PI - s * .95, 0], esc: [.9, 1, 1.4], cor: '#dfeef2', anim: ASA, fase: s, pivo: pv }); } seis(m, .36, { cor: '#241a14', longe: .42, alto: .38, gros: .042, x: .24 });
+  },
   ninho(m) { // monte de terra peneirada, com galhinhos e a boca no alto
     const r = sorteio(41); m.bola([0, .1, 0], [2.75, 1.32, 2.75], (x, y, z) => mix('#6e5238', '#a5835a', y * .5 + .4 + Math.sin(x * 9 + z * 7) * .14), { a: 40, b: 20 });
     for (let i = 0; i < 420; i++) { const a = r() * TAU, d = Math.pow(r(), .6) * 2.9, t = .05 + r() * .13; m.junta(formas.pedra(i % 8 + 1), { pos: [Math.sin(a) * d, Math.max(.03, .1 + 1.32 * Math.sqrt(Math.max(0, 1 - d * d / 7.6))), Math.cos(a) * d], esc: t, cor: ['#a5825a', '#87674a', '#c7a377', '#6d533c'][i % 4] }); }
@@ -160,6 +194,10 @@ const FEITO = {
 // ---------- itens e comidas ----------
 const pedraCor = (a, b) => (x, y) => mix(a, b, y * .5 + .5);
 const COISAS = {
+  gota(m) { m.bola([0, .4, 0], [.46, .4, .46], (x, y) => mix('#1f86c4', '#9fdcf8', y * .5 + .4), { a: 28, b: 20 }); m.bola([.5, .16, .24], [.18, .15, .18], '#58b2e0', { a: 14, b: 10 }); m.bola([-.38, .1, .42], [.12, .1, .12], '#6fc0e8', { a: 12, b: 8 }); m.bola([.15, .62, .2], [.09, .06, .06], '#ffffff', { a: 8, b: 6 }); },
+  fruto(m) { m.bola([0, .42, 0], [.42, .42, .42], (x, y, z) => mix('#8a1f14', '#e8823a', y * .4 + .5 + Math.sin(Math.atan2(x, z) * 5) * .08), { a: 24, b: 18 }); m.cano([[0, .78, 0], [.05, .95, 0], [.16, 1.1, .02]], .035, .03, '#5a3d22'); m.junta(formas.folha(.2, .3), { pos: [.05, .92, 0], rot: [0, .9, 0], esc: .55, cor: '#6d9a3c' }); },
+  raiz(m) { m.cano([[-.75, .2, .1], [-.3, .36, 0], [.25, .34, .06], [.8, .16, -.1]], .1, .05, (x, y) => mix('#a4562a', '#e0a060', y * 2), { seg: 18, lados: 14, meio: t => .06 + .3 * Math.sin(Math.PI * Math.min(1, t * 1.05)) }); const r = sorteio(6); for (let i = 0; i < 9; i++) { const x = -.6 + i * .16, s = i % 2 ? 1 : -1; m.cano([[x, .25, s * .2], [x + .1, .16, s * .5], [x + (r() - .5) * .4, .03, s * (.65 + r() * .3)]], .03, .008, '#d8b48a', { seg: 5, lados: 5 }); } },
+  fungo(m) { const r = sorteio(8); for (let i = 0; i < 7; i++) { const a = i * 2.4, d = i ? .3 + r() * .28 : 0, x = Math.sin(a) * d, z = Math.cos(a) * d, h = .75 - d * .6 + r() * .2, t = .26 - d * .12; m.cano([[x * .7, 0, z * .7], [x, h * .6, z], [x, h, z]], .08, .06, '#f0e4cc', { seg: 5, lados: 8 }); m.bola([x, h, z], [t, t * .62, t], (p, y) => mix('#e9d3ac', '#b9743c', y * .6 + .45), { a: 14, b: 10 }); } },
   semente(m) { m.junta(formas.bola(20, 16), { pos: [0, .42, 0], rot: [.25, 0, .2], esc: [.36, .3, .55], cor: (x, y, z) => (Math.abs((x * 3.2) % 1) < .22 ? '#f5ead0' : '#3b3431') }); },
   casca(m) { for (let i = 0; i < 3; i++) m.junta(formas.tubo(1, 1, 14, true), { pos: [0, .28 - i * .03, 0], rot: [0, .2 * i, Math.PI / 2], esc: [.5 - i * .06, 1.2 - i * .1, .5 - i * .06], cor: (x, y, z) => mix(i ? '#c08a55' : '#5f3d25', i ? '#e0b27a' : '#8d6340', .5 + .5 * Math.sin(Math.atan2(x, z) * 9 + y * 5)) }); },
   pedrinha(m) { m.junta(formas.pedra(2), { pos: [0, .34, 0], esc: [.5, .38, .44], cor: pedraCor('#7d8794', '#c9d2da') }); m.junta(formas.pedra(5), { pos: [.42, .18, .2], esc: .22, cor: pedraCor('#938a7e', '#d6cdbf') }); },
@@ -184,6 +222,10 @@ Object.assign(COISAS, {
   deposito(m) { bolinhas(m, 2, 130, 14); monte(m, 2, .55, '#6b5034'); pedrinhas(m, 1.45, 12, .34, .2); const r = sorteio(8); for (let i = 0; i < 34; i++) { const a = r() * TAU, d = Math.sqrt(r()) * 1.05; m.junta(formas.bola(10, 8), { pos: [Math.sin(a) * d, .5 + (1.1 - d) * .42 * r(), Math.cos(a) * d], rot: [r(), a, r()], esc: [.13, .1, .2], cor: ['#c9a566', '#8c6535', '#dcc38c', '#6a4a26'][i % 4] }); } for (const s of [-1, 1]) graveto(m, [s * 1.3, .1, -1], [s * .9, 1.8, -.6], .07); m.junta(formas.folha(.3, .3, 14, .5), { pos: [0, 1.75, -1.9], rot: [.16, 0, 0], esc: [2.9, 1.6, 2.6], cor: (x, y, z) => (Math.abs(x) < .02 ? '#c6b27a' : mix('#6f7a34', '#a08a45', z)) }); },
   curral(m) { bolinhas(m, 2.1, 130, 12); graveto(m, [0, -.1, 0], [.3, 3.3, .2], .13, '#7d9150'); for (let i = 0; i < 7; i++) { const a = i * 2.4, y = .5 + i * .4; m.junta(formas.folha(.4, .28, 12, .46), { pos: [.1 + i * .02, y, .05], rot: [-.35, a, 0], esc: [1.5, 1.3, 1.9 - i * .12], cor: (x, yy, z) => (Math.abs(x) < .02 ? '#c4d68a' : mix('#4c7a2c', '#83ab4a', z)) }); const q = [Math.sin(a), Math.cos(a)]; for (let k = 0; k < 2; k++) { const d = .55 + k * .5, py = y + .32 - d * d * .06; m.bola([.1 + q[0] * d, py, .05 + q[1] * d], [.12, .11, .17], '#9cc05c', { a: 10, b: 8 }); m.bola([.1 + q[0] * (d + .16), py - .01, .05 + q[1] * (d + .16)], .065, '#7da044', { a: 8, b: 6 }); } } for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; graveto(m, [Math.sin(a) * 1.9, -.1, Math.cos(a) * 1.9], [Math.sin(a + .1) * 1.95, .75 + i % 3 * .14, Math.cos(a + .1) * 1.95], .06); } for (let i = 0; i < 7; i++) { const a = i / 7 * TAU, b = a + .95; graveto(m, [Math.sin(a) * 1.95, .42, Math.cos(a) * 1.95], [Math.sin(b) * 1.95, .5, Math.cos(b) * 1.95], .04, '#8a6640'); } },
   canteiro(m) { bolinhas(m, 2.4, 130, 14); const r = sorteio(12); for (let l = -1; l <= 1; l++) { m.bola([l * 1.15, -.02, 0], [.46, .3, 1.9], (x, y, z) => mix('#4a3320', '#6e5034', y * .5 + Math.sin(z * 19) * .15), { a: 18, b: 24 }); for (let i = 0; i < 6; i++) { const z = -1.5 + i * .6, x = l * 1.15 + (r() - .5) * .16, h = .45 + r() * .45; m.cano([[x, .2, z], [x + .03, .2 + h, z]], .035, .025, '#8aa85a', { seg: 3, lados: 5 }); for (const s of [0, 1, 2]) m.junta(formas.folha(.2, .3, 6, .5), { pos: [x + .03, .2 + h, z], rot: [-.2, s * 2.1 + i, 0], esc: .42 + r() * .2, cor: '#6d9a3c' }); if (i % 2) m.bola([x + .12, .24 + h * .7, z + .1], .09, '#a8302a', { a: 10, b: 8 }); } } pedrinhas(m, 2.35, 18, .22); },
+  orvalho(m) { bolinhas(m, 1.9, 110, 5); pedrinhas(m, 1.6, 12, .28, .05); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU; m.junta(formas.folha(-.55, .5, 12, .5), { pos: [Math.sin(a) * .25, .5, Math.cos(a) * .25], rot: [-.5, a, 0], esc: [1.5, 1.6, 1.9], cor: (x, y, z) => (Math.abs(x) < .02 ? '#c4d68a' : mix('#3f6f2a', '#86b04c', z)) }); } m.bola([0, .72, 0], [.95, .16, .95], (x, y) => mix('#4f9cc4', '#d2f0fb', y), { a: 30, b: 12 }); const r = sorteio(3); for (let i = 0; i < 16; i++) { const a = r() * TAU, d = 1.1 + r() * .7; m.bola([Math.sin(a) * d, .85 + d * .3, Math.cos(a) * d], .06 + r() * .07, '#cfeefa', { a: 10, b: 8 }); } },
+  espinheira(m) { bolinhas(m, 1.8, 120, 8); m.bola([0, -.05, 0], [1.9, .4, .9], '#5f4730', { a: 24, b: 12 }); for (let i = 0; i < 15; i++) { const x = -1.8 + i * .257, s = i % 2 ? 1 : -1; m.cano([[x, .1, -s * .45], [x + .05, .75, s * .1], [x + .1, 1.75 + i % 3 * .2, s * .75]], .12, .006, i % 3 ? '#7a452a' : '#965f38', { seg: 7, lados: 7 }); } graveto(m, [-2, .7, 0], [2, .8, .05], .09); graveto(m, [-1.9, .42, .15], [1.9, .36, -.1], .07); },
+  pomar(m) { bolinhas(m, 2.2, 120, 9); graveto(m, [0, -.1, 0], [.1, 2, 0], .2, '#6b5030'); const r = sorteio(21); for (let i = 0; i < 46; i++) { const a = r() * TAU, b = r() * 1.7, x = Math.sin(b) * Math.sin(a) * 1.7, y = 1.5 + Math.cos(b) * 1.2, z = Math.sin(b) * Math.cos(a) * 1.7; m.junta(formas.folha(.15, .3, 6, .48), { pos: [x * .7, y * .85, z * .7], rot: [b - .8, a, 0], esc: .85 + r() * .4, cor: ['#4c7a2c', '#6d9a3c', '#3f6a28'][i % 3] }); if (i % 2) m.bola([x * 1.02, y * .92, z * 1.02], .15 + r() * .05, (p, q) => mix('#8a1220', '#e0404a', q * .5 + .4), { a: 12, b: 9 }); } for (let i = 0; i < 5; i++) { const a = i * 1.3; graveto(m, [0, .9, 0], [Math.sin(a) * 1.1, 1.8, Math.cos(a) * 1.1], .09, '#6b5030'); } },
+  colmeia(m) { bolinhas(m, 1.8, 110, 11); for (const a of [0, 2.1, 4.2]) graveto(m, [Math.sin(a) * 1.5, -.1, Math.cos(a) * 1.5], [Math.sin(a) * .3, 1.1, Math.cos(a) * .3], .13); for (let i = 0; i < 8; i++) { const t = i / 7, R = 1.15 * Math.sin(.5 + t * 2.35); m.bola([0, .95 + t * 1.9, 0], [R, .26, R], (x, y) => mix('#a86a20', '#f0bc58', y * .5 + .5), { a: 30, b: 12 }); } m.bola([0, 1.35, 1.02], [.3, .28, .14], '#2a160a', { a: 16, b: 12 }); for (let i = 0; i < 6; i++) { const a = i * 1.05; m.cano([[Math.sin(a) * 1.05, 1.6, Math.cos(a) * 1.05], [Math.sin(a) * 1.14, 1.2, Math.cos(a) * 1.14], [Math.sin(a) * 1.12, .95 - i % 3 * .1, Math.cos(a) * 1.12]], .08, .05, '#ffc23a', { seg: 6, lados: 8 }); } },
   posto(m) { bolinhas(m, 2, 130, 11); monte(m, 1.7, 1.1, '#6a5138'); pedrinhas(m, 1.25, 9, .46, .45); pedrinhas(m, .75, 6, .42, .95); for (let i = 0; i < 11; i++) { const a = i / 11 * TAU, s = Math.sin(a), c = Math.cos(a); m.cano([[s * 1.2, .35, c * 1.2], [s * 1.75, .85, c * 1.75], [s * 2.25, 1.55, c * 2.25]], .13, .008, '#7a4a2c', { seg: 6, lados: 7 }); } graveto(m, [0, 1, 0], [.1, 3, 0], .1); m.junta(formas.folha(.1, .3, 10, .4), { pos: [.1, 2.85, 0], rot: [-.1, 1.2, 0], esc: [1.1, 1, 1.4], cor: '#9a6a34' }); },
   abrigo(m) { bolinhas(m, 2.2, 130, 12); for (let i = 0; i < 9; i++) { const a = i / 9 * TAU + .2, s = Math.sin(a), c = Math.cos(a); if (i === 0) continue; graveto(m, [s * 1.95, -.1, c * 1.95], [s * .12, 2.2, c * .12], .07); m.junta(formas.folha(.12, .34, 12, .52), { pos: [s * .1, 2.35, c * .1], rot: [.83, a, 0], esc: [2.1, 1.4, 2.95], cor: (x, y, z) => (Math.abs(x) < .02 ? '#c0a468' : mix(['#6a4a26', '#7d6430', '#5e6a30'][i % 3], ['#8f6a3a', '#a08848', '#838f48'][i % 3], z)) }); } m.bola([0, .02, 0], [1.6, .14, 1.6], '#8f9a4c'); pedrinhas(m, 2.15, 13, .26); },
 });
@@ -193,7 +235,7 @@ const geos = {}, moldeDe = {};
 export function geo(nome) {
   if (!geos[nome]) {
     if (VISUAL[nome]) geos[nome] = formiga(nome);
-    else { const m = new Molde(); (FEITO[nome] || COISAS[nome])(m); if (FEITO[nome] || !['mel', 'ovo'].includes(nome)) natural(m, FEITO[nome] ? .72 : .85, FEITO[nome] ? .6 : .74); geos[nome] = m.geometria(); moldeDe[nome] = m; }
+    else { const m = new Molde(); (FEITO[nome] || COISAS[nome])(m); if (FEITO[nome] || !['mel', 'ovo', 'gota'].includes(nome)) natural(m, FEITO[nome] ? .72 : .85, FEITO[nome] ? .6 : .74); geos[nome] = m.geometria(); moldeDe[nome] = m; }
   }
   geos[nome].userData.fixo = true; return geos[nome];
 }
@@ -204,6 +246,9 @@ const OVO = {
   soldado: { r: .41, h: .54, a: '#4a130c', b: '#b9503a', f: (x, y) => (Math.sin(y * 13 + Math.sin(x * 4) * .5) > .1 ? .95 : .1) },
   exploradora: { r: .23, h: .58, a: '#2b3440', b: '#a9bcc8', f: (x, y, z, r) => (r() < .3 ? .05 : .85) },
   escavadora: { r: .39, h: .4, a: '#4e3822', b: '#a88455', f: (x, y, z, r) => .2 + r() * .8, terra: true },
+  cortadeira: { r: .3, h: .52, a: '#6d2c12', b: '#d98a4a', f: (x, y) => (Math.abs(Math.sin(y * 9 + Math.abs(x) * 6)) > .72 ? .1 : .85) },
+  curandeira: { r: .34, h: .42, a: '#5f7434', b: '#dfe8a8', f: (x, y, z) => .5 + .5 * Math.sin(Math.atan2(x, z) * 8 + y * 3) },
+  gigante: { r: .47, h: .62, a: '#1a110e', b: '#a8683a', f: (x, y, z, r) => (Math.sin(y * 8) > .6 ? 1 : .15 + r() * .15) },
   baba: { r: .32, h: .39, a: '#b8505e', b: '#f7b9b6', f: (x, y, z) => .45 + y * .35 + .25 * Math.sin(Math.atan2(x, z) * 6) },
 };
 const dente = a => .16 + .1 * Math.sin(a * 5) + .09 * Math.sin(a * 11 + 1) + .05 * Math.sin(a * 19);
@@ -226,12 +271,13 @@ export function novaCoisa(nome, sombra = true) {
   if (nome.startsWith('ovo-')) return novoOvo(nome.slice(4));
   if (nome === 'mel') matPorCoisa.mel ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .12, emissive: '#7a4300', emissiveIntensity: .35 });
   if (nome === 'ovo') matPorCoisa.ovo ||= new THREE.MeshStandardMaterial({ vertexColors: true, roughness: .3, emissive: '#7a5a3a', emissiveIntensity: .3 });
+  if (nome === 'gota') matPorCoisa.gota ||= new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .05, clearcoat: 1, transparent: true, opacity: .82, envMapIntensity: 1.6 });
   const o = new THREE.Mesh(geo(nome), matPorCoisa[nome] || MAT.coisa); o.castShadow = sombra; o.receiveShadow = true; return o;
 }
 // um bicho pronto para andar: malha + os números que mexem as pernas
 export function novoBicho(nome, tam = 1) {
-  const mat = materialBicho(['besouro', 'escorpiao', 'soldado', 'rainha', 'exploradora'].includes(nome) ? .26 : ['aranha', 'escavadora'].includes(nome) ? .7 : .4);
-  const o = new THREE.Mesh(geo(nome), mat); if (nome === 'vespa' || nome === 'louva') mat.side = THREE.DoubleSide;
+  const mat = materialBicho(['besouro', 'escorpiao', 'soldado', 'rainha', 'exploradora', 'joaninha', 'besourao', 'gigante', 'vagalume'].includes(nome) ? .26 : ['aranha', 'escavadora'].includes(nome) ? .7 : .4);
+  const o = new THREE.Mesh(geo(nome), mat); if (['vespa', 'louva', 'abelha', 'vagalume'].includes(nome)) mat.side = THREE.DoubleSide;
   o.castShadow = o.receiveShadow = true; o.scale.setScalar(tam); o.userData.u = mat.userData.u; o.frustumCulled = true; return o;
 }
 export { mix, florzinha };

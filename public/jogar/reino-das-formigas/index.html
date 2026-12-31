@@ -4,9 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#3a2416">
-<meta name="description" content="Cuide de um reino de formigas olhando tudo de cima: aumente a toca, peça ovos para a rainha, mande as formigas buscarem comida e explore um mundo gigante em 3D.">
+<meta name="description" content="Cuide de um reino de formigas olhando tudo de cima: aumente a toca, peça ovos para a rainha, procure comida debaixo da terra e, depois de um ano, saia para um mundo gigante em 3D.">
 <title>Reino das Formigas</title>
-<link rel="stylesheet" href="style.css?v=f7a151b">
+<link rel="stylesheet" href="style.css?v=59eaaf6">
 </head>
 <body>
 <canvas id="tela" aria-label="Mundo do jogo em 3D"></canvas>
@@ -14,8 +14,9 @@
 <div id="hud" hidden>
   <div id="recursos"></div>
   <div id="epoca"></div>
-  <div id="canto"><button id="btn-construir" type="button" aria-label="Construir lá fora"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M17 14l5 4-13 17-5-4z" fill="#b9793f"/><path d="M12 10c5-6 13-7 19-3l5 6-4 4-4-2-5 5-9-7z" fill="#c9ccd0"/></svg></button><button id="btn-toca" type="button" aria-label="Minha toca: deixar maior"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M3 33C6 17 12 8 20 8s14 9 17 25z" fill="#b9793f"/><path d="M8 33c3-13 7-19 12-19s9 6 12 19z" fill="#d99a55"/><path d="M14 33v-5a6 6 0 0 1 12 0v5z" fill="#2c1a0f"/><path d="M20 8V2l8 3-8 3" fill="#ffb52e"/></svg></button><button id="btn-reino" type="button" aria-label="Minhas formigas"></button><button id="btn-mochila" type="button" aria-label="Mochila de itens"></button><button id="btn-pausar" type="button" aria-label="Pausar"><i class="pausa"></i></button></div>
-  <div id="pip"><button id="btn-camera-fora" type="button"><span id="pip-nome"></span><kbd></kbd></button><button id="btn-outra-camera" type="button" aria-label="Ver outra formiga">›</button></div>
+  <div id="canto"><button id="btn-construir" type="button" aria-label="Construir lá fora"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M17 14l5 4-13 17-5-4z" fill="#b9793f"/><path d="M12 10c5-6 13-7 19-3l5 6-4 4-4-2-5 5-9-7z" fill="#c9ccd0"/></svg></button><button id="btn-nivel" type="button" aria-label="Nível, melhorias e amigos"></button><button id="btn-toca" type="button" aria-label="Minha toca: deixar maior"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M3 33C6 17 12 8 20 8s14 9 17 25z" fill="#b9793f"/><path d="M8 33c3-13 7-19 12-19s9 6 12 19z" fill="#d99a55"/><path d="M14 33v-5a6 6 0 0 1 12 0v5z" fill="#2c1a0f"/><path d="M20 8V2l8 3-8 3" fill="#ffb52e"/></svg></button><button id="btn-reino" type="button" aria-label="Minhas formigas"></button><button id="btn-mochila" type="button" aria-label="Mochila de itens"></button><button id="btn-pausar" type="button" aria-label="Pausar"><i class="pausa"></i></button></div>
+  <div id="pip"><button id="btn-ir-camera" type="button"><span id="pip-nome"></span></button><button id="btn-outra-camera" type="button" aria-label="Ver outra formiga">›</button></div>
+  <button id="btn-camera-fora" type="button" hidden><kbd></kbd><span id="lugar-nome">Sair</span></button>
   <div id="missao"></div>
   <canvas id="mapa" width="240" height="240" aria-label="Mapinha"></canvas>
   <div id="efeitos"></div>
@@ -28,6 +29,7 @@
   </div>
   <div id="alavanca"><i></i></div>
 </div>
+<div id="passagem"></div>
 <div id="avisos" aria-live="polite"></div>
 <div id="faixa" hidden></div>
 <div id="fundo" hidden></div>
@@ -37,6 +39,6 @@
   <div id="inicio-botoes"></div>
 </section>
 <noscript>Este jogo precisa de JavaScript.</noscript>
-<script type="module" src="src-f7a151b/main.js"></script>
+<script type="module" src="src-59eaaf6/main.js"></script>
 </body>
 </html>

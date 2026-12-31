@@ -6,8 +6,8 @@ import { novoCeu, folhasSecas, grama, materialChao, arvore, cogumelo, flor, sama
 import { nuvem, suave, sorteio, TAU, limita } from './util.js';
 
 export const RAIO_MUNDO = 72;
-// a toca fica num buraco aberto no chão, logo abaixo da entrada: x de -43 a 43, z de 4 a 55
-export const FOSSO = { x: 43, z0: 4, z1: 55 };
+// a toca fica bem longe daqui (z a partir de 500): quem está fora não vê dentro, e quem está dentro não vê fora
+export const FOSSO = { x: 43, z0: 500, z1: 551 };
 export const noFosso = (x, z, r = 0) => Math.abs(x) < FOSSO.x + r && z > FOSSO.z0 - r && z < FOSSO.z1 + r;
 const longeFosso = (x, z) => Math.hypot(Math.max(0, Math.abs(x) - FOSSO.x), Math.max(0, FOSSO.z0 - z, z - FOSSO.z1));
 const caixa = (m, p, e, cor, o = {}) => m.junta(formas.cubo(), { pos: p, esc: e, cor, ...o });
@@ -15,14 +15,15 @@ const cil = (m, p, r, h, cor, o = {}) => m.junta(formas.tubo(1, o.r2 ?? 1, o.n |
 
 export class Fora {
   constructor(lugar, leve) {
-    this.lugar = lugar; this.leve = leve; this.cena = new THREE.Scene(); this.obst = []; this.r = sorteio({ casa: 11, floresta: 23, parquinho: 37 }[lugar]);
+    this.lugar = lugar; this.leve = leve; this.cena = new THREE.Scene(); this.obst = []; this.arvores = []; this.r = sorteio({ casa: 11, floresta: 23, parquinho: 37 }[lugar]);
     this.cena.fog = new THREE.Fog('#dff0ea', 45, 190); this.ceu = novoCeu(); this.cena.add(this.ceu);
     this.luz = new THREE.HemisphereLight('#dff1ff', '#8a7a4c', 1.1); this.cena.add(this.luz);
     const s = this.sol = new THREE.DirectionalLight('#fff0d0', 2.6); s.castShadow = true; s.shadow.mapSize.setScalar(leve ? 1024 : 2048); const c = s.shadow.camera; c.left = c.bottom = -26; c.right = c.top = 26; c.near = 1; c.far = 160; s.shadow.bias = -.0006; s.shadow.normalBias = .05; s.shadow.radius = 3; this.cena.add(s, s.target);
     this.pecas = { mundo: new Molde(), liso: new Molde(), dois: new Molde(), folhagem: new Molde(), flores: new Molde(), casca: new Molde(), tronco: new Molde(), copa: new Molde() };
     this[lugar](); this.ninho(); this.chao(); this.vegetacao(); this.flores(); this.solo();
     for (const k in this.pecas) if (this.pecas[k].i.length) { const o = new THREE.Mesh(this.pecas[k].geometria(false), k === 'flores' ? MAT.dois : MAT[k]); o.castShadow = o.receiveShadow = true; if (k === 'casca' || k === 'copa') o.frustumCulled = false; this.cena.add(o); if (k === 'flores') this.malhaFlores = o; }
-    this.caindo = new Caindo(this.cena, leve ? 140 : 300);
+    this.caindo = new Caindo(this.cena, leve ? 140 : 300); this.partes = this.cena.children.filter(o => !o.isLight && o !== s.target);
+    this.brilho = new THREE.PointLight('#fff0c4', 0, 26, 1.4); this.cena.add(this.brilho); // a luz que entra pela saída da toca
   }
   // o que fica jogado no chão: folhas secas, gravetos e pedrinhas
   solo() {
@@ -48,6 +49,8 @@ export class Fora {
     if (d > RAIO_MUNDO - 4 && !(this.lugar === 'casa' && z < -20)) h += Math.pow((d - RAIO_MUNDO + 4) * .16, 1.6);
     return h;
   }
+  // liga ou desliga tudo o que só existe lá fora
+  mostra(sim) { for (const o of this.partes) o.visible = sim; }
   bloqueia(x, z, r) { this.obst.push({ x, z, r }); }
   livre(x, z, r = 1) { if (Math.hypot(x, z) > RAIO_MUNDO - 6 || noFosso(x, z, r + .8)) return false; return !this.obst.some(o => Math.hypot(o.x - x, o.z - z) < o.r + r); }
   // caminho que dá a volta nos obstáculos: lista de pontos (vazia = dá para ir reto)
@@ -95,7 +98,7 @@ export class Fora {
   arbustosDeFundo(n = 26) { for (let i = 0; i < n; i++) { const a = i / n * TAU + this.r() * .2, d = 92 + this.r() * 22, x = Math.sin(a) * d, z = Math.cos(a) * d; if (this.lugar === 'casa' && z < -50) continue; const R = 9 + this.r() * 9; for (let k = 0; k < 46; k++) { const b = this.r() * TAU, c = this.r() * 1.5; this.pecas.folhagem.junta(formas.folha(.2, .3, 4, .48), { pos: [x + Math.sin(c) * Math.sin(b) * R, Math.cos(c) * R * .9, z + Math.sin(c) * Math.cos(b) * R], rot: [c - .6, b, 0], esc: R * .55, cor: ['#ffffff', '#b9c9a0', '#dfe8c8'][k % 3] }); } } }
 
   casa() {
-    const { mundo: m, liso: l, dois: d } = this.pecas, r = this.r; this.arbustosDeFundo();
+    const { mundo: m, liso: l, dois: d } = this.pecas, r = this.r; this.arbustosDeFundo(); this.pes([[-34, 24, 4.6], [30, 34, 5.2], [-8, 52, 4.4]]);
     for (let i = 0; i < 13; i++) caixa(m, [0, 3 + i * 5.2, -77 - (i % 2) * .05], [210, 5, 4], mix('#f1d9a8', '#fff1d0', i / 12)); caixa(m, [0, 1, -74.4], [210, 4.4, 1], '#b7a58c');
     caixa(l, [-14, 27, -75], [27, 54, 2.4], '#a2532f'); caixa(l, [-14, 27, -74.5], [23, 50, 2.4], '#c76e42'); for (const [x, y] of [[-20, 15], [-8, 15], [-20, 38], [-8, 38]]) caixa(l, [x, y, -73.2], [8, 15, .6], '#a9552f'); l.bola([-4.6, 25, -72], 1.5, '#f2c14b');
     caixa(l, [36, 34, -74.8], [32, 26, 2], '#ffffff'); caixa(l, [36, 34, -74], [28, 22, 1.4], '#9ed3ea'); caixa(l, [36, 34, -73.2], [1.4, 22, .8], '#ffffff'); caixa(l, [36, 34, -73.2], [28, 1.4, .8], '#ffffff'); caixa(m, [36, 20, -72.4], [36, 1.6, 5], '#f5e6c8');
@@ -115,13 +118,15 @@ export class Fora {
     for (let i = 0; i < 4; i++) l.junta(formas.rosca(.1, 8, 48), { pos: [-27, this.altura(-27, -14) + .6 + i * .95, -14], rot: [Math.PI / 2, 0, i], esc: [7.6 - i * .25, 7.6 - i * .25, 6], cor: '#3fa35a' }); this.bloqueia(-27, -14, 8.4);
     for (let i = 0; i < 6; i++) { const x = 14 + i * 5 + r() * 3, z = -12 - r() * 9; cogumelo(this.pecas.mundo, x, z, this.altura(x, z), 1.6 + r() * 2, '#e2a24d'); this.bloqueia(x, z, .8); }
   }
+  // árvores do quintal e do parquinho
+  pes(l) { for (const [x, z, R] of l) { arvore(this.pecas.casca, this.pecas.copa, x, z, this.altura(x, z), R, 60, Math.round(R * 9 + x), 80); this.bloqueia(x, z, R * 1.12); this.arvores.push({ x, z, R, alt: 60 }); } }
   bolo(x, y, z) {
     const { mundo: m, liso: l } = this.pecas, f = (y0, h, cor, e = 1) => { const s = new THREE.Shape(); s.moveTo(-4.6 * e, 0); s.lineTo(3.6 * e, 2.7 * e); s.quadraticCurveTo(4.8 * e, 0, 3.6 * e, -2.7 * e); s.lineTo(-4.6 * e, 0); const g = new THREE.ExtrudeGeometry(s, { depth: h, bevelEnabled: true, bevelSize: .18, bevelThickness: .15, bevelSegments: 2, curveSegments: 10 }); g.rotateX(-Math.PI / 2); m.junta(g, { pos: [x, y + y0, z], cor }); };
     f(.2, 1.7, '#e5a95a'); f(2.1, .4, '#fff3dd'); f(2.7, 1.6, '#e5a95a'); f(4.5, .7, '#ff9fb8', 1.04); l.bola([x + 1.4, y + 6.3, z], [1.3, 1.3, 1.3], '#d8263a'); m.cano([[x + 1.4, y + 7.4, z], [x + 1.8, y + 8.6, z], [x + 2.8, y + 9.2, z]], .12, .1, '#5a8f3a');
   }
   floresta() {
     const { mundo: m, folhagem: f } = this.pecas, r = this.r;
-    [[-22, -26, 5], [27, -34, 6], [57, 6, 5.5], [-57, 4, 6], [-35, -51, 5], [24, -62, 6.2], [-6, -56, 6], [58, -22, 5], [-56, -34, 5.5], [62, 32, 6], [-61, 32, 6]].forEach(([x, z, R], i) => { arvore(this.pecas.casca, this.pecas.copa, x, z, this.altura(x, z), R, 52 + r() * 12, i + 3, 70); this.bloqueia(x, z, R * 1.12); });
+    [[-22, -26, 5], [27, -34, 6], [57, 6, 5.5], [-57, 4, 6], [-35, -51, 5], [24, -62, 6.2], [-6, -56, 6], [58, -22, 5], [-56, -34, 5.5], [62, 32, 6], [-61, 32, 6]].forEach(([x, z, R], i) => { arvore(this.pecas.casca, this.pecas.copa, x, z, this.altura(x, z), R, 60, i + 3, 70); this.bloqueia(x, z, R * 1.12); this.arvores.push({ x, z, R, alt: 60 }); });
     for (let i = 0; i < 20; i++) { const a = i / 20 * TAU + r() * .2, d = 92 + r() * 34; arvore(this.pecas.casca, this.pecas.copa, Math.sin(a) * d, Math.cos(a) * d, 2, 5 + r() * 3, 60, i + 40, 0); }
     // tronco caído
     const T = t => [14 + t * 34, 2.6, -45 - t * 5]; this.pecas.tronco.cano([T(0), T(.33), T(.66), T(1)], 3.1, 2.5, '#ffffff', { seg: 14, lados: 26 }); m.junta(formas.tubo(1, 1, 26), { pos: T(0), rot: [0, .146, Math.PI / 2], esc: [3, .3, 3], cor: '#b08c5e' }); m.junta(formas.tubo(1, 1, 26), { pos: T(1), rot: [0, .146, Math.PI / 2], esc: [2.45, .3, 2.45], cor: '#b08c5e' }); for (let i = 0; i <= 8; i++) { const p = T(i / 8); this.bloqueia(p[0], p[2], 2.9); }
@@ -131,7 +136,7 @@ export class Fora {
     for (const [x, z, t] of [[-42, -30, 6], [38, -10, 5], [9, -42, 4.4]]) { pedra(m, x, z, this.altura(x, z), t, Math.round(t)); this.bloqueia(x, z, t * .93); }
   }
   parquinho() {
-    const { mundo: m, liso: l } = this.pecas, r = this.r; this.arbustosDeFundo(30);
+    const { mundo: m, liso: l } = this.pecas, r = this.r; this.arbustosDeFundo(30); this.pes([[-32, 22, 4.8], [24, 38, 5], [-10, 54, 4.4]]);
     const ar = [32, -22]; for (let i = 0; i < 24; i++) { const a = i / 24 * TAU, x = ar[0] + Math.sin(a) * 22, z = ar[1] + Math.cos(a) * 22; if (i % 8 === 5) continue; l.junta(formas.tubo(1, 1, 14), { pos: [x, .9, z], rot: [0, a, Math.PI / 2], esc: [1.35, 5.4, 1.35], cor: ['#e8574a', '#f5b52e', '#3f9ed8', '#62b858'][i % 4] }); this.bloqueia(x - Math.cos(a) * 1.3, z + Math.sin(a) * 1.3, 1.7); this.bloqueia(x + Math.cos(a) * 1.3, z - Math.sin(a) * 1.3, 1.7); }
     // balde, pazinha e castelo de areia
     cil(l, [38, 4.2, -26], 4.2, 7.6, '#e8574a', { r2: .74, rot: [0, 0, 0], n: 34 }); m.junta(formas.rosca(.09, 8, 34), { pos: [38, 7.9, -26], rot: [Math.PI / 2, 0, 0], esc: [4.3, 4.3, 6], cor: '#ffffff' }); m.junta(formas.rosca(.045, 6, 30, Math.PI), { pos: [38, 7.8, -26], rot: [0, .5, .15], esc: [4.3, 5.2, 5], cor: '#f5b52e' }); this.bloqueia(38, -26, 4.4);
