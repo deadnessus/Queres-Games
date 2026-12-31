@@ -3,6 +3,7 @@ import * as THREE from '../vendor/three/three.min.js';
 import { U, TX, MAT, preparaMateriais, carregaTexturas } from './molde.js';
 import { UC } from './plantas.js';
 import { ESTACOES } from './dados.js';
+import { Imagem } from './imagem.js';
 
 export const leve = matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency || 8) <= 4;
 const C = c => new THREE.Color(c);
@@ -14,7 +15,7 @@ function luzDoCeu(r) {
 export class Cenario {
   constructor(canvas) {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.ACESFilmicToneMapping; r.toneMappingExposure = .95; r.autoClear = false;
-    this.maxDpr = Math.min(devicePixelRatio || 1, leve ? 1.5 : 2); this.dpr = this.maxDpr; this.lento = 0; this.rapido = 0;
+    this.maxDpr = Math.min(devicePixelRatio || 1, leve ? 1.5 : 2); this.dpr = this.maxDpr; this.lento = 0; this.rapido = 0; this.modo = 'auto'; this.q = leve ? 0 : 2; // q: 2 lindo, 1 médio, 0 leve
     this.alvoPip = new THREE.WebGLRenderTarget(480, 300, { type: THREE.HalfFloatType, samples: leve ? 0 : 4 });
     this.quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.quadCena = new THREE.Scene();
     this.quadCena.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: this.alvoPip.texture } }, vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'uniform sampler2D t; varying vec2 v; void main(){ gl_FragColor=texture2D(t,v);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' })));
@@ -26,6 +27,7 @@ export class Cenario {
   // baixa a nitidez sozinho se o aparelho não der conta, e sobe de novo se sobrar
   ajustaPeso(dt) {
     if (dt > .2) return; if (dt > 1 / 36) { this.lento += dt; this.rapido = 0; } else { this.lento = Math.max(0, this.lento - dt * .7); if (dt < 1 / 55) this.rapido += dt; }
+    if (this.modo === 'leve') this.q = 0; else if (this.modo === 'lindo') this.q = 2; else if (this.lento > 1.6 && this.q && this.dpr < this.maxDpr * .8) { this.q--; this.lento = 0; this.dpr = this.maxDpr; this.tamanho(); }
     if (this.lento > 1.6 && this.dpr > .6) { this.dpr = Math.max(.6, this.dpr * .84); this.lento = 0; this.tamanho(); } else if (this.rapido > 14 && this.dpr < this.maxDpr) { this.dpr = Math.min(this.maxDpr, this.dpr * 1.12); this.rapido = 0; this.tamanho(); }
   }
   prepara(cena) { cena.environment = this.env; cena.environmentIntensity = .8; }
@@ -41,7 +43,7 @@ export class Cenario {
   }
   desenha(cena, cam, foco, pip) {
     const r = this.r; if (pip && this.n++ % (leve ? 7 : 3) === 0) { const w = Math.round(pip.w * Math.min(this.dpr, 1.5)), h = Math.round(pip.h * Math.min(this.dpr, 1.5)); if (this.alvoPip.width !== w || this.alvoPip.height !== h) this.alvoPip.setSize(w, h); U.uCam.value.copy(pip.cam.position); U.uCorte.value = pip.cam.userData.corte ?? 999; U.uJog.value.copy(pip.foco); pip.antes?.(); r.setRenderTarget(this.alvoPip); r.clear(); r.render(pip.cena, pip.cam); r.setRenderTarget(null); pip.depois?.(); }
-    U.uCam.value.copy(cam.position); U.uCorte.value = cam.userData.corte ?? 999; U.uJog.value.copy(foco); r.setViewport(0, 0, this.w, this.h); r.clear(); r.render(cena, cam);
+    U.uCam.value.copy(cam.position); U.uCorte.value = cam.userData.corte ?? 999; U.uJog.value.copy(foco); r.setViewport(0, 0, this.w, this.h); if (this.q) { const I = this.im ||= new Imagem(r); I.tamanho(Math.round(this.w * this.dpr), Math.round(this.h * this.dpr)); I.desenha(cena, cam, this.dist || 30, { dentro: this.dentro ? 1 : 0, frio: U.uNeve.value, simples: this.q < 2 }); r.setRenderTarget(null); } else { r.clear(); r.render(cena, cam); }
     if (pip) { r.setViewport(pip.x, this.h - pip.y - pip.h, pip.w, pip.h); r.render(this.quadCena, this.quadCam); r.setViewport(0, 0, this.w, this.h); }
   }
 }

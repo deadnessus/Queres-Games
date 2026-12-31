@@ -1,13 +1,14 @@
 // Teclado, mouse, toque na tela e controle de PlayStation 4, PlayStation 5 e Xbox.
-const TECLAS = { KeyE: 'acao', Enter: 'acao', KeyQ: 'mandar', KeyR: 'chamar', Space: 'correr', KeyF: 'painel', KeyM: 'mochila', KeyC: 'reino', KeyT: 'toca', KeyG: 'construir', KeyN: 'nivel', KeyV: 'cameraFora', KeyB: 'outraCamera', Escape: 'pausa', KeyP: 'pausa' };
+const TECLAS = { KeyE: 'acao', Enter: 'acao', KeyQ: 'mandar', KeyR: 'chamar', Space: 'correr', KeyF: 'painel', KeyM: 'mochila', KeyC: 'reino', KeyT: 'toca', KeyG: 'construir', KeyH: 'cavar', Digit1: 'investida', Digit2: 'recuar', Digit3: 'gritar', Numpad1: 'investida', Numpad2: 'recuar', Numpad3: 'gritar', KeyN: 'nivel', KeyV: 'cameraFora', KeyB: 'outraCamera', Escape: 'pausa', KeyP: 'pausa' };
 const NAVEGA = { ArrowUp: 'cima', ArrowDown: 'baixo', ArrowLeft: 'esq', ArrowRight: 'dir', KeyW: 'cima', KeyS: 'baixo', KeyA: 'esq', KeyD: 'dir', Enter: 'ok', Space: 'ok', KeyE: 'ok', Escape: 'fecha' };
 //             0 A/✕    1 B/○      2 X/□     3 Y/△     4 L1            5 R1     6 L2 7 R2 8 Select      9 Start  10 L3 11 R3        12 cima   13 baixo     14 esq         15 dir
 const BOTOES = ['acao', 'correr', 'mandar', 'chamar', 'outraCamera', 'painel', null, null, 'nivel', 'pausa', 'toca', 'centro', 'reino', 'cameraFora', 'mochila', 'construir'];
 const BNAV = ['ok', 'fecha', null, null, 'abaEsq', 'abaDir', null, null, null, 'fecha', null, null, 'cima', 'baixo', 'esq', 'dir'];
+const BLUTA = { 14: 'investida', 15: 'recuar', 12: 'gritar' }; // durante uma luta, as setas do controle dão as ordens da batalha
 const DESENHO = {
-  teclado: { nivel: 'N', acao: 'E', mandar: 'Q', chamar: 'R', correr: 'Espaço', painel: 'F', mochila: 'M', construir: 'G', reino: 'C', cameraFora: 'V', outraCamera: 'B', pausa: 'Esc' },
-  ps: { acao: '✕', mandar: '□', chamar: '△', correr: '○', painel: 'R1', mochila: '←', construir: '→', reino: '↑', cameraFora: '↓', outraCamera: 'L1', pausa: 'Options' },
-  xbox: { acao: 'A', mandar: 'X', chamar: 'Y', correr: 'B', painel: 'RB', mochila: '←', construir: '→', reino: '↑', cameraFora: '↓', outraCamera: 'LB', pausa: '☰' },
+  teclado: { investida: '1', recuar: '2', gritar: '3', nivel: 'N', cavar: 'H', acao: 'E', mandar: 'Q', chamar: 'R', correr: 'Espaço', painel: 'F', mochila: 'M', construir: 'G', reino: 'C', cameraFora: 'V', outraCamera: 'B', pausa: 'Esc' },
+  ps: { investida: '←', recuar: '→', gritar: '↑', acao: '✕', mandar: '□', chamar: '△', correr: '○', painel: 'R1', mochila: '←', construir: '→', reino: '↑', cameraFora: '↓', outraCamera: 'L1', pausa: 'Options' },
+  xbox: { investida: '←', recuar: '→', gritar: '↑', acao: 'A', mandar: 'X', chamar: 'Y', correr: 'B', painel: 'RB', mochila: '←', construir: '→', reino: '↑', cameraFora: '↓', outraCamera: 'LB', pausa: '☰' },
 };
 export class Controles {
   constructor(tela, avisa) {
@@ -33,7 +34,7 @@ export class Controles {
     const T = this.teclas, t = (...k) => k.some(q => T.has(q)) ? 1 : 0; let x = this.jx, y = this.jy, ox = 0, oy = 0, z = 0; if (!this.menu) { x += t('KeyD', 'ArrowRight') - t('KeyA', 'ArrowLeft'); y += t('KeyS', 'ArrowDown') - t('KeyW', 'ArrowUp'); ox = t('KeyX') - t('KeyZ'); z = t('Minus', 'NumpadSubtract') - t('Equal', 'NumpadAdd'); }
     const g = this.pad(); if (g) { const m = v => (Math.abs(v) < .17 ? 0 : (v - Math.sign(v) * .17) / .83), a = g.axes.map(m), b = g.buttons.map(q => q.pressed || q.value > .5); if (a.some(v => v) || b.some(v => v)) this.usa(this.marca(g));
       if (!this.menu) { x += a[0] || 0; y += a[1] || 0; ox += a[2] || 0; oy = a[3] || 0; z += (g.buttons[6]?.value || 0) - (g.buttons[7]?.value || 0); } this.segura.pad = !this.menu && b[0];
-      b.forEach((v, i) => { if (v && !this.antes[i]) { const n = (this.menu ? BNAV : BOTOES)[i]; if (n) this.avisa(n); } });
+      b.forEach((v, i) => { if (v && !this.antes[i]) { const n = (!this.menu && this.luta && BLUTA[i]) || (this.menu ? BNAV : BOTOES)[i]; if (n) this.avisa(n); } });
       if (this.menu) { const d = Math.abs(a[0]) > Math.abs(a[1]) ? (a[0] > .4 ? 'dir' : a[0] < -.4 ? 'esq' : null) : (a[1] > .4 ? 'baixo' : a[1] < -.4 ? 'cima' : null), s = [12, 13, 14, 15].find(i => b[i]), q = d || (s && BNAV[s]); this.rolar = a[3] || 0; if (q !== this.dirAnt) { this.dirAnt = q; this.rep = .38; if (d) this.avisa(d); } else if (q && (this.rep -= dt) < 0) { this.rep = .13; this.avisa(q); } } this.antes = b; } else this.segura.pad = false;
     const d = Math.hypot(x, y); this.mov = d > 1 ? [x / d, y / d] : [x, y]; this.olha = [ox, oy]; this.zoom += z * dt * 3.2;
   }
