@@ -29,7 +29,7 @@ function conserta(j) {
 }
 
 export function novoReino(lugar) {
-  const r = sorteio(Math.random() * 1e9), J = { v: 1, lugar, tEst: 0, estacao: 0, ano: 1, comida: 95, folhas: 12, itens: { semente: 1, casca: 3, pedrinha: 3, mel: 0, petala: 0, espinho: 0, pena: 0 }, formigas: [], ovos: [], missao: 0, prox: 1, obras: [], saida: false, tSaida: DURACAO_ESTACAO * 4, tAtaque: 300, mv: 3, nv: 1, xp: 0, agua: 40, melhora: {}, onda: 0, tempo: 0, vida: 100, escudo: 0, lanca: 0, quente: 0, sorte: 0,
+  const r = sorteio(Math.random() * 1e9), J = { v: 1, lugar, tEst: 0, estacao: 0, ano: 1, comida: 95, folhas: 12, itens: { semente: 1, casca: 3, pedrinha: 3, mel: 0, petala: 0, espinho: 0, pena: 0 }, formigas: [], ovos: [], missao: 0, prox: 1, obras: [], saida: false, tSaida: DURACAO_ESTACAO * 4, tAtaque: 600, mv: 3, nv: 1, xp: 0, agua: 40, melhora: {}, onda: 0, tempo: 0, vida: 100, escudo: 0, lanca: 0, quente: 0, sorte: 0,
     marcas: { ovos: 0, mandou: 0, saiu: 0, folhas: 0, itens: 0, venceu: 0, cavou: 0, construiu: 0, invernos: 0, escorpiao: 0, louva: 0, nasceu: 0, amigos: 0, subiu: 0, defendeu: 0, bases: 0, despensa: 0 }, conf: { musica: true, efeitos: true, fichas: true, tremer: true } };
   J.salas = INICIAIS.map(p => ({ id: p.id, tipo: p.inicio, nivel: 1, prog: 1, cavando: false, bicho: null })); ajeitaToca(J);
   for (const t of ['operaria', 'operaria', 'operaria', 'coletora', 'coletora', 'soldado', 'exploradora', 'baba']) criaFormiga(J, t, r() < .3);
@@ -45,7 +45,7 @@ export const vidaMax = f => Math.round(FORMIGAS[f.tipo].vida * (1 + (f.nivel - 1
 export class Reino {
   constructor(J, toca, fora, fala, espelho = false) {
     this.espelho = espelho; // no aparelho de quem visita, o reino só mostra o que chega de quem criou a sala
-    this.J = J; this.toca = toca; this.fora = fora; this.fala = fala; this.lug = 'toca'; this.nos = []; this.achados = []; this.bichos = []; { const f = new Faiscas(fora.cena); this.faiscas = { toca: f, fora: f }; } this.invasores = []; J.vida ??= 100; if (J.saida === undefined) { J.saida = true; J.tAtaque = 240; J.onda = 0; J.tempo = 0; } for (const k of ['defendeu', 'bases', 'despensa', 'amigos', 'subiu']) J.marcas[k] ??= 0; J.melhora ??= {}; J.agua ??= 50; if (!J.nv) { const m = J.marcas; J.xp = 0; J.nv = limita(1 + Math.floor((m.venceu + m.nasceu + (m.construiu + m.cavou) * 2) / 14), 1, 9); } if (J.mv !== 3) { J.mv = 3; J.missao = 0; while (MISSOES[J.missao]?.feito(J)) J.missao++; if (!J.saida) J.tAtaque = Math.max(J.tAtaque, 200); } this.tNo = 0; this.tBicho = 0; this.tSalva = 0; this.golpe = 0; this.dash = 0; this.migalha = LUGARES[J.lugar].migalha; this.ultimoAviso = {};
+    this.J = J; if (!J.raro) { J.raro = true; J.tAtaque = Math.max(J.tAtaque || 0, 600); } this.toca = toca; this.fora = fora; this.fala = fala; this.lug = 'toca'; this.nos = []; this.achados = []; this.bichos = []; { const f = new Faiscas(fora.cena); this.faiscas = { toca: f, fora: f }; } this.invasores = []; J.vida ??= 100; if (J.saida === undefined) { J.saida = true; J.tAtaque = 240; J.onda = 0; J.tempo = 0; } for (const k of ['defendeu', 'bases', 'despensa', 'amigos', 'subiu']) J.marcas[k] ??= 0; J.melhora ??= {}; J.agua ??= 50; if (!J.nv) { const m = J.marcas; J.xp = 0; J.nv = limita(1 + Math.floor((m.venceu + m.nasceu + (m.construiu + m.cavou) * 2) / 14), 1, 9); } if (J.mv !== 3) { J.mv = 3; J.missao = 0; while (MISSOES[J.missao]?.feito(J)) J.missao++; if (!J.saida) J.tAtaque = Math.max(J.tAtaque, 200); } this.tNo = 0; this.tBicho = 0; this.tSalva = 0; this.golpe = 0; this.dash = 0; this.migalha = LUGARES[J.lugar].migalha; this.ultimoAviso = {};
     // a rainha vive sozinha; quem joga olha tudo de cima e dá as ordens. "esp" é só o ponto para onde a câmera olha
     this.rainha = { x: 0, y: SALA.salao.y, p: V(0, -1.5, OZ - SALA.salao.y - .1), frente: V(0, 0, 1), cima: V(0, 1, 0), o: novoBicho('rainha', 1.28), trono: true, t: 30, _rota: [], _sala: 'salao', quer: null }; fora.cena.add(this.rainha.o);
     this.esp = { p: V(0, 0, OZ - SALA.salao.y), alvo: null }; this.anel = novoAnel(); fora.cena.add(this.anel); J.obras ||= []; for (const o of J.obras) this.corpoObra(o); for (const m of J.moveis) this.corpoMovel(m); for (const g of J.segredos) this.corpoSegredo(g);
@@ -200,7 +200,7 @@ export class Reino {
   }
   // ---------- a cada quadro ----------
   passo(dt, ctrl, camAng) {
-    const J = this.J; this.dt = dt; this.tempo(dt); this.andaOlhar(dt, ctrl, camAng); this.vidaRainha(dt);
+    const J = this.J; this.dt = dt; this.tempo(dt); this.andaOlhar(dt, ctrl, camAng); this.vidaRainha(dt); this.cumprimentos(dt);
     for (const b of this.bichos) b._em.length = 0; for (const f of J.formigas) f._lug === 'toca' ? this.formigaToca(f, dt) : this.formigaFora(f, dt); for (let i = this.bichos.length - 1; i >= 0; i--) this.vidaBicho(this.bichos[i], dt); this.cuidaOvos(dt); this.escava(dt); this.separa(dt); this.vidaObras(dt); this.vidaCrescer(dt); this.vidaConforto(dt); this.vidaRivais(dt); this.vidaBatalha(dt); this.toca.vive(dt); this.toca.mostraItens(J);
     for (const n of [...this.nos, ...this.achados]) { n.t = Math.min(1, n.t + dt * 1.5); n.o.scale.setScalar(n.tam * n.t * (.45 + .55 * n.qtd / n.max)); if (n.classe === 'item') { n.o.position.y = n.p.y + .03; } } this.faiscas.toca.passo(dt);
     const m = MISSOES[J.missao]; if (m && m.feito(J)) { this.ganha(m.premio); this.ganhaXp(16); J.missao++; som('missao'); this.fala('missao', m); } if ((this.tSalva += dt) > 12) this.salva();
@@ -261,12 +261,22 @@ export class Reino {
   vel(f) { return (2 + nota(f, 'veloz') * .72) * (tem(f, 'ligeira') ? 1.12 : 1) * (1 + this.melhor('patas') * .1) * this.ritmo * this.animo * this.dom('veloz') * (f._lug === 'fora' && this.perto('trilha', f._p) ? 1.25 : 1) * Math.min(this.vontade(f), this.J.comida <= 0 ? .55 : this.J.agua <= 0 ? .72 : 1); }
   formigaToca(f, dt) {
     const J = this.J; f._cd -= dt; let anda = 0; const ox = f._p.x, oy = f._p.y, oz = f._p.z;
-    if (f._rota.length) { anda = 1; this.andaToca(f, this.vel(f), dt); if (!f._rota.length) { f._sala = f._dest; if (f._fazer === 'sair' && f._sala === 'entrada') return this.sai(f); } }
+    if (f._rota.length && this.hesita(f, dt)) { /* paradinha */ } else if (f._rota.length) { anda = 1; this.andaToca(f, this.vel(f), dt); if (!f._rota.length) { f._sala = f._dest; if (f._fazer === 'sair' && f._sala === 'entrada') return this.sai(f); } }
     else this.decideToca(f, dt); if (f._lug !== 'toca') return;
     this.toca.pousa(f.x, f.y, _s); f._p.lerp(_s.p, 1 - Math.exp(-11 * dt)); f._ci.lerp(_s.c, 1 - Math.exp(-8 * dt)); if (anda) { _a.set(f._p.x - ox, 0, f._p.z - oz); if (_a.lengthSq() > 1e-6) f._fr.lerp(_a.normalize(), 1 - Math.exp(-9 * dt)); } this.mostra(f, dt, anda ? this.vel(f) : 0);
   }
+  // formiga de verdade anda aos pouquinhos: para, mexe as antenas, olha em volta e cumprimenta quem encontra
+  hesita(f, dt) {
+    if (f._parou > 0) { f._parou -= dt; if (f._oi && !f._oi._fim) f._fr.lerp(_a.copy(f._oi._p).sub(f._p).setY(0).normalize(), 1 - Math.exp(-9 * dt)); else f._fr.applyAxisAngle(_c.set(0, 1, 0), Math.sin(f._parou * 9 + f.id) * dt * .9); if (f._parou <= 0) f._oi = null; return true; }
+    if (['atacar', 'seguir'].includes(f.missao) || f.tonta || this.invasores.length) return false;
+    if ((f._ate = (f._ate ?? acaso(2, 9)) - dt) < 0) { f._ate = acaso(5, 13); f._parou = acaso(.3, .8); } return false;
+  }
+  cumprimentos(dt) {
+    if ((this._tOi = (this._tOi || 0) - dt) > 0) return; this._tOi = .25; const t = this.J.tempo, l = this.J.formigas.filter(f => !f.tonta && !f._sobe && !(f._parou > 0) && f.missao !== 'atacar' && f.missao !== 'seguir' && (f._rota.length || f._lug === 'fora') && !(t - f._tOi < 14));
+    for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const a = l[i], b = l[j]; if (a._lug !== b._lug || a._parou > 0 || b._parou > 0 || a._p.distanceToSquared(b._p) > 2.6 || a._fr.dot(b._fr) > .2) continue; a._tOi = b._tOi = t; a._parou = b._parou = acaso(.5, .9); a._oi = b; b._oi = a; }
+  }
   mostra(f, dt, v) {
-    const u = f._o.userData.u; f._bote = Math.max(0, (f._bote || 0) - dt * 3.4); (this._pf ||= V()).copy(f._p).addScaledVector(f._fr, Math.sin(f._bote * Math.PI) * .6); this.mostraEmp(f, this._pf, dt); if (f._salto?.t > 0) this._pf.y += Math.sin(Math.min(1, f._salto.t / .5) * Math.PI) * 2.1; { const V0 = FORMIGAS[f.tipo].voa; if (V0 && !f.tonta && !f._sobe) this._pf.y += V0 * (.35 + .65 * u.uAnda.value) + Math.sin(performance.now() * .005 + f.id) * .09; } if (f.tonta) this._pf.y += Math.abs(Math.sin(performance.now() * .004 + f.id)) * .04; this.orienta(f._o, this._pf, f._fr, f._ci, 13, dt); u.uT.value += dt * (2 + v * 3); u.uAnda.value = amortece(u.uAnda.value, v > .2 ? 1 : 0, 9, dt); u.uMord.value = Math.sin(f._bote * Math.PI); u.uPisca.value = Math.max(0, u.uPisca.value - dt * 4);
+    const u = f._o.userData.u; f._bote = Math.max(0, (f._bote || 0) - dt * 3.4); (this._pf ||= V()).copy(f._p).addScaledVector(f._fr, Math.sin(f._bote * Math.PI) * .6); this.mostraEmp(f, this._pf, dt); if (f._salto?.t > 0) this._pf.y += Math.sin(Math.min(1, f._salto.t / .5) * Math.PI) * 2.1; { const V0 = FORMIGAS[f.tipo].voa; if (V0 && !f.tonta && !f._sobe) this._pf.y += V0 * (.35 + .65 * u.uAnda.value) + Math.sin(performance.now() * .005 + f.id) * .09; } if (f.tonta) this._pf.y += Math.abs(Math.sin(performance.now() * .004 + f.id)) * .04; this.orienta(f._o, this._pf, f._fr, f._ci, 13, dt); u.uT.value += dt * (1 + v * 5.2); u.uAnda.value = amortece(u.uAnda.value, v > .2 ? 1 : 0, 11, dt); const li = v > .2 || f.tonta ? 0 : Math.max(0, Math.sin(performance.now() * .00042 + f.id * 2.3) - .55) * 1.1; u.uMord.value = Math.max(Math.sin(f._bote * Math.PI), li * (.6 + .4 * Math.sin(performance.now() * .009 + f.id))); u.uPisca.value = Math.max(0, u.uPisca.value - dt * 4);
     const c = f._carga ? f._carga.tipo : null; if (c !== f._levaTipo) { if (f._leva) f._o.remove(f._leva); f._levaTipo = c; if (c) { const o = f._leva = novaCoisa(c, false); o.scale.setScalar(c === 'folha' ? .62 : .5); o.position.set(0, f.tipo === 'coletora' ? 1.05 : .95, c === 'folha' ? .35 : .15); if (c === 'folha') o.rotation.set(-.35, 0, .15); f._o.add(o); } }
   }
   get cura() { if (this._tCura > performance.now()) return this._cura; this._tCura = performance.now() + 900; return (this._cura = (1 + this.J.salas.reduce((s, q) => s + (q.tipo === 'enfermaria' ? q.nivel * rende(q.id) : 0), 0)) * (this.J.formigas.some(f => f.tipo === 'curandeira' && f._lug === 'toca' && !f.tonta) ? 1.6 : 1)); }
@@ -301,6 +311,7 @@ export class Reino {
   acabouObra(f) { const o = f._alvo; if (o && !o._fim && o.prog < 1) return false; f.missao = f._volta && f._volta !== 'construir' ? f._volta : 'livre'; f._volta = null; f._alvo = null; f._t = 0; return true; }
   guarda(f) { this.recebe(f); this.faiscas.fora.solta(_a.copy(f._p).setY(f._p.y + .8), 'migalha', 5); }
   anda(f, x, z, dt, perto = .4, veloz = 0) {
+    if (f.missao && this.hesita(f, dt)) { f._v = 0; return false; }
     const D = Math.hypot(x - f._p.x, z - f._p.z); if (D < perto) { f._cam = null; return true; } let c = f._cam; if (!c || Math.hypot(c.x - x, c.z - z) > 1.5 || (c.t -= dt) < 0) c = f._cam = { x, z, t: acaso(2.5, 4), p: D > 2 ? this.fora.rota(f._p.x, f._p.z, x, z) : [] };
     while (c.p.length && Math.hypot(c.p[0][0] - f._p.x, c.p[0][1] - f._p.z) < .7) c.p.shift(); const tx = c.p.length ? c.p[0][0] : x, tz = c.p.length ? c.p[0][1] : z, d = Math.hypot(tx - f._p.x, tz - f._p.z) || 1, ax = (tx - f._p.x) / d, az = (tz - f._p.z) / d;
     const v = Math.min((veloz || this.vel(f)) * (this.est.neve ? .85 : 1), d / dt); f._p.x += ax * v * dt; f._p.z += az * v * dt; f._fr.lerp(_a.set(ax, 0, az), 1 - Math.exp(-7 * dt)); f._v = v; return false; }

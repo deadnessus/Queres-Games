@@ -63,7 +63,7 @@ export function materialChao() {
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aTipo; varying vec3 vNc; varying vec3 vTipo; varying vec3 vMun;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vTipo=aTipo; vNc=normal; vMun=(modelMatrix*vec4(position,1.)).xyz;');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vNc; varying vec3 vTipo; varying vec3 vMun; uniform float uNeve; uniform vec3 uG1,uG2,uChao; uniform sampler2D tT,tTn,tM,tMn,tA,tAn,tP,tPn;' + GLSL_RUIDO + GLSL_FOTO)
       .replace('#include <color_fragment>', `vec2 p=vMun.xz; float n1=qf(p*.07), n2=qf(p*.6), mis=smoothstep(.35,.65,qf(p*.21+4.)); vec2 rel; const float longe=1.;
-        vec3 P3=vMun, W3=pesos(normalize(vNc)), gT,rT,gG,rG; float vT,aT,vG,aG; grao(tT,tTn,P3,W3,.165,mis,gT,rT,vT,aT); grao(tT,tTn,P3.zyx+7.,W3,.043,0.,gG,rG,vG,aG); rG=rG.zyx; vec3 md=vec3(.196,.131,.077);
+        vec3 P3=vMun, W3=pesos(normalize(vNc)), gT,rT,gG,rG; float vT,aT,vG,aG; grao(tT,tTn,P3,W3,.165,mis,gT,rT,vT,aT); grao(tT,tTn,P3.zyx+7.,W3.zyx,.043,0.,gG,rG,vG,aG); rG=rG.zyx; vec3 md=vec3(.196,.131,.077);
         vec3 fT=mix(vec3(lum(gT)/.146),gT/md,.7)*mix(.3,1.12,vT)*mix(vec3(1.),mix(vec3(lum(gG)/.146),gG/md,.5)*mix(.7,1.05,vG),.45), fM=foto(tM,p/21.,mis).rgb*mix(1.,lum(texture2D(tM,p.yx/4.7).rgb)*7.,.75);
         vec3 terra=fT*vec3(.17,.12,.075)*(uChao*2.6+.55)*(.8+.4*n2); vec3 mato=mix(vec3(lum(fM)),fM,.35)*mix(uG1,uG2,n1)*5.5*(.75+.5*n2);
         float km=smoothstep(.4,.62,n1*.55+n2*.25+lum(fM)*.9-(aT-.4)*.22)*(1.-vTipo.z)*longe; terra*=mix(.78,1.,longe); vec3 c=mix(terra,mato,km*.9); rel=mix(rT.xz*1.1+rG.xz*.7,(texture2D(tMn,p/21.).xy*2.-1.)*vec2(1.,-1.)*.9+(texture2D(tMn,p.yx/4.7).yx*2.-1.)*vec2(-1.,1.)*.9,km); float asp=1.;
@@ -74,7 +74,7 @@ export function materialChao() {
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(asp,.75,nv);')
       .replace('#include <normal_fragment_maps>', 'normal=normalize(normal+(viewMatrix*vec4(rel.x,0.,rel.y,0.)).xyz*.9);');
   };
-  m.customProgramCacheKey = () => 'chao5'; return m;
+  m.customProgramCacheKey = () => 'chao6'; return m;
 }
 
 // folhas secas caídas: foto recortada numa folhinha enrolada
