@@ -35,7 +35,7 @@ export const Rivais = {
   vidaRivais(dt) {
     const J = this.J; J.tempo = (J.tempo || 0) + dt;
     // a saída só abre depois de um ano inteiro
-    if (!J.saida) { J.tSaida = J.ano > 1 ? 0 : (4 - J.estacao) * DURACAO_ESTACAO - J.tEst; if (J.tSaida <= 0) { J.saida = true; J.tAtaque = Math.max(J.tAtaque, 240); this.toca.abrindo = true; this.faiscas.toca.solta(_a.set(0, -1, OZ + 3), 'terra', 40, 1.8); som('vence'); this.fala('abriuSaida'); this.salva(); } }
+    if (!J.saida) { J.tSaida = J.ano > 1 ? 0 : (4 - J.estacao) * DURACAO_ESTACAO - J.tEst; if (J.tSaida <= 0) { J.saida = true; J.tAtaque = Math.max(J.tAtaque, 480); this.toca.abrindo = true; this.faiscas.toca.solta(_a.set(0, -1, OZ + 3), 'terra', 40, 1.8); som('vence'); this.fala('abriuSaida'); this.salva(); } }
     this.vidaMoradores(dt);
     // bichos que saem da terra, dentro da toca: dão comida
     if ((this.tFundo = (this.tFundo ?? 14) - dt) < 0) { this.tFundo = J.saida ? acaso(130, 190) : acaso(65, 95); if (this.bichos.filter(b => b._solto && b._est !== 'foge').length < 1) this.saiDaTerra(); }
@@ -56,13 +56,13 @@ export const Rivais = {
     const b = { id: 'b' + J.prox++, tipo: t, nivel: nv, vida: vidaDoBicho(t, nv) }; this.corpoBicho(b, 'toca', s); b._solto = true; b._o.scale.multiplyScalar(.8); this.faiscas.toca.solta(b._p, 'terra', 26, .9); this.fala('saiuDaTerra', b, s);
   },
   ataque(r) {
-    if (!this.J.saida) return this.ataquePorBaixo(r); const J = this.J, n = this.tamanhoAtaque(), nv = limita(1 + Math.floor((J.onda || 0) / 2.5), 1, 12); J.onda = (J.onda || 0) + 1; J.tAtaque = Math.max(220, 330 - J.onda * 8); this.atacante = null;
+    if (!this.J.saida) return this.ataquePorBaixo(r); const J = this.J, n = this.tamanhoAtaque(), nv = limita(1 + Math.floor((J.onda || 0) / 2.5), 1, 12); J.onda = (J.onda || 0) + 1; J.tAtaque = acaso(840, 1020); this.atacante = null;
     for (let i = 0; i < n; i++) { const b = { id: 'b' + J.prox++, tipo: 'rival', nivel: nv, vida: vidaDoBicho('rival', nv) }; this.corpoBicho(b, 'fora'); const a = i * 2.4; b._casa = V(r.x + Math.sin(a) * 3.6, 0, r.z + Math.cos(a) * 3.6); b._p.copy(b._casa); this.fora.empurra(b._p, .8); b._inv = { t: 0, fase: 'vai', quer: i % 3 === 2 ? 'despensa' : 'salao', leva: 0 }; b._povo = r; b._o.material.color.set(r.cor); b._atraso = i * .5; }
     som('estacao'); this.fala('ataque', r, n);
   },
   // enquanto a saída está fechada, as rivais cavam um túnel e aparecem numa sala longe da rainha
   ataquePorBaixo(r) {
-    const J = this.J, n = this.tamanhoAtaque(), l = J.salas.filter(s => s.prog >= 1 && !s.bicho && !['salao', 'bercario'].includes(s.tipo)).sort((a, b) => Math.hypot(SALA[b.id].x, SALA[b.id].y) - Math.hypot(SALA[a.id].x, SALA[a.id].y)), s = escolhe(l.slice(0, 3)), nv = 1 + Math.floor(((J.onda || 0) + 1) / 2); J.tAtaque = 360; this.atacante = null; if (!s) return; J.onda = (J.onda || 0) + 1;
+    const J = this.J, n = this.tamanhoAtaque(), l = J.salas.filter(s => s.prog >= 1 && !s.bicho && !['salao', 'bercario'].includes(s.tipo)).sort((a, b) => Math.hypot(SALA[b.id].x, SALA[b.id].y) - Math.hypot(SALA[a.id].x, SALA[a.id].y)), s = escolhe(l.slice(0, 3)), nv = 1 + Math.floor(((J.onda || 0) + 1) / 2); J.tAtaque = acaso(840, 1020); this.atacante = null; if (!s) return; J.onda = (J.onda || 0) + 1;
     for (let i = 0; i < n; i++) { const b = { id: 'b' + J.prox++, tipo: 'rival', nivel: nv, vida: vidaDoBicho('rival', nv) }; this.corpoBicho(b, 'toca', s); b._inv = { t: 0, fase: 'vai', quer: i % 3 === 1 ? 'despensa' : 'salao', leva: 0 }; b._povo = r; b._o.material.color.set(r.cor); b._atraso = 1 + i * .7; b._veio = s.id; b._rota = []; this.faiscas.toca.solta(b._p, 'terra', 16, .8); }
     som('estacao'); this.fala('ataque', r, n, s);
   },

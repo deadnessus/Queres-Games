@@ -134,8 +134,8 @@ export const U = { // valores que todos os materiais dividem; a estação do ano
 const DECL = `attribute vec4 aAnim; attribute float aFase; uniform float uR,uT,uAnda,uMord;
 mat2 gira(float a){ float s=sin(a),c=cos(a); return mat2(c,s,-s,c); }
 vec3 mexe(vec3 p){ float k=aAnim.w; if(k<.5) return p; vec3 q=p-aAnim.xyz;
- if(k<1.5){ float s=sin(uT+aFase)*.4*uAnda, l=max(0.,cos(uT+aFase))*.2*uAnda; float d=smoothstep(0.,.5,length(q.xz)); q.xz=gira(-s*sign(aAnim.x+.0001))*q.xz; q.y+=l*d; }
- else if(k<2.5){ q.xy=gira(sin(uR*2.1+aFase)*.12)*q.xy; q.yz=gira(sin(uR*1.3+aFase*2.)*.13-uMord*.3)*q.yz; }
+ if(k<1.5){ float f=fract((uT+aFase)/6.2831853), g=clamp((f-.6)/.4,0.,1.), s=(f<.6?1.-f/.3:-1.+2.*g*g*(3.-2.*g))*.44*uAnda, l=sin(g*3.14159)*.17*uAnda; float d=smoothstep(0.,.5,length(q.xz)); q.xz=gira(-s*sign(aAnim.x+.0001))*q.xz; q.y+=l*d; }
+ else if(k<2.5){ q.xy=gira(sin(uR*2.3+aFase)*.11+sin(uR*6.1+aFase*3.)*.07)*q.xy; q.yz=gira(sin(uR*1.7+aFase*2.)*.12+sin(uR*9.7+aFase*5.)*.07*(1.-.4*uAnda)-uMord*.38)*q.yz; }
  else if(k<3.5){ q.xz=gira(aFase*(.05+.05*sin(uR*1.7)+.55*uMord))*q.xz; }
  else if(k<4.5){ q.xy=gira(sin(uR*62.)*.75*aFase)*q.xy; }
  else if(k<5.5){ q.x+=sin(uT*.55-p.z*1.5)*.16*(.25+uAnda); q.y+=max(0.,sin(uT*.55-p.z*1.5+1.))*.05*uAnda; }
@@ -143,7 +143,7 @@ vec3 mexe(vec3 p){ float k=aAnim.w; if(k<.5) return p; vec3 q=p-aAnim.xyz;
  return aAnim.xyz+q; }`;
 // casca dos insetos: dura, com relevo fininho, manchas e reflexo do céu
 export function materialBicho(rugoso = .38) {
-  const m = LEVE ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rugoso, metalness: 0, envMapIntensity: 1.3 }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: rugoso + .12, metalness: 0, envMapIntensity: 1.25, clearcoat: rugoso < .6 ? .55 : .12, clearcoatRoughness: .2, specularIntensity: .9 });
+  const m = LEVE ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rugoso, metalness: 0, envMapIntensity: 1.3 }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: rugoso + .12, metalness: 0, envMapIntensity: 1.25, clearcoat: rugoso < .6 ? .3 : .08, clearcoatRoughness: .36, specularIntensity: .8 });
   const u = m.userData.u = { uT: { value: 0 }, uAnda: { value: 0 }, uMord: { value: 0 }, uPisca: { value: 0 }, uR: U.uR, uCorpo: { value: new THREE.Vector2() }, uMarca: { value: new THREE.Vector3() }, uCorMarca: { value: new THREE.Color('#ffffff') } }; // corpo e manchinhas de cada formiga
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u, { tC: TX['casca-bichoR'] });
@@ -153,7 +153,8 @@ export function materialBicho(rugoso = .38) {
         float g1=qf(vO.xz*7.+vO.y*5.), g3=qn(vec2(atan(vO.x,vO.y-.45)*26.,vO.z*7.)); vec3 nO=normalize(vNo), wO=pesos(nO); float olho=1.-smoothstep(.003,.0045,lum(vColor.rgb));
         float eC=mix(1.5,7.,olho); vec4 cc=texture2D(tC,vO.zy*eC)*wO.x+texture2D(tC,vO.xz*eC)*wO.y+texture2D(tC,vO.xy*eC)*wO.z; vec2 qa=texture2D(tC,vO.zy*eC).xy*2.-1., qb=texture2D(tC,vO.xz*eC).xy*2.-1., qc=texture2D(tC,vO.xy*eC).xy*2.-1.; vec3 rC=vec3(0.,qa.y,qa.x)*wO.x+vec3(qb.x,0.,qb.y)*wO.y+vec3(qc.x,qc.y,0.)*wO.z;
         diffuseColor.rgb*=(.6+.6*g1)*(.86+.2*g3)*mix(.62,1.06,cc.a)*mix(.8,1.,smoothstep(-.7,.3,nO.y)); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.012,.009,.008)+vec3(.05,.025,.012)*cc.b,olho);
-        if(vAs.z>.5&&vAs.x>.5){ float u=vAs.x-2., t=vAs.y-1., v1=abs(fract(u*2.6+t*.9*sign(u)+.5)-.5), v2=abs(fract(t*7.+u*1.3)-.5), a1=fwidth(u*2.6)+.035, a2=fwidth(t*7.)+.05, ve=max(max(1.-smoothstep(0.,a1,v1),(1.-smoothstep(0.,a2,v2))*.8),max(smoothstep(.9,.97,abs(u)),1.-smoothstep(.0,.05,abs(u-.72))))*mix(1.,.3,smoothstep(.12,.45,max(fwidth(u*2.6),fwidth(t*7.))));  diffuseColor.rgb=mix(vec3(.5,.47,.4),vec3(.09,.05,.025),ve); diffuseColor.a=mix(.2,.92,ve); }
+        { float po=smoothstep(.1,.9,nO.y)*smoothstep(.42,.7,g1*.6+cc.b*.45)*(1.-olho)*(1.-vAs.z); diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.2,.15,.1)*(.7+.5*g1),po*.3); diffuseColor.rgb*=mix(1.,.72+.4*cc.b,.6*(1.-olho)); } // poeira de terra pousada na casca
+        if(vAs.z>.5&&vAs.x>.5){ float u=vAs.x-2., t=vAs.y-1., v1=abs(fract(u*2.6+t*.9*sign(u)+.5)-.5), v2=abs(fract(t*7.+u*1.3)-.5), a1=fwidth(u*2.6)+.035, a2=fwidth(t*7.)+.05, ve=max(max(1.-smoothstep(0.,a1,v1),(1.-smoothstep(0.,a2,v2))*.8),max(smoothstep(.9,.97,abs(u)),1.-smoothstep(.0,.05,abs(u-.72))))*mix(1.,.1,smoothstep(.1,.36,max(fwidth(u*2.6),fwidth(t*7.))));  diffuseColor.rgb=mix(vec3(.5,.47,.4),vec3(.09,.05,.025),ve); diffuseColor.a=mix(.2,.92,ve); }
         if(uMarca.x>.5){ float mk=0.,cima=smoothstep(.5,.6,vO.y);
           if(uMarca.x<1.5){ vec2 q=vO.xz*vec2(8.5,7.)+uMarca.y, c=floor(q); vec2 f=fract(q)-.5; mk=vRabo*(1.-smoothstep(.24,.32,length(f+.12*sin(c.yx*5.))))*step(.35,fract(sin(dot(c,vec2(12.9,78.2)))*43758.5)); }
           else if(uMarca.x<2.5) mk=vRabo*(1.-smoothstep(.035,.055,abs(vO.x+.015*sin(vO.z*22.))));
@@ -167,7 +168,7 @@ export function materialBicho(rugoso = .38) {
         outgoingLight+=borda*(diffuseColor.rgb*vec3(1.1,.75,.45)+vec3(.035,.028,.018))*(1.-olho); outgoingLight=mix(outgoingLight,vec3(1.,.9,.75),uPisca*.24);
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'bicho6' + LEVE + m.alphaToCoverage; return m;
+  m.customProgramCacheKey = () => 'bicho7' + LEVE + m.alphaToCoverage; return m;
 }
 // coisas paradas do mundo, com foto de pedra, casca ou folha por cima; no inverno a neve pousa em cima delas
 export function materialMundo({ rugoso = .85, neve = 1, dois = false, folhagem = false, brilho = 0, foto = 'pedra', forca = .6, relevo = .5, escala = .23, preso = false, deitado = false, copa = false } = {}) {
