@@ -15,9 +15,18 @@ import { som } from './som.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), _a = V(), _b = V(), _c = V(), _m = new THREE.Matrix4(), _q = new THREE.Quaternion(), _s = { p: V(), c: V() };
 const CHAVE = 'reino-das-formigas-v1', VOLTA = CHAVE + '-volta', RECORDE = CHAVE + '-recorde';
-export const guardado = () => { try { const j = JSON.parse(localStorage.getItem(VOLTA)); return j?.v === 1 ? j : null; } catch { return null; } };
+export const guardado = () => { try { const j = JSON.parse(localStorage.getItem(VOLTA)); return conserta(j); } catch { return null; } };
 export const recorde = t => { let m = 0; try { m = +localStorage.getItem(RECORDE) || 0; if (t > m) localStorage.setItem(RECORDE, m = Math.round(t)); } catch { /* tudo bem */ } return m; };
-export const temJogo = () => { try { const j = JSON.parse(localStorage.getItem(CHAVE)); return j?.v === 1 ? j : null; } catch { return null; } };
+export const temJogo = () => { try { const j = JSON.parse(localStorage.getItem(CHAVE)); return conserta(j); } catch { return null; } };
+// um reino guardado pela metade (ou de uma versão antiga) volta inteiro: o que falta ganha o valor de um reino novo
+function conserta(j) {
+  if (j?.v !== 1 || !Object.hasOwn(LUGARES, j.lugar) || !Array.isArray(j.salas) || !Array.isArray(j.formigas)) return null;
+  const N = novoReino(j.lugar), certo = (a, b) => (Array.isArray(b) ? Array.isArray(a) : typeof a === typeof b && a !== null && (typeof a !== 'number' || Number.isFinite(a)));
+  for (const k in N) if (!['segredos', 'moveis', 'dons', 'premios', 'saida', 'tSaida', 'rivais'].includes(k) && !certo(j[k], N[k])) j[k] = N[k];
+  for (const g of ['marcas', 'itens']) for (const k in N[g]) if (!certo(j[g][k], N[g][k])) j[g][k] = 0;
+  j.formigas = j.formigas.filter(f => f && Object.hasOwn(FORMIGAS, f.tipo)); for (const f of j.formigas) { for (const [k, v] of [['nivel', 1], ['xp', 0], ['vida', 1]]) if (!Number.isFinite(f[k])) f[k] = v; f.nome ||= 'Formiga'; f.missao ||= 'livre'; }
+  j.estacao = limita(Math.floor(j.estacao), 0, ESTACOES.length - 1); j.prox = Math.max(j.prox, ...j.formigas.map(f => +f.id + 1 || 0)); return j.formigas.length || j.ovos.length ? j : null;
+}
 
 export function novoReino(lugar) {
   const r = sorteio(Math.random() * 1e9), J = { v: 1, lugar, tEst: 0, estacao: 0, ano: 1, comida: 95, folhas: 12, itens: { semente: 1, casca: 3, pedrinha: 3, mel: 0, petala: 0, espinho: 0, pena: 0 }, formigas: [], ovos: [], missao: 0, prox: 1, obras: [], saida: false, tSaida: DURACAO_ESTACAO * 4, tAtaque: 300, mv: 3, nv: 1, xp: 0, agua: 40, melhora: {}, onda: 0, tempo: 0, vida: 100, escudo: 0, lanca: 0, quente: 0, sorte: 0,
@@ -239,7 +248,7 @@ export class Reino {
   entra(f) { f._lug = 'toca'; this.fora.cena.add(f._o); f.x = ENTRADA.x + acaso(-.3, .3); f.y = -.4; f._sala = 'entrada'; f._cam = null; this.toca.pousa(f.x, f.y, _s); f._p.copy(_s.p); f._fazer = null; f._rota = []; f._no = null; }
 
   // ---------- formigas dentro da toca ----------
-  vaiPara(f, sala, fazer) { if (sala === 'entrada' && !this.J.saida) return false; const r = f._sala === sala ? [] : this.toca.caminho(f._sala, sala); if (!r) return false; f._rota = r; f._fazer = fazer; f._dest = sala; if (sala !== 'entrada') { const q = SALA[sala]; f._rota.push({ x: q.x + acaso(-q.rx, q.rx) * .62, y: q.y + acaso(-q.ry, q.ry) * .55 }); } return true; }
+  vaiPara(f, sala, fazer) { if (sala === 'entrada' && !this.J.saida) return false; const r = f._sala === sala ? [] : this.toca.caminho(f._sala, sala); if (!r) return false; if (fazer === 'sair' && f._sala === 'entrada') { this.sai(f); return true; } f._rota = r; f._fazer = fazer; f._dest = sala; if (sala !== 'entrada') { const q = SALA[sala]; f._rota.push({ x: q.x + acaso(-q.rx, q.rx) * .62, y: q.y + acaso(-q.ry, q.ry) * .55 }); } return true; }
   vel(f) { return (2 + nota(f, 'veloz') * .72) * (tem(f, 'ligeira') ? 1.12 : 1) * (1 + this.melhor('patas') * .1) * this.ritmo * this.animo * this.dom('veloz') * (f._lug === 'fora' && this.perto('trilha', f._p) ? 1.25 : 1) * Math.min(this.vontade(f), this.J.comida <= 0 ? .55 : this.J.agua <= 0 ? .72 : 1); }
   formigaToca(f, dt) {
     const J = this.J; f._cd -= dt; let anda = 0; const ox = f._p.x, oy = f._p.y, oz = f._p.z;
@@ -263,7 +272,7 @@ export class Reino {
     if (f.missao === 'construir' && this.acabouObra(f)) return; if (['coletar', 'explorar', 'construir', 'guardar', 'subir'].includes(f.missao) && J.saida) { this.vaiPara(f, 'entrada', 'sair'); return; }
     if (f.missao === 'seguir') { const E = this.guia(f); if (E.lug === 'fora') { this.vaiPara(f, 'entrada', 'sair'); return; } const s = this.toca.salaPerto(E.p.x, OZ - E.p.z); if (s && f._sala !== s.id) { this.vaiPara(f, s.id, 'seguir'); return; } if (f._t < 0) { f._t = acaso(1.5, 4); const q = SALA[s.id]; f._rota = [{ x: q.x + acaso(-q.rx, q.rx) * .6, y: q.y + acaso(-q.ry, q.ry) * .55 }]; f._dest = s.id; } return; }
     // livres: cavam, cuidam dos ovos ou passeiam
-    const alvo = J.salas.find(s => s.cavando && s.prog < 1 && this.podeCavar(s)); if (alvo && (!f._cava || f._cava === alvo.id) && nota(f, 'cavar') >= 3) { const pai = SALA[alvo.id].pai; if (f._cava !== alvo.id) { if (f._sala !== pai) { this.vaiPara(f, pai, 'cavar'); return; } f._cava = alvo.id; } const pt = this.pontaDoTunel(alvo, f.id % 3); const d = Math.hypot(pt.x - f.x, pt.y - f.y); if (d > .5) { const v = Math.min(d, this.vel(f) * dt); f.x += (pt.x - f.x) / d * v; f.y += (pt.y - f.y) / d * v; f._fr.lerp(_a.set(pt.x - f.x, 0, f.y - pt.y).normalize(), .15); } if (d < 2.5) { this._cavam = (this._cavam || 0) + this.vontade(f) * nota(f, 'cavar') * (tem(f, 'cavadora') ? 1.25 : 1) * (1 + (f.nivel - 1) * .08); if (f._cd < 0) { f._cd = acaso(.5, .9); f._bote = 1; this.faiscas.toca.solta(f._p, 'terra', 3); som2(this, 'cava'); this.xp(f, .15); } } return; }
+    const alvo = J.salas.find(s => s.cavando && s.prog < 1 && this.podeCavar(s)); if (alvo && (!f._cava || f._cava === alvo.id) && (nota(f, 'cavar') >= 3 || !J.formigas.some(q => nota(q, 'cavar') >= 3 && !q.tonta))) { const pai = SALA[alvo.id].pai; if (f._cava !== alvo.id) { if (f._sala !== pai) { this.vaiPara(f, pai, 'cavar'); return; } f._cava = alvo.id; } const pt = this.pontaDoTunel(alvo, f.id % 3); const d = Math.hypot(pt.x - f.x, pt.y - f.y); if (d > .5) { const v = Math.min(d, this.vel(f) * dt); f.x += (pt.x - f.x) / d * v; f.y += (pt.y - f.y) / d * v; f._fr.lerp(_a.set(pt.x - f.x, 0, f.y - pt.y).normalize(), .15); } if (d < 2.5) { this._cavam = (this._cavam || 0) + this.vontade(f) * nota(f, 'cavar') * (tem(f, 'cavadora') ? 1.25 : 1) * (1 + (f.nivel - 1) * .08); if (f._cd < 0) { f._cd = acaso(.5, .9); f._bote = 1; this.faiscas.toca.solta(f._p, 'terra', 3); som2(this, 'cava'); this.xp(f, .15); } } return; }
     if (f._cava) { const s = this.toca.sala(f._cava), l = this.toca.tunelPara(f._cava); if (!s || !l) { f._sala = f._dest || 'salao'; f._cava = null; return; } if (s.prog < 1) { f._rota = [{ x: l.pts[0][0], y: l.pts[0][1] }]; f._dest = SALA[f._cava].pai; f._sala = f._dest; } else f._sala = f._cava; f._cava = null; f._t = .3; return; }
     if (f._t < 0) { f._t = acaso(2.5, 7); let s; if (nota(f, 'cuidar') >= 4 && J.ovos.length) s = J.ovos[f.id % J.ovos.length]._sala; else if (f.tipo === 'soldado' && Math.random() < .4) s = this.salaDe('quartel', f) || 'salao'; else s = Math.random() < .45 ? f._sala : escolhe(J.salas.filter(q => q.prog >= 1 && !q.bicho)).id; if (s === 'entrada') s = 'salao'; if (!this.vaiPara(f, s, 'passear')) this.vaiPara(f, 'salao', 'passear'); if (nota(f, 'cuidar') >= 4 && J.ovos.length) this.faiscas.toca.solta(f._p, 'coracao', 1); }
   }
