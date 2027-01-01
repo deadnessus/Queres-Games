@@ -28,7 +28,7 @@ export const Batalha = {
     { let m = 1e9, r = null; for (const b of this.bichos) if (b._lug === this.lug && b._est !== 'foge' && b._em.length) { const d = b._p.distanceTo(this.luz) - b.nivel * 1.5 - (b.rival ? 12 : 0); if (b._p.distanceTo(this.luz) < 30 && d < m) { m = d; r = b; } } if (r && r !== this.batalha?.b) { this.batalha = { b: r }; } else if (!r) this.batalha = null; if (r) this.batalha.g = this.lutando(r); }
   },
   vidaCaidas(dt) {
-    const l = this.caidas; if (l) for (let i = l.length - 1; i >= 0; i--) { const c = l[i], o = c.o; c.t += dt; const k = Math.min(1, c.t / .5); o.position.set(c.p.x, c.p.y + Math.sin(k * Math.PI) * .7 + k * .28, c.p.z); o.quaternion.copy(c.q).multiply(c.vira.setFromAxisAngle(_a.set(0, 0, 1), k * Math.PI)); if (c.t > .9 && !c.flor) { c.flor = novaCoisa('petala'); c.flor.position.copy(c.p); c.flor.scale.setScalar(.01); o.parent?.add(c.flor); this.faiscas.fora.solta(_b.copy(c.p).setY(c.p.y + .5), 'coracao', 5); } if (c.flor) c.flor.scale.setScalar(Math.max(.01, Math.min(1, (c.t - .9) * 1.6) * .8 * Math.min(1, (9 - c.t) * 1.5))); if (c.t > 3) o.scale.setScalar(Math.max(.001, c.s * (1 - (c.t - 3) / 1.4))); if (c.t > 9) { o.removeFromParent(); o.material.dispose(); c.flor.removeFromParent(); l.splice(i, 1); } }
+    const l = this.caidas; if (l) for (let i = l.length - 1; i >= 0; i--) { const c = l[i], o = c.o; c.t += dt; const k = Math.min(1, c.t / .5); o.position.set(c.p.x, c.p.y + Math.max(0, c.alto - c.t * c.t * 22) + Math.sin(k * Math.PI) * .7 + k * .28, c.p.z); o.quaternion.copy(c.q).multiply(c.vira.setFromAxisAngle(_a.set(0, 0, 1), k * Math.PI)); if (c.t > .9 && !c.flor) { c.flor = novaCoisa('petala'); c.flor.position.copy(c.p); c.flor.scale.setScalar(.01); o.parent?.add(c.flor); this.faiscas.fora.solta(_b.copy(c.p).setY(c.p.y + .5), 'coracao', 5); } if (c.flor) c.flor.scale.setScalar(Math.max(.01, Math.min(1, (c.t - .9) * 1.6) * .8 * Math.min(1, (9 - c.t) * 1.5))); if (c.t > 3) o.scale.setScalar(Math.max(.001, c.s * (1 - (c.t - 3) / 1.4))); if (c.t > 9) { o.removeFromParent(); o.material.dispose(); c.flor.removeFromParent(); l.splice(i, 1); } }
   },
   // ---------- ordens durante a luta ----------
   investida() { const B = this.batalha; if (!B || this.esperas.investida > 0) return false; const g = this.lutando(B.b); if (!g.length) return false; this.esperas.investida = ESPERA.investida; g.forEach((f, i) => (f._salto = { t: -i * .06 })); som('estacao'); this.fala('grita', B.b, 'Investida!'); return true; },
@@ -63,7 +63,7 @@ export const Batalha = {
   },
   // cai de lado e vira uma florzinha
   tomba(f) {
-    f._fim = true; f._alvo = null; for (const b of this.bichos) { if (b._pega === f) b._pega = null; if (b._quem === f) b._quem = null; } if (f._no) f._no = null; const o = f._o; if (f._leva) o.remove(f._leva); o.userData.u.uAnda.value = 0; o.userData.u.uPisca.value = 0; (this.caidas ||= []).push({ o, p: f._p.clone(), q: o.quaternion.clone(), vira: new THREE.Quaternion(), s: o.scale.x, t: 0, flor: null });
+    const ch = f._ar || f._voa ? this.fora.altura(f._p.x, f._p.z) : f._p.y; f._fim = true; f._alvo = null; for (const b of this.bichos) { if (b._pega === f) b._pega = null; if (b._quem === f) b._quem = null; } if (f._no) f._no = null; const o = f._o; if (f._leva) o.remove(f._leva); o.userData.u.uAnda.value = 0; o.userData.u.uPisca.value = 0; (this.caidas ||= []).push({ o, p: f._p.clone().setY(ch), alto: f._p.y - ch, q: o.quaternion.clone(), vira: new THREE.Quaternion(), s: o.scale.x, t: 0, flor: null });
   },
 };
 

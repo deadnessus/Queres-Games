@@ -1,11 +1,12 @@
 // Liga a placa de vídeo, muda as cores conforme a estação e desenha a câmera pequena.
 import * as THREE from '../vendor/three/three.min.js';
-import { U, TX, MAT, LEVE, preparaMateriais, carregaTexturas } from './molde.js';
+import { tempoNaTela } from './clima.js';
+import { U, TX, MAT, LEVE, MEDIO, preparaMateriais, carregaTexturas } from './molde.js';
 import { UC } from './plantas.js';
 import { ESTACOES } from './dados.js';
 import { Imagem } from './imagem.js';
 
-export const leve = LEVE;
+export const leve = LEVE, qAuto = LEVE ? 0 : MEDIO ? 1 : 2; // a beleza que cada aparelho começa usando
 const C = c => new THREE.Color(c);
 // a foto 360° guarda o brilho comprimido; aqui ele volta ao normal e vira luz e reflexo
 function luzDoCeu(r) {
@@ -15,7 +16,7 @@ function luzDoCeu(r) {
 export class Cenario {
   constructor(canvas) {
     const r = this.r = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFShadowMap; r.toneMapping = THREE.CustomToneMapping; r.toneMappingExposure = 1.5; r.autoClear = false;
-    this.maxDpr = Math.min(devicePixelRatio || 1, leve ? 1.5 : 2); this.dpr = this.maxDpr; this.lento = 0; this.rapido = 0; this.modo = 'auto'; this.q = leve ? 0 : 2; // q: 2 lindo, 1 médio, 0 leve
+    this.maxDpr = Math.min(devicePixelRatio || 1, leve || MEDIO ? 1.5 : 2); this.dpr = this.maxDpr; this.minDpr = Math.min(.85, this.maxDpr); this.lento = 0; this.rapido = 0; this.modo = 'auto'; this.q = qAuto; // q: 2 lindo, 1 médio, 0 leve
     this.alvoPip = new THREE.WebGLRenderTarget(480, 300, { type: THREE.HalfFloatType, samples: leve ? 0 : 4 });
     this.quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1); this.quadCena = new THREE.Scene();
     this.quadCena.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), new THREE.ShaderMaterial({ depthTest: false, depthWrite: false, uniforms: { t: { value: this.alvoPip.texture } }, vertexShader: 'varying vec2 v; void main(){ v=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: 'uniform sampler2D t; varying vec2 v; void main(){ gl_FragColor=texture2D(t,v);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\n}' })));
@@ -28,14 +29,15 @@ export class Cenario {
   ajustaPeso(dt) {
     if (dt > .2) return; if (dt > 1 / 36) { this.lento += dt; this.rapido = 0; } else { this.lento = Math.max(0, this.lento - dt * .7); if (dt < 1 / 55) this.rapido += dt; }
     if (this.modo === 'leve') this.q = 0; else if (this.modo === 'lindo') this.q = 2; else if (this.lento > 1.6 && this.q && this.dpr < this.maxDpr * .8) { this.q--; this.lento = 0; this.dpr = this.maxDpr; this.tamanho(); }
-    if (this.lento > 1.6 && this.dpr > .6) { this.dpr = Math.max(.6, this.dpr * .84); this.lento = 0; this.tamanho(); } else if (this.rapido > 14 && this.dpr < this.maxDpr) { this.dpr = Math.min(this.maxDpr, this.dpr * 1.12); this.rapido = 0; this.tamanho(); }
+    if (this.lento > 1.6 && this.dpr > this.minDpr) { this.dpr = Math.max(this.minDpr, this.dpr * .84); this.lento = 0; this.tamanho(); } else if (this.rapido > 14 && this.dpr < this.maxDpr) { this.dpr = Math.min(this.maxDpr, this.dpr * 1.12); this.rapido = 0; this.tamanho(); }
   }
   prepara(cena) { cena.environment = this.env; cena.environmentIntensity = .8; }
   // muda as cores aos poucos (dt < 0: na hora)
   estacao(e, dt, cenas, dentro) {
-    this.nev = dentro ? 0 : e.nevoa; const k = dt < 0 ? 1 : 1 - Math.exp(-dt * .7), mv = (u, v) => { u.value += (v - u.value) * k; }, mc = (u, v) => (u.value || u).lerp(v, k); const c = e._c ||= { g1: C(e.grama[0]), g2: C(e.grama[1]), f: C(e.folha), ch: C(e.chao), c1: C(e.ceu[0]), c2: C(e.ceu[1]), s: C(e.sol), d: C(e.dentro), f2: C('#1a100a') }; const sol = dentro ? c.d : c.s, nevoa = dentro ? c.f2 : c.c2;
+    for (const o of cenas) tempoNaTela.passo(e, dt, o, dentro);
+    this.nev = dentro ? 0 : e.nevoa; const k = dt < 0 ? 1 : 1 - Math.exp(-dt * .9), mv = (u, v) => { u.value += (v - u.value) * k; }, mc = (u, v) => (u.value || u).lerp(v, k); const c = e._c ||= { g1: C(e.grama[0]), g2: C(e.grama[1]), f: C(e.folha), ch: C(e.chao), c1: C(e.ceu[0]), c2: C(e.ceu[1]), s: C(e.sol), d: C(e.dentro), f2: C('#1a100a') }; const sol = dentro ? c.d : c.s, nevoa = dentro ? c.f2 : c.c2;
     mv(U.uNeve, e.neve * (dentro ? 0 : 1)); mv(U.uFlor, e.flor); mc(U.uGrama1, c.g1); mc(U.uGrama2, c.g2); mc(U.uFolha, c.f); mc(U.uChao, c.ch); mc(UC.uCeu1, c.c1); mc(UC.uCeu2, c.c2); mc(UC.uCorSol, c.s);
-    for (const o of cenas) { o.sol.color.lerp(sol, k); o.cena.fog.color.lerp(nevoa, k); o.sol.intensity += ((dentro ? 3.5 : e.forcaSol) - o.sol.intensity) * k; o.luz.intensity += ((dentro ? .62 : e.luz * .8) - o.luz.intensity) * k; o.cena.environmentIntensity = dentro ? .55 : .85 - .35 * e.neve; if (o.nevoa) { mc(o.nevoa.u.uCor, c.c2); mv(o.nevoa.u.uF, e.nevoa * .2); for (const q of o.nevoa.o) q.visible = !dentro; } if (o.malhaFlores) { o.malhaFlores.visible = U.uFlor.value > .06; o.malhaFlores.scale.y = Math.min(1, .25 + U.uFlor.value); } if (o._cai !== e.id) { o._cai = e.id; o.caindo.estacao(e); } }
+    for (const o of cenas) { o.sol.color.lerp(sol, k); o.cena.fog.color.lerp(nevoa, k); o.sol.intensity += ((dentro ? 3.5 : e.forcaSol) - o.sol.intensity) * k; o.luz.intensity += ((dentro ? .62 : e.luz * .8) - o.luz.intensity) * k; o.cena.environmentIntensity = dentro ? .55 : .85 - .35 * e.neve; if (o.nevoa) { mc(o.nevoa.u.uCor, c.c2); mv(o.nevoa.u.uF, e.nevoa * .2); for (const q of o.nevoa.o) q.visible = !dentro; } if (o.malhaFlores) { o.malhaFlores.visible = U.uFlor.value > .06; o.malhaFlores.scale.y = Math.min(1, .25 + U.uFlor.value); } if (o._cai !== e.id) { o._cai = e.id; o.caindo.estacao(e); } if (o.arco) { const a = o.arco.userData.f; a.value += ((e.clima === 'arco' && !dentro ? 1 : 0) - a.value) * k; o.arco.visible = a.value > .01; } }
   }
   // tira uma foto da paisagem lá de fora, para aparecer no buraco da saída
   fotografa(cena, cam) {

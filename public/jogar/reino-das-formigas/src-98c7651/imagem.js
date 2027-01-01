@@ -29,16 +29,16 @@ export class Imagem {
     // junta tudo e acerta as cores
 this.uFim = { ...this.uCam, t: u(this.tudo.texture), ao: u(this.canto.texture), bl: u(null), b1: u(null), px: u(new THREE.Vector2()), dist: u(30), dentro: u(0), frio: u(0), r: u(0), temAo: u(1), mundo: u(new THREE.Matrix4()), solD: u(new THREE.Vector3(-.42, .8, .34).normalize()), corS: u(new THREE.Color()), corN: u(new THREE.Color()), nev: u(0), tempo: u(0), alt: u(1) };
     this.mFim = passe(this.uFim, D + GLSL_RUIDO + `uniform sampler2D t,ao,bl,b1; uniform vec2 px; uniform float dist,dentro,frio,r,temAo,nev,tempo,alt; uniform mat4 mundo; uniform vec3 solD,corS,corN;
-      float cir(float z){ return min(max(0.,abs(z-dist)/z-.07)*.021,.0135); }
+      float cir(float z){ return min(max(0.,abs(z-dist)/z-.16)*.015,.0075); }
       void main(){ vec2 qc=(v-.5)*.0011*dot(v-.5,v-.5)*4.; vec3 c=texture2D(t,v).rgb; c.r=texture2D(t,v+qc).r; c.b=texture2D(t,v-qc).b; if(!(c.r+c.g+c.b>=0.)) c=texture2D(b1,v).rgb; vec3 viz=(texture2D(t,v+vec2(px.x,0.)).rgb+texture2D(t,v-vec2(px.x,0.)).rgb+texture2D(t,v+vec2(0.,px.y)).rgb+texture2D(t,v-vec2(0.,px.y)).rgb)*.25; float z=zl(v), k0=cir(z), g=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));
         float bo=smoothstep(.0009,.003,k0); c=max(vec3(0.),c+(c-viz)*.3*(1.-bo));
         // desfoque de lente: junta os pontos vizinhos num disco, como numa câmera de verdade
-        vec3 so=min(texture2D(b1,v).rgb,vec3(9.)); float w=1., per=0.; int N=temAo>.5?34:14; for(int i=0;i<34;i++){ if(i>=N) break; float f=(float(i)+.5)/float(N), R=sqrt(f)*.0135, a=float(i)*2.399963+g*6.28; vec2 q=v+vec2(cos(a)*alt,sin(a))*R; float zs=zl(q), ks=cir(zs); if(zs>z) ks=min(ks,k0*1.6); float m=smoothstep(R-.0012,R+.0012,ks); so+=min(texture2D(b1,q).rgb,vec3(9.))*m; w+=m; if(zs<z-.4) per+=m; }
+        vec3 so=min(texture2D(b1,v).rgb,vec3(9.)); float w=1., per=0.; int N=temAo>.5?34:14; for(int i=0;i<34;i++){ if(i>=N) break; float f=(float(i)+.5)/float(N), R=sqrt(f)*.0075, a=float(i)*2.399963+g*6.28; vec2 q=v+vec2(cos(a)*alt,sin(a))*R; float zs=zl(q), ks=cir(zs); if(zs>z) ks=min(ks,k0*1.6); float m=smoothstep(R-.0012,R+.0012,ks); so+=min(texture2D(b1,q).rgb,vec3(9.))*m; w+=m; if(zs<z-.4) per+=m; }
         c=mix(c,so/w,max(bo,smoothstep(0.,.35,per/float(N))));
         float a=mix(1.,texture2D(ao,v).r,temAo); c*=mix(vec3(.16,.11,.09),vec3(1.),a);
         // névoa rasteira com raios de sol passando pelas folhas
         if(nev>.01){ vec3 ro=mundo[3].xyz, rd=(mundo*vec4(pos(v),1.)).xyz-ro; float L=min(length(rd),150.); rd=normalize(rd); const float H=11.; float t0=ro.y>H?(rd.y<-.001?(H-ro.y)/rd.y:L):0.; t0=min(t0,L); int M=temAo>.5?9:4; float dt=(L-t0)/float(M), T=1., fz=.55+.9*pow(max(0.,dot(rd,solD)),4.); vec3 s=vec3(0.);
-          for(int i=0;i<9;i++){ if(i>=M) break; vec3 p=ro+rd*(t0+dt*(float(i)+g)); float d=exp(-max(p.y,0.)*.3)*(.04+1.9*smoothstep(.44,.8,qf(p.xz*.05+vec2(tempo*.021,tempo*.012)+p.y*.07))); vec2 b=p.xz-solD.xz/solD.y*p.y; float luz=smoothstep(.42,.72,qn(b*.17)*.7+qn(b*.47+5.)*.3); float e=exp(-d*nev*.062*dt); s+=T*(1.-e)*(corN*.46+corS*luz*fz*1.15); T*=e; } c=c*T+s; }
+          for(int i=0;i<9;i++){ if(i>=M) break; vec3 p=ro+rd*(t0+dt*(float(i)+g)); float d=exp(-max(p.y,0.)*.3)*(.04+.3*smoothstep(1.,1.8,nev)+1.9*(1.-.5*smoothstep(1.,1.8,nev))*smoothstep(.44,.8,qf(p.xz*.05+vec2(tempo*.021,tempo*.012)+p.y*.07))); vec2 b=p.xz-solD.xz/solD.y*p.y; float luz=smoothstep(.42,.72,qn(b*.17)*.7+qn(b*.47+5.)*.3); float e=exp(-d*nev*.062*dt); s+=T*(1.-e)*(corN*.46+corS*luz*fz*1.15); T*=e; } c=c*T+s; }
         vec3 b=texture2D(bl,v).rgb; c=mix(c,b,.07)+b*smoothstep(.7,2.8,max(b.r,max(b.g,b.b)))*.09;
         vec2 q=(v-.5)*vec2(1.,.92); float vi=smoothstep(.3,.85,length(q)); c*=1.-vi*mix(.26,.45,dentro);
         gl_FragColor=vec4(c,1.);

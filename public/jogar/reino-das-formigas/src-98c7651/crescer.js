@@ -33,7 +33,7 @@ export const Crescer = {
   soma(t) { let n = 0; for (const s of this.J.salas) if (s.tipo === t && s.prog >= 1 && !s.bicho) n += s.nivel * rende(s.id); return n; },
   valeObra(t) { let n = 0; for (const o of this.J.obras) if (o.tipo === t && o.prog >= 1) n += o.nv || 1; return n; },
   perto(t, p) { for (const o of this.J.obras) if (o.tipo === t && o.prog >= 1 && Math.hypot(o.x - p.x, o.z - p.z) < OBRAS[t].alcance) return o.nv || 1; return 0; },
-  dom(k, v = .05) { return 1 + (this.J.dons[k] || 0) * v; },
+  dom(k, v = .05) { return (1 + (this.J.dons[k] || 0) * v) * (this.especie.b[k] || 1); }, // prêmios e o dom da espécie
   get gosto() { let n = 0; for (const m of this.J.moveis) n += MOVEIS[m.tipo]?.gosto || 0; return Math.min(GOSTO_MAX, n); },
   // o ânimo do reino: enfeites e festa fazem todo mundo trabalhar melhor
   get animo() { if (this._tAn > performance.now()) return this._an; this._tAn = performance.now() + 700; return (this._an = 1 + this.gosto / 100 + Math.min(.5, this.soma('festa') * .05)); },
@@ -67,9 +67,10 @@ export const Crescer = {
   // o que a sala nova encontrou: o segredo mais importante que ela ou o túnel dela tocou
   acheiSegredo(s) {
     const J = this.J, q = SALA[s.id], pts = LIGA.filter(l => l.para === s.id).flatMap(l => l.pts), l = J.segredos.filter(g => Math.hypot((g.x - q.x) / (q.rx + 1.6), (g.y - q.y) / (q.ry + 1.6)) < 1 || pts.some(p => Math.hypot(p[0] - g.x, p[1] - g.y) < 2.4)); if (!l.length) return null;
-    for (const g of l) { J.segredos.splice(J.segredos.indexOf(g), 1); g._o?.removeFromParent(); J.marcas.segredos++; this.ganhaXp(14); } const ord = ['escorpiao', 'bicho', 'tesouro']; return { d: ord.find(k => l.some(g => g.dentro === k)), n: l.filter(g => g.dentro === 'tesouro').length };
+    for (const g of l) { J.segredos.splice(J.segredos.indexOf(g), 1); J.marcas.segredos++; this.ganhaXp(14); } this.corpoSegredo(); const ord = ['escorpiao', 'bicho', 'tesouro']; return { d: ord.find(k => l.some(g => g.dentro === k)), n: l.filter(g => g.dentro === 'tesouro').length };
   },
-  corpoSegredo(g) { const o = g._o = novaCoisa(g.dentro === 'tesouro' ? 'sinalTesouro' : 'sinalBicho'); o.scale.setScalar(g.dentro === 'escorpiao' ? 1.7 : 1.15); o.position.set(g.x, 0, OZ - g.y); o.rotation.y = g.x * 3; (this.toca.cena || this.fora.cena).add(o); },
+  // só as casas de bicho aparecem: um buraco fundo na terra. Os tesouros são surpresa
+  corpoSegredo() { this.toca.cavaBuracos(this.J.segredos.filter(g => g.dentro !== 'tesouro')); },
   novoSegredo() { const g = this.J.segredos.length < 17 && poeSegredo(this.J, Math.random() < .55 ? 'tesouro' : 'bicho'); if (g) this.corpoSegredo(g); return g; },
 
   // ---------- enfeites ----------

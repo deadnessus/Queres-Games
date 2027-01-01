@@ -6,16 +6,18 @@ import * as D from './dados.js';
 import { INICIAIS, TAMANHOS } from './toca.js';
 import { DONS } from './crescer.js';
 import { POVOS } from './rivais.js';
+import { CLIMAS } from './clima.js';
+import { ALTOS } from './voo.js';
 
 // ---------- a lista fixa de palavras ----------
 export const FAISCAS = ['terra', 'migalha', 'folha', 'casca', 'puf', 'estrela', 'tonta', 'coracao'];
-export const SONS = ['come', 'bate', 'ai', 'cava', 'ovo', 'nasce', 'vence', 'missao', 'nao', 'manda', 'estacao', 'corre', 'pega', 'chama'];
-export const MANDOS = ['livre', 'coletar', 'explorar', 'seguir', 'guardar', 'subir', 'atacar', 'construir'];
+export const SONS = ['come', 'bate', 'ai', 'cava', 'ovo', 'nasce', 'vence', 'missao', 'nao', 'manda', 'estacao', 'corre', 'pega', 'chama', 'trovao', 'vento'];
+export const MANDOS = ['livre', 'coletar', 'explorar', 'seguir', 'guardar', 'subir', 'atacar', 'construir', 'voar'];
 const CHAVES = ('v lugar tEst estacao ano comida folhas itens formigas ovos missao prox obras saida tSaida tAtaque mv nv xp agua melhora onda tempo vida escudo lanca quente sorte marcas salas segredos moveis dons premios rivais saudades ultimoOvo cartas ' +
   'mandou saiu venceu cavou construiu invernos escorpiao louva nasceu amigos subiu defendeu bases despensa perdas id nome tipo nivel talento tonta alegria t espera x y z ang prog rx ry pai par tam tunel cavando bicho dentro cor vencido l m k g dom sorte agua ' +
   'e f b s o r p c br rival item comida obra ' +
   'aviso achou mais subiu acheiBicho tesouro abriuSala nivel xp acordou voltou obraPronta abriuSaida alerta ataque defendeu baseVencida saiuDaTerra fim grita morreu triste nasceu ai pegou estacao missao venceu cresceu cria ' +
-  'mandar gota raiz fungo folha fruto mandarAlvo mandaRainha botaOvo usa cavar cavaAqui desisteCava constroi erguer desmonta sobeObra poeMovel tiraMovel melhora treina chamaAmigo pegaPremio investida recuar gritar luz').split(' ');
+  'mandar gota raiz fungo folha fruto mandarAlvo mandaRainha botaOvo usa cavar cavaAqui desisteCava constroi erguer desmonta sobeObra poeMovel tiraMovel melhora treina chamaAmigo pegaPremio investida recuar gritar luz clima tClima raio chuvas altos a h q volta voou colmeias semVoo especie').split(' ').concat(Object.keys(CLIMAS), Object.keys(ALTOS), Object.keys(CLIMAS).map(k => 'viu' + k));
 const FRASES = ['A comida acabou! As formigas ficam devagar e a rainha perde energia.', 'Tem pouca comida na despensa.', 'A água acabou! As formigas ficam devagar. Busque gotas ou faça uma Fonte de água.', 'A rainha está com fome e perdendo energia!', 'Tem formigas rivais dentro da toca!', 'A rainha está em perigo! Mande todo mundo defender.', 'Coragem!', 'Investida!', 'Não deu para fazer isso agora.',
   ...[2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 14, 15, 16, 18, 20, 21].map(n => '+' + n), ...[1, 2, 3].map(n => '-' + n), ...Object.values(D.ITENS).map(i => '+1 ' + i.nome.toLowerCase()), '+1 mel', '+1 semente', '+1 pétala'];
 const PALAVRAS = [...new Set([...CHAVES, ...FRASES, ...MANDOS, ...[D.HABILIDADES, D.FORMIGAS, D.TALENTOS, D.BICHOS, D.ITENS, D.SALAS, D.OBRAS, D.MOVEIS, D.MELHORIAS, D.LUGARES, TAMANHOS, DONS].flatMap(Object.keys), ...INICIAIS.map(s => s.id), ...Object.values(D.LUGARES).map(l => l.migalha), ...POVOS.flat(), ...D.NOMES])];

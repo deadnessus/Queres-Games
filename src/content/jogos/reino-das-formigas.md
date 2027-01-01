@@ -1,6 +1,6 @@
 ---
-titulo: "Ants of Empire"
-descricao: "Cuide de um formigueiro numa natureza que parece de verdade: cave onde quiser, choque ovos surpresa, construa e defenda a toca, sozinho ou com amigos, até 5 pessoas!"
+titulo: "A Vida"
+descricao: "Cuide de um formigueiro numa natureza que parece de verdade, com chuva, calorão e neve: cave onde quiser, passe por 15 espécies de formiga, voe até as colmeias e explore um mapa gigante, sozinho ou com até 5 pessoas!"
 genero: "estratégia com formigas em 3D"
 status: jogavel
 autores: [jojo]

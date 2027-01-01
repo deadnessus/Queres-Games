@@ -11,6 +11,12 @@ export function liga() {
 export function volumes(m = ligado.musica, e = ligado.efeitos) { ligado = { musica: m, efeitos: e }; if (c) { musica.gain.setTargetAtTime(m ? .5 : 0, c.currentTime, .1); efeitos.gain.setTargetAtTime(e ? .8 : 0, c.currentTime, .05); } }
 export function pausa(p) { parado = p; if (c) p ? c.suspend() : c.resume(); }
 export function estacao(i) { est = i; }
+// barulhinho de chuva e de vento, baixinho, enquanto dura o tempo
+let chuvaG = null, ventoG = null;
+export function tempo(chuva, vento) {
+  if (!c || c.state !== 'running') return; if (!chuvaG) { const faz = (tipo, f0, q) => { const n = c.sampleRate * 3, b = c.createBuffer(1, n, c.sampleRate), a = b.getChannelData(0); for (let i = 0; i < n; i++) a[i] = Math.random() * 2 - 1; const s = c.createBufferSource(), f = c.createBiquadFilter(), g = c.createGain(); s.buffer = b; s.loop = true; f.type = tipo; f.frequency.value = f0; f.Q.value = q; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(efeitos); s.start(); return g; }; chuvaG = faz('highpass', 2600, .3); ventoG = faz('bandpass', 380, .8); }
+  chuvaG.gain.setTargetAtTime(chuva * .05, c.currentTime, .8); ventoG.gain.setTargetAtTime(vento * (.05 + .03 * Math.sin(c.currentTime * .7)), c.currentTime, .8);
+}
 function nota(f, t, d, vol, tipo, saida, atq = .01) { const o = c.createOscillator(), g = c.createGain(); o.type = tipo; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(vol, t + atq); g.gain.exponentialRampToValueAtTime(.0008, t + d); o.connect(g); g.connect(saida); if (saida === musica && tipo !== 'sine') g.connect(eco); o.start(t); o.stop(t + d + .05); return o; }
 export function toca() { // chamado a cada quadro: vai marcando as próximas notas
   if (!c || c.state !== 'running' || !ligado.musica) { if (c) prox = Math.max(prox, c.currentTime); return; }
@@ -30,6 +36,7 @@ const SONS = {
   bate: () => { const o = nota(190, c.currentTime, .13, .22, 'triangle', efeitos); o.frequency.exponentialRampToValueAtTime(90, c.currentTime + .12); }, ai: () => { const o = nota(420, c.currentTime, .16, .1, 'triangle', efeitos); o.frequency.exponentialRampToValueAtTime(240, c.currentTime + .15); },
   cava: () => sopro(.14, 500, 220, .5, 1.4), ovo: () => { const o = nota(300, c.currentTime, .2, .2, 'sine', efeitos); o.frequency.exponentialRampToValueAtTime(720, c.currentTime + .13); },
   nasce: () => seq([523, 659, 784, 1047], .11, .13), vence: () => seq([523, 659, 784, 659, 1047], .1, .13), missao: () => seq([659, 784, 988, 1319], .09, .12), nao: () => seq([260, 210], .11, .1), chama: () => seq([784, 988, 784], .1, .11, 'sine'), manda: () => seq([523, 784], .09, .12),
+  trovao: () => { sopro(1.9, 190, 46, .9, .6); sopro(.5, 420, 90, .5, .7); }, vento: () => sopro(1.6, 260, 620, .2, .7),
   estacao: () => seq([392, 523, 659, 784, 1047], .2, .1, 'sine'), corre: () => sopro(.18, 700, 1900, .22, .8), porta: () => seq([330, 440, 523], .07, .09, 'sine'),
 };
 let ouvido = null; export const ouve = f => { ouvido = f; }; // quem joga com amigos também manda os sons para eles
