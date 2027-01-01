@@ -4,6 +4,7 @@ import { Cenario, Mostruario, leve } from './cenario.js';
 import { Fora } from './fora.js';
 import { Toca, SALA, OZ, TAMANHOS } from './toca.js';
 import { ajeitaToca } from './crescer.js';
+import { cenaNascer, limpaCascas } from './nascer.js';
 import { ESPERA } from './batalha.js';
 import { Reino, novoReino, temJogo, guardado, recorde } from './reino.js';
 import { tempoTexto } from './rivais.js';
@@ -144,6 +145,7 @@ const jogo = {
     if (t === 'fechada') { Som.som('nao'); this.telas.aviso(`Ainda não dá para sair. Falta ${tempoTexto(this.reino.J.tSaida)} para completar 1 ano. Procure comida na toca!`, 'raiz', 4600); }
     if (t === 'alerta') this.telas.aviso(`${a.nome}: ${b} ${b > 1 ? 'estão' : 'está'} ${this.reino.J.saida ? 'se preparando para atacar' : 'cavando um túnel até a sua toca'}. Deixe formigas de guarda!`, 'rival', 6500);
     if (t === 'ataque') { this.telas.faixa('Ataque!', `${b} ${a.nome.toLowerCase()} ${c ? 'saíram da terra dentro da sua toca!' : 'estão vindo para a sua toca.'}`); if (c) this.olhaPara({ x: SALA[c.id].x, y: SALA[c.id].y }, 2.2); this.ctrl.treme(.8, 300); }
+    if (t === 'cresceu') this.telas.aviso(`${a.nome} cresceu e agora é adulta!`, a.tipo);
     if (t === 'defendeu') { this.telas.faixa('Você defendeu a toca!', 'As rivais desistiram por enquanto. Aproveite para juntar comida e crescer.'); this.reino.salva(); }
     if (t === 'baseVencida') { const n = this.reino.vivos().length; this.telas.faixa('Formigueiro rival vencido!', n ? `As ${a.nome.toLowerCase()} foram embora. ${n > 1 ? `Faltam ${n}` : 'Falta 1'}.` : 'Não sobrou nenhum rival. O jardim é seu!'); }
     if (t === 'saiuDaTerra') { this.telas.aviso(`Saiu da terra: ${BICHOS[a.tipo].nome}, nível ${a.nivel}. Vença para ganhar comida!`, a.tipo, 5200); }
@@ -216,18 +218,10 @@ const jogo = {
     { const w = this.camF.d * .42 * e; g.strokeStyle = 'rgba(255,245,223,.8)'; g.lineWidth = 3; g.strokeRect(120 - w * Math.min(1.7, innerWidth / innerHeight), 120 - w, w * 2 * Math.min(1.7, innerWidth / innerHeight), w * 2); }
   },
   nascimentos(dt) {
-    if (this.reino.espelho) return; if (!this.fila.length || this.telas.aberto) return; const R = this.reino, o = this.fila[0], luta = R.bichos.some(b => b._bravo > 0 && b._lug === R.lug && b._p.distanceTo(R.luz) < 9), fichas = R.J.conf.fichas; if (fichas && luta) return;
+    limpaCascas(this, dt);
+    if (this.reino.espelho) return; if (!this.fila.length || this.telas.aberto) return; const R = this.reino, o = this.fila[0], luta = R.bichos.some(b => b._bravo > 0 && b._lug === R.lug && b._p.distanceTo(R.luz) < 9), fichas = R.J.conf.fichas; if (fichas && luta && !o._n?.f) return;
     const cena = fichas && this.vista === 'toca'; if (!o._n && !cena) { this.fila.shift(); const f = R.nasce(o); if (fichas) this.telas.ficha(f, true); else this.telas.aviso(`Nasceu ${f.nome}, ${FORMIGAS[f.tipo].nome.toLowerCase()}!`, 'ovo-' + f.tipo); return; }
-    // o nascimento, em partes: treme, racha, a tampa cai, o bebê sai clarinho e cresce
-    const O = o._o, u = O.userData, N = o._n ||= { t: 0, toc: 0, x: O.position.x, y: O.position.y }; const t = N.t += dt, s = (a, b) => { const k = limita((t - a) / (b - a), 0, 1); return k * k * (3 - 2 * k); };
-    if (!N.ini) { N.ini = 1; N.esc = O.scale.x; R.chamaParteiras(o); u.racha.visible = true; this.ninho = null; document.body.classList.add('nascendo'); } this.cine = { p: V(N.x, N.y + .3, O.position.z + .3 + s(3.3, 4.4) * .8), t: .3, inc: 1.3, d: 6.6 - s(0, 2.4) * 1.4 };
-    { const q = R.rainha; if (!q.trono && !R.J.ovos.some(o => o.espera) && Math.hypot(q.x - N.x, q.y - (OZ - O.position.z)) < 4.5) { q._rota.length = 0; const y = OZ - O.position.z, k = 1 - Math.exp(-3 * dt); q.x += (N.x + 1.6 - q.x) * k; q.y += (y + 2.9 - q.y) * k; q.frente.lerp(v1.set(-.5, 0, 1).normalize(), k); q.t = Math.max(q.t, 4); } } // a rainha dá espaço e fica olhando
-    if (t < 2.6) { const f = Math.pow(Math.max(0, Math.sin(t * 4.1)), 3) * (.4 + t * .3); O.rotation.z = Math.sin(t * 38) * .16 * f; O.rotation.x = Math.cos(t * 31) * .09 * f; O.scale.set(N.esc * (1 + f * .06), N.esc * (1 - f * .05), N.esc * (1 + f * .06)); const g = u.racha.geometry; g.setDrawRange(0, Math.floor(g.index.count / 6 * s(.4, 2.5)) * 6); if (Math.floor(t / .77) > N.toc) { N.toc++; Som.som('cava'); this.ctrl.treme(.2, 60); R.faiscas.toca.solta(v1.set(N.x, N.y + .7, O.position.z), 'casca', 3, .25); } return; }
-    if (!N.f) { N.f = R.nasce(o, true); N.base = N.f._o.scale.x / .01; N.y0 = N.f.y; O.rotation.set(0, 0, 0); u.racha.visible = false; u.larva.visible = false; this.ctrl.treme(.4, 200); }
-    { const c = u.cima, k = s(2.6, 3.4), lado = c.userData; c.position.set(-.95 * k, Math.sin(k * Math.PI) * .75 - .42 * k, .15 * k); c.rotation.set(-.4 * k, 0, 2.3 * k); void lado; }
-    { const f = N.f, k = s(2.6, 3.5), sai = s(3.5, 4.5), cor = 1 - s(3.4, 5.2), M = f._o; f.x = N.x; f.y = N.y0 - sai * 1.05; f._fr.set(Math.sin(t * 2) * .15, 0, 1); M.scale.setScalar(N.base * (.12 + .33 * k + .55 * s(3.4, 5))); M.position.y += (.62 * k) * (1 - sai) + Math.sin(sai * Math.PI) * .22; M.rotateX((1 - sai) * -.55 * k); { const T = M.userData.tom; M.material.color.setRGB(T[0] + cor * 1.7, T[1] + cor * 1.35, T[2] + cor); } const q = M.userData.u; q.uAnda.value = sai > 0 && sai < 1 ? .9 : .28 * (1 - s(4.6, 5.2)); q.uT.value += dt * 5; }
-    if (t > 5) { const k = 1 - s(5, 5.7); O.scale.setScalar(Math.max(.01, N.esc * k)); } if (t < 5.8) return;
-    N.f._o.scale.setScalar(N.base); N.f._o.material.color.setRGB(...N.f._o.userData.tom); N.f._t = 2; this.fora.cena.remove(O); u.racha.geometry.dispose(); this.cine = null; this.fila.shift(); document.body.classList.remove('nascendo'); this.telas.ficha(N.f, true);
+    if (cenaNascer(this, o, dt)) { this.fila.shift(); this.telas.ficha(o._n.f, true); }
   },
 
   quadro() {

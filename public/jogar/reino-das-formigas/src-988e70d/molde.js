@@ -144,10 +144,10 @@ vec3 mexe(vec3 p){ float k=aAnim.w; if(k<.5) return p; vec3 q=p-aAnim.xyz;
 // casca dos insetos: dura, com relevo fininho, manchas e reflexo do céu
 export function materialBicho(rugoso = .38) {
   const m = LEVE ? new THREE.MeshStandardMaterial({ vertexColors: true, roughness: rugoso, metalness: 0, envMapIntensity: 1.3 }) : new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: rugoso + .12, metalness: 0, envMapIntensity: 1.25, clearcoat: rugoso < .6 ? .3 : .08, clearcoatRoughness: .36, specularIntensity: .8 });
-  const u = m.userData.u = { uT: { value: 0 }, uAnda: { value: 0 }, uMord: { value: 0 }, uPisca: { value: 0 }, uR: U.uR, uCorpo: { value: new THREE.Vector2() }, uMarca: { value: new THREE.Vector3() }, uCorMarca: { value: new THREE.Color('#ffffff') } }; // corpo e manchinhas de cada formiga
+  const u = m.userData.u = { uT: { value: 0 }, uAnda: { value: 0 }, uMord: { value: 0 }, uPisca: { value: 0 }, uR: U.uR, uCorpo: { value: new THREE.Vector2() }, uBoca: { value: -99 }, uMarca: { value: new THREE.Vector3() }, uCorMarca: { value: new THREE.Color('#ffffff') } }; // corpo e manchinhas de cada formiga
   m.onBeforeCompile = s => {
     Object.assign(s.uniforms, u, { tC: TX['casca-bichoR'] });
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO; varying vec3 vNo; varying mat3 vMO; varying float vRabo; attribute vec2 aU; varying vec3 vAs; uniform vec2 uCorpo;\n' + DECL).replace('#include <begin_vertex>', 'vec3 transformed=mexe(position); vO=position; vNo=normal; vMO=mat3(normalize(modelViewMatrix[0].xyz),normalize(modelViewMatrix[1].xyz),normalize(modelViewMatrix[2].xyz)); vRabo=step(5.5,aAnim.w); vAs=vec3(aU,step(3.5,aAnim.w)*step(aAnim.w,4.5)); { float kr=vRabo*smoothstep(-.5,-.66,position.z)*uCorpo.x; transformed+=(transformed-vec3(0.,.48,-.62))*vec3(kr,kr*.8,kr*.7); float kc=uCorpo.y*smoothstep(.36,.46,position.z)*(1.-step(.5,aAnim.w)*(1.-step(1.5,aAnim.w))); transformed+=(transformed-vec3(0.,.54,.42))*kc; }');
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO; varying vec3 vNo; varying mat3 vMO; varying float vRabo; attribute vec2 aU; varying vec3 vAs; uniform vec2 uCorpo; uniform float uBoca;\n' + DECL).replace('#include <begin_vertex>', 'vec3 transformed=mexe(position); vO=position; vNo=normal; vMO=mat3(normalize(modelViewMatrix[0].xyz),normalize(modelViewMatrix[1].xyz),normalize(modelViewMatrix[2].xyz)); vRabo=step(5.5,aAnim.w); vAs=vec3(aU,step(3.5,aAnim.w)*step(aAnim.w,4.5)); { float kr=vRabo*smoothstep(-.5,-.66,position.z)*uCorpo.x; transformed+=(transformed-vec3(0.,.48,-.62))*vec3(kr,kr*.8,kr*.7); float kc=uCorpo.y*smoothstep(.36,.46,position.z)*(1.-step(.5,aAnim.w)*(1.-step(1.5,aAnim.w))); transformed+=(transformed-vec3(0.,.54,.42))*kc; } if(uBoca>-9.&&aAnim.w>.5&&aAnim.w<2.5){ float pr=smoothstep(uBoca+.14,uBoca-.08,transformed.z); transformed=mix(transformed,vec3(transformed.x*.24,mix(transformed.y,.46,.55),transformed.z),pr); } // dentro do ovo, pernas e antenas ficam dobradas');
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nuniform float uPisca; uniform vec3 uMarca,uCorMarca; varying vec3 vO; varying vec3 vNo; varying mat3 vMO; varying float vRabo; varying vec3 vAs; uniform sampler2D tC;' + GLSL_RUIDO + GLSL_FOTO)
       .replace('#include <color_fragment>', `#include <color_fragment>
         float g1=qf(vO.xz*7.+vO.y*5.), g3=qn(vec2(atan(vO.x,vO.y-.45)*26.,vO.z*7.)); vec3 nO=normalize(vNo), wO=pesos(nO); float olho=1.-smoothstep(.003,.0045,lum(vColor.rgb));
@@ -168,7 +168,7 @@ export function materialBicho(rugoso = .38) {
         outgoingLight+=borda*(diffuseColor.rgb*vec3(1.1,.75,.45)+vec3(.035,.028,.018))*(1.-olho); outgoingLight=mix(outgoingLight,vec3(1.,.9,.75),uPisca*.24);
         #include <opaque_fragment>`);
   };
-  m.customProgramCacheKey = () => 'bicho7' + LEVE + m.alphaToCoverage; return m;
+  m.customProgramCacheKey = () => 'bicho8' + LEVE + m.alphaToCoverage; return m;
 }
 // coisas paradas do mundo, com foto de pedra, casca ou folha por cima; no inverno a neve pousa em cima delas
 export function materialMundo({ rugoso = .85, neve = 1, dois = false, folhagem = false, brilho = 0, foto = 'pedra', forca = .6, relevo = .5, escala = .23, preso = false, deitado = false, copa = false } = {}) {
