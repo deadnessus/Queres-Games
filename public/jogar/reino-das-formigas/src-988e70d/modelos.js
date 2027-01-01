@@ -2,8 +2,8 @@
 // Todos olham para +Z, com os pés no chão (y = 0). Uma formiga tem mais ou menos 1,8 de comprimento.
 import * as THREE from '../vendor/three/three.min.js';
 import { insetos } from './insetos.js';
-import { Molde, formas, PERNA, ANTENA, PINCA, ASA, ONDA, RABO, materialBicho, materialAgua, MAT, LEVE } from './molde.js';
-import { TAU, sorteio } from './util.js';
+import { Molde, formas, PERNA, ANTENA, PINCA, ASA, ONDA, RABO, materialBicho, materialAgua, MAT, LEVE, TX, GLSL_FOTO } from './molde.js';
+import { TAU, sorteio, GLSL_RUIDO } from './util.js';
 
 const _c1 = new THREE.Color(), _c2 = new THREE.Color();
 const mix = (a, b, t) => '#' + _c1.set(a).lerp(_c2.set(b), t < 0 ? 0 : t > 1 ? 1 : t).getHexString();
@@ -243,18 +243,45 @@ const OVO = {
   dourada: { r: .38, h: .55, a: '#b87408', b: '#fff0a0', f: (x, y, z) => .5 + .5 * Math.sin(y * 7) * Math.sin(Math.atan2(x, z) * 7) },
   baba: { r: .32, h: .39, a: '#b8505e', b: '#f7b9b6', f: (x, y, z) => .45 + y * .35 + .25 * Math.sin(Math.atan2(x, z) * 6) },
 };
-const dente = a => .16 + .1 * Math.sin(a * 5) + .09 * Math.sin(a * 11 + 1) + .05 * Math.sin(a * 19);
-let matOvo, matLarva, matRacha; const geoOvo = {};
-function cascaOvo(t, cima) { // metade de cima ou de baixo, com a beirada quebrada igual nas duas
-  const v = OVO[t], r = sorteio(cima ? 5 : 6), A = 40, B = 14, p = [], n = [], c = [], q = [], k = new THREE.Color();
-  for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) { const a = i / A * TAU, borda = Math.acos(dente(i === A ? 0 : a)), th = cima ? borda * j / B : borda + (Math.PI - borda) * j / B, x = Math.sin(th) * Math.sin(a), y = Math.cos(th), z = Math.sin(th) * Math.cos(a), w = 1 - y * .12; p.push(x * v.r * w, v.h + y * v.h, z * v.r * w); const l = 1 / Math.hypot(x / v.r, y / v.h, z / v.r); n.push(x / v.r * l, y / v.h * l, z / v.r * l); k.set(mix(v.a, v.b, v.f(x, y, z, r))); c.push(k.r, k.g, k.b); if (i < A && j < B) { const o = j * (A + 1) + i; q.push(o, o + A + 1, o + 1, o + 1, o + A + 1, o + A + 2); } }
-  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(q); g.userData.fixo = true; return g;
+// A casca é uma só e o desenho dela decide onde racha: cada ponto pertence ao "caroço" mais perto.
+// Os primeiros caroços são os pedaços que caem quando a formiga sai pela ponta (o eixo y do ovo).
+export const PEDACOS = [[.1, .98, .06], ...[.3, 1.75, 3.5, 5].map((a, i) => [Math.sin(a) * .68, .7 + (i % 2) * .08, Math.cos(a) * .68]), ...[.9, 2.2, 3.1, 4.4, 5.7].map((a, i) => [Math.sin(a) * .93, .27 + (i % 3) * .07, Math.cos(a) * .93])];
+const CAROCOS = [...PEDACOS, ...[.2, 1, 1.75, 2.6, 3.5, 4.2, 5.1, 5.9].map((a, i) => [Math.sin(a) * .97, -.2 - (i % 2) * .14, Math.cos(a) * .97]), ...[.6, 2.6, 4.7].map(a => [Math.sin(a) * .6, -.8, Math.cos(a) * .6])];
+const geoOvo = {};
+function cascaOvo(t) {
+  const v = OVO[t], r = sorteio(5), A = 48, B = 32, p = [], n = [], c = [], x = [], k = new THREE.Color();
+  for (let j = 0; j <= B; j++) for (let i = 0; i <= A; i++) { const a = (i % A) / A * TAU, th = Math.PI * j / B, X = Math.sin(th) * Math.sin(a), y = Math.cos(th), z = Math.sin(th) * Math.cos(a), w = 1 - y * .1 + .025 * Math.sin(a * 2 + y * 2); p.push(X * v.r * w, y * v.h, z * v.r * w); const l = 1 / Math.hypot(X / v.r, y / v.h, z / v.r); n.push(X / v.r * l, y / v.h * l, z / v.r * l); k.set(mix('#e6d6b6', mix(v.a, v.b, v.f(X, y, z, r)), .47)); c.push(k.r, k.g, k.b); if (i < A && j < B) { const o = j * (A + 1) + i; x.push(o, o + A + 1, o + 1, o + 1, o + A + 1, o + A + 2); } }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(x); g.userData.fixo = true; return g;
 }
+// casca de ovo de inseto: fina, leitosa e meio transparente; dá para ver o filhote escurecer lá dentro
+function materialOvo(v) {
+  const m = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .42, clearcoat: .6, clearcoatRoughness: .22, side: THREE.DoubleSide, envMapIntensity: 1.1 }), u = m.userData.u = { uVivo: { value: 0 }, uRac: { value: 0 }, uAbre: { value: 0 }, uRaio: { value: new THREE.Vector2(v.r, v.h) } };
+  m.onBeforeCompile = s => {
+    Object.assign(s.uniforms, u, { tP: TX['pele-folhaR'] }); const n = CAROCOS.length, f = q => q.toFixed(3);
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vO,vNo; varying mat3 vMO; flat varying float vI;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vO=position; vNo=normal; vMO=normalMatrix; vI=-1.;\n#ifdef USE_INSTANCING\n vI=float(gl_InstanceID);\n#endif');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vO,vNo; varying mat3 vMO; flat varying float vI; uniform float uVivo,uRac,uAbre; uniform vec2 uRaio; uniform sampler2D tP;${GLSL_RUIDO}${GLSL_FOTO}
+const vec3 CA[${n}]=vec3[${n}](${CAROCOS.map(c => `vec3(${c.map(f)})`).join(',')});`)
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        vec3 Do=normalize(vO/uRaio.xyx), De=Do+.3*(vec3(qn(Do.xy*3.5+9.),qn(Do.yz*3.5+3.),qn(Do.zx*3.5+7.))-.5)+.1*(vec3(qn(Do.yx*13.+2.),qn(Do.zy*13.+5.),qn(Do.xz*13.+8.))-.5);
+        float d1=9.,d2=9.; int qual=0,viz=0; for(int i=0;i<${n};i++){ float d=distance(De,CA[i]); if(d<d1){ d2=d1; viz=qual; d1=d; qual=i; } else if(d<d2){ d2=d; viz=i; } } float beira=d2-d1;
+        if(vI>-.5){ if(qual!=int(vI+.5)) discard; } else if(uAbre>.5&&qual<${PEDACOS.length}) discard;
+        vec3 wO=pesos(normalize(vNo)); float pt=qf(vO.xz*11.+vO.y*9.), fino=qf(vO.zy*34.+vO.x*21.); diffuseColor.rgb*=(.84+.26*pt)*(.92+.14*fino);
+        float olhar=abs(dot(normalize(vViewPosition),normalize(vNormal))), yy=vO.y/uRaio.y+.1*(pt-.5), corpo=max(smoothstep(.3,.12,abs(yy-.48)),max(smoothstep(.24,.1,abs(yy-.1))*.8,smoothstep(.45,.2,abs(yy+.36)))), miolo=mix(smoothstep(.25,.95,olhar)*smoothstep(1.,.2,abs(yy)),smoothstep(.5,.9,olhar)*corpo,uVivo)*(.75+.5*pt); // cabeça, peito e barriga do filhote
+        diffuseColor.rgb=mix(diffuseColor.rgb,diffuseColor.rgb*vec3(.3,.15,.08),miolo*(.2+.62*uVivo*uVivo)); if(!gl_FrontFacing) diffuseColor.rgb*=vec3(.62,.52,.42);
+        // a rachadura nasce perto da ponta e corre; primeiro linhas finas, depois abertas
+        float chega=smoothstep(.12,-.06,distance(Do,vec3(.25,.95,-.1))+.35*(pt-.5)-uRac*1.55), la=fwidth(beira)*.9, gr=(.012+.03*uRac)*chega*(min(qual,viz)<${PEDACOS.length}?1.:.3), rc=(1.-smoothstep(gr,gr+la+.008,beira))*smoothstep(0.,.25,chega), fio=(1.-smoothstep(.0,.025+fwidth(pt),abs(pt-.52)))*chega*smoothstep(.3,.0,beira)*.55;
+        bool solto=uAbre>.5&&(vI>-.5||viz<${PEDACOS.length}); if(solto) rc*=clamp(2.-uAbre,0.,1.)/.55; diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.045,.022,.012),max(rc*(uAbre>.5?.55:1.),fio)); if(solto) diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.8,.7,.52),(1.-smoothstep(.015,.045,beira))*.6*clamp(uAbre-1.,0.,1.));`)
+      .replace('#include <normal_fragment_maps>', `{ vec3 nO=normalize(vNo), nR=triplaR(tP,vO,nO,wO,1.7,.34)-nO; normal=normalize(normal+(vMO*nR)*(gl_FrontFacing?1.:-1.)+(vMO*nO)*0.); }`)
+      .replace('#include <opaque_fragment>', `{ float bo=1.-abs(dot(normalize(vViewPosition),normal)); outgoingLight+=diffuseColor.rgb*vec3(.42,.3,.19)*bo*bo; } // luz que atravessa a casca fina na beirada
+        #include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'ovo4'; return m;
+}
+// o ovo fica deitado, com a ponta para +Z: é por ela que a formiguinha sai andando
 export function novoOvo(t) {
-  matOvo ||= new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: .34, clearcoat: .7, clearcoatRoughness: .25, side: THREE.DoubleSide, transparent: true, opacity: .9 }); matLarva ||= new THREE.MeshStandardMaterial({ color: '#7a5236', roughness: .6 }); matRacha ||= new THREE.MeshBasicMaterial({ color: '#2a170d' });
-  const v = OVO[t], G = geoOvo[t] ||= (() => { const pts = []; for (let i = 0; i <= 90; i++) { const a = i / 90 * TAU, y = dente(i === 90 ? 0 : a), s = Math.sqrt(1 - y * y) * (1 - y * .12) * 1.012; pts.push(new THREE.Vector3(s * Math.sin(a) * v.r, v.h + y * v.h, s * Math.cos(a) * v.r)); } const rac = new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 150, .011, 4), m = new Molde(); m.cano([[0, v.h * .5, v.r * .4], [0, v.h * .7, -v.r * .45], [0, v.h * 1.4, -v.r * .3], [0, v.h * 1.5, v.r * .3]], 0, 0, '#ffffff', { seg: 12, lados: 9, meio: t => v.r * (.2 + .22 * Math.sin(Math.PI * Math.min(1, t * 1.1))) }); const lar = m.geometria(false); for (const g of [rac, lar]) g.userData.fixo = true; return { cima: cascaOvo(t, true), baixo: cascaOvo(t, false), rac, lar }; })();
-  const o = new THREE.Group(), faz = (g, mt) => { const q = new THREE.Mesh(g, mt); q.castShadow = q.receiveShadow = true; o.add(q); return q; }, u = o.userData; u.larva = faz(G.lar, matLarva); u.baixo = faz(G.baixo, matOvo); u.cima = faz(G.cima, matOvo); u.racha = faz(G.rac.clone(), matRacha); u.racha.geometry.userData = {}; u.racha.castShadow = false; u.racha.visible = false;
-  if (v.terra) { const r = sorteio(4), m = new Molde(); for (let i = 0; i < 16; i++) { const a = r() * TAU, y = -.7 + r() * .8, s = Math.sqrt(1 - y * y); m.junta(formas.pedra(i % 8 + 1), { pos: [Math.sin(a) * s * v.r, v.h + y * v.h, Math.cos(a) * s * v.r], esc: .03 + r() * .035, cor: ['#6d5436', '#8f7048'][i % 2] }); } u.baixo.add(new THREE.Mesh(m.geometria(false), MAT.coisa)); }
+  const v = OVO[t], g = geoOvo[t] ||= cascaOvo(t), o = new THREE.Group(), c = new THREE.Group(), u = o.userData, M = u.mat = materialOvo(v); u.r = v.r; u.h = v.h; c.rotation.x = Math.PI / 2; c.position.y = v.r * .96; o.add(c);
+  u.casca = new THREE.Mesh(g, M); u.casca.castShadow = u.casca.receiveShadow = true; c.add(u.casca); u.pedacos = new THREE.InstancedMesh(g, M, PEDACOS.length); u.pedacos.visible = false; u.pedacos.receiveShadow = true; u.pedacos.frustumCulled = false; c.add(u.pedacos);
+  if (v.terra) { const r = sorteio(4), m = new Molde(); for (let i = 0; i < 16; i++) { const a = r() * 3 - 1.5, y = -.8 + r() * .9, s = Math.sqrt(1 - y * y); m.junta(formas.pedra(i % 8 + 1), { pos: [Math.sin(a) * s * v.r, y * v.h, Math.cos(a) * s * v.r], esc: .03 + r() * .035, cor: ['#6d5436', '#8f7048'][i % 2] }); } u.casca.add(new THREE.Mesh(m.geometria(false), MAT.coisa)); }
   return o;
 }
 export const ehBicho = n => !!(VISUAL[n] || FEITO[n]);

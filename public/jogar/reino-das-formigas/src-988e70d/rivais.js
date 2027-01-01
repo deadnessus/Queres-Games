@@ -50,9 +50,9 @@ export const Rivais = {
     J.vida = Math.max(0, J.vida); if (J.vida <= 0 && !this.acabou) { this.acabou = true; J.vida = 0; this.fala('fim'); }
   },
   // a cada ano, um formigueiro vencido é ocupado por um povo novo e mais forte
-  voltaRival() { const J = this.J, r = J.rivais.find(q => q.vencido); if (!r) return; r.vencido = false; r.nivel = 3 + J.ano; r.vida = vidaDoBicho('ninho', r.nivel); const b = { id: 'b' + r.id + J.ano, tipo: 'ninho', nivel: r.nivel, vida: r.vida, rival: r }; this.corpoBicho(b, 'fora'); b._casa = V(r.x, 0, r.z); b._p.copy(b._casa); b._o.scale.setScalar(1.15); b._o.material.color.set(r.cor).lerp(new THREE.Color('#fff'), .55); this.avisoRaro('volta', `${r.nome} novas ocuparam um formigueiro vazio!`, 5); },
+  voltaRival() { const J = this.J, r = J.rivais.find(q => q.vencido); if (!r) return; r.vencido = false; r.nivel = 3 + this.fase; r.vida = vidaDoBicho('ninho', r.nivel); const b = { id: 'b' + r.id + J.ano, tipo: 'ninho', nivel: r.nivel, vida: r.vida, rival: r }; this.corpoBicho(b, 'fora'); b._casa = V(r.x, 0, r.z); b._p.copy(b._casa); b._o.scale.setScalar(1.15); b._o.material.color.set(r.cor).lerp(new THREE.Color('#fff'), .55); this.avisoRaro('volta', `${r.nome} novas ocuparam um formigueiro vazio!`, 5); },
   saiDaTerra() {
-    const J = this.J, l = J.salas.filter(s => s.prog >= 1 && !s.bicho && !['salao', 'bercario'].includes(s.tipo)); if (!l.length) return; const s = escolhe(l), nv = limita(J.ano + (J.saida ? Math.round(acaso(0, 1.4)) : 0), 1, 8), t = escolhe(J.saida && J.ano > 1 ? ['larva', 'minhoca', 'tatuzinho', 'centopeia'] : ['larva', 'larva', 'minhoca', 'tatuzinho']);
+    const J = this.J, l = J.salas.filter(s => s.prog >= 1 && !s.bicho && !['salao', 'bercario'].includes(s.tipo)); if (!l.length) return; const s = escolhe(l), nv = limita(this.fase + (J.saida ? Math.round(acaso(0, 1.4)) : 0), 1, 8), t = escolhe(J.saida && this.fase > 1 ? ['larva', 'minhoca', 'tatuzinho', 'centopeia'] : ['larva', 'larva', 'minhoca', 'tatuzinho']);
     const b = { id: 'b' + J.prox++, tipo: t, nivel: nv, vida: vidaDoBicho(t, nv) }; this.corpoBicho(b, 'toca', s); b._solto = true; b._o.scale.multiplyScalar(.8); this.faiscas.toca.solta(b._p, 'terra', 26, .9); this.fala('saiuDaTerra', b, s);
   },
   ataque(r) {
@@ -69,7 +69,7 @@ export const Rivais = {
   // quem está de guarda, os soldados livres e, se o bicho entrou na toca, todo mundo que está perto
   defende(inv) {
     const J = this.J; if (!inv.length) return; const dentro = inv.filter(b => b._lug === 'toca');
-    for (const f of J.formigas) { if (f.tonta || f.missao === 'atacar') continue; const pronta = f.missao === 'guardar' || (f.missao === 'livre' && (f.tipo === 'soldado' || nota(f, 'forca') >= 6 || dentro.length)) || (f.missao === 'seguir' && inv.some(b => b._p.distanceTo(f._p) < 9)); if (!pronta) continue;
+    for (const f of J.formigas) { if (f.tonta || f.missao === 'atacar' || this.filhote(f)) continue; const pronta = f.missao === 'guardar' || (f.missao === 'livre' && (f.tipo === 'soldado' || nota(f, 'forca') >= 6 || dentro.length)) || (f.missao === 'seguir' && inv.some(b => b._p.distanceTo(f._p) < 9)); if (!pronta) continue;
       const l = f._lug === 'toca' && dentro.length ? dentro : inv.filter(b => b._lug === 'toca' || Math.hypot(b._p.x, b._p.z) < 26 || b._p.distanceTo(f._p) < 12); if (!l.length) continue; const b = l.reduce((a, q) => (q._em.length * 3 + q._p.distanceTo(f._p) < a._em.length * 3 + a._p.distanceTo(f._p) ? q : a)); const v = f.missao; f.missao = 'atacar'; f._alvo = b; f._volta = v; f._rota = []; f._fazer = null; f._cam = null; f._cava = null; }
   },
   // um inimigo a caminho: morde construções no trajeto, entra na toca, rouba comida ou vai até a rainha

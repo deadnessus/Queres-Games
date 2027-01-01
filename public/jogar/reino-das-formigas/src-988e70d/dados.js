@@ -195,7 +195,7 @@ export const MELHORIAS = {
 export const NIVEL_MAX = 30, NIVEL_ESCALAR = 8;
 export const xpDoNivel = n => 60 + n * 75; // quanto falta juntar para passar do nível n
 
-export const DURACAO_ESTACAO = 210; // segundos
+export const DURACAO_ESTACAO = 120; // segundos
 export const ESTACOES = [
   { id: 'primavera', dentro: '#ffe6bf', nome: 'Primavera', aviso: 'As flores abriram e tem comida por todo lado.', comida: 1, choca: 1.15,
     grama: ['#3f6a24', '#86a848'], folha: '#6f9a48', flor: 1, chao: '#6d5a42', ceu: ['#a9bfcc', '#dfe5e0'], sol: '#fff0d6', forcaSol: 3.9, luz: 1.2, nevoa: .8, neve: 0, cai: 'petala', corCai: '#ecd3d8' },
