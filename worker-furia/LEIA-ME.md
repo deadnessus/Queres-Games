@@ -64,6 +64,15 @@ Este Worker também serve `queres.games/online/protocolo-omega/*`, com o código
 - Guarda só o último estado de cada soldado enquanto a sala existe, para quem chega depois. A sala some 10 min depois que o último sai.
 - Teste local como o do Origines, abrindo o jogo com `?online=ws://localhost:8787/online/protocolo-omega`.
 
+## Também atende o Reino das Formigas (jogar com amigos)
+
+Este Worker também serve `queres.games/online/reino-das-formigas/*`, com o código em `src/reino-das-formigas.js` (Durable Object `SalaFormigas`, ligação `SALAS_RF`, migração `v9`; as salas não se misturam com as dos outros jogos). O arquivo vem de `servidor/reino-das-formigas.js` do repositório `deadnessus/jojo-10` (copie de lá ao atualizar). Rotas: `GET /online/reino-das-formigas/saude`, `POST /online/reino-das-formigas/nova` (código, precisa de login) e o WebSocket `GET /online/reino-das-formigas/sala/<CODIGO>?modo=criar|entrar` (precisa de login).
+
+- Até 5 por sala (o lugar de quem criou fica guardado). O reino roda no aparelho de quem criou; os amigos mandam ordens, que ele confere. Se quem criou fecha a sala, ela acaba para todos.
+- O servidor só repassa listas de **números**, com limite de tamanho e de envios por segundo; qualquer texto é jogado fora. O nome é o apelido da conta; sem chat.
+- Não guarda o reino. A sala some 10 min depois que o último sai.
+- Teste local como o do Origines, abrindo o jogo com `?online=ws://localhost:8787/online/reino-das-formigas`.
+
 ## O que ele faz
 
 - Só entra quem está **logado** na conta do site (cookie `qg_sessao`). O servidor lê, no mesmo banco D1 do site, as tabelas `sessoes` e `contas` (só leitura) para saber o apelido.

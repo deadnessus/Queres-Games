@@ -32,4 +32,5 @@ const SONS = {
   nasce: () => seq([523, 659, 784, 1047], .11, .13), vence: () => seq([523, 659, 784, 659, 1047], .1, .13), missao: () => seq([659, 784, 988, 1319], .09, .12), nao: () => seq([260, 210], .11, .1), chama: () => seq([784, 988, 784], .1, .11, 'sine'), manda: () => seq([523, 784], .09, .12),
   estacao: () => seq([392, 523, 659, 784, 1047], .2, .1, 'sine'), corre: () => sopro(.18, 700, 1900, .22, .8), porta: () => seq([330, 440, 523], .07, .09, 'sine'),
 };
-export function som(n) { if (!c || c.state !== 'running' || !ligado.efeitos) return; const t = c.currentTime; if (t - (ult[n] || -1) < .07) return; ult[n] = t; SONS[n]?.(); }
+let ouvido = null; export const ouve = f => { ouvido = f; }; // quem joga com amigos também manda os sons para eles
+export function som(n) { ouvido?.(n); if (!c || c.state !== 'running' || !ligado.efeitos) return; const t = c.currentTime; if (t - (ult[n] || -1) < .07) return; ult[n] = t; SONS[n]?.(); }

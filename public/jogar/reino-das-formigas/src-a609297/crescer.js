@@ -76,20 +76,25 @@ export const Crescer = {
   cabeMovel(x, y) { const s = this.toca.salaEm(x, y); if (!s || s.bicho || s.prog < 1) return null; const q = SALA[s.id], G = cresce(s); if (Math.hypot((x - q.x) / (q.rx * G), (y - q.y) / (q.ry * G)) > .93 || this.J.moveis.some(m => Math.hypot(m.x - x, m.y - y) < .95) || (s.id === 'salao' && Math.hypot(x - q.x, y - q.y) < 2.4)) return null; return s; },
   corpoMovel(m) { m._o = novaCoisa(m.tipo); m._o.position.set(m.x, this.toca.profundidade(m.x, m.y), OZ - m.y); m._o.rotation.y = m.ang || 0; m._p = m._o.position; (this.toca.cena || this.fora.cena).add(m._o); },
   poeMovel(t, x, y, ang = 0) { const J = this.J, D = MOVEIS[t]; if (J.moveis.length >= MAX_MOVEIS || nivelDe(D) > J.nv || !this.cabeMovel(x, y) || !this.gasta(D.preco)) return null; const m = { id: J.prox++, tipo: t, x: +x.toFixed(2), y: +y.toFixed(2), ang: +ang.toFixed(2) }; J.moveis.push(m); this.corpoMovel(m); J.marcas.moveis++; this.ganhaXp(5); this.faiscas.toca.solta(_a.copy(m._p).setY(m._p.y + .6), 'estrela', 10); som('missao'); this.salva(); return m; },
-  tiraMovel(m) { this.ganha(MOVEIS[m.tipo].preco); this.J.moveis.splice(this.J.moveis.indexOf(m), 1); m._o.removeFromParent(); som('cava'); this.salva(); },
+  tiraMovel(m) { if (!this.J.moveis.includes(m)) return; this.ganha(MOVEIS[m.tipo].preco); this.J.moveis.splice(this.J.moveis.indexOf(m), 1); m._o.removeFromParent(); som('cava'); this.salva(); },
 
   // ---------- melhorar uma construção ----------
   precoSobeObra(o) { const p = {}, n = o.nv || 1; for (const k in OBRAS[o.tipo].preco) p[k] = Math.ceil(OBRAS[o.tipo].preco[k] * (.6 + n * .6)); return p; },
   nivelSobeObra(o) { return Math.min(28, nivelDe(OBRAS[o.tipo]) + (o.nv || 1) * 3); },
   vidaObra(o) { return Math.round(OBRAS[o.tipo].vida * (1 + ((o.nv || 1) - 1) * .5)); },
-  sobeObra(o) { if (o.prog < 1 || (o.nv || 1) >= NIVEL_OBRA || this.nivelSobeObra(o) > this.J.nv || !this.gasta(this.precoSobeObra(o))) return false; o.nv = (o.nv || 1) + 1; o.vida = this.vidaObra(o); this.cresceObra(o); this.faiscas.fora.solta(_a.copy(o._p).setY(o._p.y + 1.5), 'estrela', 24, 1.8); this.ganhaXp(18); som('vence'); this.salva(); return true; },
+  sobeObra(o) { if (o._fim || o.prog < 1 || (o.nv || 1) >= NIVEL_OBRA || this.nivelSobeObra(o) > this.J.nv || !this.gasta(this.precoSobeObra(o))) return false; o.nv = (o.nv || 1) + 1; o.vida = this.vidaObra(o); this.cresceObra(o); this.faiscas.fora.solta(_a.copy(o._p).setY(o._p.y + 1.5), 'estrela', 24, 1.8); this.ganhaXp(18); som('vence'); this.salva(); return true; },
 
   // ---------- prêmios de nível ----------
   // três cartas: um dom para sempre, um pacote de coisas e uma ajuda na hora
   cartas() {
     const J = this.J; if (J._cartas?.nv === J.nv - J.premios) return J._cartas.l; const ks = Object.keys(DONS).sort(() => Math.random() - .5), d = ks.find(k => (J.dons[k] || 0) < 5) || ks[0], n = J.nv, itens = { casca: 2 + Math.floor(n / 3), pedrinha: 2 + Math.floor(n / 3), semente: 1 }; itens[escolhe(['mel', 'petala', 'espinho', 'pena'])] = 1 + Math.floor(n / 8);
-    const l = [{ tipo: 'dom', k: d, nome: DONS[d][0], texto: DONS[d][1], icone: DONS[d][2] }, { tipo: 'itens', g: itens, nome: 'Baú de coisas', texto: Object.entries(itens).map(([k, q]) => `${q} ${ITENS[k].nome.toLowerCase().replace(/^\S+/, w => (q > 1 ? w + 's' : w))}`).join(', '), icone: 'casca' }, Math.random() < .5 ? { tipo: 'itens', g: { comida: 50 + n * 12, agua: 30 + n * 5, folhas: 10 + n }, nome: 'Banquete', texto: `${50 + n * 12} de comida, ${30 + n * 5} de água e ${10 + n} folhas`, icone: this.migalha } : { tipo: 'sorte', nome: 'Ovos da sorte', texto: 'Os próximos 2 ovos nascem com talento', icone: 'ovo-coletora' }];
+    const l = [{ tipo: 'dom', k: d }, { tipo: 'itens', g: itens }, Math.random() < .5 ? { tipo: 'itens', g: { comida: 50 + n * 12, agua: 30 + n * 5, folhas: 10 + n } } : { tipo: 'sorte' }].map(c => this.vesteCarta(c));
     J._cartas = { nv: J.nv - J.premios, l }; return l;
+  },
+  // o nome, o texto e o desenho de cada carta
+  vesteCarta(c) {
+    if (c.tipo === 'dom') return { ...c, nome: DONS[c.k][0], texto: DONS[c.k][1], icone: DONS[c.k][2] }; if (c.tipo === 'sorte') return { ...c, nome: 'Ovos da sorte', texto: 'Os próximos 2 ovos nascem com talento', icone: 'ovo-coletora' };
+    if (c.g.comida) return { ...c, nome: 'Banquete', texto: `${c.g.comida} de comida, ${c.g.agua} de água e ${c.g.folhas} folhas`, icone: this.migalha }; return { ...c, nome: 'Baú de coisas', texto: Object.entries(c.g).map(([k, q]) => `${q} ${ITENS[k].nome.toLowerCase().replace(/^\S+/, w => (q > 1 ? w + 's' : w))}`).join(', '), icone: 'casca' };
   },
   pegaPremio(i) { const J = this.J; if (J.premios < 1) return null; const c = this.cartas()[i]; if (!c) return null; J.premios--; J._cartas = null; if (c.tipo === 'dom') J.dons[c.k] = (J.dons[c.k] || 0) + 1; else if (c.tipo === 'sorte') J.sorte += 2; else this.ganha(c.g); som('vence'); this.faiscas[this.lug].solta(_a.copy(this.luz).setY(this.luz.y + 1.5), 'estrela', 26, 2.5); this.salva(); return c; },
 
