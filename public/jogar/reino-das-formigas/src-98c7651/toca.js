@@ -103,6 +103,8 @@ export class Toca {
   sala(id) { return this.salas.find(s => s.id === id); }
   // a cor da luz de cada sala
   corLuz(s) { const k = s.bicho ? '#b0452a' : SALAS[s.tipo]?.luz || '#c98a4a'; return (this._cl ||= {})[k] ||= new THREE.Color(k); }
+  // buracos de bicho: a terra afunda de verdade e fica escura lá no fundo
+  cavaBuracos(l) { const d = [...(this.buracos || []), ...l]; this.buracos = l.map(g => ({ x: g.x, y: g.y, r: g.dentro === 'escorpiao' ? 1.75 : 1.05 })); for (const g of d) this.refaz([g.x - 4, g.x + 4, g.y - 4, g.y + 4]); }
   // quão fundo é a terra no ponto (x, y): 0 na frente, negativo dentro das salas
   fundo(x, y, ru) {
     let dS = 9, dT = 9; const L = this.lz; L[0] = L[1] = L[2] = 0;
@@ -116,6 +118,7 @@ export class Toca {
     }
     if (this.abre > 0 && y > -6 && Math.abs(x) < 7) { const d = (Math.hypot(x / 3.9, (y + 2.3) / 3) - 1) * 3 + (1 - this.abre) * 3; if (d < dT) dT = d; } // a boca da saída é mais larga
     if (dT < 1) { const f = suave(1, -.8, dT) * .2; L[0] += f; L[1] += f * .56; L[2] += f * .22; }
+    for (const b of this.buracos || []) { const d = Math.hypot(x - b.x, (y - b.y) * 1.12) / b.r + ru * .25; if (d < 2.6 && dS > .6 && dT > .6) { const f = suave(1.05, .45, d); if (f > .02) L[0] = L[1] = L[2] = -f; return -2.5 * b.r * suave(1.08, .3, d) + .42 * b.r * Math.exp(-(((d - 1.42) / .36) ** 2)); } }
     return Math.min(-PROF_SALA * suave(.45, -.7, dS + ru), -PROF_TUNEL * suave(.35, -.6, dT + ru * .8));
   }
   aberto(l) { if (l.para === 'entrada') return this.abre; const a = this.sala(l.de), b = this.sala(l.para); if (!a || !b) return 0; if (l.extra) return a.prog >= 1 && b.prog >= 1 ? 1 : 0; return a.prog >= 1 ? limita(b.prog / .5, 0, 1) : 0; }
@@ -127,21 +130,23 @@ export class Toca {
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) { const q = j * nx + i, x = this.x0 + i * P, y = this.y0 + j * P; this.ru[q] = (nuvem(x * .55 + 50, y * .55 + 50) - .5) * .62; pos[q * 3] = x; pos[q * 3 + 2] = OZ - y; if (i < nx - 1 && j < ny - 1) { idx.set([q, q + 1, q + nx, q + 1, q + nx + 1, q + nx], k); k += 6; } }
     g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.BufferAttribute(nor, 3)); g.setAttribute('aLuz', new THREE.BufferAttribute(luz, 3)); g.setIndex(new THREE.BufferAttribute(idx, 1)); this.geo = g; this.refaz();
     const m = new THREE.MeshStandardMaterial({ roughness: 1, envMapIntensity: .5 });
-    m.onBeforeCompile = s => { Object.assign(s.uniforms, { uNeve: U.uNeve, tT: TX.chao, tTn: TX.chaoR, tP: TX.pedra, tPn: TX.pedraR, uT: { value: this.tinta } });
+    m.onBeforeCompile = s => { Object.assign(s.uniforms, { uNeve: U.uNeve, uMolha: U.uMolha, tT: TX.chao, tTn: TX.chaoR, tR: TX.trilha, tRn: TX.trilhaR, uT: { value: this.tinta } });
       s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec3 aLuz; varying vec3 vW; varying vec3 vNo; varying vec3 vLu; varying vec3 vMu;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvMu=(modelMatrix*vec4(position,1.)).xyz; vW=position; vNo=normal; vLu=aLuz;');
-      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vNo; varying vec3 vLu; varying vec3 vMu; uniform vec3 uT[6]; uniform float uNeve; uniform sampler2D tT,tTn,tP,tPn;' + GLSL_RUIDO + GLSL_FOTO)
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW; varying vec3 vNo; varying vec3 vLu; varying vec3 vMu; uniform vec3 uT[6]; uniform float uNeve,uMolha; uniform sampler2D tT,tTn,tR,tRn;' + GLSL_RUIDO + GLSL_FOTO)
       .replace('#include <color_fragment>', `vec3 nb=normalize(vNo), pw=pesos(nb); float n1=qf(vW.xz*.09+3.), n2=qf(vW.xz*.7), pf=clamp(-vW.y/3.1,0.,1.);
         float dp=vW.z-${OZ}.+(qf(vW.xz*vec2(.07,.16)+20.)-.5)*13.+sin(vW.x*.21)*.8, c1=smoothstep(3.,7.,dp), c2=smoothstep(17.,21.5,dp), c3=smoothstep(33.,38.,dp), fx=smoothstep(.62,.7,qn(vec2(vW.x*.05+n1*2.,dp*.9)));
-        float kp=smoothstep(.5-.12*c3,.75-.12*c3,qf(vW.xz*.13+9.))*(1.-pf*.7); vec3 fT,nT,fG,nG; float vT,aT,vG,aG; float mg=smoothstep(.35,.65,qf(vW.xz*.23+4.)); vec3 pp=vW; { vec3 vd=normalize(cameraPosition-vMu); pp.xz-=vd.xz/max(.35,vd.y)*(.5-texture2D(tTn,vW.xz*.05).b)*.0; }
+        float kp=smoothstep(.5-.12*c3,.75-.12*c3,qf(vW.xz*.13+9.))*(1.-pf*.7); vec3 fT,nT,fG,nG; float vT,aT,vG,aG; float mg=smoothstep(.35,.65,qf(vW.xz*.23+4.)); vec3 pp=vW;
         grao(tT,tTn,pp,pw,.165,mg,fT,nT,vT,aT); grao(tT,tTn,pp.zyx+7.,pw.zyx,.043,0.,fG,nG,vG,aG); nG=nG.zyx; vec3 md=vec3(.196,.131,.077); fT=mix(vec3(lum(fT)/.146),fT/md,.7); fG=mix(vec3(lum(fG)/.146),fG/md,.5); vec3 fo=mix(fT,fG,.32)*mix(.3,1.12,vT)*mix(.5,1.08,vG); float claro=smoothstep(1.5,3.2,lum(fT));
         vec3 fora=mix(uT[0],uT[1],c1); fora=mix(fora,uT[2],c2); fora=mix(fora,uT[3],c3); fora*=(.78+.5*n1)*(1.-.24*fx);
         vec3 parede=mix(fora*1.25+vec3(.05,.02,.0),fora*.62,smoothstep(.3,.7,qn(vec2(vW.y*2.6+n2*1.5,n1*3.)))), chao=mix(uT[4],uT[5],n1)*mix(vec3(1.),fora/max(.05,lum(fora))*.58,.32);
-        vec3 tom=mix(fora,parede,smoothstep(.03,.2,pf)); tom=mix(tom,chao,smoothstep(.55,.85,pf)); vec3 c=tom*fo*.8*(.72+.45*n2);
+        // terra cortada de verdade: foto de trilha com pedrinhas encravadas, em faixas
+        vec2 tq=vW.xz; vec3 pR=mix(texture2D(tR,tq/13.).rgb,texture2D(tR,vec2(tq.y,-tq.x)/10.+.2).rgb,mg); float lR=lum(pR)/.235, kR=smoothstep(.34,.6,qf(tq*vec2(.1,.17)+40.)*.9+(lR-1.)*.12+.1*c2)*(1.-smoothstep(.04,.2,pf));
+        vec3 tom=mix(fora,parede,smoothstep(.03,.2,pf)); tom=mix(tom,chao,smoothstep(.55,.85,pf)*step(-.01,vLu.x)); vec3 c=tom*fo*.8*(.72+.45*n2); c=mix(c,fora*mix(vec3(lR),pR/vec3(.299,.224,.152),.75)*mix(.55,1.1,vT)*.86,kR*.85); float buraco=smoothstep(0.,-.5,vLu.x); c*=1.-.9*buraco;
         c*=1.-.42*smoothstep(.12,.4,pf)*(1.-smoothstep(.62,.95,pf)); float nv=uNeve*smoothstep(.3,.55,qf(vW.xz*.4)+.12)*(1.-smoothstep(.02,.12,pf)); c=mix(c,vec3(.66,.7,.76),nv); diffuseColor.rgb=c;
         vec2 gc=floor(vW.xz*2.3), gf=fract(vW.xz*2.3)-.5-(vec2(qh(gc),qh(gc+7.))-.5)*.7; float gema=step(.988-.012*c3,qh(gc+31.))*(1.-smoothstep(.02,.09,abs(gf.x)+abs(gf.y)))*(1.-smoothstep(.02,.2,pf));`)
-      .replace('#include <normal_fragment_maps>', `normal=normalize(normal+(viewMatrix*vec4(nT*1.15+nG*.8,0.)).xyz*(1.-.7*nv));`)
-      .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=mix(1.,.5,claro);')
-      .replace('#include <opaque_fragment>', `outgoingLight+=diffuseColor.rgb*vLu*(.35+1.25*smoothstep(.0,.9,pf))*(.55+.45*clamp(dot(normal,normalize(vViewPosition))*1.2,0.,1.)); outgoingLight+=gema*mix(vec3(.5,.9,1.2),vec3(1.3,.7,1.2),qh(gc+3.))*(.35+.5*c3);
+      .replace('#include <normal_fragment_maps>', `vec2 rn=(texture2D(tRn,tq/13.).xy*2.-1.)*(1.-mg); normal=normalize(normal+(viewMatrix*vec4(mix(nT*1.15+nG*.8,nT*.5+vec3(rn.x,0.,rn.y)*1.6,kR*.85),0.)).xyz*(1.-.7*nv));`)
+      .replace('#include <roughnessmap_fragment>', 'float um=uMolha*smoothstep(26.,2.,dp); diffuseColor.rgb*=1.-.3*um; float roughnessFactor=mix(1.,.5,claro)*(1.-.45*um);')
+      .replace('#include <opaque_fragment>', `outgoingLight+=diffuseColor.rgb*max(vLu,0.)*(.35+1.25*smoothstep(.0,.9,pf))*(.55+.45*clamp(dot(normal,normalize(vViewPosition))*1.2,0.,1.)); outgoingLight+=gema*mix(vec3(.5,.9,1.2),vec3(1.3,.7,1.2),qh(gc+3.))*(.35+.5*c3);
         #include <opaque_fragment>`); };
     this.matTerra = m; const o = this.malhaTerra = new THREE.Mesh(g, m); o.receiveShadow = true; o.castShadow = true; o.frustumCulled = false; this.cena.add(o);
   }
@@ -219,7 +224,7 @@ export class Toca {
   }
   assenta(a) { if (!this.soltos) return; const M = this._mG ||= new THREE.Matrix4(), q = this._qG ||= new THREE.Quaternion(), e = this._eG ||= new THREE.Euler(), p = this._pG ||= new THREE.Vector3(), s = this._sG ||= new THREE.Vector3(); for (const o of this.soltos) { let mudou = false; o.userData.l.forEach((g, i) => { if (a && (g[0] < a[0] || g[0] > a[1] || g[1] < a[2] || g[1] > a[3])) return; const h = this.profundidade(g[0], g[1]), t = g[2] * (h < -.4 ? .8 : 1); o.setMatrixAt(i, M.compose(p.set(g[0], h + t * .25, OZ - g[1]), q.setFromEuler(e.set(g[3], g[4], 0)), s.set(t, t * .75, t * .9))); mudou = true; }); if (mudou) { o.instanceMatrix.needsUpdate = true; o.computeBoundingSphere(); } } }
   // o que estava no caminho some quando a terra é cavada
-  some(area) { for (const q of this.rec) { if (q.some || !q.k.malha) continue; if (!q.pts.some(([x, y]) => (!area || (x > area[0] && x < area[1] && y > area[2] && y < area[3])) && this.profundidade(x, y) < -.3)) continue; q.some = true; const p = q.k.malha.geometry.attributes.position; for (let i = q.a; i < q.b; i++) p.setXYZ(i, q.pts[0][0], -30, OZ - q.pts[0][1]); p.needsUpdate = true; } }
+  some(area) { for (const q of this.rec) { if (q.some || !q.k.malha) continue; if (!q.pts.some(([x, y]) => (!area || (x > area[0] && x < area[1] && y > area[2] && y < area[3])) && (this.profundidade(x, y) < -.3 || this.buracos?.some(b => Math.hypot(x - b.x, y - b.y) < b.r * 1.5)))) continue; q.some = true; const p = q.k.malha.geometry.attributes.position; for (let i = q.a; i < q.b; i++) p.setXYZ(i, q.pts[0][0], -30, OZ - q.pts[0][1]); p.needsUpdate = true; } }
 
   // coloca os enfeites de cada sala (muda quando a sala é construída ou melhorada)
   arruma(s) {

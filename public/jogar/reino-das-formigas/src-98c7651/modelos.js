@@ -4,6 +4,7 @@ import * as THREE from '../vendor/three/three.min.js';
 import { insetos } from './insetos.js';
 import { Molde, formas, PERNA, ANTENA, PINCA, ASA, ONDA, RABO, materialBicho, materialAgua, MAT, LEVE, TX, GLSL_FOTO } from './molde.js';
 import { TAU, sorteio, GLSL_RUIDO } from './util.js';
+import { ESPECIES, veste } from './especies.js';
 
 const _c1 = new THREE.Color(), _c2 = new THREE.Color();
 const mix = (a, b, t) => '#' + _c1.set(a).lerp(_c2.set(b), t < 0 ? 0 : t > 1 ? 1 : t).getHexString();
@@ -53,6 +54,7 @@ function esculpe(a, b, f) {
 }
 const sua = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, gau = (x, c, l) => Math.exp(-(((x - c) / l) ** 2));
 const linha = (P, t) => { for (let i = 1; i < P.length; i++) if (t <= P[i][0]) { const [a, u] = P[i - 1], [b, v] = P[i]; return u + (v - u) * sua(a, b, t); } return P[P.length - 1][1]; };
+const nn6 = v => Math.max(5, Math.round(v * (LEVE ? .7 : 1)));
 const D = LEVE ? .62 : 1, nn = v => Math.max(4, Math.round(v * D)); // menos pontinhos no celular
 // perna de inseto de verdade: quadril, anelzinho, coxa gorda, canela com espinhos, esporão, cinco dedinhos e duas garras
 function membro(m, s, P, g, c, o, { pelos = 7, espinho = 0, garra = 1 } = {}) {
@@ -70,8 +72,15 @@ function pernaF(m, s, z, y, v, abre, k, fase) {
   const L = v.per, q = [s * .085, y - .045, z], alto = (.62 + (L > 1.3 ? .16 : 0)) * (k === 2 ? 1.06 : 1), W = .84 * L * (k === 2 ? 1.18 : 1), a = abre, o = { anim: PERNA, pivo: q, fase };
   membro(m, s, [q, [s * (.1 + W * .4), alto, z + a * W * .42], [s * (.1 + W * .8), .13, z + a * W * .84], [s * (.1 + W * 1.12), .012, z + a * W * 1.16 + .03]], .032 * (v.gp || 1), { corpo: v.cor, perna: v.perna, junta: v.claro, canela: (x, yy) => mix(v.claro, v.perna, .45 + yy), pe: v.claro, garra: '#140a06', pelo: v.pelo || v.aneis }, o, { pelos: k ? 9 : 12, espinho: 2 });
 }
-function formiga(tipo) {
-  const v = VISUAL[tipo], m = new Molde(), y = .47 * (v.per > 1.3 ? 1.3 : 1), cc = (x, yy) => mix(v.cor, v.claro, yy * .4 + .32), r = sorteio(tipo.length * 7 + 3), Q = v.rainha ? 1.3 : 1, cp = v.pelo || v.aneis;
+// a espécie do reino agora; as rivais continuam sempre iguais
+let ESPECIE = ESPECIES[0];
+export const especieAgora = () => ESPECIE;
+export function usaEspecie(E) { ESPECIE = E; }
+const eFormiga = nome => !!VISUAL[nome] && nome !== 'rival';
+// joga fora os desenhos das espécies que ninguém mais usa
+export function limpaEspecies() { for (const k of Object.keys(geos)) { const i = k.indexOf('@'); if (i > 0 && k.slice(i + 1) !== ESPECIE.k) { geos[k].dispose(); delete geos[k]; } } }
+function formiga(tipo, E = ESPECIES[0]) {
+  const v = veste({ ...VISUAL[tipo] }, E, mix), m = new Molde(), y = .47 * (v.per > 1.3 ? 1.3 : 1), cc = (x, yy) => mix(v.cor, v.claro, yy * .4 + .32), r = sorteio(tipo.length * 7 + 3), Q = v.rainha ? 1.3 : 1, cp = v.pelo || v.aneis; v.abd2 ||= v.cor; v.abdC ||= v.claro; v.corCab ||= v.cor; v.cabC ||= v.claro; const cA = (x, yy) => mix(v.abd2, v.abdC, yy * .4 + .32), cK = (x, yy) => mix(v.corCab, v.cabC, yy * .4 + .32);
   // peito inteiriço: pescoço, costas altas, emendas e a rampinha de trás
   const pt = [[0, .062], [.1, .09], [.3, .156 * Q], [.43, .147 * Q], [.5, .136 * Q], [.6, .134 * Q], [.69, .105], [.8, .124 * Q], [.92, .1], [1, .05]], rp = t => linha(pt, t) - .012 * gau(t, .455, .012) - .012 * gau(t, .685, .016) - .005 * gau(t, .57, .01), cam = [[0, y + .02, .37], [0, y + .065 * Q, .22], [0, y + .06 * Q, .04], [0, y + .015, -.14], [0, y - .03, -.3]];
   m.cano(cam, 0, 0, (x, yy, z) => mix(v.cor, v.claro, .12 + Math.max(0, yy - y) * 2.4 - (gau(z, .075, .015) + gau(z, -.075, .02)) * .3), { seg: nn(52), lados: nn(26), meio: rp, esc: [.94, 1, 1] });
@@ -79,28 +88,33 @@ function formiga(tipo) {
   // cintura: a escaminha em pé
   m.cano([[0, y - .035, -.27], [0, y - .03, -.4], [0, y - .02, -.53]], .036, .04, v.cor, { seg: 5, lados: nn(10) }); m.junta(esculpe(nn(16), nn(12), (a, b, c) => [a * (.085 - .02 * Math.max(0, b)), b * .125 + .01 * Math.abs(a), c * (.052 - .018 * b)]), { pos: [0, y + .03, -.385], rot: [-.12, 0, 0], cor: cc }); m.bola([0, y + .0, -.475], [.06, .068, .045], cc, { a: nn(12), b: nn(9) });
   // abdômen: placas que se encaixam, com a pele clara aparecendo entre elas
-  const a = v.abd, z0 = -.5, C = .78 * a, R = .255 * Math.pow(a, .62), yb = y + .03 + (a - 1) * .1, o = { anim: RABO, pivo: [0, y, -.47] }, N = v.rainha ? 5 : 4, forma = t => R * Math.pow(Math.sin(Math.PI * (.05 + .95 * Math.pow(t, .8))), .62), dentes = t => { const q = (t * N * .97) % 1; return q > .86 ? -.02 * a : .013 * a * q; };
-  m.cano([[0, yb, z0], [0, yb + .05 * a, z0 - C * .4], [0, yb - .02, z0 - C]], 0, 0, (x, yy, z) => { const t = (z0 - z) / C, q = (t * N * .97) % 1; return q > .85 && t < .97 ? mix(v.aneis, v.cor, .25 + (q - .85) * 3) : mix(v.cor, v.claro, .08 + .5 * Math.max(0, (yy - yb) / R) + .34 * sua(.55, .85, q) - .1 * (1 - q)); }, { seg: nn(72), lados: nn(32), ...o, meio: t => Math.max(.002, forma(t) + dentes(t)) });
-  m.cano([[0, y - .01, -.44], [0, (y + yb) / 2, z0 - .03 * a], [0, yb, z0 - .1 * a]], .045, .07 + .06 * a, cc, { seg: 6, lados: nn(14), ...o });
+  const a = v.abd, z0 = -.5, C = .78 * a, R = .255 * Math.pow(a, .62) * (v.barriga ? 1.42 : 1), yb = y + .03 + (a - 1) * .1 + (v.barriga ? .07 : 0), o = { anim: RABO, pivo: [0, y, -.47] }, N = v.rainha ? 5 : 4, forma = t => R * Math.pow(Math.sin(Math.PI * (.05 + .95 * Math.pow(t, .8))), .62), dentes = t => { const q = (t * N * .97) % 1; return q > .86 ? -.02 * a : .013 * a * q; };
+  m.cano([[0, yb, z0], [0, yb + .05 * a, z0 - C * .4], [0, yb - .02, z0 - C]], 0, 0, (x, yy, z) => { const t = (z0 - z) / C, q = (t * N * .97) % 1; if (v.pintas && Math.hypot(Math.abs(x) / R - .5, (t - .3) * 2.4) < .26) return v.pintas; if (v.barriga) return q > .84 && t < .97 ? mix('#4a2608', '#6b3c10', yy) : mix('#9a560c', '#f2b640', .3 + .55 * Math.max(0, (yy - yb) / R) + .2 * Math.sin(t * 3)); return q > .85 && t < .97 ? mix(v.aneis, v.abd2, .25 + (q - .85) * 3) : mix(v.abd2, v.abdC, .08 + .5 * Math.max(0, (yy - yb) / R) + .34 * sua(.55, .85, q) - .1 * (1 - q)); }, { seg: nn(72), lados: nn(32), ...o, meio: t => Math.max(.002, forma(t) + dentes(t)) });
+  m.cano([[0, y - .01, -.44], [0, (y + yb) / 2, z0 - .03 * a], [0, yb, z0 - .1 * a]], .045, .07 + .06 * a, cA, { seg: 6, lados: nn(14), ...o });
   for (let i = 0; i < (v.rainha ? 420 : 300) * D * (v.peludo || 1); i++) { const t = .1 + r() * .88, b = (r() - .5) * 4.4, e = r() < .22, n = [Math.sin(b), Math.cos(b), e ? -.5 : -1.7], k = forma(t) + dentes(t) - .003; pelo(m, [Math.sin(b) * k, yb + .04 * a * Math.sin(Math.PI * t) + Math.cos(b) * k, z0 - C * t], n, e ? .06 + r() * .05 : .035 + r() * .025, cp, { ...o, gros: e ? .0036 : .0024 }); }
   // cabeça em forma de coração: nuca funda, testa com risco, focinho estreito
   const c = v.cab, zc = .42 + .2 * c, yc = y + .06 + (c - 1) * .06, larg = tipo === 'soldado' || tipo === 'gigante' || tipo === 'cortadeira' ? .245 : .222;
   const cab = esculpe(nn(48), nn(34), (x, yy, z) => { const w = 1.04 - .33 * sua(-.1, 1, z) + .06 * gau(z, -.45, .35), nuca = .3 * gau(x, 0, .42) * sua(-.35, -1, z), topo = yy > 0 ? 1 : .82; let X = x * w * larg * c, Y = yy * topo * .175 * c * (1 - .2 * sua(.2, 1, z)), Z = (z + nuca) * .262 * c; if (yy > 0) Y -= .012 * c * gau(x, 0, .045) * sua(-.8, -.3, z) * sua(.75, .4, z); for (const s of [-1, 1]) Y -= .02 * c * gau(x, s * .3, .1) * gau(z, .55, .16) * (yy > 0 ? 1 : 0); Z += .012 * c * gau(yy, -.05, .22) * sua(.75, 1, z); return [X, Y, Z]; });
-  m.junta(cab, { pos: [0, yc, zc], rot: [.12, 0, 0], cor: (x, yy, z) => mix(v.cor, v.claro, .22 + yy / c * 1.3 + z / c * .9 - .3 * gau(x / c, 0, .012) * (yy > 0 ? 1 : 0)) });
+  m.junta(cab, { pos: [0, yc, zc], rot: [.12, 0, 0], cor: (x, yy, z) => v.coroa && yy > 0 && gau(Math.hypot(x / c, (z / c - .02) * 1.1), .1, .03) > .5 ? '#e9bb4a' : mix(v.corCab, v.cabC, .22 + yy / c * 1.3 + z / c * .9 - .3 * gau(x / c, 0, .012) * (yy > 0 ? 1 : 0)) });
   for (const s of [-1, 1]) {
     const eo = Math.sqrt(c) * (v.olho || 1); m.bola([s * .186 * c, yc + .055 * c, zc + .035 * c], [.032 * eo, .05 * eo, .06 * eo], '#080706', { a: nn(20), b: nn(16), rot: [0, s * .25, s * -.35] });
     const L = v.ant, pb = [s * .068 * c, yc + .088 * c, zc + .135 * c], cot = [s * (.2 * c + .17 * L), yc + .1 * c + .24 * L, zc + .15 * c + .16 * L], q = { anim: ANTENA, fase: s, pivo: pb }; m.bola(pb, .026 * c, v.claro, { a: nn(10), b: nn(8), ...q });
     m.cano([pb, [(pb[0] + cot[0]) / 2 + s * .035, (pb[1] + cot[1]) / 2 + .03, (pb[2] + cot[2]) / 2], cot], 0, 0, v.perna, { seg: nn(9), lados: nn(8), ...q, meio: t => .0135 + .006 * t }); const A = [cot, [cot[0] + s * .05 * L, cot[1] - .035 * L, cot[2] + .2 * L], [cot[0] + s * .02 * L, cot[1] - .17 * L, cot[2] + .43 * L]]; m.cano(A, 0, 0, (x, yy, z) => mix(v.perna, v.claro, .35 + .6 * sua(cot[2], cot[2] + .4 * L, z)), { seg: LEVE ? 24 : 48, lados: nn(8), ...q, meio: t => (.0125 + .0085 * t) * (.74 + .3 * Math.abs(Math.sin(t * Math.PI * 11)) ** .5) * (t > .985 ? .6 : 1) });
     for (let i = 0; i < 26 * D; i++) { const t = r(), g = r() * TAU, e = t < .5 ? A[0].map((V, k) => V + (A[1][k] - V) * t * 2) : A[1].map((V, k) => V + (A[2][k] - V) * (t * 2 - 1)); pelo(m, e, [Math.sin(g), Math.cos(g), .7], .034, cp, { ...q, gros: .0022 }); }
     // mandíbula: lâmina larga com dentes por dentro
-    const p = v.pin, pp = [s * .098 * c, yc - .07 * c, zc + .185 * c], w = { anim: PINCA, fase: -s, pivo: pp }, pr = Math.sqrt(p), ponta = [s * .01, yc - .105 * c, zc + .225 * c + .2 * p], cm = (x, yy, z) => mix(mix(v.cor, v.claro, .3), '#0b0503', sua(zc + .2 * c, zc + .22 * c + .16 * p, z)); m.cano([pp, [s * (.112 * c + .05 * p), yc - .085 * c, zc + .225 * c + .08 * p], [s * (.06 * c + .035 * p), yc - .1 * c, zc + .23 * c + .165 * p], ponta], 0, 0, cm, { seg: nn(16), lados: nn(10), ...w, meio: t => (.043 * (1 - t) ** .8 + .006) * pr });
-    for (let i = 0; i < 5; i++) { const t = i / 5, x0 = s * ((.075 * c + .03 * p) * (1 - t * .75)), z1 = zc + .225 * c + .2 * p * (.38 + t * .55); m.junta(formas.cone(6), { pos: [x0 - s * .018 * pr, yc - .098 * c, z1], rot: [Math.PI / 2, 0, s * 1.25], esc: [.0095 * pr * (1.2 - t * .4), .05 * pr * (1.1 - t * .5), .0095 * pr], cor: '#0c0604', ...w }); }
+    const p = v.estalo ? v.pin * 1.7 + .7 : v.pin, pp = [s * .098 * c, yc - .07 * c, zc + .185 * c], w = { anim: PINCA, fase: -s, pivo: pp }, pr = Math.sqrt(p), ponta = [s * .01, yc - .105 * c, zc + .225 * c + .2 * p], cm = (x, yy, z) => mix(mix(v.corCab, v.cabC, .3), '#0b0503', sua(zc + .2 * c, zc + .22 * c + .16 * p, z)); m.cano(v.estalo ? [pp, [s * (.12 * c), yc - .085 * c, zc + .225 * c + .09 * p], [s * (.105 * c), yc - .095 * c, zc + .23 * c + .185 * p], [s * .03, yc - .1 * c, zc + .225 * c + .2 * p]] : [pp, [s * (.112 * c + .05 * p), yc - .085 * c, zc + .225 * c + .08 * p], [s * (.06 * c + .035 * p), yc - .1 * c, zc + .23 * c + .165 * p], ponta], 0, 0, cm, { seg: nn(16), lados: nn(10), ...w, meio: t => (v.estalo ? .03 - .012 * t : (.043 * (1 - t) ** .8 + .006) * pr) });
+    if (!v.estalo) for (let i = 0; i < 5; i++) { const t = i / 5, x0 = s * ((.075 * c + .03 * p) * (1 - t * .75)), z1 = zc + .225 * c + .2 * p * (.38 + t * .55); m.junta(formas.cone(6), { pos: [x0 - s * .018 * pr, yc - .098 * c, z1], rot: [Math.PI / 2, 0, s * 1.25], esc: [.0095 * pr * (1.2 - t * .4), .05 * pr * (1.1 - t * .5), .0095 * pr], cor: '#0c0604', ...w }); }
     m.cano([[s * .04 * c, yc - .1 * c, zc + .17 * c], [s * .055 * c, yc - .17 * c, zc + .24 * c], [s * .045 * c, yc - .19 * c, zc + .31 * c]], .009, .006, v.claro, { seg: 5, lados: 5, ...w, fase: 0 }); // palpos
     [[.19, .85], [.03, .06], [-.13, -.95]].forEach(([z, ab], k) => pernaF(m, s, z, y, v, ab, k, (k % 2 ? Math.PI : 0) + (s > 0 ? Math.PI : 0)));
     if (v.rainha) { for (const z of [.12, -.02]) m.junta(formas.bola(10, 8), { pos: [s * .15, y + .14, z], rot: [0, 0, s * .5], esc: [.02, .035, .05], cor: '#150804' }); } // marcas de onde ficavam as asas
     if (v.terra) for (let i = 0; i < 9; i++) m.junta(formas.pedra(i + 2), { pos: [s * r() * .16 * c, yc + .13 * c - r() * .03, zc - .1 + r() * .22], esc: .01 + r() * .016, cor: ['#8a6f4c', '#6d5436'][i % 2] });
   }
-  m.bola([0, yc + .005 * c, zc + .235 * c], [.075 * c, .05 * c, .03 * c], cc, { a: nn(16), b: nn(10) }); // focinho
+  // ---- o que é só da espécie: espinhos, ferrão, escudo na cabeça ----
+  if (v.espinhos) { const k = v.espinhos, e = (p, q, t, g) => { for (const s of [-1, 1]) m.cano([[s * p[0], p[1], p[2]], [s * q[0], q[1], q[2]], [s * t[0], t[1], t[2]]], g, .003, (x, yy, z) => mix(v.claro, v.cor, .4), { seg: nn(8), lados: nn(8) }); };
+    e([.06, y + .12 * Q, -.2], [.09, y + .12 * Q + .1 * k, -.27], [.11 + .03 * k, y + .12 * Q + .17 * k, -.34 - .07 * k], .026); e([.07, y + .17 * Q, .12], [.12, y + .2 * Q + .08 * k, .15], [.15 + .03 * k, y + .2 * Q + .13 * k, .15 + .07 * k], .022); if (k > 1.2) e([.05, y + .13, -.385], [.13, y + .22, -.42], [.2, y + .24, -.54], .02); else e([.05, y + .17 * Q, .0], [.08, y + .22 * Q + .04 * k, -.02], [.1, y + .22 * Q + .08 * k, -.06], .017); }
+  if (v.ferrao) m.cano([[0, yb - .03, z0 - C * .96], [0, yb - .05, z0 - C - .05 * v.ferrao], [0, yb - .1, z0 - C - .13 * v.ferrao]], .018 * v.ferrao, .002, '#1a0a05', { seg: nn(6), lados: nn(7), ...o });
+  if (v.escudo) m.junta(esculpe(nn(44), nn(18), (x, yy, z) => { const b = 1 + .05 * Math.sin(Math.atan2(x, z) * 9); return [x * .3 * c * b, yy * (yy > 0 ? .05 : .03) * c - .035 * c * (1 - x * x - z * z), z * .3 * c * b]; }), { pos: [0, yc + .1 * c, zc + .05 * c], rot: [.3, 0, 0], cor: (x, yy, z) => { const d = Math.hypot(x, z) / (.3 * c); return d > .86 ? mix(v.pintas || v.aneis, v.claro, .25) : mix(v.corCab, v.cabC, .3 + .5 * d + .12 * Math.sin(x * 90) * Math.sin(z * 84)); } });
+  m.bola([0, yc + .005 * c, zc + .235 * c], [.075 * c, .05 * c, .03 * c], cK, { a: nn(16), b: nn(10) }); // focinho
   if (v.rainha || v.olho) for (const [x, z] of [[0, 0], [-.03, -.04], [.03, -.04]]) m.bola([x * c, yc + .158 * c, zc - .05 * c + z * c], .012 * c, '#080706', { a: 8, b: 6 });
   for (let i = 0; i < 90 * D * (v.peludo || 1); i++) { const t = .08 + r() * .86, b = (r() - .5) * 2.8, k = rp(t) - .003, u = t * 4, j = Math.min(3, u | 0), P = cam[j].map((V, h) => V + (cam[j + 1][h] - V) * (u - j)), e = r() < .4; pelo(m, [Math.sin(b) * k * .94, P[1] + Math.cos(b) * k, P[2]], [Math.sin(b), Math.cos(b), e ? .1 : -1], e ? .05 + r() * .045 : .03, cp, { gros: e ? .0034 : .0024 }); }
   for (let i = 0; i < 110 * D * (v.peludo || 1); i++) { const b = (r() - .5) * 2.7, u = r() * 1.7 - .95, q = Math.sqrt(Math.max(.05, 1 - u * u)), w = 1.04 - .33 * sua(-.1, 1, u), e = r() < .35; pelo(m, [Math.sin(b) * q * w * larg * c * .97, yc + Math.cos(b) * q * .172 * c * (1 - .2 * sua(.2, 1, u)) - u * .03 * c, zc + u * .25 * c], [Math.sin(b), Math.cos(b), e ? .3 : 1.2], e ? .045 + r() * .03 : .026, cp, { gros: e ? .0032 : .0022 }); }
@@ -118,9 +132,25 @@ function florzinha(m, p, r, petala, miolo, n = 6, opc = {}) {
 // ---------- bichos ----------
 const seis = (m, y, o, zs = [.45, .05, -.35]) => { for (const s of [-1, 1]) zs.forEach((z, k) => perna(m, s, z, y, { abre: [.5, 0, -.55][k] * (o.ab || 1), fase: (k % 2 ? Math.PI : 0) + (s > 0 ? Math.PI : 0), ...o })); };
 const FEITO = {
+  // favos de cera presos no tronco, um sobre o outro, com mel escorrendo
+  colmeiao(m) {
+    const r = sorteio(8), raio = y => { const t = y / 3.7 + .5; return 1.25 * (.62 + .5 * Math.sin(Math.min(1, t * 1.06) * 2.5)) * Math.sqrt(Math.max(.02, 1 - (y / 1.85) ** 2)) + .03; }, L = (c, x, k, t) => mix(mix('#8a4e12', '#d99a34', .5 + .5 * Math.sin(t * 9 + k)), c, x); m.cano([[-.1, 2.3, -2.1], [-.05, 2.25, -1.1], [0, 2, -.3], [0, 1.3, 0]], .3, .6, '#6a4a2c', { seg: nn6(14), lados: nn6(18) });
+    m.junta(esculpe(nn6(64), nn6(56), (x, y, z) => { const a = Math.atan2(x, z), t = y * .5 + .5, R = 1.25 * (.62 + .5 * Math.sin(Math.min(1, t * 1.06) * 2.5)) * (1 + .05 * Math.sin(a * 5 + y * 3)) + .055 * Math.abs(Math.sin(t * 27 + Math.sin(a * 3) * .5)); return [x * R, y * 1.85, z * R]; }), { pos: [0, 0, 0], cor: (x, y, z) => { const a = Math.atan2(x, z), q = Math.abs(Math.sin((y / 3.7 + .5) * 27 + Math.sin(a * 3) * .5)), n = Math.sin(a * 11 + y * 4) * .5 + .5; return mix(mix('#7a430f', '#c98a2c', .15 + q * .6 + n * .2), '#f2c766', Math.max(0, q - .8) * 1.6); } });
+    m.bola([0, -.55, 1.12], [.34, .3, .2], '#140903', { a: 24, b: 16 }); m.cano(Array.from({ length: 9 }, (_, i) => { const g = i / 8 * TAU; return [Math.sin(g) * .38, -.55 + Math.cos(g) * .34, 1.2]; }), .07, .07, '#a86a20', { seg: 24, lados: 8 });
+    for (let i = 0; i < 90; i++) { const a = r() * TAU, y = -1.2 + r() * 2.3, R = raio(y); if (Math.abs(a) < .4 || a > TAU - .4) continue; m.junta(formas.bola(6, 4), { pos: [Math.sin(a) * R, y, Math.cos(a) * R], rot: [Math.PI / 2, 0, -a], esc: [.07, .04, .07], cor: r() < .4 ? '#3a1c08' : '#e0a63c' }); }
+    for (let i = 0; i < 7; i++) { const a = -1.2 + i * .42 + r() * .2, y = -.9 + r() * 1.5, L2 = .35 + r() * .5, R = raio(y) + .02, Rm = raio(y - L2 * .5) + .05, R3 = raio(y - L2) + .04; m.cano([[Math.sin(a) * R, y, Math.cos(a) * R], [Math.sin(a) * Rm, y - L2 * .5, Math.cos(a) * Rm], [Math.sin(a) * R3, y - L2, Math.cos(a) * R3]], 0, 0, '#ffb52e', { seg: 10, lados: 9, meio: t => .035 + .05 * t * t }); } void L;
+  },
+  // casa de papel das vespas: cinza, em ondas, com a porta embaixo
+  vespeiro(m) {
+    m.cano([[.1, 2.15, -2.6], [.05, 2.1, -1.1], [0, 1.9, -.3], [0, 1.3, 0]], .2, .34, (x, y, z) => mix('#4a3a2a', '#8a745a', .5 + .5 * Math.sin(x * 40 + Math.sin(z * 9) * 2)), { seg: nn6(14), lados: nn6(18) });
+    const aba = (y, a) => { const q = y * 5.5 + .22 * Math.sin(a * 5) + .14 * Math.sin(a * 9 + 2) + 20; return q - Math.floor(q); };
+    m.junta(esculpe(nn6(80), nn6(96), (x, y, z) => { const a = Math.atan2(x, z), R = 1.4 * (1 - .28 * sua(-.1, -1, y)) + .12 * (1 - aba(y, a)) ; return [x * R, y * 1.7, z * R]; }), { pos: [0, 0, 0], cor: (x, y, z) => { const a = Math.atan2(x, z), q = aba(y / 1.7, a), f = Math.sin(y * 31 + Math.sin(a * 6) * 2) * .5 + .5; return q > .8 ? '#3a3029' : mix(mix('#e4dac8', '#8d8070', q * 1.1), '#a07a52', f * .35); } });
+    m.bola([.1, -1.25, .72], [.34, .26, .3], '#0e0906', { a: 22, b: 14 });
+  },
   ninho(m) { // monte de terra peneirada, com galhinhos e a boca no alto
-    const r = sorteio(41); m.bola([0, .1, 0], [2.75, 1.32, 2.75], (x, y, z) => mix('#6e5238', '#a5835a', y * .5 + .4 + Math.sin(x * 9 + z * 7) * .14), { a: 40, b: 20 });
-    for (let i = 0; i < 420; i++) { const a = r() * TAU, d = Math.pow(r(), .6) * 2.9, t = .05 + r() * .13; m.junta(formas.pedra(i % 8 + 1), { pos: [Math.sin(a) * d, Math.max(.03, .1 + 1.32 * Math.sqrt(Math.max(0, 1 - d * d / 7.6))), Math.cos(a) * d], esc: t, cor: ['#a5825a', '#87674a', '#c7a377', '#6d533c'][i % 4] }); }
+    const r = sorteio(41); const K = a => 1 + .09 * Math.sin(a * 3 + 1) + .05 * Math.sin(a * 7), H = q => 1.36 * Math.pow(Math.max(0, 1 - q * q), .8) + .06;
+    m.junta(esculpe(nn6(60), nn6(30), (x, y, z) => { const a = Math.atan2(x, z), q = Math.min(1, Math.hypot(x, z)); return [x * 2.8 * K(a), y > 0 ? H(q) : .06 + y * .2, z * 2.8 * K(a)]; }), { pos: [0, 0, 0], cor: (x, y, z) => mix('#5e4630', '#94744e', y * .4 + .3 + Math.sin(x * 9 + z * 7) * .14) });
+    for (let i = 0; i < (LEVE ? 1800 : 2600); i++) { const a = r() * TAU, q = Math.sqrt(r()) * 1.06, d = q * 2.8 * K(a), t = .035 + r() * r() * .11; m.junta(formas.pedra(i % 8 + 1), { pos: [Math.sin(a) * d, H(Math.min(1, q)) - .01, Math.cos(a) * d], esc: t, cor: ['#a5825a', '#87674a', '#b8966c', '#6d533c'][i % 4] }); }
     m.bola([0, 1.38, .1], [.52, .16, .46], '#120a06'); for (let i = 0; i < 12; i++) { const a = r() * TAU, d = .9 + r() * 1.6, h = 1.45 - d * .5; m.cano([[Math.sin(a) * d, h, Math.cos(a) * d], [Math.sin(a + .5) * (d + .3), h + .06, Math.cos(a + .5) * (d + .3)]], .05, .03, '#6b4c30', { seg: 3, lados: 5 }); }
   },
 };
@@ -129,6 +159,20 @@ const FEITO = {
 // ---------- itens e comidas ----------
 const pedraCor = (a, b) => (x, y) => mix(a, b, y * .5 + .5);
 const COISAS = {
+  // ---- o que fica preso no alto dos troncos (olha para +Z; o tronco fica atrás) ----
+  floralta(m) {
+    for (let i = 0; i < 9; i++) m.junta(formas.folha(.5, .3, 12, .2), { pos: [0, -.25, .05], rot: [-.5 - (i % 3) * .28, (i - 4) * .42, 0], esc: [1.3, 1, 1.9 - (i % 3) * .3], cor: (x, y, z) => mix('#2c4a1e', '#7d9a44', Math.min(1, z * .7 + .15 + Math.abs(x) * .4)) });
+    for (const [x, y, z, s] of [[0, .5, .95, 1], [-.75, .15, .75, .72], [.72, .05, .8, .66]]) { m.cano([[0, -.15, .05], [x * .5, y * .6, z * .6], [x, y, z]], .06, .045, '#5f7a34', { seg: 8, lados: 8 }); for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; m.junta(formas.folha(-.35, .4, 10, .34), { pos: [x, y, z], rot: [-1.05 + .5 * Math.cos(a), Math.sin(a) * 1.15, a], esc: [.75 * s, .7 * s, .95 * s], cor: (p, q, w) => mix('#b8327a', '#f6c6dc', Math.min(1, w * 1.1)) }); } m.bola([x, y, z + .05], [.13 * s, .13 * s, .16 * s], '#f0c040', { a: 14, b: 10 }); for (let i = 0; i < 6; i++) { const a = i * 1.05; m.cano([[x, y, z + .1], [x + Math.sin(a) * .09 * s, y + Math.cos(a) * .09 * s, z + .38 * s]], .012, .02, '#f6dc8a', { seg: 3, lados: 5 }); } }
+  },
+  cacho(m) {
+    const r = sorteio(31); m.cano([[0, .7, -.2], [0, .6, .35], [0, .1, .6], [0, -.9, .62]], .09, .03, '#5a4026', { seg: 12, lados: 9 }); for (let i = 0; i < 4; i++) m.junta(formas.folha(.3, .3, 10, .1), { pos: [0, .6, .2], rot: [-.3, (i - 1.5) * .9, 0], esc: [1.3, 1, 1.5], cor: (x, y, z) => mix('#34562a', '#86a04a', Math.min(1, z * .8 + .15)) });
+    for (let i = 0; i < 26; i++) { const t = i / 26, a = i * 2.4, R = .42 * (1 - t * .7), x = Math.sin(a) * R, y = .15 - t * 1.25, z = .62 + Math.cos(a) * R, s = .17 + r() * .05, c = r(); m.cano([[0, y + .15, .62], [x * .6, y + .12, .62 + (z - .62) * .6], [x, y + s * .7, z]], .014, .011, '#6d7a34', { seg: 3, lados: 5 }); m.bola([x, y, z], s, (p, q) => mix(mix('#6a0f1c', '#c2271f', c), '#f08a4a', Math.max(0, q) * .45 * c), { a: 18, b: 14 }); }
+  },
+  ninhoave(m) {
+    const r = sorteio(19); m.cano([[0, -.5, -.3], [0, -.42, .5], [.1, -.3, 1.3]], .2, .12, '#54402c', { seg: 8, lados: 11 }); m.bola([0, -.2, .75], [.82, .42, .82], '#4a3520', { a: 24, b: 14 });
+    for (let i = 0; i < 190; i++) { const a = r() * TAU, R = .62 + r() * .32, y = -.35 + r() * .5, b = a + .5 + r() * .7, k = .0 + r() * .09; m.cano([[Math.sin(a) * R, y, .75 + Math.cos(a) * R], [Math.sin((a + b) / 2) * (R + .05), y + k, .75 + Math.cos((a + b) / 2) * (R + .05)], [Math.sin(b) * R, y + k * .4, .75 + Math.cos(b) * R]], .016 + r() * .016, .008, ['#8a6c42', '#5e4528', '#b0935e', '#6f5636'][i % 4], { seg: 4, lados: 5 }); } m.bola([0, .08, .75], [.6, .08, .6], '#7a5c36', { a: 22, b: 10 }); for (let i = 0; i < 70; i++) { const a = r() * TAU, b = a + 1.6 + r() * 2, R = .2 + r() * .38, y = .15 + r() * .05; m.cano([[Math.sin(a) * R, y, .75 + Math.cos(a) * R], [Math.sin(b) * R, y + .02, .75 + Math.cos(b) * R]], .014 + r() * .012, .008, ['#a5834f', '#7a5c38', '#c4a66c', '#8a6c42'][i % 4], { seg: 3, lados: 5 }); }
+    for (let i = 0; i < 7; i++) { const a = r() * TAU, d = r() * .4; m.junta(formas.folha(-.3, .3, 10, .3), { pos: [Math.sin(a) * d, .2, .75 + Math.cos(a) * d], rot: [-.5 + r() * .5, a, r() - .5], esc: [.42, .5, .62], cor: (x, y, z) => mix('#e6e1d6', '#7f8fa0', Math.floor(z * 9) % 2 ? .6 : .1) }); }
+  },
   gota(m) { m.bola([0, .4, 0], [.46, .4, .46], (x, y) => mix('#2f6f8f', '#a9d3e2', y * .5 + .35), { a: 30, b: 22 }); m.bola([.5, .16, .24], [.18, .15, .18], '#8fc3d6', { a: 18, b: 12 }); m.bola([-.38, .1, .42], [.12, .1, .12], '#a5d0de', { a: 14, b: 10 }); },
   fruto(m) { m.bola([0, .42, 0], [.42, .42, .42], (x, y, z) => mix('#8a1f14', '#e8823a', y * .4 + .5 + Math.sin(Math.atan2(x, z) * 5) * .08), { a: 24, b: 18 }); m.cano([[0, .78, 0], [.05, .95, 0], [.16, 1.1, .02]], .035, .03, '#5a3d22'); m.junta(formas.folha(.2, .3), { pos: [.05, .92, 0], rot: [0, .9, 0], esc: .55, cor: '#6d9a3c' }); },
   raiz(m) { m.cano([[-.75, .2, .1], [-.3, .36, 0], [.25, .34, .06], [.8, .16, -.1]], .1, .05, (x, y) => mix('#a4562a', '#e0a060', y * 2), { seg: 18, lados: 14, meio: t => .06 + .3 * Math.sin(Math.PI * Math.min(1, t * 1.05)) }); const r = sorteio(6); for (let i = 0; i < 9; i++) { const x = -.6 + i * .16, s = i % 2 ? 1 : -1; m.cano([[x, .25, s * .2], [x + .1, .16, s * .5], [x + (r() - .5) * .4, .03, s * (.65 + r() * .3)]], .03, .008, '#d8b48a', { seg: 5, lados: 5 }); } },
@@ -216,6 +260,7 @@ Object.assign(COISAS, {
 const natural = (m, viva, claro) => { for (let i = 0; i < m.c.length; i += 3) { const [r, g, b] = [m.c[i], m.c[i + 1], m.c[i + 2]], l = r * .3 + g * .59 + b * .11; m.c[i] = (l + (r - l) * viva) * claro; m.c[i + 1] = (l + (g - l) * viva) * claro; m.c[i + 2] = (l + (b - l) * viva) * claro; } };
 const geos = {}, moldeDe = {}, extras = {}; // extras: a parte que brilha e a parte de água
 export function geo(nome) {
+  if (eFormiga(nome) && ESPECIE.i) { const k = nome + '@' + ESPECIE.k; if (!geos[k]) { geos[k] = formiga(nome, ESPECIE); geos[k].userData.fixo = true; } return geos[k]; }
   if (!geos[nome]) {
     if (VISUAL[nome]) geos[nome] = formiga(nome);
     else { const m = new Molde(); const L = new Molde(), A = new Molde(); (FEITO[nome] || COISAS[nome])(m, L, A); for (const [k, q] of [['luz', L], ['agua', A]]) if (q.p.length) { const g = extras[nome + k] = q.geometria(false); g.userData.fixo = true; } if (FEITO[nome] || !['mel', 'ovo', 'gota'].includes(nome)) natural(m, FEITO[nome] ? .72 : .85, FEITO[nome] ? .6 : .74); geos[nome] = m.geometria(); moldeDe[nome] = m; }
@@ -297,8 +342,15 @@ export function novaCoisa(nome, sombra = true) {
 }
 // um bicho pronto para andar: malha + os números que mexem as pernas
 export function novoBicho(nome, tam = 1) {
-  const mat = materialBicho(['besouro', 'escorpiao', 'soldado', 'rainha', 'exploradora', 'joaninha', 'besourao', 'gigante', 'vagalume'].includes(nome) ? .26 : ['aranha', 'escavadora'].includes(nome) ? .7 : .4);
+  const esp = eFormiga(nome) ? ESPECIE : null, mat = esp?.i ? materialBicho(esp.V.lisa ? .2 : esp.V.fosca ? .66 : .4) : materialBicho(['besouro', 'escorpiao', 'soldado', 'rainha', 'exploradora', 'joaninha', 'besourao', 'gigante', 'vagalume'].includes(nome) ? .26 : ['aranha', 'escavadora'].includes(nome) ? .7 : .4);
   const o = new THREE.Mesh(geo(nome), mat); if (['vespa', 'louva', 'abelha', 'vagalume'].includes(nome)) { mat.side = THREE.DoubleSide; mat.alphaToCoverage = true; }
-  o.castShadow = o.receiveShadow = true; o.scale.setScalar(tam); o.userData.u = mat.userData.u; o.frustumCulled = true; return o;
+  if (nome === 'colmeiao' || nome === 'vespeiro') { mat.roughness = nome === 'vespeiro' ? 1.6 : 1; mat.envMapIntensity = .5; } o.castShadow = o.receiveShadow = true; o.scale.setScalar(tam); o.userData.u = mat.userData.u; o.frustumCulled = true; if (esp) { o.scale.multiplyScalar(esp.V?.tam || 1); if (esp.V?.asas) abreAsas(o, nome, false, esp.V.asas); } return o;
+}
+// quatro asas de verdade, com veias: dobradas nas costas ou abertas batendo. Serve para qualquer formiga que voe
+const gAsas = {}, mAsas = [null, null];
+export function abreAsas(o, nome, voando, tam = 1.3) {
+  const per = VISUAL[nome].per * (ESPECIE.V?.per || 1), q = nome === 'rainha' ? 1.3 : 1, k = tam.toFixed(2); const g = gAsas[k] ||= (() => { const m = new Molde(); for (const s of [-1, 1]) for (const [x, y, z, gi, c, l] of [[.07, .01, .06, .16, tam, .15], [.07, -.03, -.08, .1, tam * .68, .17]]) { const pv = [s * x, y, z]; m.junta(formas.folha(-.02, .05, 14, l), { pos: pv, rot: [.1, Math.PI - s * gi, 0], esc: [c, c * .5, c], cor: '#cfc6b4', anim: ASA, fase: s, pivo: pv }); } const g = m.geometria(); g.userData.fixo = true; return g; })();
+  const M = mAsas[+voando] ||= (() => { const m = materialBicho(.3); m.side = THREE.DoubleSide; m.transparent = true; m.depthWrite = false; m.userData.u.uAsa.value.set(voando ? 1 : 0, voando ? 1 : 0); m.userData.u.uAnda.value = 1; return m; })();
+  let a = o.userData.asas; if (!a) { a = o.userData.asas = new THREE.Mesh(g, M); a.castShadow = true; a.position.set(0, .47 * Math.min(1.3, Math.max(1, per > 1.3 ? 1.3 : 1)) + .2 * q, .06); o.add(a); } a.material = M; a.userData.voando = voando; return a;
 }
 export { mix, florzinha };

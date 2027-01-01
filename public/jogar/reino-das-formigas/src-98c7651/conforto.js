@@ -16,7 +16,7 @@ export const Conforto = {
     J.agua <= 0 ? p(-26, 'Não tem água', 'Faça uma Fonte de água ou busque gotas.') : J.agua < 10 ? p(-6, 'Tem pouca água', 'Faça uma Fonte de água.') : p(8, 'Tem água');
     const g = Math.min(26, this.gosto * 1.2 + this.soma('festa') * 3); g >= 4 ? p(Math.round(g), 'A toca é bonita e confortável') : p(0, 'A toca tem poucos enfeites', 'Ponha enfeites para ficar confortável.');
     if (this.invasores.length) p(-12, 'Tem inimigo atacando', 'Defenda a toca.'); if (this._luto > 0) p(-10, 'Uma amiga morreu na luta', 'Mande só quem está forte para lutar.');
-    if (J.vida < 40) p(-10, 'A rainha está fraquinha', 'Proteja e alimente a rainha.'); if (this.est.neve && !(J.quente > 0)) p(-4, 'Está frio'); return (this._mo = l);
+    if (J.vida < 40) p(-10, 'A rainha está fraquinha', 'Proteja e alimente a rainha.'); if (this.est.neve && !(J.quente > 0)) p(-4, 'Está frio'); { const k = this.clima; if (k.xp) p(8, 'Apareceu um arco-íris'); if (k.sede) p(-5, 'Está muito quente', 'Junte bastante água.'); if (k.raio) p(-4, 'Tem trovão lá fora'); } return (this._mo = l);
   },
   get alegria() { const l = this.J.formigas; return l.length ? l.reduce((s, f) => s + (f.alegria ?? 60), 0) / l.length : 60; },
   // cada uma é de um jeito: umas reclamam mais, outras menos; quem está machucada ou cansada também fica mais tristinha

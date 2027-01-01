@@ -10,7 +10,7 @@ import { OZ } from './toca.js';
 
 const V = () => new THREE.Vector3(), agora = () => performance.now(), CORES = ['#ffb52e', '#4fb4ff', '#ff7fb0', '#7fdc5a', '#c79bff'];
 const limpo = t => String(t ?? 'Amigo').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const TIPOS_ECO = new Set('missao estacao achou mais subiu venceu acheiBicho tesouro abriuSala nivel xp acordou voltou obraPronta abriuSaida alerta ataque defendeu baseVencida saiuDaTerra fim grita morreu triste ai pegou'.split(' '));
+const TIPOS_ECO = new Set('missao estacao achou mais subiu venceu acheiBicho tesouro abriuSala nivel xp acordou voltou obraPronta abriuSaida alerta ataque defendeu baseVencida saiuDaTerra fim grita morreu triste ai pegou clima raio'.split(' '));
 
 export class Amigos {
   constructor(jogo) { this.j = jogo; this.papel = null; this.noAr = false; this.gente = new Map(); this.eu = 0; this.codigo = ''; this.procura(5); }

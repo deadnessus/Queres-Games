@@ -157,3 +157,8 @@ body.lutando #faixa { top: 47%; } body.lutando #faixa h2 { font-size: 2.6rem; }
 @media (max-height: 560px) and (orientation: landscape) { body.lutando #btn-camera-fora { top: calc(94px + var(--st)); } #batalha { left: 55%; } }
 @media (max-width: 560px) { body.lutando #btn-camera-fora { left: auto; right: calc(12px + var(--sd)); top: calc(326px + var(--st)); } #batalha { top: calc(174px + var(--st)); }
   body:not([data-controle=toque]) #acoes { flex-wrap: wrap; max-width: calc(100vw - 170px); } }
+/* espécies de formiga */
+.especies { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; }
+.esp { background: var(--papel2); border-radius: 16px; padding: 8px 10px 12px; text-align: center; display: flex; flex-direction: column; align-items: center; }
+.esp img, .esp .inter { width: 104px; height: 92px; object-fit: cover; } .esp .inter { display: grid; place-items: center; font: 800 3rem 'Baloo 2'; color: #b08a5a; }
+.esp h3 { font-size: 1.05rem; line-height: 1.15; } .esp p { font-size: .88rem; margin: 2px 0 6px; flex: 1; } .esp.sim { outline: 3px solid #e59a2a; } .esp.nao { opacity: .75; } .esp.nao img { filter: brightness(0) opacity(.55); }
