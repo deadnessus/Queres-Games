@@ -14,13 +14,20 @@ function mira() { // círculo vermelho que enche antes do golpe forte
 }
 
 export const Batalha = {
+  mira,
   // quem está lutando com este bicho agora
   lutando(b) { return this.J.formigas.filter(f => f._alvo === b && f.missao === 'atacar' && !f.tonta && f._lug === b._lug && f._p.distanceTo(b._p) < 11); },
   vidaBatalha(dt) {
     const E = this.esperas ||= { investida: 0, recuar: 0, grito: 0 }; for (const k in E) E[k] = Math.max(0, E[k] - dt); this.recua = Math.max(0, (this.recua || 0) - dt); this.tGrito = Math.max(0, (this.tGrito || 0) - dt);
     if ((this._tBat = (this._tBat || 0) - dt) < 0) { // a luta mais importante perto de onde se está olhando
-      this._tBat = .25; let m = 1e9, r = null; for (const b of this.bichos) if (b._lug === this.lug && b._est !== 'foge' && b._em.length) { const d = b._p.distanceTo(this.luz) - b.nivel * 1.5 - (b.rival ? 12 : 0); if (b._p.distanceTo(this.luz) < 30 && d < m) { m = d; r = b; } } if (r && r !== this.batalha?.b) { this.batalha = { b: r }; } else if (!r) this.batalha = null; if (r) this.batalha.g = this.lutando(r);
+      this._tBat = .25; this.olhaBatalha();
     }
+    this.vidaCaidas(dt);
+  },
+  olhaBatalha() {
+    { let m = 1e9, r = null; for (const b of this.bichos) if (b._lug === this.lug && b._est !== 'foge' && b._em.length) { const d = b._p.distanceTo(this.luz) - b.nivel * 1.5 - (b.rival ? 12 : 0); if (b._p.distanceTo(this.luz) < 30 && d < m) { m = d; r = b; } } if (r && r !== this.batalha?.b) { this.batalha = { b: r }; } else if (!r) this.batalha = null; if (r) this.batalha.g = this.lutando(r); }
+  },
+  vidaCaidas(dt) {
     const l = this.caidas; if (l) for (let i = l.length - 1; i >= 0; i--) { const c = l[i], o = c.o; c.t += dt; const k = Math.min(1, c.t / .5); o.position.set(c.p.x, c.p.y + Math.sin(k * Math.PI) * .7 + k * .28, c.p.z); o.quaternion.copy(c.q).multiply(c.vira.setFromAxisAngle(_a.set(0, 0, 1), k * Math.PI)); if (c.t > .9 && !c.flor) { c.flor = novaCoisa('petala'); c.flor.position.copy(c.p); c.flor.scale.setScalar(.01); o.parent?.add(c.flor); this.faiscas.fora.solta(_b.copy(c.p).setY(c.p.y + .5), 'coracao', 5); } if (c.flor) c.flor.scale.setScalar(Math.max(.01, Math.min(1, (c.t - .9) * 1.6) * .8 * Math.min(1, (9 - c.t) * 1.5))); if (c.t > 3) o.scale.setScalar(Math.max(.001, c.s * (1 - (c.t - 3) / 1.4))); if (c.t > 9) { o.removeFromParent(); o.material.dispose(); c.flor.removeFromParent(); l.splice(i, 1); } }
   },
   // ---------- ordens durante a luta ----------
@@ -42,7 +49,7 @@ export const Batalha = {
     if (this.recua > 0 && fugiu > 1 && !n) this.ganhaXp(4); for (let i = 0; i < 14; i++) { const a = i / 14 * TAU; this.faiscas.fora.solta(_a.set(b._p.x + Math.sin(a) * A.R * .7, b._p.y + .2, b._p.z + Math.cos(a) * A.R * .7), 'terra', 2, .4); } if (b._lug === this.lug) { som('bate'); som('cava'); this.fala('tremor', b._p, .55); } return true;
   },
   larga(b) { if (b._arma) { b._arma.m.removeFromParent(); b._arma.m.children.forEach(q => { q.geometry.dispose(); q.material.dispose(); }); b._arma = null; } b._ergue = 0; },
-  dano(p, t, cls) { if (this.lug === (p.z > 440 ? 'toca' : 'fora')) this.fala('dano', p, t, cls); },
+  dano(p, t, cls) { this.eco?.(p, t, cls); if (this.lug === (p.z > 440 ? 'toca' : 'fora')) this.fala('dano', p, t, cls); },
   // empurrão que volta sozinho: dá peso às mordidas
   empurra1(q, de, f) { const E = q._emp ||= V(); _b.copy(q._p).sub(de).setY(0); if (_b.lengthSq() > 1e-4) E.addScaledVector(_b.normalize(), f).clampLength(0, 1.6); },
   mostraEmp(q, p, dt) { const E = q._emp; if (!E || E.lengthSq() < 1e-4) return; p.add(E); E.multiplyScalar(Math.exp(-7 * dt)); },
@@ -52,8 +59,11 @@ export const Batalha = {
   chanceEscapar(f) { return limita((tem(f, 'esperta') ? .5 : .3) + this.soma('enfermaria') * .1 + (this.J.formigas.some(f => f.tipo === 'curandeira' && !f.tonta) ? .12 : 0), 0, .8); },
   cai(f, quem) { if (Math.random() < this.chanceEscapar(f)) { f.vida = 0; f.tonta = true; f.missao = 'livre'; f._alvo = null; f._rota = []; f._salto = null; this.faiscas.fora.solta(f._p, 'tonta', 5); this.avisoRaro('tonta', `${f.nome} escapou por pouco e foi descansar.`, 9); return; } this.morre(f, quem); },
   morre(f, quem) {
-    const J = this.J, i = J.formigas.indexOf(f); if (i < 0) return; J.formigas.splice(i, 1); J.marcas.perdas = (J.marcas.perdas || 0) + 1; f._fim = true; f._alvo = null; for (const b of this.bichos) { if (b._pega === f) b._pega = null; if (b._quem === f) b._quem = null; } if (f._no) f._no = null; const o = f._o; if (f._leva) o.remove(f._leva); o.userData.u.uAnda.value = 0; o.userData.u.uPisca.value = 0; (this.caidas ||= []).push({ o, p: f._p.clone(), q: o.quaternion.clone(), vira: new THREE.Quaternion(), s: o.scale.x, t: 0, flor: null });
-    som('ai'); (J.saudades ||= []).push([f.nome, f.tipo, f.nivel, J.ano]); if (J.saudades.length > 30) J.saudades.shift(); this.fala('morreu', f, quem); this.salva();
+    const J = this.J, i = J.formigas.indexOf(f); if (i < 0) return; J.formigas.splice(i, 1); J.marcas.perdas = (J.marcas.perdas || 0) + 1; this.tomba(f); som('ai'); (J.saudades ||= []).push([f.nome, f.tipo, f.nivel, J.ano]); if (J.saudades.length > 30) J.saudades.shift(); this.fala('morreu', f, quem); this.salva();
+  },
+  // cai de lado e vira uma florzinha
+  tomba(f) {
+    f._fim = true; f._alvo = null; for (const b of this.bichos) { if (b._pega === f) b._pega = null; if (b._quem === f) b._quem = null; } if (f._no) f._no = null; const o = f._o; if (f._leva) o.remove(f._leva); o.userData.u.uAnda.value = 0; o.userData.u.uPisca.value = 0; (this.caidas ||= []).push({ o, p: f._p.clone(), q: o.quaternion.clone(), vira: new THREE.Quaternion(), s: o.scale.x, t: 0, flor: null });
   },
 };
 

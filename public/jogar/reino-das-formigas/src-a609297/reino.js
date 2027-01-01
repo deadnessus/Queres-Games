@@ -34,13 +34,14 @@ export const nota = (f, h) => FORMIGAS[f.tipo][h] + (f.talento === h ? 1 : 0);
 export const vidaMax = f => Math.round(FORMIGAS[f.tipo].vida * (1 + (f.nivel - 1) * .12) * (tem(f, 'dura') ? 1.2 : 1));
 
 export class Reino {
-  constructor(J, toca, fora, fala) {
+  constructor(J, toca, fora, fala, espelho = false) {
+    this.espelho = espelho; // no aparelho de quem visita, o reino só mostra o que chega de quem criou a sala
     this.J = J; this.toca = toca; this.fora = fora; this.fala = fala; this.lug = 'toca'; this.nos = []; this.achados = []; this.bichos = []; { const f = new Faiscas(fora.cena); this.faiscas = { toca: f, fora: f }; } this.invasores = []; J.vida ??= 100; if (J.saida === undefined) { J.saida = true; J.tAtaque = 240; J.onda = 0; J.tempo = 0; } for (const k of ['defendeu', 'bases', 'despensa', 'amigos', 'subiu']) J.marcas[k] ??= 0; J.melhora ??= {}; J.agua ??= 50; if (!J.nv) { const m = J.marcas; J.xp = 0; J.nv = limita(1 + Math.floor((m.venceu + m.nasceu + (m.construiu + m.cavou) * 2) / 14), 1, 9); } if (J.mv !== 3) { J.mv = 3; J.missao = 0; while (MISSOES[J.missao]?.feito(J)) J.missao++; if (!J.saida) J.tAtaque = Math.max(J.tAtaque, 200); } this.tNo = 0; this.tBicho = 0; this.tSalva = 0; this.golpe = 0; this.dash = 0; this.migalha = LUGARES[J.lugar].migalha; this.ultimoAviso = {};
     // a rainha vive sozinha; quem joga olha tudo de cima e dá as ordens. "esp" é só o ponto para onde a câmera olha
     this.rainha = { x: 0, y: SALA.salao.y, p: V(0, -1.5, OZ - SALA.salao.y - .1), frente: V(0, 0, 1), cima: V(0, 1, 0), o: novoBicho('rainha', 1.28), trono: true, t: 30, _rota: [], _sala: 'salao', quer: null }; fora.cena.add(this.rainha.o);
     this.esp = { p: V(0, 0, OZ - SALA.salao.y), alvo: null }; this.anel = novoAnel(); fora.cena.add(this.anel); J.obras ||= []; for (const o of J.obras) this.corpoObra(o); for (const m of J.moveis) this.corpoMovel(m); for (const g of J.segredos) this.corpoSegredo(g);
     for (const f of J.formigas) this.corpo(f); for (const o of J.ovos) this.corpoOvo(o); for (const s of J.salas) if (s.bicho) this.corpoBicho(s.bicho, 'toca', s);
-    for (let i = 0; i < 40; i++) this.nasceNo(true); for (let i = 0; i < 8; i++) this.nasceBicho(true); for (let i = 0; i < 4; i++) this.nasceAchado(true); this.preparaRivais(); this.toca.migalha = this.migalha; const d = toca.salas.find(s => s.tipo === 'despensa'); if (d) toca.arruma(d);
+    if (!espelho) { for (let i = 0; i < 40; i++) this.nasceNo(true); for (let i = 0; i < 8; i++) this.nasceBicho(true); for (let i = 0; i < 4; i++) this.nasceAchado(true); this.preparaRivais(); } this.toca.migalha = this.migalha; const d = toca.salas.find(s => s.tipo === 'despensa'); if (d) toca.arruma(d);
   }
   get luz() { return this.esp.p; } // para onde quem joga está olhando
   get olho() { return { x: this.esp.p.x, y: OZ - this.esp.p.z }; } // o mesmo, nas contas da toca
@@ -99,7 +100,10 @@ export class Reino {
     const dps = grupo.reduce((s, f) => s + this.forcaDe(f), 0) * .85, vida = grupo.reduce((s, f) => s + f.vida * vidaMax(f), 0), r = (vida * (this.J.escudo > 0 ? 2 : 1) / (forcaDoBicho(b.tipo, b.nivel) / 1.5)) / (b.vida / Math.max(.1, dps));
     return r > 2 ? { cor: 'bom', texto: 'Bom de atacar', r } : r > .95 ? { cor: 'medio', texto: 'Cuidado', r } : { cor: 'ruim', texto: 'Perigoso', r };
   }
-  grupoAtual() { const s = this.J.formigas.filter(f => f.missao === 'seguir' && !f.tonta); return s.length ? s : this.J.formigas.filter(f => !f.tonta); }
+  // com amigos na sala, cada formiga que segue alguém sabe quem ela segue (0: quem criou a sala)
+  meu(f) { return (f._dono || 0) === (this._quem ?? this.eu ?? 0); }
+  guia(f) { return (f._dono && this.amigos?.get(f._dono)) || { lug: this.lug, p: this.esp.p }; }
+  grupoAtual() { const s = this.J.formigas.filter(f => f.missao === 'seguir' && !f.tonta && this.meu(f)); return s.length ? s : this.J.formigas.filter(f => !f.tonta); }
   // formigas paradas dão espaço umas para as outras
   separa(dt) { const l = this.J.formigas.filter(f => f._lug === 'toca' && !f._rota?.length && !f._cava && f.missao !== 'atacar' && SALA[f._sala]); for (let i = 0; i < l.length; i++) for (let j = i + 1; j < l.length; j++) { const a = l[i], b = l[j]; if (a._sala !== b._sala) continue; let dx = a.x - b.x, dy = a.y - b.y, d = Math.hypot(dx, dy); if (d > 1.7) continue; if (d < .02) { dx = Math.sin(i * 3 + j); dy = Math.cos(i * 3 + j); d = 1; } const k = (1.7 - Math.min(d, 1.7)) * dt * .9 / d; a.x += dx * k; a.y += dy * k; b.x -= dx * k; b.y -= dy * k; } for (const f of l) { const q = SALA[f._sala], e = Math.hypot((f.x - q.x) / q.rx, (f.y - q.y) / q.ry); if (e > .74) { f.x = q.x + (f.x - q.x) * .74 / e; f.y = q.y + (f.y - q.y) * .74 / e; } } }
   get poupa() { return (1 - this.melhor('fome') * .1) * (1 - Math.min(.35, this.soma('cozinha') * .07)) * (1 - (this.J.dons.fome || 0) * .04); }
@@ -125,7 +129,7 @@ export class Reino {
     const l = this.J.formigas.filter(f => !f.tonta && !f._carga && ['livre', 'coletar', 'seguir', 'explorar'].includes(f.missao)).sort((a, b) => (b.missao === 'livre') - (a.missao === 'livre') || nota(b, 'cavar') + nota(b, 'carga') - nota(a, 'cavar') - nota(a, 'carga')).slice(0, 4);
     for (const f of l) { const v = f.missao; this.mandar('construir', [f], o); f._volta = v; } this.J.marcas.mandou -= l.length ? l.length : 0; return l.length;
   }
-  desmonta(o) { this.ganha(OBRAS[o.tipo].preco); this.derruba(o); }
+  desmonta(o) { if (o._fim) return; this.ganha(OBRAS[o.tipo].preco); this.derruba(o); }
   derruba(o) { const J = this.J; J.obras.splice(J.obras.indexOf(o), 1); o._fim = true; this.fora.cena.remove(o._o); this.fora.obst.splice(this.fora.obst.indexOf(o._ob), 1); this.fora.grade = null; this.faiscas.fora.solta(o._p, 'terra', 20, 1.8); som('cava'); this.salva(); }
   vidaObras(dt) {
     const J = this.J; for (const o of J.obras) {
@@ -139,7 +143,7 @@ export class Reino {
 
   // ---------- ordens de quem joga ----------
   mandar(missao, formigas, alvo) {
-    for (const f of formigas) { f.missao = missao; f._alvo = alvo || null; f._no = null; f._fazer = null; f._rota = []; f._t = 0; f._volta = null; f._anda = null; } if (missao !== 'livre') this.J.marcas.mandou++; som('manda');
+    for (const f of formigas) { f.missao = missao; f._alvo = alvo || null; f._no = null; f._fazer = null; f._rota = []; f._t = 0; f._volta = null; f._anda = null; f._dono = this._quem ?? this.eu ?? 0; } if (missao !== 'livre') this.J.marcas.mandou++; som('manda');
   }
   chamar() { let l = this.J.formigas.filter(f => f._lug === 'fora' && !f.tonta && !f._carga && f._p.distanceTo(this.esp.p) < 26); if (!l.length) l = this.J.formigas.filter(f => f.missao === 'livre' && !f.tonta).slice(0, 6); if (l.length) this.mandar('seguir', l); som('chama'); return l.length; }
   mandaRainha(sala) { this.rainha.quer = sala; som('manda'); }
@@ -159,10 +163,10 @@ export class Reino {
     if (item === 'semente') { J.comida = Math.min(this.capComida, J.comida + 25); som('come'); } if (item === 'casca') J.escudo = 90; if (item === 'espinho') J.lanca = 90; if (item === 'pena') J.quente = 60; if (item === 'petala') J.sorte++; if (item === 'mel') { for (const f of J.formigas) { f.vida = 1; f.tonta = false; } } if (item !== 'semente') som('missao'); c.solta(p, item === 'mel' ? 'coracao' : 'estrela', 14); return true;
   }
   podeCavar(s) { const p = SALA[s.id]; return s.prog < 1 && this.toca.sala(p.pai)?.prog >= 1; }
-  cavar(id) { const s = this.toca.sala(id); if (!this.podeCavar(s)) return false; s.cavando = true; som('manda'); this.chamaCava(); return true; }
+  cavar(id) { const s = this.toca.sala(id); if (!s || !this.podeCavar(s)) return false; s.cavando = true; som('manda'); this.chamaCava(); return true; }
   precoSala(tipo, nivel = 1) { const s = SALAS[tipo]; return { casca: Math.ceil(s.casca * (.4 + nivel * .6)), pedrinha: Math.ceil(s.pedrinha * (.4 + nivel * .6)) }; }
   temPreco(p) { return this.J.itens.casca >= p.casca && this.J.itens.pedrinha >= p.pedrinha; }
-  constroi(id, tipo) { const s = this.toca.sala(id), n = s.tipo ? s.nivel + 1 : 1, p = this.precoSala(tipo, n); if (!this.temPreco(p) || n > SALAS[tipo].max || nivelDe(SALAS[tipo]) > this.J.nv) return false; this.ganhaXp(14 + n * 6); this.barulho(id); this.J.itens.casca -= p.casca; this.J.itens.pedrinha -= p.pedrinha; s.tipo = tipo; s.nivel = n; this.J.marcas.construiu++; this.toca.arruma(s); if (n > 1) this.toca.refaz(this.toca.areaDe(id)); som('vence'); const q = SALA[id]; this.faiscas.toca.solta(_a.set(q.x, -1.5, OZ - q.y), 'estrela', 20, 3); return true; }
+  constroi(id, tipo) { const s = this.toca.sala(id); if (!s || s.prog < 1 || s.bicho || s.tunel || (s.tipo && s.tipo !== tipo)) return false; const n = s.tipo ? s.nivel + 1 : 1, p = this.precoSala(tipo, n); if (!this.temPreco(p) || n > SALAS[tipo].max || nivelDe(SALAS[tipo]) > this.J.nv) return false; this.ganhaXp(14 + n * 6); this.barulho(id); this.J.itens.casca -= p.casca; this.J.itens.pedrinha -= p.pedrinha; s.tipo = tipo; s.nivel = n; this.J.marcas.construiu++; this.toca.arruma(s); if (n > 1) this.toca.refaz(this.toca.areaDe(id)); som('vence'); const q = SALA[id]; this.faiscas.toca.solta(_a.set(q.x, -1.5, OZ - q.y), 'estrela', 20, 3); return true; }
   ganha(o) { const J = this.J; for (const k in o) { if (k === 'comida') J.comida = Math.min(this.capComida, J.comida + o[k]); else if (k === 'folhas') J.folhas = Math.min(99, J.folhas + o[k]); else if (k === 'agua') J.agua = Math.min(this.capAgua, J.agua + o[k]); else { J.itens[k] += o[k]; } } }
 
   // ---------- nível do reino, melhorias e amigos ----------
@@ -178,7 +182,7 @@ export class Reino {
   // treinar uma formiga: ela sobe um nível na hora
   tetoTreino() { return Math.min(10, this.J.nv + 2); }
   precoTreino(f) { return { comida: 8 + f.nivel * 7 }; }
-  treina(f) { if (f.nivel >= this.tetoTreino() || !this.gasta(this.precoTreino(f))) return false; f.nivel++; f.xp = 0; f.vida = 1; this.ganhaXp(4); this.faiscas[f._lug].solta(f._p, 'estrela', 10); som('missao'); this.salva(); return true; }
+  treina(f) { if (f._fim || f.nivel >= this.tetoTreino() || !this.gasta(this.precoTreino(f))) return false; f.nivel++; f.xp = 0; f.vida = 1; this.ganhaXp(4); this.faiscas[f._lug].solta(f._p, 'estrela', 10); som('missao'); this.salva(); return true; }
   precoAmigo(t) { const F = FORMIGAS[t], n = this.J.formigas.filter(f => f.tipo === t).length; return { comida: Math.round(F.comida * (1 + n * .3)), [F.item[0]]: F.item[1] }; }
   // um inseto amigo ouve o chamado, cava até a toca e passa a morar com vocês
   chamaAmigo(t) {
@@ -192,9 +196,9 @@ export class Reino {
     for (const n of [...this.nos, ...this.achados]) { n.t = Math.min(1, n.t + dt * 1.5); n.o.scale.setScalar(n.tam * n.t * (.45 + .55 * n.qtd / n.max)); if (n.classe === 'item') { n.o.position.y = n.p.y + .03; } } this.faiscas.toca.passo(dt);
     const m = MISSOES[J.missao]; if (m && m.feito(J)) { this.ganha(m.premio); this.ganhaXp(16); J.missao++; som('missao'); this.fala('missao', m); } if ((this.tSalva += dt) > 12) this.salva();
   }
-  salva() { this.tSalva = 0; try { localStorage.setItem(CHAVE, JSON.stringify(this.J, (k, v) => (k[0] === '_' ? undefined : v))); } catch { /* sem espaço: segue o jogo */ } }
-  guardaVolta() { try { localStorage.setItem(VOLTA, JSON.stringify(this.J, (k, v) => (k[0] === '_' ? undefined : v))); } catch { /* sem espaço */ } }
-  avisoRaro(k, texto, s = 40) { const t = performance.now(); if (t - (this.ultimoAviso[k] || -1e9) < s * 1000) return; this.ultimoAviso[k] = t; this.fala('aviso', texto); }
+  salva() { this.tSalva = 0; if (this.espelho) return; try { localStorage.setItem(CHAVE, JSON.stringify(this.J, (k, v) => (k[0] === '_' ? undefined : v))); } catch { /* sem espaço: segue o jogo */ } }
+  guardaVolta() { if (this.espelho) return; try { localStorage.setItem(VOLTA, JSON.stringify(this.J, (k, v) => (k[0] === '_' ? undefined : v))); } catch { /* sem espaço */ } }
+  avisoRaro(k, texto, s = 40) { const t = performance.now(); if (t - (this.ultimoAviso[k] || -1e9) < s * 1000) return; this.ultimoAviso[k] = t; if (Array.isArray(texto)) this.fala(k, ...texto); else this.fala('aviso', texto); }
   tempo(dt) {
     const J = this.J; J.tEst += dt; for (const k of ['escudo', 'lanca', 'quente']) J[k] = Math.max(0, J[k] - dt);
     if (J.tEst > DURACAO_ESTACAO) { J.tEst = 0; this.ganhaXp(25); if (J.estacao === 3) { J.marcas.invernos++; { J.ano++; this.voltaRival(); } } J.estacao = (J.estacao + 1) % 4; som('estacao'); this.fala('estacao', this.est); this.novoSegredo(); this.novoSegredo(); this.salva(); this.guardaVolta(); }
@@ -257,7 +261,7 @@ export class Reino {
     const b = f._alvo; if (f.missao === 'atacar') { if (!b || b._est === 'foge' || b._fim) { f.missao = f._volta || 'livre'; f._alvo = null; return; } if (b._lug === 'fora') { if (!this.vaiPara(f, 'entrada', 'sair')) { f.missao = f._volta || 'livre'; f._alvo = null; } return; } if (Math.hypot(b.x - f.x, b.y - f.y) > 7 || (f._sala !== b._sala && !b._inv)) { const s = b._rota?.length && b._dest !== 'entrada' ? b._dest : b._sala; if (f._sala !== s && s !== 'entrada') { if (!this.vaiPara(f, s, 'lutar')) { f.missao = f._volta || 'livre'; f._alvo = null; } return; } } this.luta(f, b, dt); return; }
     if (['coletar', 'explorar'].includes(f.missao) && !(f._no && !f._no.fim && !f._no.toca)) { const n = this.achado(f); if (n) return this.pegaAchado(f, n, dt); }
     if (f.missao === 'construir' && this.acabouObra(f)) return; if (['coletar', 'explorar', 'construir', 'guardar', 'subir'].includes(f.missao) && J.saida) { this.vaiPara(f, 'entrada', 'sair'); return; }
-    if (f.missao === 'seguir') { if (this.lug === 'fora') { this.vaiPara(f, 'entrada', 'sair'); return; } const L = this.olho, s = this.toca.salaPerto(L.x, L.y); if (s && f._sala !== s.id) { this.vaiPara(f, s.id, 'seguir'); return; } if (f._t < 0) { f._t = acaso(1.5, 4); const q = SALA[s.id]; f._rota = [{ x: q.x + acaso(-q.rx, q.rx) * .6, y: q.y + acaso(-q.ry, q.ry) * .55 }]; f._dest = s.id; } return; }
+    if (f.missao === 'seguir') { const E = this.guia(f); if (E.lug === 'fora') { this.vaiPara(f, 'entrada', 'sair'); return; } const s = this.toca.salaPerto(E.p.x, OZ - E.p.z); if (s && f._sala !== s.id) { this.vaiPara(f, s.id, 'seguir'); return; } if (f._t < 0) { f._t = acaso(1.5, 4); const q = SALA[s.id]; f._rota = [{ x: q.x + acaso(-q.rx, q.rx) * .6, y: q.y + acaso(-q.ry, q.ry) * .55 }]; f._dest = s.id; } return; }
     // livres: cavam, cuidam dos ovos ou passeiam
     const alvo = J.salas.find(s => s.cavando && s.prog < 1 && this.podeCavar(s)); if (alvo && (!f._cava || f._cava === alvo.id) && nota(f, 'cavar') >= 3) { const pai = SALA[alvo.id].pai; if (f._cava !== alvo.id) { if (f._sala !== pai) { this.vaiPara(f, pai, 'cavar'); return; } f._cava = alvo.id; } const pt = this.pontaDoTunel(alvo, f.id % 3); const d = Math.hypot(pt.x - f.x, pt.y - f.y); if (d > .5) { const v = Math.min(d, this.vel(f) * dt); f.x += (pt.x - f.x) / d * v; f.y += (pt.y - f.y) / d * v; f._fr.lerp(_a.set(pt.x - f.x, 0, f.y - pt.y).normalize(), .15); } if (d < 2.5) { this._cavam = (this._cavam || 0) + this.vontade(f) * nota(f, 'cavar') * (tem(f, 'cavadora') ? 1.25 : 1) * (1 + (f.nivel - 1) * .08); if (f._cd < 0) { f._cd = acaso(.5, .9); f._bote = 1; this.faiscas.toca.solta(f._p, 'terra', 3); som2(this, 'cava'); this.xp(f, .15); } } return; }
     if (f._cava) { const s = this.toca.sala(f._cava), l = this.toca.tunelPara(f._cava); if (!s || !l) { f._sala = f._dest || 'salao'; f._cava = null; return; } if (s.prog < 1) { f._rota = [{ x: l.pts[0][0], y: l.pts[0][1] }]; f._dest = SALA[f._cava].pai; f._sala = f._dest; } else f._sala = f._cava; f._cava = null; f._t = .3; return; }
@@ -266,7 +270,7 @@ export class Reino {
   salaDe(tipo, f) { const l = this.J.salas.filter(s => s.tipo === tipo && s.prog >= 1); if (!l.length) return null; const q = SALA[f._sala] || ENTRADA; return l.reduce((a, b) => (Math.hypot(SALA[a.id].x - q.x, SALA[a.id].y - q.y) <= Math.hypot(SALA[b.id].x - q.x, SALA[b.id].y - q.y) ? a : b)).id; }
   pontaDoTunel(s, k = 0) { const t = this.toca.tunelPara(s.id).pts, q = SALA[s.id]; if (s.prog < .5) { const i = limita(s.prog / .5 * (t.length - 1) - .8 - k * 1.1, 0, t.length - 1), a = Math.floor(i), b = Math.min(a + 1, t.length - 1), f = i - a; return { x: t[a][0] + (t[b][0] - t[a][0]) * f, y: t[a][1] + (t[b][1] - t[a][1]) * f }; } const e = t[t.length - 1], m = limita((s.prog - .55) * 2, 0, 1); return { x: e[0] + (q.x + (k - 1) * 1.6 - e[0]) * m, y: e[1] + (q.y + (k - 1) * .8 - e[1]) * m }; }
   escava(dt) {
-    const s = this.J.salas.find(q => q.cavando && this.podeCavar(q)); let v = this._cavam || 0; this._cavam = 0; if (!s) return; if (this.luzCava === s.id) v += 9; this.luzCava = null; if (!v) return; const antes = s.prog; s.prog = Math.min(1, s.prog + v * this.animo * this.dom('cavar', .08) * dt / this.trabalhoCava(s)); this._tRef = (this._tRef || 0) + dt;
+    const s = this.J.salas.find(q => q.cavando && this.podeCavar(q)); let v = this._cavam || 0; this._cavam = 0; if (!s) return; if (this.luzCava === s.id) v += 9; if (this.luzAmigo?.id === s.id && performance.now() < this.luzAmigo.ate) v += 9; this.luzCava = null; if (!v) return; const antes = s.prog; s.prog = Math.min(1, s.prog + v * this.animo * this.dom('cavar', .08) * dt / this.trabalhoCava(s)); this._tRef = (this._tRef || 0) + dt;
     if (this._tRef > .14 || s.prog >= 1) { this._tRef = 0; this.toca.refaz(this.toca.areaDe(s.id)); } if (s.prog >= 1 && antes < 1) this.abriu(s);
   }
   abriu(s) {
@@ -292,12 +296,12 @@ export class Reino {
   formigaFora(f, dt) {
     if (f._sobe) { f._cd -= dt; return this.escala(f, dt); }
     f._v = 0; f._cd -= dt; f._t -= dt; const casa = () => { let m = null, d = Math.hypot(f._p.x, f._p.z); if (f._carga && !f.tonta) for (const o of this.J.obras) if (o.tipo === 'deposito' && o.prog >= 1) { const q = Math.hypot(o.x - f._p.x, o.z - f._p.z); if (q < d) { d = q; m = o; } } if (m) { if (this.anda(f, m.x, m.z, dt, OBRAS.deposito.raio + 1.1)) this.guarda(f); } else if (this.anda(f, 0, 0, dt, 1.5)) this.entra(f); };
-    if (f.tonta || f._carga || f.missao === 'livre' || (f.missao === 'seguir' && this.lug === 'toca')) casa();
+    if (f.tonta || f._carga || f.missao === 'livre' || (f.missao === 'seguir' && this.guia(f).lug === 'toca')) casa();
     else if (f.missao === 'atacar') { const b = f._alvo; if (!b || b._fim || b._est === 'foge') { f.missao = f._volta || 'livre'; f._alvo = null; } else if (b._lug === 'toca') casa(); else this.luta(f, b, dt); }
     else if (f.missao === 'guardar') { const a = f.id * 2.4 + Math.floor(performance.now() / 9000 + f.id) * .6, d = 5.4 + (f.id % 3) * 1.3; let x = Math.sin(a) * d, z = -Math.abs(Math.cos(a)) * d; if (this.anda(f, x, z, dt, .8)) f._fr.lerp(_a.set(x, 0, z).normalize(), 1 - Math.exp(-2 * dt)); }
     else if (f.missao === 'subir') { const A = f._alvo?.R ? f._alvo : (f._alvo = this.arvorePerto({ x: Math.sin(f.id * 2.4) * 30, z: Math.cos(f.id * 2.4) * 30 })), g = Math.atan2(-A.x, -A.z) + (f.id % 5 - 2) * .45, k = A.R * 1.12 + .75; if (this.anda(f, A.x + Math.sin(g) * k, A.z + Math.cos(g) * k, dt, .9)) f._sobe = { a: A, g, h: .2, fase: 'sobe' }; }
     else if (f.missao === 'construir') { if (!this.acabouObra(f)) { const o = f._alvo, k = OBRAS[o.tipo].raio, a = f.id * 2.4, x = o.x + Math.sin(a) * (k + .7), z = o.z + Math.cos(a) * (k + .7); if (this.anda(f, x, z, dt, .6) || Math.hypot(f._p.x - o.x, f._p.z - o.z) < k + 1) { f._fr.lerp(_a.set(o.x - f._p.x, 0, o.z - f._p.z).normalize(), 1 - Math.exp(-6 * dt)); o._ajuda = (o._ajuda || 0) + this.vontade(f) * (1 + (nota(f, 'cavar') + nota(f, 'carga')) * .25) * (f.tipo === 'costureira' ? 2.2 : 1); o._sem = 0; if (f._cd < 0) { f._cd = acaso(.5, .9); f._bote = 1; this.faiscas.fora.solta(_a.copy(f._p).addScaledVector(f._fr, .8), 'terra', 3, .3); som2(this, 'cava', 'fora'); this.xp(f, .15); } } } }
-    else if (f.missao === 'seguir') { { const g = this.J.formigas.filter(q => q.missao === 'seguir' && q._lug === 'fora'), i = g.indexOf(f), l = Math.floor(i / 3), E = this.esp, a = i * 2.4, d = .8 + Math.sqrt(i) * 1.35, x = E.p.x + Math.sin(a) * d, z = E.p.z + Math.cos(a) * d, q = Math.hypot(x - f._p.x, z - f._p.z); if (q > 1.1 || f._indo) { f._indo = q > .5; this.anda(f, x, z, dt, .4); if (q > 5) { f._p.x += f._fr.x * dt * 3.5; f._p.z += f._fr.z * dt * 3.5; } } } }
+    else if (f.missao === 'seguir') { { const g = this.J.formigas.filter(q => q.missao === 'seguir' && q._lug === 'fora' && (q._dono || 0) === (f._dono || 0)), i = g.indexOf(f), E = this.guia(f), a = i * 2.4, d = .8 + Math.sqrt(i) * 1.35, x = E.p.x + Math.sin(a) * d, z = E.p.z + Math.cos(a) * d, q = Math.hypot(x - f._p.x, z - f._p.z); if (q > 1.1 || f._indo) { f._indo = q > .5; this.anda(f, x, z, dt, .4); if (q > 5) { f._p.x += f._fr.x * dt * 3.5; f._p.z += f._fr.z * dt * 3.5; } } } }
     else { // coletar ou explorar
       const quer = f.missao === 'explorar' ? ['item'] : (this.J.folhas < 30 && f.id % 3 === 0) ? ['folha', 'comida'] : ['comida', 'folha'];
       if (!f._no || f._no.fim || f._no.toca) { f._no = null; let m = 1e9; for (const c of quer) { for (const n of this.nos) if (n.classe === c && n._res < (c === 'item' ? 1 : 4) && !(c === 'folha' && this.J.folhas >= 99)) { const d = n.p.distanceTo(f._p) + n._res * 6 + this.sede(n); if (d < m) { m = d; f._no = n; } } if (f._no) break; } }
@@ -325,7 +329,7 @@ export class Reino {
     if (b._pega && !perto(b._pega)) b._pega = null;
     if (!b._pega && (b._tVe = (b._tVe || 0) - dt) < 0) {
       b._tVe = .3; let m = 1e9; for (const f of this.J.formigas) if (perto(f)) { const d = f._p.distanceTo(b._p); if (d < m) { m = d; b._pega = f; } } const f = b._pega;
-      if (f && f.missao !== 'atacar') { if (!f._carga) { f._volta = f.missao; f.missao = 'atacar'; f._alvo = b; f._rota = []; f._fazer = null; f._no = null; f._cam = null; if (f._cava) { f._sala = SALA[f._cava].pai; f._cava = null; } } this.avisoRaro('pegou', `${BICHOS[b.tipo].nome} atacou ${f.nome}! Mande ajuda.`, 14); }
+      if (f && f.missao !== 'atacar') { if (!f._carga) { f._volta = f.missao; f.missao = 'atacar'; f._alvo = b; f._rota = []; f._fazer = null; f._no = null; f._cam = null; if (f._cava) { f._sala = SALA[f._cava].pai; f._cava = null; } } this.avisoRaro('pegou', [b, f], 14); }
     }
     if (b._pega && !b._em.includes(b._pega)) b._em.push(b._pega);
   }
@@ -340,7 +344,10 @@ export class Reino {
     else { u.uMord.value = amortece(u.uMord.value, 0, 5, dt); if (!b._bravo && !b._inv) b.vida = Math.min(vidaDoBicho(b.tipo, b.nivel), b.vida + dt * 3); if (b._inv) v = this.passoInvasor(b, dt); else if (b.tipo === 'ninho') v = 0; else if (fora) { let x, z, vv = D.veloz * .5; { if (!b._ir || b._esp > 0) { b._esp = (b._esp || 0) - dt; if (b._esp <= 0) { const a = acaso(TAU), d = acaso(1, 6); b._ir = [b._casa.x + Math.sin(a) * d, b._casa.z + Math.cos(a) * d]; b._esp = 0; } } if (b._ir) [x, z] = b._ir; const g = this.J.obras.find(o => o.tipo === 'posto' && o.prog >= 1 && Math.hypot(o.x - b._casa.x, o.z - b._casa.z) < 12); if (g) { const e = Math.hypot(b._casa.x - g.x, b._casa.z - g.z) || 1; b._casa.x += (b._casa.x - g.x) / e * dt; b._casa.z += (b._casa.z - g.z) / e * dt; const q = Math.hypot(b._casa.x, b._casa.z); if (q > RAIO_MUNDO - 8) { b._casa.x *= (RAIO_MUNDO - 8) / q; b._casa.z *= (RAIO_MUNDO - 8) / q; } } }
         if (x !== undefined) { const dx = x - b._p.x, dz = z - b._p.z, d = Math.hypot(dx, dz); if (d > .5) { v = vv * (this.est.neve ? .7 : 1); b._p.x += dx / d * v * dt; b._p.z += dz / d * v * dt; b._fr.lerp(_a.set(dx / d, 0, dz / d), 1 - Math.exp(-4 * dt)); b._preso = (b._preso || 0) + dt; if (b._preso > 6) { b._ir = null; b._esp = .5; b._preso = 0; } } else { b._ir = null; b._esp = acaso(1.5, 5); b._preso = 0; } } } else { b._fr.lerp(_a.set(Math.sin(b._t * .4), 0, 1).normalize(), 1 - Math.exp(-2 * dt)); b.x = b._casa.x + Math.sin(b._t * .5) * 1.1; b._fr.set(Math.cos(b._t * .5) * .8, 0, .6).normalize(); v = .6; } }
     if (b._est === 'foge') return; if (b._lug === 'toca') { const ox = b._p.x, oz = b._p.z; this.toca.pousa(b.x, b.y, _s); b._p.lerp(_s.p, 1 - Math.exp(-10 * dt)); b._ci.lerp(_s.c, 1 - Math.exp(-7 * dt)); if (b._rota?.length) { _a.set(b._p.x - ox, 0, b._p.z - oz); if (_a.lengthSq() > 1e-6) b._fr.lerp(_a.normalize(), 1 - Math.exp(-8 * dt)); } }
-    if (b.tipo === 'ninho') { b._p.y = this.fora.altura(b._p.x, b._p.z); b._o.position.copy(b._p); b._o.userData.u.uPisca.value = Math.max(0, b._o.userData.u.uPisca.value - dt * 4); return; } if (b._lug === 'fora') { this.fora.empurra(b._p, D.raio * .8); this.pisa(b._p, b._ci, dt); } b._bote = Math.max(0, (b._bote || 0) - dt * 3); (this._pb ||= V()).copy(b._p).addScaledVector(b._fr, Math.sin(b._bote * Math.PI) * .7); this.mostraEmp(b, this._pb, dt); if (b.tipo === 'vespa') this._pb.y += .35 + Math.sin(b._t * 3) * .22; if (b.tipo === 'gafanhoto' && v > .3) this._pb.y += Math.abs(Math.sin(b._t * 4)) * .8; this.orienta(o, this._pb, b._fr, b._ci, 9, dt); if (b._ergue > 0) { o.rotateX(-.42 * b._ergue); o.position.y += .35 * b._ergue; } u.uT.value += dt * (1.5 + v * 3.2); u.uAnda.value = amortece(u.uAnda.value, v > .2 ? 1 : .08, 6, dt); u.uPisca.value = Math.max(0, u.uPisca.value - dt * 4);
+    if (b.tipo === 'ninho') { b._p.y = this.fora.altura(b._p.x, b._p.z); b._o.position.copy(b._p); b._o.userData.u.uPisca.value = Math.max(0, b._o.userData.u.uPisca.value - dt * 4); return; } if (b._lug === 'fora') { this.fora.empurra(b._p, D.raio * .8); this.pisa(b._p, b._ci, dt); } this.mostraBicho(b, dt, v);
+  }
+  mostraBicho(b, dt, v) {
+    const o = b._o, u = o.userData.u; b._bote = Math.max(0, (b._bote || 0) - dt * 3); (this._pb ||= V()).copy(b._p).addScaledVector(b._fr, Math.sin(b._bote * Math.PI) * .7); this.mostraEmp(b, this._pb, dt); if (b.tipo === 'vespa') this._pb.y += .35 + Math.sin(b._t * 3) * .22; if (b.tipo === 'gafanhoto' && v > .3) this._pb.y += Math.abs(Math.sin(b._t * 4)) * .8; this.orienta(o, this._pb, b._fr, b._ci, 9, dt); if (b._ergue > 0) { o.rotateX(-.42 * b._ergue); o.position.y += .35 * b._ergue; } u.uT.value += dt * (1.5 + v * 3.2); u.uAnda.value = amortece(u.uAnda.value, v > .2 ? 1 : .08, 6, dt); u.uPisca.value = Math.max(0, u.uPisca.value - dt * 4);
   }
   cuidaOvos(dt) {
     const J = this.J, k = dt / this.tempoOvo(); const R = this.rainha; for (const o of J.ovos) { if (o._nasce) continue; if (o.espera) { if (!R.quer && R._sala !== o._sala) R.quer = o._sala; if (!R.trono && R._sala === o._sala && !R._rota.length) { const x = o._o.position.x, y = OZ - o._o.position.z + .9, d = Math.hypot(x - R.x, y - R.y); R.t = Math.max(R.t, 3); if (d > .3 && J.ovos.find(q => q.espera && q._sala === R._sala) === o) { const v = Math.min(d, 3 * dt); R.x += (x - R.x) / d * v; R.y += (y - R.y) / d * v; R.botando = 1; } else if (d <= .3) { o.espera = false; o._o.visible = true; o._e = 0; som('ovo'); this.faiscas.toca.solta(o._o.position, 'coracao', 6); } } continue; } o.t = Math.min(1, o.t + k * (J.comida > 0 ? 1 : .4)); const s = Math.min(1, (o._e = (o._e || 0) + dt * 2)) * (.72 + o.t * .5), m = o.t > .82 ? Math.sin(performance.now() * .02) * .12 * (o.t - .8) * 5 : 0; o._o.scale.setScalar(s); o._o.rotation.z = m; if (o.t >= 1) { o._nasce = true; this.fala('vaiNascer', o); } }
@@ -365,7 +372,7 @@ export class Reino {
   }
   // manda as formigas certas para um alvo: primeiro as que vão com você, depois as que estão livres
   mandarAlvo(a) {
-    if (!a) return 0; const hab = a.tipo === 'item' ? 'veloz' : 'carga', livre = this.J.formigas.filter(f => !f.tonta && !f._carga), segue = livre.filter(f => f.missao === 'seguir');
+    if (!a) return 0; const hab = a.tipo === 'item' ? 'veloz' : 'carga', livre = this.J.formigas.filter(f => !f.tonta && !f._carga), segue = livre.filter(f => f.missao === 'seguir' && this.meu(f));
     if (a.tipo === 'bicho') { if (segue.length) { this.mandar('atacar', segue, a.o); for (const f of segue) f._volta = 'seguir'; } return segue.length; } if (!['comida', 'folha', 'item'].includes(a.tipo)) return 0;
     const g = segue.length ? segue : livre.filter(f => f.missao === 'livre'), l = g.sort((x, y) => nota(y, hab) - nota(x, hab)).slice(0, a.tipo === 'item' ? 1 : 3); if (l.length) this.mandar(a.tipo === 'item' ? 'explorar' : 'coletar', l); for (const f of l) f._no = a.o; return l.length;
   }

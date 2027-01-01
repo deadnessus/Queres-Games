@@ -8,7 +8,7 @@ import { acaso, escolhe, limita, TAU } from './util.js';
 import { som } from './som.js';
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), _a = V(), _s = { p: V(), c: V() };
-const POVOS = [['Formigas-de-fogo', '#ff7a4a'], ['Formigas-pretas', '#6a6a78'], ['Formigas-amarelas', '#ffd070']];
+export const POVOS = [['Formigas-de-fogo', '#ff7a4a'], ['Formigas-pretas', '#6a6a78'], ['Formigas-amarelas', '#ffd070']];
 export const tempoTexto = s => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
 
 export const Rivais = {
