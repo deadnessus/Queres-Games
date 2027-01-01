@@ -150,3 +150,10 @@ html.parado #hud *, html.parado #painel, html.parado #painel *, html.parado .pas
 @media (min-width: 701px) and (max-width: 1000px) { body.junto #epoca div { display: none; } body.junto #epoca { padding: 3px; } }
 @media (max-width: 560px) { body.junto #canto { gap: 3px; } body.junto #canto button, body.junto #canto #btn-nivel { width: 36px; height: 38px; } body.junto #canto svg { width: 27px; height: 27px; } }
 #painel .opc { margin-top: 12px; }
+
+/* ---- na luta, nada fica por cima de nada ---- */
+body.lutando #btn-camera-fora { left: calc(12px + var(--sa)); translate: 0 0; top: calc(112px + var(--st)); }
+body.lutando #faixa { top: 47%; } body.lutando #faixa h2 { font-size: 2.6rem; }
+@media (max-height: 560px) and (orientation: landscape) { body.lutando #btn-camera-fora { top: calc(94px + var(--st)); } #batalha { left: 55%; } }
+@media (max-width: 560px) { body.lutando #btn-camera-fora { left: auto; right: calc(12px + var(--sd)); top: calc(326px + var(--st)); } #batalha { top: calc(174px + var(--st)); }
+  body:not([data-controle=toque]) #acoes { flex-wrap: wrap; max-width: calc(100vw - 170px); } }
