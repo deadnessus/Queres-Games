@@ -380,6 +380,41 @@
       "dhol": [
         {"tipo":"caixa","x":0,"z":0,"a":0.3,"b":0.2,"y0":0,"y1":0.56,"camera":false}
       ],
+      "escorregador": [
+        {"tipo":"caixa","x":0,"z":0,"a":0.65,"b":0.65,"y0":0.94,"y1":1,"pisavel":true,"cheia":true},
+        {"tipo":"caixa","x":-0.605,"z":-0.605,"a":0.045,"b":0.045,"y0":0,"y1":1.6},
+        {"tipo":"caixa","x":-0.605,"z":0.605,"a":0.045,"b":0.045,"y0":0,"y1":1.6},
+        {"tipo":"caixa","x":0.605,"z":-0.605,"a":0.045,"b":0.045,"y0":0,"y1":1.6},
+        {"tipo":"caixa","x":0.605,"z":0.605,"a":0.045,"b":0.045,"y0":0,"y1":1.6},
+        {"tipo":"caixa","x":0,"z":-0.632,"a":0.65,"b":0.025,"y0":0,"y1":1.55},
+        {"tipo":"caixa","x":0.632,"z":0,"a":0.025,"b":0.65,"y0":1,"y1":1.55},
+        {"tipo":"caixa","x":0,"z":0.605,"a":0.65,"b":0.03,"y0":1.49,"y1":1.55},
+        {"tipo":"caixa","x":-1.63,"z":0,"a":0.14,"b":0.33,"y0":0,"y1":0.2,"pisavel":true},
+        {"tipo":"caixa","x":-1.35,"z":0,"a":0.14,"b":0.33,"y0":0,"y1":0.4,"pisavel":true},
+        {"tipo":"caixa","x":-1.07,"z":0,"a":0.14,"b":0.33,"y0":0,"y1":0.6,"pisavel":true},
+        {"tipo":"caixa","x":-0.79,"z":0,"a":0.14,"b":0.33,"y0":0,"y1":0.8,"pisavel":true},
+        {"tipo":"caixa","x":0,"z":1,"a":0.29,"b":0.35,"y0":0,"y1":1.12,"camera":false},
+        {"tipo":"caixa","x":0,"z":1.75,"a":0.29,"b":0.4,"y0":0,"y1":0.957,"camera":false},
+        {"tipo":"caixa","x":0,"z":2.675,"a":0.29,"b":0.525,"y0":0,"y1":0.603,"camera":false}
+      ],
+      "carrinho": [
+        {"tipo":"caixa","x":0,"z":0,"a":0.5,"b":0.9,"y0":0.75,"y1":0.8,"pisavel":true,"cheia":true},
+        {"tipo":"caixa","x":-0.487,"z":0,"a":0.02,"b":0.9,"y0":0.42,"y1":0.75},
+        {"tipo":"caixa","x":0.488,"z":0,"a":0.02,"b":0.9,"y0":0.42,"y1":0.75},
+        {"tipo":"caixa","x":-0.545,"z":-0.55,"a":0.04,"b":0.22,"y0":0,"y1":0.44,"camera":false},
+        {"tipo":"caixa","x":-0.545,"z":0.55,"a":0.04,"b":0.22,"y0":0,"y1":0.44,"camera":false},
+        {"tipo":"caixa","x":0.545,"z":-0.55,"a":0.04,"b":0.22,"y0":0,"y1":0.44,"camera":false},
+        {"tipo":"caixa","x":0.545,"z":0.55,"a":0.04,"b":0.22,"y0":0,"y1":0.44,"camera":false},
+        {"tipo":"caixa","x":0,"z":-1.09,"a":0.42,"b":0.2,"y0":0.74,"y1":0.8,"camera":false},
+        {"tipo":"caixa","x":0,"z":0.49,"a":0.47,"b":0.41,"y0":0.8,"y1":1.16}
+      ],
+      "vaso": [
+        {"tipo":"cilindro","x":0,"z":0,"r":0.412,"y0":0,"y1":0.92,"camera":false}
+      ],
+      "sebe-jardim": [
+        {"tipo":"caixa","x":0,"z":0,"a":1.755,"b":0.48,"y0":0,"y1":1.54,"camera":false},
+        {"tipo":"caixa","x":0,"z":0,"a":1.875,"b":0.6,"y0":0,"y1":1.6,"corpo":false}
+      ],
       "arvores": {
         "palash-1": [
           {"tipo":"capsula","a":[0,-0.3,0],"b":[0.164,0.99,-0.024],"ra":0.27,"rb":0.23,"baixo":true},
@@ -476,19 +511,29 @@
         "pecas": 194
       },
       "cerca": {
-        "pontos": 584,
-        "indices": 3300,
-        "pecas": 136
+        "pontos": 792,
+        "indices": 4452,
+        "pecas": 158
       },
       "folhas-cerca": {
-        "pontos": 2312,
-        "indices": 3468,
-        "pecas": 136
+        "pontos": 3140,
+        "indices": 4710,
+        "pecas": 158
       },
       "madeira": {
-        "pontos": 9450,
-        "indices": 33888,
-        "pecas": 58
+        "pontos": 10986,
+        "indices": 40512,
+        "pecas": 66
+      },
+      "colorido": {
+        "pontos": 19614,
+        "indices": 70470,
+        "pecas": 57
+      },
+      "madeira-escura": {
+        "pontos": 1212,
+        "indices": 4032,
+        "pecas": 12
       },
       "toldo": {
         "pontos": 1316,
@@ -500,20 +545,10 @@
         "indices": 90,
         "pecas": 15
       },
-      "colorido": {
-        "pontos": 18442,
-        "indices": 65202,
-        "pecas": 41
-      },
       "pano-branco": {
         "pontos": 6120,
         "indices": 31284,
         "pecas": 8
-      },
-      "madeira-escura": {
-        "pontos": 732,
-        "indices": 2736,
-        "pecas": 10
       },
       "gulal": {
         "pontos": 436,
@@ -820,7 +855,8 @@
       },
       "caixotes-3": {
         "arquivos": [
-          "zona-barracas.glb"
+          "zona-barracas.glb",
+          "borda.glb"
         ],
         "materiais": {
           "perto": [
@@ -855,7 +891,8 @@
       },
       "caixote": {
         "arquivos": [
-          "zona-barracas.glb"
+          "zona-barracas.glb",
+          "borda.glb"
         ],
         "materiais": {
           "perto": [
@@ -1145,6 +1182,82 @@
         "triangulos": {
           "perto": 1084,
           "longe": 280
+        }
+      },
+      "escorregador": {
+        "arquivos": [
+          "borda.glb"
+        ],
+        "materiais": {
+          "perto": [
+            "madeira",
+            "colorido"
+          ],
+          "longe": [
+            "madeira",
+            "colorido"
+          ]
+        },
+        "triangulos": {
+          "perto": 1652,
+          "longe": 186
+        }
+      },
+      "sebe-jardim": {
+        "arquivos": [
+          "borda.glb"
+        ],
+        "materiais": {
+          "perto": [
+            "cerca",
+            "folhas-cerca"
+          ],
+          "longe": [
+            "cerca",
+            "folhas-cerca"
+          ]
+        },
+        "triangulos": {
+          "perto": 665,
+          "longe": 133
+        }
+      },
+      "carrinho": {
+        "arquivos": [
+          "borda.glb"
+        ],
+        "materiais": {
+          "perto": [
+            "madeira",
+            "madeira-escura",
+            "colorido"
+          ],
+          "longe": [
+            "madeira",
+            "madeira-escura",
+            "colorido"
+          ]
+        },
+        "triangulos": {
+          "perto": 1496,
+          "longe": 274
+        }
+      },
+      "vaso": {
+        "arquivos": [
+          "borda.glb"
+        ],
+        "materiais": {
+          "perto": [
+            "colorido"
+          ],
+          "longe": [
+            "colorido"
+          ]
+        },
+        "triangulos": {
+          "perto": 660,
+          "longe": 128
         }
       },
       "arvore-palash-1": {
