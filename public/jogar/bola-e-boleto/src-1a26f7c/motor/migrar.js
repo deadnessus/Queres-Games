@@ -1,7 +1,7 @@
 import { montarBancos } from './treinadores.js';
 import { marcarDeNovo, PRIMEIRO_REAL, ficha } from './jogadores.js';
 import { SETOR } from './tecnico.js';
-import { MARCA, ARQUIBANCADA_COMUM, agora } from './regras.js';
+import { MARCA, ARQUIBANCADA_COMUM, agora, agendaDa } from './regras.js';
 import { semEstrutura } from './estrutura.js';
 import { novaBase } from './base.js';
 import { novoRelatorio } from './olheiro.js';
@@ -55,5 +55,6 @@ const PASSOS = {
     for (const t of Object.values(m.times)) t.saidas = t.elenco.flatMap((j) => { const l = m.mercado.lotes.find((x) => x.de === t.id && x.jog === j.id), x = { jog: j.id, nome: j.nome, s: null }; return l ? [{ ...x, tipo: 'venda', min: l.min }] : j.vitrine ? [{ ...x, tipo: 'aluguel' }] : []; });
     m.versao = 15;
   },
+  15(m) { for (const t of Object.values(m.times)) t.agenda.total = agendaDa(m.semana); m.versao = 16; }, // agenda maior na preparação: vale já para quem está nela
 };
 export function migrar(m) { while (m && Object.hasOwn(PASSOS, m.versao)) PASSOS[m.versao](m); return m; }

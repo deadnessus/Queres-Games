@@ -5,7 +5,7 @@ import { IMPREVISTOS, imprevisto } from '../dados/imprevistos.js';
 import { membro } from '../dados/comissao.js';
 import { INTERINO } from '../dados/tecnicos.js';
 import { sorteio, inteiro, embaralhar, escolher, limitar, chance, pesado } from './aleatorio.js';
-import { AGENDA, SEMANAS, RODADAS, IMPREVISTO, agora, rodadaDa, faseDaCopa, COPA_FASES } from './regras.js';
+import { AGENDA, agendaDa, SEMANAS, RODADAS, IMPREVISTO, agora, rodadaDa, faseDaCopa, COPA_FASES } from './regras.js';
 import { disponivel } from './tecnico.js';
 import { ficha, avisouQuePara, valorDe, redondo } from './jogadores.js';
 import { lancar, econ, mexerTorcida } from './financas.js';
@@ -91,7 +91,7 @@ export function prepararMesa(m, t) {
   const hoje = agora(m), c = contexto(m, t);
   const emCasa = t.historico.some((h) => h.s === m.semana - 1 && h.casa), { publico } = t.mods ?? {};
   t.mods = publico && !emCasa && m.semana > 1 ? { publico } : {}; // o que chama gente ao estádio espera até haver jogo em casa
-  t.agenda = { usadas: 0, feitas: [] }; t.assuntos = []; t.extrato = []; t.pronto = false; sortearImprevisto(m, t, c);
+  t.agenda = { usadas: 0, feitas: [], total: agendaDa(m.semana) }; t.assuntos = []; t.extrato = []; t.pronto = false; sortearImprevisto(m, t, c);
   const serve = (a) => (!a.de || m.temporada >= a.de) && (!a.ate || m.temporada <= a.ate) && cabe(a, c) && (!a.se || a.se(c)); // de e ate: assuntos que só existem em certa época
   const guarda = (a, alvo) => (a.id === 'gigante' ? { rival: c.rival } : a.alvo === 'comissao' ? { quem: t.comissao[alvo.id].id, paga: t.comissao[alvo.id].salario } : a.alvo === 'garoto' ? { nome: alvo.nome, vale: alvo.vale } : a.alvo === 'obra' ? { obra: alvo.obra, custo: alvo.custo } : null); // o que o texto vai citar, do jeito que está hoje
   const chega = (a, alvo = null) => { t.assuntos.push({ id: a.id, alvo: alvo?.id ?? null, escolha: null, resultado: null, ...guarda(a, alvo) }); t.vistos[a.id] = { n: (t.vistos[a.id]?.n ?? 0) + 1, s: hoje }; };
@@ -152,7 +152,7 @@ export function aplicar(t, ef, titulo, alvoId) {
 // Um assunto que aumenta o salário do jogador também entra na história dele.
 function aplicarAssunto(m, t, ef, titulo, alvo) { aplicar(t, ef, titulo, alvo); const j = ef?.alvo?.salario && t.elenco.find((x) => x.id === alvo); if (j) novoSalario(m, j); }
 const agendar = (m, t, d) => { if (d && !t.agendados.some((x) => x.id === d.id)) t.agendados.push({ id: d.id, s: agora(m) + d.em }); };
-export const agendaLivre = (t) => AGENDA - t.agenda.usadas;
+export const agendaTotal = (t) => t.agenda.total ?? AGENDA, agendaLivre = (t) => agendaTotal(t) - t.agenda.usadas;
 // Gasta um espaço da agenda. Com chave, o mesmo tema na mesma semana só gasta uma vez (cobrir de novo o mesmo leilão, por exemplo).
 export function usarAgenda(t, chave = null) {
   if (chave && t.agenda.feitas.includes(chave)) return true;

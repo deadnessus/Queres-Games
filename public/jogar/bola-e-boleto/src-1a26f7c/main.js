@@ -176,6 +176,7 @@ const ACOES = {
   'fazer-oferta': (d) => fazerOferta(+d.id), 'oferta-minima': valorPronto, 'oferta-mercado': valorPronto, 'oferta-alta': valorPronto, 'confirmar-oferta': () => agir({ t: 'oferta', id: negocio.id, v: negocio.valor }, { ok: 'Oferta enviada.' }),
   'retirar-anuncio': (d) => agir({ t: 'retirar', id: +d.id }), valor: (d) => mudarValor(+d.d),
   ...Object.fromEntries([['todos', null], ['gol', 'GOL'], ['def', 'DEF'], ['mei', 'MEI'], ['ata', 'ATA']].map(([k, s]) => ['filtro-' + k, () => { filtro.setor = s; achados = null; jogo(false); }])),
+  'preparar-contratos': () => { aba = 'elenco'; ordem = 'contrato'; jogo(); }, 'preparar-reforcos': () => { aba = 'mercado'; parte = f.v.eu.olheiro ? 'olheiro' : 'procurar'; achados = null; jogo(); },
   'btn-ver-saidas': () => { aba = 'elenco'; jogo(); },
   'btn-ver-olheiro': () => { aba = 'mercado'; parte = 'olheiro'; jogo(); },
   ...Object.fromEntries(['time', 'promessa', 'barato'].map((k) => ['olheiro-' + k, () => agir({ t: 'olheiro', foco: k, setor: f.v.eu.olheiro.setor })])),

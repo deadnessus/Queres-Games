@@ -55,11 +55,10 @@ const interessa = (m, t, casa, foco, { forca, pot, idade, pos }) => {
   const s = SETOR[pos], ganho = forca - (casa.pior[s] ?? 0); return ganho >= 1 || (casa.tem[s] < CURTO[s] && ganho >= -4);
 };
 function candidatos(m, t, o, casa, foco, setor) { // todo mundo que ele conhece, interessa e aceita vir, com o que custa cada jeito de trazer
-  const v = [], lotes = new Set(m.mercado.lotes.map((l) => l.jog)), preso = emprestados(m), aluga = foco !== 'promessa' && t.elenco.filter((j) => j.emp).length < EMPRESTADOS_MAX;
+  const v = [], lotes = new Set(m.mercado.lotes.map((l) => l.jog)), preso = emprestados(m), aluga = foco !== 'promessa' && m.semana < SEMANAS && t.elenco.filter((j) => j.emp).length < EMPRESTADOS_MAX;
   const serve = (j) => (!setor || SETOR[j.pos] === setor) && interessa(m, t, casa, foco, j) && !(j.lesao > 3) && Mercado.quer(j, t.div) && !avisouQuePara(m, j), poe = (j, de, via, preco) => v.push({ j, de, via, preco, salario: j.salario ?? Mercado.pedidaSalarial(j) });
   for (const l of m.mercado.lotes) { const j = l.de === t.id || l.ofertas[t.id] ? null : Mercado.jogadorDoLote(m, l); if (j && serve(j)) poe(j, l.de, 'leilao', Math.max(l.min, palpiteNoLeilao(m, t, l, j))); }
   for (const l of m.livres) { const j = ficha(l); if (serve(j)) poe(j, null, 'livre', Mercado.luvasDe(j, m.temporada)); }
-  if (m.semana >= SEMANAS) return v; // na última semana só dá para contratar quem está sem clube
   for (const [id, c] of Object.entries(m.clubes)) if (alcanca(t, o, c.div)) for (const l of c.el) {
     const j = ficha(l); if (!serve(j) || lotes.has(j.id) || preso.has(j.id) || !Mercado.podeSair(c.el, j)) continue;
     poe(j, id, 'compra', palpite(m, t, id, j, 'compra')); if (aluga && Mercado.podeAlugar(m, id, j)) poe(j, id, 'aluguel', palpite(m, t, id, j, 'aluguel'));

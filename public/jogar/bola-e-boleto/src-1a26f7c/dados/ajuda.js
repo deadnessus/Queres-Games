@@ -1,6 +1,6 @@
 // A ajuda do jogo: como se joga, dúvidas comuns e o glossário. Quem desenha é telas/ajuda.js.
 // Os números vêm das regras do motor: se uma regra mudar, o texto muda junto. Palavra nova na tela pede uma linha aqui.
-import { AGENDA, SEMANAS, RODADAS, NIVEL, ECON, ELENCO_MAX, ELENCO_MIN, EMPRESTADOS_MAX, ENTRE_PRESIDENTES, LUVAS, FALTAS_PARA_NAO_ESPERAR, DESPEDIDA, COPA_SEMANAS, ANO0, ENTRADA_DA_OBRA, FECHADO_NA_OBRA, FERIAS_DA_OBRA, MARCA, MEIO_DO_ANO } from '../motor/regras.js';
+import { AGENDA, AGENDA_DE_PREPARO, SEMANAS, RODADAS, NIVEL, ECON, ELENCO_MAX, ELENCO_MIN, EMPRESTADOS_MAX, ENTRE_PRESIDENTES, LUVAS, FALTAS_PARA_NAO_ESPERAR, DESPEDIDA, COPA_SEMANAS, ANO0, ENTRADA_DA_OBRA, FECHADO_NA_OBRA, FERIAS_DA_OBRA, MARCA, MEIO_DO_ANO } from '../motor/regras.js';
 import { PAPEIS } from './comissao.js';
 import { obra } from './estrutura.js';
 
@@ -11,7 +11,7 @@ const num = (v) => v.toLocaleString('pt-BR'), pct = (x) => `${Math.round(x * 100
 export const COMO = [
   ['Escolha um clube.', `São os 40 da Série D de ${ANO0}. Você é o presidente: cuida do dinheiro, das contratações e de quem trabalha no clube.`],
   ['Monte a temporada.', 'Antes da estreia, contrate o técnico e a comissão, assine o patrocínio, combine a meta com o conselho e lance a camisa do ano. Nada disso usa a agenda.'],
-  ['Resolva a semana.', `A agenda tem ${AGENDA} espaços. Use para responder aos assuntos da mesa, negociar jogadores e tomar iniciativas.`],
+  ['Resolva a semana.', `A agenda tem ${AGENDA} espaços, e ${AGENDA_DE_PREPARO} na última semana do ano e na primeira. Use para responder aos assuntos da mesa, negociar jogadores e tomar iniciativas.`],
   ['Ouça o olheiro.', 'Toda semana, na aba Mercado, ele diz quem trazer, quem vender e por quanto. Ele sugere, e quem decide é você.'],
   ['Vá para o jogo.', 'Assista ao resumo, de cerca de um minuto, ou pule para o resultado. O placar é o mesmo nos dois casos.'],
   ['Deixe o campo com o técnico.', 'Ele escala, escolhe o esquema e mexe no time sozinho. Se você não gostar, troque de técnico.'],
@@ -41,6 +41,7 @@ const papel = Object.fromEntries(PAPEIS.map((p) => [p.id, p.texto]));
 export const GLOSSARIO = [
   { id: 'semana', nome: 'A semana do presidente', termos: [
     ['Agenda', `Os ${AGENDA} espaços da semana. Cada resposta na mesa, iniciativa, negócio, obra ou campanha ocupa um. O que sobra não passa para a semana seguinte.`],
+    ['Preparação', `A última semana do ano e a primeira do ano seguinte, quando você monta o time. A agenda sobe para ${AGENDA_DE_PREPARO} espaços em cada uma. Na última, o mercado segue aberto para compra e venda até a virada, mas não para aluguel.`],
     ['Assunto', 'O que chega à sua mesa pedindo resposta: conta, cobrança, convite, reclamação. O que você não responde se resolve sozinho, e o resultado da semana conta como.'],
     ['Resultado incerto', 'A escolha depende da sorte. O jogo avisa que há risco, mas não conta o que vai acontecer.'],
     ['Vale se você não responder', 'Adiar também resolve. A alternativa com este aviso, sempre de resultado incerto, é a que acontece se você deixar o assunto na mesa. Não usa a agenda. Assunto sem este aviso tem um preço por ser ignorado, e costuma ser o mais caro.'],

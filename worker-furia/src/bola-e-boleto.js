@@ -1,11 +1,14 @@
 // Bola & Boleto online: o servidor da liga, para o Worker do Fúria (worker-furia/src/bola-e-boleto.js no queres-games).
-// Feito pelo `npm run servidor` do repositório deadnessus/football-simulator. Versão 6e471d87.
+// Feito pelo `npm run servidor` do repositório deadnessus/football-simulator. Versão 469ddda5.
 // Não edite aqui: mude servidor/liga.js ou src/motor/ lá e copie de novo (servidor/LEIA-ME.md).
 // src/motor/regras.js
-var VERSAO = 15;
+var VERSAO = 16;
 var ANO0 = 2012;
 var SEMANAS = 20;
 var AGENDA = 6;
+var AGENDA_DE_PREPARO = 12;
+var preparo = (semana) => semana === 1 || semana === SEMANAS;
+var agendaDa = (semana) => preparo(semana) ? AGENDA_DE_PREPARO : AGENDA;
 var DIVS = ["A", "B", "C", "D"];
 var ACIMA = { D: "C", C: "B", B: "A", A: null };
 var ABAIXO = { A: "B", B: "C", C: "D", D: null };
@@ -2486,7 +2489,7 @@ function abrirEnvelopes(m) {
 }
 function abrirLotes(m) {
   const h = lista2(m), preso = emprestados(m), livre = (x) => !noLote(m, x[0]) && !preso.has(x[0]) && !(x[LESAO] > 3) && !avisouQuePara(m, ficha(x));
-  if (!h.length || m.semana >= SEMANAS) return;
+  if (!h.length) return;
   for (let i = Math.min(12, 4 + h.length); i > 0; i--) {
     const div = escolher(m, h).div, alvo = NIVEL[div], r = sorteio(m), clubes = (ds) => Object.keys(m.clubes).filter((c) => ds.includes(m.clubes[c].div));
     let l = null;
@@ -2526,13 +2529,13 @@ function porQueNaoPropor(m, t, a, tipo, valor) {
   const { j, clube, humano } = a, v = valorDe(j, m.temporada);
   if (!clube) return "Está sem clube: contrate direto.";
   if (clube === t.id) return "Já é do seu clube.";
-  if (m.semana >= SEMANAS) return "O mercado fecha na última semana.";
   if (j.emp || !humano && emprestados(m).has(j.id)) return "Está emprestado: só volta a negociar na próxima temporada.";
   if (avisouQuePara(m, j)) return PARA2;
   if (noLote(m, j.id)) return "Está em leilão: faça a sua oferta por lá.";
   if (!quer(j, t.div)) return `Não quer jogar na Série ${t.div}.`;
   if (humano ? !!porQueNaoVende(m, m.times[clube], j) : !podeSair(m.clubes[clube].el, j)) return humano && recemChegado(m, j) || "O clube não pode ficar sem ele agora.";
   if (tipo === "aluguel") {
+    if (m.semana >= SEMANAS) return "O ano está acabando: ele teria de voltar na virada.";
     if (!humano && !podeAlugar(m, clube, j)) return "O clube não empresta titular.";
     if (t.elenco.filter((x) => x.emp).length + m.mercado.propostas.filter((p) => p.de === t.id && p.tipo === "aluguel").length >= EMPRESTADOS_MAX) return `No máximo ${EMPRESTADOS_MAX} emprestados por temporada.`;
   }
@@ -2551,7 +2554,7 @@ function propor(m, t, jog, tipo, valor) {
   const nao2 = porQueNaoPropor(m, t, a, tipo, valor);
   if (nao2) return nao2;
   usarAgenda(t, "prop:" + jog);
-  m.mercado.propostas.push({ id: m.mercado.seq++, jog, nome: a.j.nome, de: t.id, para: a.clube, tipo, valor, estado: "aberta", pede: null, ate: agora(m) + (a.humano ? 1 : 0) });
+  m.mercado.propostas.push({ id: m.mercado.seq++, jog, nome: a.j.nome, de: t.id, para: a.clube, tipo, valor, estado: "aberta", pede: null, ate: agora(m) + (a.humano && m.semana < SEMANAS ? 1 : 0) });
   if (a.humano) avisar(m, a.clube, null, `${nome(t.id)} quer ${tipo === "compra" ? "comprar" : "alugar"} ${a.j.nome} por ${dinheiro(valor)}.`);
   return null;
 }
@@ -2600,7 +2603,7 @@ function responder(m, t, id, r, valor) {
     if (!(valor > p.valor && valor <= v * ENTRE_PRESIDENTES[1])) return `Peça entre ${dinheiro(p.valor)} e ${dinheiro(v * ENTRE_PRESIDENTES[1])}.`;
     p.estado = "contra";
     p.pede = valor;
-    p.ate = agora(m) + 1;
+    p.ate = agora(m) + (m.semana < SEMANAS ? 1 : 0);
     avisar(m, p.de, null, `${nome(t.id)} pede ${dinheiro(valor)} por ${p.nome}.`);
     return null;
   }
@@ -2633,7 +2636,7 @@ function respostasDaMaquina(m) {
           tira();
           avisar(m, p.de, false, `${p.nome}: ${erro}`);
         }
-      } else if (p.valor >= quanto * 0.6 && m.semana < SEMANAS - 1) {
+      } else if (p.valor >= quanto * 0.6 && m.semana < SEMANAS) {
         p.estado = "contra";
         p.pede = quanto;
         p.ate = hoje + 1;
@@ -3087,7 +3090,7 @@ function prepararMesa(m, t) {
   const hoje = agora(m), c = contexto(m, t);
   const emCasa = t.historico.some((h) => h.s === m.semana - 1 && h.casa), { publico } = t.mods ?? {};
   t.mods = publico && !emCasa && m.semana > 1 ? { publico } : {};
-  t.agenda = { usadas: 0, feitas: [] };
+  t.agenda = { usadas: 0, feitas: [], total: agendaDa(m.semana) };
   t.assuntos = [];
   t.extrato = [];
   t.pronto = false;
@@ -3181,7 +3184,8 @@ function aplicarAssunto(m, t, ef, titulo, alvo) {
 var agendar = (m, t, d) => {
   if (d && !t.agendados.some((x) => x.id === d.id)) t.agendados.push({ id: d.id, s: agora(m) + d.em });
 };
-var agendaLivre = (t) => AGENDA - t.agenda.usadas;
+var agendaTotal = (t) => t.agenda.total ?? AGENDA;
+var agendaLivre = (t) => agendaTotal(t) - t.agenda.usadas;
 function usarAgenda(t, chave = null) {
   if (chave && t.agenda.feitas.includes(chave)) return true;
   if (agendaLivre(t) < 1) return false;
@@ -3773,7 +3777,7 @@ var interessa = (m, t, casa, foco, { forca: forca2, pot, idade, pos }) => {
   return ganho >= 1 || casa.tem[s2] < CURTO[s2] && ganho >= -4;
 };
 function candidatos(m, t, o, casa, foco, setor) {
-  const v = [], lotes = new Set(m.mercado.lotes.map((l) => l.jog)), preso = emprestados(m), aluga = foco !== "promessa" && t.elenco.filter((j) => j.emp).length < EMPRESTADOS_MAX;
+  const v = [], lotes = new Set(m.mercado.lotes.map((l) => l.jog)), preso = emprestados(m), aluga = foco !== "promessa" && m.semana < SEMANAS && t.elenco.filter((j) => j.emp).length < EMPRESTADOS_MAX;
   const serve = (j) => (!setor || SETOR[j.pos] === setor) && interessa(m, t, casa, foco, j) && !(j.lesao > 3) && quer(j, t.div) && !avisouQuePara(m, j), poe = (j, de, via, preco) => v.push({ j, de, via, preco, salario: j.salario ?? pedidaSalarial(j) });
   for (const l of m.mercado.lotes) {
     const j = l.de === t.id || l.ofertas[t.id] ? null : jogadorDoLote(m, l);
@@ -3783,7 +3787,6 @@ function candidatos(m, t, o, casa, foco, setor) {
     const j = ficha(l);
     if (serve(j)) poe(j, null, "livre", luvasDe(j, m.temporada));
   }
-  if (m.semana >= SEMANAS) return v;
   for (const [id, c] of Object.entries(m.clubes)) if (alcanca(t, o, c.div)) for (const l of c.el) {
     const j = ficha(l);
     if (!serve(j) || lotes.has(j.id) || preso.has(j.id) || !podeSair(c.el, j)) continue;
@@ -4912,7 +4915,7 @@ function visao(m, pid) {
     conselho: t.conselho,
     forma: t.forma,
     pronto: t.pronto,
-    agenda: { usadas: t.agenda.usadas, preco: temAgenda(t, "preco"), contratos: temAgenda(t, "contratos") },
+    agenda: { usadas: t.agenda.usadas, total: agendaTotal(t), preco: temAgenda(t, "preco"), contratos: temAgenda(t, "contratos") },
     assuntos: t.assuntos.map((a) => assunto(m, t, a)),
     iniciativas: iniciativas(m, t),
     imprevisto: verImprevisto(t, m),
@@ -5060,7 +5063,12 @@ var PASSOS = {
       return l ? [{ ...x, tipo: "venda", min: l.min }] : j.vitrine ? [{ ...x, tipo: "aluguel" }] : [];
     });
     m.versao = 15;
+  },
+  15(m) {
+    for (const t of Object.values(m.times)) t.agenda.total = agendaDa(m.semana);
+    m.versao = 16;
   }
+  // agenda maior na preparação: vale já para quem está nela
 };
 function migrar(m) {
   while (m && Object.hasOwn(PASSOS, m.versao)) PASSOS[m.versao](m);
