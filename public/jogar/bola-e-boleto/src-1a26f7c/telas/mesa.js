@@ -6,7 +6,7 @@ import { meuEstadio, andamento } from './estrutura.js';
 import { quantasCabem } from './clube.js';
 import { info } from '../motor/clubes.js';
 import { disponivel } from '../motor/tecnico.js';
-import { AGENDA, SEMANAS } from '../motor/regras.js';
+import { SEMANAS, FERIAS_DA_OBRA, preparo } from '../motor/regras.js';
 import { classificar, ligaDe, nomeDaLiga } from '../motor/liga.js';
 import { PAPEIS, COMISSAO, membro, papel } from '../dados/comissao.js';
 import { obra } from '../dados/estrutura.js';
@@ -50,6 +50,16 @@ ${cartao(e, 'ver-patrocinios', 'Patrocínio', !!e.patrocinio, e.patrocinio ? esc
 ${cartao(e, 'ver-metas', 'Meta do conselho', !e.metas, e.metas ? 'Prometer mais traz verba agora e cobrança depois.' : esc(e.meta.nome))}
 ${cartao(e, 'ver-camisa', 'Camisa do ano', !!e.camisa, e.camisa ? `${modelo(e.camisa.modelo).nome}, ${reais(e.camisa.preco)}. ${plural(e.camisa.feitas, 'peça', 'peças')}.` : 'Você paga a encomenda agora e recebe conforme vende. Dá para lançar depois.')}</div>`;
 }
+// A última semana do ano: o que dá para adiantar para o ano que vem. A agenda é maior, e estes são os atalhos.
+function fimDeAno(v) {
+  const e = v.eu; if (v.semana !== SEMANAS || e.pronto) return '';
+  const fim = e.elenco.filter((j) => j.renova && !j.para).length, jovens = e.base.garotos.filter((j) => j.idade >= 17).length, canteiros = ['estadio', 'ct'].filter((x) => !e.obras.some((o) => obra(o.id).onde === x));
+  return `<h2>Prepare o ano que vem</h2><p class="nota">${e.jogos.length ? 'Falta o mata-mata, mas já dá para montar o próximo ano.' : 'O campeonato do clube acabou.'} A agenda é maior nesta semana e na próxima.</p><div class="comecos">
+${cartao(e, 'preparar-contratos', 'Contratos', !fim, fim ? `${plural(fim, 'jogador fica', 'jogadores ficam')} sem contrato na virada e ${fim > 1 ? 'saem' : 'sai'} de graça. Renovar usa um espaço só, para todos.` : 'Ninguém sai de graça na virada.')}
+${cartao(e, 'preparar-reforcos', 'Reforços', false, 'O mercado segue aberto para compras até a virada. Aluguel, só no ano que vem.')}
+${jovens ? cartao(e, 'ver-ct', 'Base', false, `${plural(jovens, 'garoto já pode', 'garotos já podem')} subir para o elenco.`) : ''}
+${canteiros.length ? cartao(e, 'ver-' + canteiros[0], 'Obras', false, `O que começar agora anda até ${FERIAS_DA_OBRA} semanas nas férias.`) : ''}</div>`;
+}
 // Depois da estreia, a comissão só aparece aqui quando não há ninguém (quem continua uma carreira antiga, por exemplo) ou quando a falta de alguém está custando caro.
 function faltaNaComissao(v) {
   const e = v.eu, c = e.comissao; if (v.semana === 1 || e.pronto || (v.semana === SEMANAS && !e.jogos.length)) return '';
@@ -76,13 +86,13 @@ function daParaQuitar(e) {
   return `<button type="button" class="alerta amarelo" data-acao="ver-divida" data-id="${x.id}"><b>Já dá para quitar o empréstimo de emergência por ${reais(x.quitar)}.</b><span>Economiza ${reais(x.parcela * x.restam - x.quitar)}. Ver as opções</span></button>`;
 }
 export function mesa(v) {
-  const e = v.eu, livre = AGENDA - e.agenda.usadas, junto = v.modo !== 'solo', novos = e.avisos.filter((a) => a.s === v.agora);
+  const e = v.eu, livre = e.agenda.total - e.agenda.usadas, junto = v.modo !== 'solo', novos = e.avisos.filter((a) => a.s === v.agora);
   return `${cartaz(v)}
-<div class="agenda" role="status"><span>${livre ? `Agenda: ${plural(livre, 'espaço livre', 'espaços livres')}` : 'Agenda cheia'}</span><span class="vagas" aria-hidden="true">${Array.from({ length: AGENDA }, (_, i) => `<i class="${i < e.agenda.usadas ? 'cheia' : ''}"></i>`).join('')}</span></div>
+<div class="agenda" role="status"><span>${livre ? `Agenda: ${plural(livre, 'espaço livre', 'espaços livres')}` : 'Agenda cheia'}${preparo(v.semana) ? '<small>Maior nesta semana de preparação</small>' : ''}</span><span class="vagas" aria-hidden="true">${Array.from({ length: e.agenda.total }, (_, i) => `<i class="${i < e.agenda.usadas ? 'cheia' : ''}"></i>`).join('')}</span></div>
 ${e.pronto ? `<div class="recado verde"><strong>Semana encerrada</strong><p>${esperando(v)}</p></div>` : ''}${junto ? presentes(v) : ''}
 ${caixaDaSemana(e)}${daParaQuitar(e)}
 ${semGoleiro(e)}${faltaNaComissao(v)}${acaso(e.imprevisto)}
-${comeco(v)}${canteiro(e)}${recadoDasSaidas(v)}${recadoDoOlheiro(v)}
+${comeco(v)}${fimDeAno(v)}${canteiro(e)}${recadoDasSaidas(v)}${recadoDoOlheiro(v)}
 ${novos.length ? `<h2>Recados</h2><ul class="avisos">${novos.map(aviso).join('')}</ul>` : ''}
 ${e.assuntos.length ? `<h2>Na sua mesa</h2>${e.assuntos.map((x, i) => boleto(e, x, i, livre)).join('')}` : ''}
 <h2>Iniciativas</h2><div class="iniciativas">${e.iniciativas.map((i) => `<button type="button" class="opcao" data-acao="iniciativa-${i.id}" data-id="${i.id}" ${i.feita || !livre || e.pronto ? 'disabled' : ''}><b>${i.nome}${i.feita ? ' ✓' : ''}</b>${sobreOJogo(i.jogo)}<span>${i.texto}</span><span class="tags">${etiquetas(i)}</span></button>`).join('')}</div>

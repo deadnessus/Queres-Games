@@ -13,11 +13,11 @@ import { publicoEsperado } from '../motor/financas.js';
 import { paraAdiantar, DESCONTO } from '../motor/gestao.js';
 import { resumo } from '../motor/historico.js';
 import { PRECO_DE_SAIDA, quando } from '../motor/mercado.js';
-import { COPA_FASES, COPA_PREMIO, AGENDA, COPA_SEMANAS, RODADAS, SEMANAS, ANO0, TORCIDA_ESPERADA } from '../motor/regras.js';
+import { COPA_FASES, COPA_PREMIO, COPA_SEMANAS, RODADAS, SEMANAS, ANO0, TORCIDA_ESPERADA } from '../motor/regras.js';
 import { fama } from '../dados/estrutura.js';
 
 // ---------- elenco ----------
-const ORDENS = { posicao: ['Posição', null], forca: ['Força', (a, b) => b.forca - a.forca], energia: ['Energia', (a, b) => a.energia - b.energia], salario: ['Salário', (a, b) => b.salario - a.salario], contrato: ['Contrato', (a, b) => a.fim - b.fim || b.forca - a.forca], gols: ['Gols', (a, b) => b.gols - a.gols || b.ass - a.ass] };
+const ORDENS = { posicao: ['Posição', null], forca: ['Força', (a, b) => b.forca - a.forca], energia: ['Energia', (a, b) => a.energia - b.energia], salario: ['Salário', (a, b) => b.salario - a.salario], contrato: ['Contrato', (a, b) => !!a.emp - !!b.emp || a.fim - b.fim || b.forca - a.forca], gols: ['Gols', (a, b) => b.gols - a.gols || b.ass - a.ass] };
 export function elenco(v, ordem = 'posicao') {
   const e = v.eu, n = e.elenco.length, media = (f) => (e.elenco.reduce((s, j) => s + f(j), 0) / n).toLocaleString('pt-BR', { maximumFractionDigits: 1 }), vencem = e.elenco.filter((j) => j.fim === v.temporada && !j.emp).length;
   const linha = (j) => `<li class="${e.titulares.includes(j.id) ? 'titular' : ''}"><button type="button" data-acao="abrir-jogador" data-jog="${j.id}">${linhaJogador(j)}<span class="dados">${j.lesao ? `<b class="ruim">Fora ${j.lesao} sem.</b>` : j.suspenso ? '<b class="ruim">Suspenso</b>' : `<small>energia ${Math.round(j.energia)}</small>${barra(j.energia, 100, j.energia < 60 ? 'baixa' : '')}`}</span>
@@ -46,7 +46,7 @@ function historia(v, j) {
   return `<h3>História no clube</h3><ul class="numeros"><li><strong>${num(h.jogos)}</strong><span>${h.jogos === 1 ? 'jogo' : 'jogos'}</span></li><li><strong>${num(h.gols)}</strong><span>${h.gols === 1 ? 'gol' : 'gols'}</span></li><li><strong>${num(h.ass)}</strong><span>${h.ass === 1 ? 'assistência' : 'assistências'}</span></li></ul><ul class="extrato">${linhas.join('')}</ul>${antes ? `<p class="miudo">${antes}</p>` : ''}${h.anos.length > 1 ? `<details class="grupo" ${h.anos.length < 4 ? 'open' : ''}><summary>Ano a ano <small>${h.anos.length}</small></summary>${anos}</details>` : ''}`;
 }
 export function janelaJogador(v, j) {
-  const e = v.eu, r = j.renova, trava = e.pronto, cheia = e.agenda.usadas >= AGENDA, olho = noJogador(v, j), preco = (f) => reais(Math.round(j.valor * f / 100) * 100);
+  const e = v.eu, r = j.renova, trava = e.pronto, cheia = e.agenda.usadas >= e.agenda.total, olho = noJogador(v, j), preco = (f) => reais(Math.round(j.valor * f / 100) * 100);
   const partes = [`<div class="cabeca"><h2>${esc(j.nome)}</h2><p>${j.pos}, ${idade(j)}, força ${j.forca}${teto(j) ? `, ${teto(j)}` : ''}.${deOnde(j)}</p></div>
 <ul class="numeros"><li><strong>${reais(j.valor)}</strong><span>valor</span></li><li><strong>${reais(j.salario)}</strong><span>por semana</span></li><li><strong>${j.fim}</strong><span>fim do contrato</span></li></ul>`];
   const ano = [plural(j.jogos, 'jogo', 'jogos'), (j.gols || j.pos !== 'GOL') && plural(j.gols, 'gol', 'gols'), j.ass && plural(j.ass, 'assistência', 'assistências'), j.amarelos && plural(j.amarelos, 'amarelo', 'amarelos')].filter(Boolean).join(', '), corpo = [

@@ -147,7 +147,7 @@ function abrirEnvelopes(m) {
 }
 // Leilões novos toda semana, na medida das divisões em que há presidentes. Cada um dura uma semana só.
 export function abrirLotes(m) {
-  const h = lista(m), preso = emprestados(m), livre = (x) => !noLote(m, x[0]) && !preso.has(x[0]) && !(x[LESAO] > 3) && !avisouQuePara(m, ficha(x)); if (!h.length || m.semana >= SEMANAS) return;
+  const h = lista(m), preso = emprestados(m), livre = (x) => !noLote(m, x[0]) && !preso.has(x[0]) && !(x[LESAO] > 3) && !avisouQuePara(m, ficha(x)); if (!h.length) return;
   for (let i = Math.min(12, 4 + h.length); i > 0; i--) {
     const div = escolher(m, h).div, alvo = NIVEL[div], r = sorteio(m), clubes = (ds) => Object.keys(m.clubes).filter((c) => ds.includes(m.clubes[c].div)); let l = null;
     if (r < 0.2) { // promessa de clube grande
@@ -175,13 +175,12 @@ export function porQueNaoPropor(m, t, a, tipo, valor) {
   const { j, clube, humano } = a, v = valorDe(j, m.temporada);
   if (!clube) return 'Está sem clube: contrate direto.';
   if (clube === t.id) return 'Já é do seu clube.';
-  if (m.semana >= SEMANAS) return 'O mercado fecha na última semana.';
   if (j.emp || (!humano && emprestados(m).has(j.id))) return 'Está emprestado: só volta a negociar na próxima temporada.';
   if (avisouQuePara(m, j)) return PARA;
   if (noLote(m, j.id)) return 'Está em leilão: faça a sua oferta por lá.';
   if (!quer(j, t.div)) return `Não quer jogar na Série ${t.div}.`;
   if (humano ? !!porQueNaoVende(m, m.times[clube], j) : !podeSair(m.clubes[clube].el, j)) return (humano && recemChegado(m, j)) || 'O clube não pode ficar sem ele agora.';
-  if (tipo === 'aluguel') { if (!humano && !podeAlugar(m, clube, j)) return 'O clube não empresta titular.'; if (t.elenco.filter((x) => x.emp).length + m.mercado.propostas.filter((p) => p.de === t.id && p.tipo === 'aluguel').length >= EMPRESTADOS_MAX) return `No máximo ${EMPRESTADOS_MAX} emprestados por temporada.`; }
+  if (tipo === 'aluguel') { if (m.semana >= SEMANAS) return 'O ano está acabando: ele teria de voltar na virada.'; if (!humano && !podeAlugar(m, clube, j)) return 'O clube não empresta titular.'; if (t.elenco.filter((x) => x.emp).length + m.mercado.propostas.filter((p) => p.de === t.id && p.tipo === 'aluguel').length >= EMPRESTADOS_MAX) return `No máximo ${EMPRESTADOS_MAX} emprestados por temporada.`; }
   if (humano && tipo === 'compra' && valor && (valor < v * ENTRE_PRESIDENTES[0] || valor > v * ENTRE_PRESIDENTES[1])) return `Entre presidentes, o preço vai de ${dinheiro(v * ENTRE_PRESIDENTES[0])} a ${dinheiro(v * ENTRE_PRESIDENTES[1])}.`;
   if (valor && valor > livreEmCaixa(m, t)) return 'O caixa livre não cobre a proposta.';
   if (vagas(m, t) < 1) return `Elenco cheio: o limite é ${ELENCO_MAX}.`;
@@ -193,7 +192,7 @@ export function propor(m, t, jog, tipo, valor) {
   const a = achar(m, jog); if (!a) return 'Jogador não encontrado.';
   tipo = tipo === 'aluguel' ? 'aluguel' : 'compra'; valor = Math.max(500, Math.round(valor)); const nao = porQueNaoPropor(m, t, a, tipo, valor); if (nao) return nao;
   usarAgenda(t, 'prop:' + jog);
-  m.mercado.propostas.push({ id: m.mercado.seq++, jog, nome: a.j.nome, de: t.id, para: a.clube, tipo, valor, estado: 'aberta', pede: null, ate: agora(m) + (a.humano ? 1 : 0) });
+  m.mercado.propostas.push({ id: m.mercado.seq++, jog, nome: a.j.nome, de: t.id, para: a.clube, tipo, valor, estado: 'aberta', pede: null, ate: agora(m) + (a.humano && m.semana < SEMANAS ? 1 : 0) }); // na última semana, o outro presidente responde nela mesma
   if (a.humano) avisar(m, a.clube, null, `${nome(t.id)} quer ${tipo === 'compra' ? 'comprar' : 'alugar'} ${a.j.nome} por ${dinheiro(valor)}.`);
   return null;
 }
@@ -222,7 +221,7 @@ export function responder(m, t, id, r, valor) {
     const j = achar(m, p.jog)?.j; if (!j || p.estado !== 'aberta') return 'Você já pediu mais.';
     const v = p.tipo === 'compra' ? valorDe(j, m.temporada) : taxaDeAluguel(j, m.temporada);
     valor = Math.round(valor); if (!(valor > p.valor && valor <= v * ENTRE_PRESIDENTES[1])) return `Peça entre ${dinheiro(p.valor)} e ${dinheiro(v * ENTRE_PRESIDENTES[1])}.`;
-    p.estado = 'contra'; p.pede = valor; p.ate = agora(m) + 1; avisar(m, p.de, null, `${nome(t.id)} pede ${dinheiro(valor)} por ${p.nome}.`); return null;
+    p.estado = 'contra'; p.pede = valor; p.ate = agora(m) + (m.semana < SEMANAS ? 1 : 0); avisar(m, p.de, null, `${nome(t.id)} pede ${dinheiro(valor)} por ${p.nome}.`); return null;
   }
   return 'Resposta desconhecida.';
 }
@@ -237,7 +236,7 @@ function respostasDaMaquina(m) {
       const a = achar(m, p.jog); if (!a || a.clube !== p.para) { tira(); continue; }
       const quanto = quantoQuerem(m, m.times[p.de], p.para, a.j, p.tipo);
       if (p.valor >= quanto) { const erro = fecharProposta(m, p, p.valor); if (erro) { tira(); avisar(m, p.de, false, `${p.nome}: ${erro}`); } }
-      else if (p.valor >= quanto * 0.6 && m.semana < SEMANAS - 1) { p.estado = 'contra'; p.pede = quanto; p.ate = hoje + 1; avisar(m, p.de, null, `${nome(p.para)} pede ${dinheiro(quanto)} por ${p.nome}.`); }
+      else if (p.valor >= quanto * 0.6 && m.semana < SEMANAS) { p.estado = 'contra'; p.pede = quanto; p.ate = hoje + 1; avisar(m, p.de, null, `${nome(p.para)} pede ${dinheiro(quanto)} por ${p.nome}.`); }
       else { tira(); avisar(m, p.de, false, `${nome(p.para)} recusou a proposta por ${p.nome}. Ficou longe do que eles querem.`); }
     } else if (m.clubes[p.de] && p.estado === 'contra') { // clube da máquina decide se paga o que o presidente pediu
       if (p.pede <= ateQuanto(p)) { const erro = fecharProposta(m, p, p.pede); if (erro) tira(); } else { tira(); avisar(m, p.para, false, `${nome(p.de)} achou caro e desistiu de ${p.nome}.`); }
